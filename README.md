@@ -1,68 +1,275 @@
+<div align="center">
+
 # FairQuote
 
-Is your car quote fair? FairQuote helps first-time buyers in Hyderabad check a dealer's on-road
-quote line by line — what you must pay by law, what's negotiable, and what you can refuse — and
-compare showroom-level prices that aggregators don't show.
+**Is your car quote fair? Find out in 30 seconds.**
 
-> Demo build: all prices, showrooms and quotes are mock data.
+Check a dealer's on-road quote line by line, see what you must pay by law, what's negotiable,
+and what you can refuse, then compare showroom-level prices that aggregators don't show.
+
+[![CI](https://github.com/jagan786786/revelio/actions/workflows/ci.yml/badge.svg)](https://github.com/jagan786786/revelio/actions/workflows/ci.yml)
+![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
+![React](https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-38bdf8?logo=tailwindcss&logoColor=white)
+
+![FairQuote home page](docs/screenshots/home.jpg)
+
+</div>
+
+> [!NOTE]
+> This is a demo build for **Hyderabad, Telangana**. Every car, price, showroom and quote comes
+> from mock data in [`src/services/fairquote/mock-data.ts`](src/services/fairquote/mock-data.ts).
+
+## Table of contents
+
+- [Why FairQuote](#why-fairquote)
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Tech stack](#tech-stack)
+- [Getting started](#getting-started)
+- [Scripts](#scripts)
+- [Project structure](#project-structure)
+- [Architecture](#architecture)
+- [How prices are calculated](#how-prices-are-calculated)
+- [Testing and CI](#testing-and-ci)
+- [Deployment](#deployment)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+
+## Why FairQuote
+
+New-car buyers, especially first-time buyers, get a single "on-road price" from the showroom
+with charges bundled in: inflated insurance, accessory packages they never chose, and "handling"
+fees that aren't required by law. Aggregators like CarWale and CarDekho show city-level prices,
+not what **each showroom** actually charges.
+
+FairQuote splits every quote into three buckets:
+
+| Bucket         | Examples                                                | What it means                 |
+| -------------- | ------------------------------------------------------- | ----------------------------- |
+| **Fixed**      | Ex-showroom, road tax, registration, TCS, hypothecation | Same at every showroom        |
+| **Fair range** | Insurance                                               | Market price: shop around     |
+| **Optional**   | Accessories, handling/logistics, extended warranty      | You can refuse it; fair is ₹0 |
 
 ## Features
 
-| Route               | What it does                                                                |
-| ------------------- | --------------------------------------------------------------------------- |
-| `/`                 | Landing — upload a quote or calculate a fair price                          |
-| `/quote-checker`    | Upload → review extracted lines → dealer-vs-fair comparison with overcharge |
-| `/calculator`       | Fair on-road price by variant, pincode, owner type and cash/loan            |
-| `/compare`          | Showroom-wise prices near you (list / map), verified vs estimated           |
-| `/negotiation-pack` | Script and summary built from _your_ checked quote; print or WhatsApp       |
-| `/profile`          | Phone + OTP sign-in (demo) and contributions                                |
-| `/how-we-calculate` | Fixed / market rate / optional buckets and sources                          |
+| Route               | Feature               | What it does                                                                                          |
+| ------------------- | --------------------- | ----------------------------------------------------------------------------------------------------- |
+| `/`                 | Home                  | Entry points to upload a quote or calculate a fair price                                              |
+| `/quote-checker`    | **Quote checker**     | Upload (drag and drop) → review and edit extracted lines → dealer-vs-fair table with total overcharge |
+| `/calculator`       | Fair price calculator | Fair on-road range by variant, pincode, owner type and cash/loan, with a validated form               |
+| `/compare`          | Showroom comparison   | Nearby showrooms sorted by price, list or map view, verified vs estimated labels, price history       |
+| `/negotiation-pack` | Negotiation pack      | Script and summary built from **your** checked quote; print, save as PDF, or share on WhatsApp        |
+| `/profile`          | Profile               | Phone and OTP sign-in (demo) and community contributions                                              |
+| `/how-we-calculate` | How we calculate      | The three buckets, label meanings and data sources                                                    |
+
+Across the app:
+
+- Mobile-first layout with a bottom tab bar
+- Loading skeletons, empty and error states with retry, and toast feedback
+- Accessible markup: semantic tables, radio groups, skip link, `aria-*` states, reduced-motion support
+- Per-page metadata and a static prerender of every route
+
+## Screenshots
+
+| Quote result                                         | Fair price calculator                                      |
+| ---------------------------------------------------- | ---------------------------------------------------------- |
+| ![Quote result](docs/screenshots/quote-result.png)   | ![Calculator](docs/screenshots/calculator.png)             |
+| **Showroom comparison**                              | **Negotiation pack**                                       |
+| ![Showroom comparison](docs/screenshots/compare.png) | ![Negotiation pack](docs/screenshots/negotiation-pack.png) |
+
+<p align="center">
+  <img src="docs/screenshots/mobile-quote-result.png" alt="Quote result on mobile" width="260" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/mobile-compare.png" alt="Showroom comparison on mobile" width="260" />
+</p>
 
 ## Tech stack
 
-Next.js 16 (App Router) · React 19 · TypeScript (strict) · Tailwind CSS v4 · shadcn/ui (Radix) ·
-react-hook-form + zod · Sonner · Vitest + Testing Library
+| Area          | Choice                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------- |
+| Framework     | [Next.js 16](https://nextjs.org) (App Router, static prerendering)                                |
+| UI            | React 19, [Tailwind CSS v4](https://tailwindcss.com), [shadcn/ui](https://ui.shadcn.com) on Radix |
+| Forms         | [react-hook-form](https://react-hook-form.com) + [zod](https://zod.dev)                           |
+| Icons & fonts | [lucide-react](https://lucide.dev), Inter (self-hosted via Fontsource)                            |
+| Feedback      | [Sonner](https://sonner.emilkowal.ski) toasts                                                     |
+| Language      | TypeScript (strict)                                                                               |
+| Testing       | [Vitest](https://vitest.dev) + [Testing Library](https://testing-library.com)                     |
+| Tooling       | ESLint, Prettier, GitHub Actions, [Bun](https://bun.sh)                                           |
+
+## Getting started
+
+**Prerequisites:** [Node.js](https://nodejs.org) 20+ and [Bun](https://bun.sh) 1.1+.
+
+```sh
+git clone https://github.com/jagan786786/revelio.git
+cd revelio
+bun install
+bun run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). No environment variables or API keys are needed: the app runs entirely on mock data.
+
+> [!TIP]
+> Use `bun install`, not `npm install`. npm's dependency resolver currently crashes on the
+> jsdom/canvas peer-dependency tree used by the tests.
+
+## Scripts
+
+| Command                | Description                                           |
+| ---------------------- | ----------------------------------------------------- |
+| `bun run dev`          | Start the development server                          |
+| `bun run build`        | Production build (every route is prerendered)         |
+| `bun run start`        | Serve the production build                            |
+| `bun run check`        | **Typecheck + lint + tests**: run before every commit |
+| `bun run typecheck`    | Generate Next.js types, then `tsc --noEmit`           |
+| `bun run lint`         | ESLint (with Prettier rules)                          |
+| `bun run format`       | Format the codebase with Prettier                     |
+| `bun run format:check` | Check formatting without writing                      |
+| `bun run test`         | Run the test suite once                               |
+| `bun run test:watch`   | Run tests in watch mode                               |
 
 ## Project structure
 
 ```
 src/
-├── app/                      # Routing only: layouts, pages, metadata, error/404
-│   └── <route>/page.tsx      # Thin wrapper that renders a feature page
-├── features/                 # One folder per product area
-│   └── <feature>/
-│       ├── <feature>-page.tsx    # Feature entry (state + composition)
-│       ├── components/           # Components used only by this feature
-│       └── *.ts                  # Feature logic (schemas, builders) + tests
+├── app/                        # Routing only: layout, pages, metadata, error and 404
+│   ├── layout.tsx              # Header, main, footer, mobile nav, providers
+│   └── <route>/page.tsx        # Thin wrapper: metadata + renders a feature page
+│
+├── features/                   # One folder per product area
+│   ├── home/
+│   ├── quote-checker/
+│   │   ├── quote-checker-page.tsx        # State machine: upload → review → result
+│   │   └── components/                   # Upload, review, comparison table, summary…
+│   ├── calculator/                       # Page, form, zod schema, breakdown
+│   ├── compare/                          # Page, filters, showroom card, map
+│   ├── negotiation-pack/                 # Page, pack document, build-pack logic
+│   ├── profile/
+│   └── how-we-calculate/
+│
 ├── components/
-│   ├── ui/                   # shadcn/ui primitives (button, card, select, …)
-│   ├── shared/               # Reusable app components (PageHeader, Stat, badges, …)
-│   └── layout/               # Header, mobile nav, footer, logo
-├── services/fairquote/       # Data layer — the only place that knows about data
-│   ├── types.ts              # Domain types
-│   ├── mock-data.ts          # Demo cars, charges, showrooms
-│   ├── pricing.ts            # Pure pricing rules (fair price, overcharge, grouping)
-│   ├── api.ts                # Async service functions (swap for real endpoints)
-│   └── index.ts              # Public API of the module
-├── providers/                # React context (shared quote check, toasts)
-├── hooks/                    # Reusable hooks (count-up, copy-to-clipboard)
-├── config/                   # Site metadata, routes, navigation
-└── lib/                      # Framework-agnostic helpers (cn, currency formatting)
+│   ├── ui/                     # shadcn/ui primitives (button, card, select, form, …)
+│   ├── shared/                 # Reusable app components (PageHeader, Stat, SourceNote,
+│   │                           #   ChargeBucketBadge, SegmentedControl, EmptyState, …)
+│   └── layout/                 # SiteHeader, MobileNav, SiteFooter, Logo
+│
+├── services/fairquote/         # Data layer: the only code that knows where data comes from
+│   ├── types.ts                # Domain types (PriceLine, FairPrice, Showroom, …)
+│   ├── mock-data.ts            # Demo cars, quote lines, showrooms, bucket copy
+│   ├── pricing.ts              # Pure pricing rules (fair price, overcharge, grouping)
+│   ├── api.ts                  # Async service functions (swap for real endpoints)
+│   └── index.ts                # Public API of the module
+│
+├── providers/                  # QuoteCheckProvider (shared quote state) + Toaster
+├── hooks/                      # useCountUp, useCopyToClipboard
+├── config/                     # siteConfig, routes, navigation
+└── lib/                        # cn() and currency formatting (formatRupees, formatLakhs)
 ```
 
-**Conventions**
+### Conventions
 
-- Pages in `src/app` stay thin; screens live in `src/features`.
-- Server components by default; `"use client"` only where there is state or browser APIs.
-- Features import from `@/services/fairquote` (the barrel), never from its internal files.
-- Formatting goes through `@/lib/format`; routes through `routes` in `@/config/navigation`.
-- Tests sit next to the code they cover (`*.test.ts[x]`).
+- **Thin routes.** `src/app/**/page.tsx` only sets metadata and renders a page from `src/features`.
+- **Server components by default.** `"use client"` is added only where there is state, effects or browser APIs.
+- **Where a component lives depends on who uses it:** one feature → `features/<feature>/components`; several features → `components/shared`; generic primitive → `components/ui`.
+- **One way in to data.** Import from `@/services/fairquote`, never from its internal files.
+- **No magic strings.** Use `formatRupees`/`formatLakhs` from `@/lib/format` for money and `routes` from `@/config/navigation` for links.
+- **Tests sit next to the code** they cover (`*.test.ts` / `*.test.tsx`).
 
-## Development
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph UI["features/*"]
+        QC[Quote checker]
+        CALC[Calculator]
+        CMP[Compare]
+        PACK[Negotiation pack]
+    end
+
+    subgraph Services["services/fairquote"]
+        API[api.ts<br/>async functions]
+        PRICING[pricing.ts<br/>pure rules]
+        DATA[(mock-data.ts)]
+    end
+
+    CTX[QuoteCheckProvider<br/>context + sessionStorage]
+
+    QC -- uploadQuote / getSampleQuote --> API
+    CALC -- getFairPrice --> API
+    CMP -- getShowroomComparison --> API
+    API --> PRICING --> DATA
+    QC -- saveQuoteCheck --> CTX
+    CTX -- quoteCheck --> PACK
+    PACK -- summarizeQuote / rankShowrooms --> PRICING
+```
+
+- **Service layer.** `api.ts` exposes async functions with the same shape a real API would have. Swapping mock data for live endpoints means changing `api.ts` and `mock-data.ts` only; no UI changes.
+- **Pure pricing.** All money logic lives in `pricing.ts` as pure functions, so it's easy to unit-test.
+- **Shared quote state.** After you confirm a reviewed quote, it's saved in `QuoteCheckProvider` (in memory plus `sessionStorage`). The negotiation pack builds its script and figures from that quote, and falls back to the sample quote if you haven't checked one.
+
+## How prices are calculated
+
+Rates live in `TELANGANA_RATES` in [`pricing.ts`](src/services/fairquote/pricing.ts):
+
+| Charge                | Rule (demo)                               | Bucket     |
+| --------------------- | ----------------------------------------- | ---------- |
+| Ex-showroom           | Manufacturer price list                   | Fixed      |
+| Road tax              | 15% of ex-showroom                        | Fixed      |
+| Registration, HSRP    | 0.75% of ex-showroom                      | Fixed      |
+| TCS                   | 1% of ex-showroom, only above ₹10 lakh    | Fixed      |
+| Hypothecation         | ₹1,500, only when buying on loan          | Fixed      |
+| Insurance (zero-dep)  | 2.49%–2.89% of ex-showroom (market range) | Fair range |
+| Accessories, handling | Fair amount ₹0                            | Optional   |
+
+**Fair on-road range** = sum of fixed charges + the insurance range.
+**Overcharge** = the sum, line by line, of how much the dealer's amount exceeds the fair amount.
+Differences under ₹500 are treated as rounding.
+
+> [!IMPORTANT]
+> These are simplified demo rates. Actual Telangana road tax depends on vehicle price slabs and
+> fuel type. Always confirm the final itemised proforma with the dealer.
+
+## Testing and CI
 
 ```sh
-bun install          # npm's resolver currently fails on the jsdom/canvas peer tree
-bun run dev          # http://localhost:3000
-bun run check        # typecheck + lint + tests
-bun run build
+bun run test        # 15 tests across 4 files
+bun run check       # typecheck + lint + tests
 ```
+
+| Test file                                                     | Covers                                                                                                 |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `services/fairquote/pricing.test.ts`                          | Fixed charges, TCS threshold, cash vs loan, overcharge, grouping, showroom ranking, pincode validation |
+| `lib/format.test.ts`                                          | Indian rupee grouping and lakh formatting                                                              |
+| `features/negotiation-pack/build-pack.test.ts`                | Script built from flagged lines, best showroom                                                         |
+| `features/quote-checker/components/comparison-table.test.tsx` | Overcharge display and expandable explanations                                                         |
+
+[GitHub Actions](.github/workflows/ci.yml) runs install → typecheck → lint → test → build on every
+push to `main` and on every pull request.
+
+## Deployment
+
+The app is fully static, with no server code or environment variables, so it deploys anywhere Next.js runs.
+
+- **Vercel (recommended):** import the repository, keep the defaults, and set the install command to `bun install`.
+- **Any Node host:** `bun install && bun run build && bun run start`.
+
+## Roadmap
+
+- [x] Quote checker, calculator, showroom comparison, negotiation pack, profile and explainer
+- [x] Migrate from TanStack Start to Next.js App Router
+- [x] Feature-based structure, reusable components and a typed service layer
+- [x] Unit and component tests with CI
+- [ ] Live dealer and showroom price data in place of the mock service
+- [ ] Real OCR for uploaded proformas
+- [ ] Real phone OTP sign-in and saved quote history
+- [ ] Interactive map for showroom comparison
+- [ ] More cities and state-specific tax rules
+
+## Contributing
+
+1. Create a branch from `main` (for example `feat/<name>`, `fix/<name>` or `docs/<name>`).
+2. Follow the [conventions](#conventions) above. [`AGENTS.md`](AGENTS.md) lists the same rules for AI coding agents.
+3. Run `bun run check` and `bun run build` before committing.
+4. Open a pull request. CI must pass before it's merged.
