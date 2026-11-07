@@ -1,6 +1,9 @@
 ## FairQuote
 
-- Next.js App Router app. Each screen has a route in `src/app/<route>/page.tsx` that renders a screen from `src/components/fairquote-app.tsx`.
-- Keep mock price, charge, vehicle, showroom, and source data centralized in `src/services/fairquote-data.ts`, with typed async mock access in `src/services/fairquote.ts`, so replacing the demo with live data stays localized.
+- Next.js App Router. `src/app/<route>/page.tsx` stays thin and renders a page from `src/features/<feature>/`.
+- Keep all mock price, charge, vehicle, showroom and source data in `src/services/fairquote/mock-data.ts`; pricing rules in `pricing.ts`; async access in `api.ts`. Import through `@/services/fairquote` so replacing the demo with live data stays localized.
+- Reusable UI goes in `src/components/shared`; shadcn primitives in `src/components/ui`; feature-only components in `src/features/<feature>/components`.
+- Format money with `@/lib/format`; link with `routes` from `@/config/navigation`.
+- Run `bun run check` (typecheck, lint, tests) and `bun run build` before committing.
 - Use `bun install` (npm's resolver currently fails on the jsdom/canvas peer tree).
-- Avoid rewriting published history (no force-push to `main`).
+- Commit as `Jagannath Patro <jagannathpatro234@gmail.com>`.

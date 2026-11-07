@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { HowWeCalculateScreen } from "@/components/fairquote-app";
+import { HowWeCalculatePage } from "@/features/how-we-calculate/how-we-calculate-page";
 
 export const metadata: Metadata = {
   title: "How we calculate",
@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <HowWeCalculateScreen />;
+  return <HowWeCalculatePage />;
 }

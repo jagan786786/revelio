@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { NegotiationPackScreen } from "@/components/fairquote-app";
+import { NegotiationPackPage } from "@/features/negotiation-pack/negotiation-pack-page";
 
 export const metadata: Metadata = {
   title: "Negotiation pack",
@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <NegotiationPackScreen />;
+  return <NegotiationPackPage />;
 }

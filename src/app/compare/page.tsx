@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { CompareScreen } from "@/components/fairquote-app";
+import { ComparePage } from "@/features/compare/compare-page";
 
 export const metadata: Metadata = {
   title: "Compare showrooms",
@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <CompareScreen />;
+  return <ComparePage />;
 }

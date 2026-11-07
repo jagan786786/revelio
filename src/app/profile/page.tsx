@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { ProfileScreen } from "@/components/fairquote-app";
+import { ProfilePage } from "@/features/profile/profile-page";
 
 export const metadata: Metadata = {
   title: "Your profile",
@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <ProfileScreen />;
+  return <ProfilePage />;
 }

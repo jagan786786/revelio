@@ -1,8 +1,5 @@
 node_modules
-dist
-.output
-.vinxi
-pnpm-lock.yaml
-package-lock.json
+.next
+out
 bun.lock
-routeTree.gen.ts
+next-env.d.ts
