@@ -118,7 +118,8 @@ export const sampleQuoteLines: PriceLine[] = [
     fairAmount: 11_500,
     bucket: "fixed",
     source: "Telangana transport rules · calculated",
-    explanation: "Government registration and number-plate charges. Ask for a receipt for each fee.",
+    explanation:
+      "Government registration and number-plate charges. Ask for a receipt for each fee.",
   },
   {
     id: "tcs",
@@ -127,7 +128,8 @@ export const sampleQuoteLines: PriceLine[] = [
     fairAmount: 15_250,
     bucket: "fixed",
     source: "Income Tax Department · 1% rule",
-    explanation: "Tax collected at source on a vehicle sale above ₹10 lakh. It is creditable in your tax return.",
+    explanation:
+      "Tax collected at source on a vehicle sale above ₹10 lakh. It is creditable in your tax return.",
   },
   {
     id: "hypothecation",
@@ -145,8 +147,10 @@ export const sampleQuoteLines: PriceLine[] = [
     fairAmount: 38_000,
     bucket: "range",
     source: "Hyderabad market estimate · checked today",
-    explanation: "Insurance is your choice. Compare equivalent cover and add-ons with outside insurers.",
-    whatToSay: "I’m comparing the same zero-depreciation cover outside. Please remove insurance from this quote.",
+    explanation:
+      "Insurance is your choice. Compare equivalent cover and add-ons with outside insurers.",
+    whatToSay:
+      "I’m comparing the same zero-depreciation cover outside. Please remove insurance from this quote.",
   },
   {
     id: "accessories",
@@ -155,7 +159,8 @@ export const sampleQuoteLines: PriceLine[] = [
     fairAmount: 0,
     bucket: "optional",
     source: "Optional dealer add-on · not required",
-    explanation: "Accessories are optional. Ask for an itemised list and remove anything you did not choose.",
+    explanation:
+      "Accessories are optional. Ask for an itemised list and remove anything you did not choose.",
     whatToSay: "I only want the items I selected. Please remove the bundled accessories.",
   },
   {
@@ -165,7 +170,8 @@ export const sampleQuoteLines: PriceLine[] = [
     fairAmount: 0,
     bucket: "optional",
     source: "Consumer Affairs guidance · avoidable fee",
-    explanation: "Separate handling or logistics charges are not a required government fee. Request removal.",
+    explanation:
+      "Separate handling or logistics charges are not a required government fee. Request removal.",
     whatToSay: "Please remove this handling charge; it is not a statutory registration fee.",
   },
   {
@@ -175,8 +181,10 @@ export const sampleQuoteLines: PriceLine[] = [
     fairAmount: 0,
     bucket: "optional",
     source: "Optional dealer add-on · not required",
-    explanation: "You can decide on an extended warranty separately; it is not required to buy the car.",
-    whatToSay: "I’ll decide on an extended warranty after reviewing the terms. Please leave it off for now.",
+    explanation:
+      "You can decide on an extended warranty separately; it is not required to buy the car.",
+    whatToSay:
+      "I’ll decide on an extended warranty after reviewing the terms. Please leave it off for now.",
   },
 ];
 
@@ -275,19 +283,22 @@ export const explanationBuckets = [
   {
     id: "fixed",
     title: "Fixed · must pay",
-    description: "Ex-showroom price, Telangana road tax, registration, number plates, and applicable TCS follow published rules or the manufacturer price list.",
+    description:
+      "Ex-showroom price, Telangana road tax, registration, number plates, and applicable TCS follow published rules or the manufacturer price list.",
     source: "Manufacturer price lists · Telangana Transport Department · Income Tax Department",
   },
   {
     id: "range",
     title: "Fair range · shop around",
-    description: "Insurance is a market price, not a fixed dealer charge. Compare the same cover and add-ons before choosing.",
+    description:
+      "Insurance is a market price, not a fixed dealer charge. Compare the same cover and add-ons before choosing.",
     source: "Local Hyderabad market estimates · checked today",
   },
   {
     id: "optional",
     title: "Optional · you can refuse",
-    description: "Accessories and extended warranties are your choice. Separate handling and logistics fees are avoidable, not a statutory tax.",
+    description:
+      "Accessories and extended warranties are your choice. Separate handling and logistics fees are avoidable, not a statutory tax.",
     source: "Consumer Affairs guidance · optional dealer add-ons",
   },
 ];

@@ -1,12 +1,5 @@
-/*
- * Tailwind v4 entry: config lives here, with no tailwind.config.js or PostCSS plugin.
- * - Keep every @import in this top block, above @theme and the rest of the file. Install an
- *   npm package before @importing its CSS. Never @import a remote URL (web fonts, CDN CSS): the
- *   build resolves @import from the filesystem. Load those with a <link> in the head() of
- *   src/routes/__root.tsx and name the family in a --font-* token in @theme inline below.
- */
-@import "tailwindcss" source(none);
-@source "../src";
+/* Tailwind v4 entry, compiled by @tailwindcss/postcss. Fonts load in src/app/layout.tsx. */
+@import "tailwindcss";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
@@ -166,14 +159,28 @@
 }
 
 @keyframes quote-count-up {
-  from { opacity: 0.45; transform: translateY(0.18em); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0.45;
+    transform: translateY(0.18em);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-.savings-count { animation: quote-count-up 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.savings-count {
+  animation: quote-count-up 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }
 
 @layer base {
