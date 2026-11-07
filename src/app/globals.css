@@ -1,11 +1,11 @@
-/* Tailwind v4 entry, compiled by @tailwindcss/postcss. Fonts load in src/app/layout.tsx. */
+/* Tailwind v4 entry, compiled by @tailwindcss/postcss. Inter is self-hosted via @fontsource-variable/inter (imported in layout.tsx). */
 @import "tailwindcss";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
@@ -158,19 +158,17 @@
   --danger-foreground: oklch(0.17 0.04 25);
 }
 
-@keyframes quote-count-up {
-  from {
-    opacity: 0.45;
-    transform: translateY(0.18em);
+@utility container-page {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 80rem;
+  padding-inline: 1rem;
+  @media (width >= 40rem) {
+    padding-inline: 1.5rem;
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+  @media (width >= 64rem) {
+    padding-inline: 2rem;
   }
-}
-
-.savings-count {
-  animation: quote-count-up 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -191,5 +189,7 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
   }
 }

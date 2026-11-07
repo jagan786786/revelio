@@ -2,5 +2,6 @@
 - [x] Add centralized Hyderabad mock data, typed delayed services, and reusable UI patterns.
 - [x] Migrate from TanStack Start to Next.js App Router.
 - [x] Add metadata and focused tests; verify core flow and responsive layout.
+- [x] Restructure into feature folders with reusable shared components and a typed service layer.
 - [ ] Replace mock services with live dealer/showroom price data.
 - [ ] Real quote OCR for uploaded proformas.

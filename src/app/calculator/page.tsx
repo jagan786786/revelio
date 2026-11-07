@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { CalculatorScreen } from "@/components/fairquote-app";
+import { CalculatorPage } from "@/features/calculator/calculator-page";
 
 export const metadata: Metadata = {
   title: "Fair price calculator",
@@ -9,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <CalculatorScreen />;
+  return <CalculatorPage />;
 }

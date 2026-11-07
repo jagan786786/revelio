@@ -1,21 +1,26 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
-import { AppFrame } from "@/components/fairquote-app";
+import { MobileNav } from "@/components/layout/mobile-nav";
+import { SiteFooter } from "@/components/layout/site-footer";
+import { SiteHeader } from "@/components/layout/site-header";
+import { siteConfig } from "@/config/site";
+import { Providers } from "@/providers";
+import "@fontsource-variable/inter";
 import "./globals.css";
-
-const description =
-  "Check a dealer's car quote against fair prices, local showrooms, and the charges you can refuse.";
 
 export const metadata: Metadata = {
   title: {
-    default: "FairQuote — Buy your next car with confidence",
-    template: "%s · FairQuote",
+    default: `${siteConfig.name} — ${siteConfig.tagline}`,
+    template: `%s · ${siteConfig.name}`,
   },
-  description,
+  description: siteConfig.description,
+  applicationName: siteConfig.name,
   openGraph: {
-    title: "FairQuote — Buy your next car with confidence",
-    description,
+    title: `${siteConfig.name} — ${siteConfig.tagline}`,
+    description: siteConfig.description,
+    siteName: siteConfig.name,
+    locale: "en_IN",
     type: "website",
   },
   twitter: { card: "summary_large_image" },
@@ -24,21 +29,27 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  themeColor: "#13294b",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
-        />
-      </head>
-      <body>
-        <AppFrame>{children}</AppFrame>
+    <html lang="en-IN">
+      <body className="flex min-h-dvh flex-col">
+        <Providers>
+          <a
+            href="#main"
+            className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:shadow"
+          >
+            Skip to content
+          </a>
+          <SiteHeader />
+          <main id="main" className="container-page flex-1 pb-28 pt-6 sm:pt-10 md:pb-0">
+            {children}
+          </main>
+          <SiteFooter />
+          <MobileNav />
+        </Providers>
       </body>
     </html>
   );

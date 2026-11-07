@@ -1,5 +1,5 @@
-import { HomeScreen } from "@/components/fairquote-app";
+import { HomePage } from "@/features/home/home-page";
 
-export default function HomePage() {
-  return <HomeScreen />;
+export default function Page() {
+  return <HomePage />;
 }

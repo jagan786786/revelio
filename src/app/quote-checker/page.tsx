@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { QuoteCheckerScreen } from "@/components/fairquote-app";
+import { QuoteCheckerPage } from "@/features/quote-checker/quote-checker-page";
 
 export const metadata: Metadata = {
   title: "Check your quote",
@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <QuoteCheckerScreen />;
+  return <QuoteCheckerPage />;
 }
