@@ -1,0 +1,3 @@
+- [ ] Build FairQuote mobile-first home, calculator, quote checker/results, showroom comparison, negotiation pack, profile/contributions, and calculation explainer.
+- [ ] Add centralized Hyderabad mock data, typed delayed services, and reusable UI patterns.
+- [ ] Add metadata and focused tests; verify core flow and responsive layout.
