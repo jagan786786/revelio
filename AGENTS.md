@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## FairQuote
+- Keep mock price, charge, vehicle, showroom, and source data centralized in `src/services/fairquote-data.ts`, with typed async mock access in `src/services/fairquote.ts`, so replacing the demo with live data stays localized.
