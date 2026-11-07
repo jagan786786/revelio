@@ -12,7 +12,8 @@ import {
 
 export type OwnerType = "individual" | "company";
 
-const wait = (milliseconds = 350) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+const wait = (milliseconds = 350) =>
+  new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
 
 export const indianRupees = (value: number) =>
   new Intl.NumberFormat("en-IN", {
@@ -131,7 +132,9 @@ export async function getShowroomComparison(
     .filter((showroom) => showroom.distanceKm <= radiusKm)
     .map((showroom) => ({
       ...showroom,
-      effectivePrice: Math.round(showroom.effectivePrice * (variant.exShowroom / cars[0].exShowroom)),
+      effectivePrice: Math.round(
+        showroom.effectivePrice * (variant.exShowroom / cars[0].exShowroom),
+      ),
     }))
     .sort((left, right) => left.effectivePrice - right.effectivePrice);
   return {
