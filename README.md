@@ -96,39 +96,42 @@ Across the app:
 | Feedback      | [Sonner](https://sonner.emilkowal.ski) toasts                                                     |
 | Language      | TypeScript (strict)                                                                               |
 | Testing       | [Vitest](https://vitest.dev) + [Testing Library](https://testing-library.com)                     |
-| Tooling       | ESLint, Prettier, GitHub Actions, [Bun](https://bun.sh)                                           |
+| Tooling       | ESLint, Prettier, GitHub Actions, npm (Bun also supported)                                        |
 
 ## Getting started
 
-**Prerequisites:** [Node.js](https://nodejs.org) 20+ and [Bun](https://bun.sh) 1.1+.
+**Prerequisites:** [Node.js](https://nodejs.org) 20.9+ (see [`.nvmrc`](.nvmrc)). npm comes with Node; [Bun](https://bun.sh) also works.
 
 ```sh
 git clone https://github.com/jagan786786/revelio.git
 cd revelio
-bun install
-bun run dev
+npm install
+npm run dev
 ```
+
+Using Bun instead? `bun install && bun run dev` works too. Bun reads `package-lock.json`, so both
+package managers install the same versions.
 
 Open [http://localhost:3000](http://localhost:3000). No environment variables or API keys are needed: the app runs entirely on mock data.
 
 > [!TIP]
-> Use `bun install`, not `npm install`. npm's dependency resolver currently crashes on the
-> jsdom/canvas peer-dependency tree used by the tests.
+> `package-lock.json` is the single lockfile. Use `npm ci` for clean, reproducible installs (this is
+> what CI runs).
 
 ## Scripts
 
 | Command                | Description                                           |
 | ---------------------- | ----------------------------------------------------- |
-| `bun run dev`          | Start the development server                          |
-| `bun run build`        | Production build (every route is prerendered)         |
-| `bun run start`        | Serve the production build                            |
-| `bun run check`        | **Typecheck + lint + tests**: run before every commit |
-| `bun run typecheck`    | Generate Next.js types, then `tsc --noEmit`           |
-| `bun run lint`         | ESLint (with Prettier rules)                          |
-| `bun run format`       | Format the codebase with Prettier                     |
-| `bun run format:check` | Check formatting without writing                      |
-| `bun run test`         | Run the test suite once                               |
-| `bun run test:watch`   | Run tests in watch mode                               |
+| `npm run dev`          | Start the development server                          |
+| `npm run build`        | Production build (every route is prerendered)         |
+| `npm run start`        | Serve the production build                            |
+| `npm run check`        | **Typecheck + lint + tests**: run before every commit |
+| `npm run typecheck`    | Generate Next.js types, then `tsc --noEmit`           |
+| `npm run lint`         | ESLint (with Prettier rules)                          |
+| `npm run format`       | Format the codebase with Prettier                     |
+| `npm run format:check` | Check formatting without writing                      |
+| `npm run test`         | Run the test suite once                               |
+| `npm run test:watch`   | Run tests in watch mode                               |
 
 ## Project structure
 
@@ -234,8 +237,8 @@ Differences under ₹500 are treated as rounding.
 ## Testing and CI
 
 ```sh
-bun run test        # 15 tests across 4 files
-bun run check       # typecheck + lint + tests
+npm test            # 15 tests across 4 files
+npm run check       # typecheck + lint + tests
 ```
 
 | Test file                                                     | Covers                                                                                                 |
@@ -245,15 +248,17 @@ bun run check       # typecheck + lint + tests
 | `features/negotiation-pack/build-pack.test.ts`                | Script built from flagged lines, best showroom                                                         |
 | `features/quote-checker/components/comparison-table.test.tsx` | Overcharge display and expandable explanations                                                         |
 
-[GitHub Actions](.github/workflows/ci.yml) runs install → typecheck → lint → test → build on every
-push to `main` and on every pull request.
+[GitHub Actions](.github/workflows/ci.yml) runs on every push to `main` and on every pull request:
+
+- **check:** `npm ci` → typecheck → lint → test → build
+- **bun-install:** `bun install` → test, to make sure Bun users stay supported
 
 ## Deployment
 
 The app is fully static, with no server code or environment variables, so it deploys anywhere Next.js runs.
 
-- **Vercel (recommended):** import the repository, keep the defaults, and set the install command to `bun install`.
-- **Any Node host:** `bun install && bun run build && bun run start`.
+- **Vercel (recommended):** import the repository, keep the defaults, and the defaults (`npm install`, `npm run build`) work as is.
+- **Any Node host:** `npm ci && npm run build && npm start`.
 
 ## Roadmap
 
@@ -271,5 +276,5 @@ The app is fully static, with no server code or environment variables, so it dep
 
 1. Create a branch from `main` (for example `feat/<name>`, `fix/<name>` or `docs/<name>`).
 2. Follow the [conventions](#conventions) above. [`AGENTS.md`](AGENTS.md) lists the same rules for AI coding agents.
-3. Run `bun run check` and `bun run build` before committing.
+3. Run `npm run check` and `npm run build` before committing.
 4. Open a pull request. CI must pass before it's merged.

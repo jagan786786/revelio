@@ -30,3 +30,7 @@ next-env.d.ts
 *.njsproj
 *.sln
 *.sw?
+
+# Lockfile: package-lock.json is the source of truth (bun imports it)
+bun.lock
+bun.lockb
