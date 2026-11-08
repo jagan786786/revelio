@@ -10,11 +10,13 @@ export function useCountUp(target: number, duration = 850) {
   const [value, setValue] = useState(0);
 
   useEffect(() => {
-    if (prefersReducedMotion()) {
-      setValue(target);
-      return;
-    }
     let frame = 0;
+    if (prefersReducedMotion()) {
+      // Settle on the final value in a frame callback rather than synchronously,
+      // so the effect never triggers a cascading render.
+      frame = requestAnimationFrame(() => setValue(target));
+      return () => cancelAnimationFrame(frame);
+    }
     const start = performance.now();
     const tick = (now: number) => {
       const progress = Math.min((now - start) / duration, 1);

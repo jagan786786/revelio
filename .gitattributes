@@ -1,0 +1,18 @@
+# Normalize all text files to LF in the repository and in the working tree.
+# Without `eol=lf`, a contributor with `core.autocrlf=true` (the Git for Windows
+# default) gets a CRLF checkout, which makes every line fail `prettier/prettier`.
+* text=auto eol=lf
+
+# Binary assets: never convert line endings or try to diff them as text.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.pdf binary

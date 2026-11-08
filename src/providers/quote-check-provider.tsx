@@ -37,7 +37,10 @@ function writeStoredQuote(quoteCheck: QuoteCheck | null) {
 export function QuoteCheckProvider({ children }: { children: ReactNode }) {
   const [quoteCheck, setQuoteCheck] = useState<QuoteCheck | null>(null);
 
-  // Restore after hydration so server and first client render match.
+  // Restore after hydration so server and first client render match. sessionStorage is
+  // unreadable during the server render, so reading it while rendering would desync
+  // hydration; this single post-hydration update is deliberate and runs once.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setQuoteCheck(readStoredQuote()), []);
 
   const saveQuoteCheck = useCallback((next: QuoteCheck) => {

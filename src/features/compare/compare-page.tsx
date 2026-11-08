@@ -29,24 +29,28 @@ export function ComparePage() {
   const [radiusKm, setRadiusKm] = useState(20);
   const [view, setView] = useState<ViewMode>("list");
   const [expanded, setExpanded] = useState<string | null>(null);
-  const [data, setData] = useState<ShowroomComparison | null>(null);
-  const [status, setStatus] = useState<Status>("loading");
   const [attempt, setAttempt] = useState(0);
+  const [loaded, setLoaded] = useState<{ key: string; data: ShowroomComparison } | null>(null);
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+
+  // Names the request the current inputs ask for, so a response that lands after the
+  // inputs changed is discarded instead of overwriting fresher state.
+  const requestKey = `${variantId}|${radiusKm}|${attempt}`;
 
   useEffect(() => {
     let active = true;
-    setStatus("loading");
     getShowroomComparison({ variantId, radiusKm })
-      .then((result) => {
-        if (!active) return;
-        setData(result);
-        setStatus("ready");
-      })
-      .catch(() => active && setStatus("error"));
+      .then((result) => active && setLoaded({ key: requestKey, data: result }))
+      .catch(() => active && setFailedKey(requestKey));
     return () => {
       active = false;
     };
-  }, [variantId, radiusKm, attempt]);
+  }, [variantId, radiusKm, requestKey]);
+
+  // Derived while rendering, so changing an input shows the loading state in the same
+  // render instead of through a setState inside the effect.
+  const data = loaded?.key === requestKey ? loaded.data : null;
+  const status: Status = data ? "ready" : failedKey === requestKey ? "error" : "loading";
 
   const showrooms = data?.showrooms ?? [];
   const bestPrice = showrooms[0]?.effectivePrice ?? 0;
