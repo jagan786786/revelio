@@ -83,13 +83,13 @@
 
   /* The desk kit */
   --highlight: oklch(0.916 0.14 96); /* highlighter #FFE36E */
-  --success: oklch(0.545 0.114 161.2); /* stamp green #17845A */
+  --success: oklch(0.505 0.108 160.2); /* stamp green #13774F */
   --success-soft: oklch(0.952 0.021 166.1);
   --success-foreground: oklch(0.99 0.01 166);
   --warning: oklch(0.531 0.119 65.1); /* amber #9A5B00 */
   --warning-soft: oklch(0.962 0.038 83.8);
   --warning-foreground: oklch(0.99 0.01 84);
-  --danger: oklch(0.573 0.203 23); /* red pen #D62D3A */
+  --danger: oklch(0.535 0.192 22.7); /* red pen #C42634 */
   --danger-soft: oklch(0.957 0.019 9.3);
   --danger-foreground: oklch(0.99 0.01 23);
   --destructive: var(--danger);
