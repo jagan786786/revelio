@@ -6,7 +6,9 @@ import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { siteConfig } from "@/config/site";
 import { Providers } from "@/providers";
-import "@fontsource-variable/inter";
+import "@fontsource-variable/archivo/wdth.css";
+import "@fontsource/kalam/400.css";
+import "@fontsource/kalam/700.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -29,7 +31,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#13294b",
+  themeColor: "#10223d",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
