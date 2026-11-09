@@ -23,7 +23,7 @@ export function Hero() {
               Check my quote
             </Link>
           </Button>
-          <Button asChild size="lg" variant="outline" className="h-12 bg-card px-6 text-base">
+          <Button asChild size="lg" variant="outline" className="h-12 px-6 text-base">
             <Link href={routes.calculator}>
               <IndianRupee />
               Calculate a fair price
