@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 
+import { Struck } from "@/components/shared/pen-marks";
 import { formatLakhs, formatRupees } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
@@ -36,19 +37,6 @@ function PenNote({ children, at }: { children: ReactNode; at: number }) {
       style={delay(at)}
     >
       {children}
-    </span>
-  );
-}
-
-function Struck({ children, at }: { children: ReactNode; at: number }) {
-  return (
-    <span className="relative inline-block text-muted-foreground">
-      {children}
-      <span
-        aria-hidden
-        className="absolute -inset-x-1.5 top-[52%] h-[2px] origin-left -rotate-[5deg] rounded-full bg-danger motion-safe:animate-pen-strike"
-        style={delay(at)}
-      />
     </span>
   );
 }
@@ -125,7 +113,9 @@ export function ProformaSheet() {
                       <Check className="size-3.5 text-success" aria-label="fair" />
                     </span>
                   )}
-                  {flagged && line.bucket === "optional" && <Struck at={at}>{amount}</Struck>}
+                  {flagged && line.bucket === "optional" && (
+                    <Struck animateAt={at}>{amount}</Struck>
+                  )}
                   {flagged && line.bucket === "range" && (
                     <Circled at={SEQUENCE.circle}>{amount}</Circled>
                   )}
@@ -148,7 +138,7 @@ export function ProformaSheet() {
         <div className="mt-2 flex items-end justify-between border-t-2 border-ink pt-3">
           <span className="text-sm font-semibold">On-road total</span>
           <span className="text-right">
-            <Struck at={SEQUENCE.total}>
+            <Struck animateAt={SEQUENCE.total}>
               <span className="font-semibold tabular-nums">
                 {formatRupees(summary.dealerTotal)}
               </span>

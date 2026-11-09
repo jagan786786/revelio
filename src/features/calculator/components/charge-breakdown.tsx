@@ -19,12 +19,12 @@ const bucketMeta = {
     note: "Same at every showroom",
   },
   range: {
-    tag: "Shop around",
+    tag: "Market rate",
     variant: "warning",
     totalLabel: "Typical range",
     note: "Varies by insurer",
   },
-  optional: { tag: "Your choice", variant: "danger", totalLabel: null, note: "Fair amount is ₹0" },
+  optional: { tag: "Optional", variant: "danger", totalLabel: null, note: "Fair amount is ₹0" },
 } as const;
 
 export function ChargeBreakdown({ price }: { price: FairPrice }) {
@@ -48,7 +48,7 @@ export function ChargeBreakdown({ price }: { price: FairPrice }) {
             <section key={bucket} aria-labelledby={`bucket-${bucket}`} className="p-5 sm:p-6">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <h2 id={`bucket-${bucket}`} className="text-sm font-bold uppercase tracking-wide">
+                  <h2 id={`bucket-${bucket}`} className="text-lg font-bold">
                     {info?.title}
                   </h2>
                   <Badge variant={meta.variant}>{meta.tag}</Badge>
