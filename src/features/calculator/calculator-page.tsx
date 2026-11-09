@@ -32,7 +32,6 @@ export function CalculatorPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Fair price calculator"
         title="Know the number before you negotiate."
         description="Choose your car and location. We separate fixed charges from market prices and optional extras."
         actions={

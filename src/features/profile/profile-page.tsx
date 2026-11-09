@@ -15,7 +15,6 @@ export function ProfilePage() {
   return (
     <>
       <PageHeader
-        eyebrow="Your profile"
         title="Your research stays yours."
         description="Keep track of quote checks and help the next buyer understand local prices."
       />
