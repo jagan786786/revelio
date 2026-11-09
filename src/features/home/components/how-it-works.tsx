@@ -1,26 +1,27 @@
 const steps = [
-  { title: "Upload your quote", detail: "A photo or PDF of the dealer’s proforma is enough." },
-  { title: "See every charge", detail: "Each line is marked fixed, market rate, or optional." },
-  { title: "Walk in prepared", detail: "Take a calm, specific script to the showroom." },
+  { title: "Upload the proforma", detail: "A photo or PDF of the dealer’s quote is enough." },
+  {
+    title: "Check every line",
+    detail: "We sort each charge into must pay, shop around, or refuse.",
+  },
+  {
+    title: "Walk in with a plan",
+    detail: "Take a short, calm script and the fair total to the showroom.",
+  },
 ];
 
 export function HowItWorks() {
   return (
-    <section aria-labelledby="how-it-works" className="py-14">
-      <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-        From quote to confident buyer
-      </p>
-      <h2 id="how-it-works" className="mt-2 text-2xl font-bold tracking-tight">
-        Three steps. Every charge explained.
+    <section aria-labelledby="how-it-works" className="border-t border-ink/15 py-16">
+      <h2 id="how-it-works" className="font-display text-3xl leading-tight sm:text-4xl">
+        How it works
       </h2>
-      <ol className="mt-8 grid gap-6 sm:grid-cols-3">
+      <ol className="mt-10 grid gap-10 sm:grid-cols-3 sm:gap-8">
         {steps.map((step, index) => (
-          <li key={step.title} className="relative rounded-xl border bg-card p-5">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-accent text-sm font-bold text-primary">
-              {String(index + 1).padStart(2, "0")}
-            </span>
-            <h3 className="mt-4 font-semibold">{step.title}</h3>
-            <p className="mt-1 text-sm leading-6 text-muted-foreground">{step.detail}</p>
+          <li key={step.title} className="border-t-2 border-ink pt-5">
+            <span className="font-display text-5xl leading-none text-primary">{index + 1}</span>
+            <h3 className="mt-5 text-lg font-bold">{step.title}</h3>
+            <p className="mt-2 leading-7 text-muted-foreground">{step.detail}</p>
           </li>
         ))}
       </ol>
