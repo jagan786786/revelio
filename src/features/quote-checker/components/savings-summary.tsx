@@ -4,11 +4,12 @@ import type { ReactNode } from "react";
 
 import { CountUpRupees } from "@/components/shared/count-up";
 import { SourceNote } from "@/components/shared/source-note";
-import { Stat } from "@/components/shared/stat";
+import { FairMark, Struck } from "@/components/shared/pen-marks";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { routes } from "@/config/navigation";
 import { formatLakhRange, formatLakhs } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { FairPrice, QuoteSummary } from "@/services/fairquote";
 
 type SavingsSummaryProps = {
@@ -21,40 +22,60 @@ export function SavingsSummary({ fair, summary, secondaryActions }: SavingsSumma
   const overpriced = summary.overcharge > 0;
 
   return (
-    <Card className={overpriced ? "border-warning/40" : "border-success/40"}>
-      <CardContent className="space-y-5 p-5 sm:p-6">
+    <Card className="paper overflow-hidden border-0">
+      <CardContent className="space-y-6 p-6 sm:p-7">
         <div>
           <p
-            className={`flex items-center gap-2 text-sm font-semibold ${overpriced ? "text-warning" : "text-success"}`}
+            className={cn(
+              "flex items-center gap-2 text-sm font-semibold",
+              overpriced ? "text-danger" : "text-success",
+            )}
           >
             {overpriced ? (
               <TriangleAlert className="size-4" aria-hidden />
             ) : (
               <CheckCircle2 className="size-4" aria-hidden />
             )}
-            {overpriced ? "Above the fair estimate" : "This quote looks fair"}
+            {overpriced ? "To question on this quote" : "This quote looks fair"}
           </p>
-          <p className="mt-3 text-4xl font-bold tracking-tight">
+          <p
+            className={cn(
+              "font-display mt-2 text-5xl leading-none",
+              overpriced ? "text-danger" : "text-success",
+            )}
+          >
             <CountUpRupees value={summary.overcharge} />
           </p>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-3 text-pretty text-sm leading-6 text-muted-foreground">
             {overpriced
-              ? `across ${summary.flaggedLines.length} charge${summary.flaggedLines.length === 1 ? "" : "s"} you can question or remove`
-              : "Nothing above the fair amount — you're good to negotiate on extras only."}
+              ? `Across ${summary.flaggedLines.length} charge${summary.flaggedLines.length === 1 ? "" : "s"} you can question or remove.`
+              : "Nothing is above the fair amount. Negotiate on extras only."}
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-4 border-t pt-4">
-          <Stat
-            label="Dealer quote"
-            value={formatLakhs(summary.dealerTotal)}
-            note={<SourceNote>Your reviewed proforma</SourceNote>}
-          />
-          <Stat
-            label="Fair on-road"
-            value={formatLakhRange(fair.fairLow, fair.fairHigh)}
-            note={<SourceNote>{fair.sourceNote}</SourceNote>}
-          />
-        </div>
+        <dl className="divide-y divide-dashed border-y border-dashed">
+          <div className="flex items-start justify-between gap-4 py-3">
+            <dt className="text-sm text-muted-foreground">
+              Dealer quote
+              <SourceNote>Your reviewed proforma</SourceNote>
+            </dt>
+            <dd className="text-lg font-bold tabular-nums">
+              {overpriced ? (
+                <Struck>{formatLakhs(summary.dealerTotal)}</Struck>
+              ) : (
+                formatLakhs(summary.dealerTotal)
+              )}
+            </dd>
+          </div>
+          <div className="flex items-start justify-between gap-4 py-3">
+            <dt className="text-sm text-muted-foreground">
+              Fair on-road
+              <SourceNote>{fair.sourceNote}</SourceNote>
+            </dt>
+            <dd className="whitespace-nowrap text-lg font-bold tabular-nums">
+              <FairMark>{formatLakhRange(fair.fairLow, fair.fairHigh)}</FairMark>
+            </dd>
+          </div>
+        </dl>
         <div className="space-y-2">
           <Button asChild size="lg" className="w-full">
             <Link href={routes.negotiationPack}>

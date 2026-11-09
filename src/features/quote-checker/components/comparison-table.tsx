@@ -5,6 +5,7 @@ import { Fragment, useState } from "react";
 
 import { ChargeBucketBadge } from "@/components/shared/charge-bucket-badge";
 import { ChargeExplanation } from "@/components/shared/charge-explanation";
+import { FairMark, Struck } from "@/components/shared/pen-marks";
 import { formatRupees } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { chargeBuckets, groupByBucket, overchargeFor, type PriceLine } from "@/services/fairquote";
@@ -67,20 +68,36 @@ export function ComparisonTable({ lines }: { lines: PriceLine[] }) {
                       </span>
                     </td>
                     <td className="hidden px-3 py-3 text-right tabular-nums sm:table-cell">
-                      {formatRupees(line.dealerAmount)}
+                      {over > 0 ? (
+                        <Struck>{formatRupees(line.dealerAmount)}</Struck>
+                      ) : (
+                        formatRupees(line.dealerAmount)
+                      )}
                     </td>
                     <td className="hidden px-3 py-3 text-right font-semibold tabular-nums sm:table-cell">
-                      {formatRupees(line.fairAmount)}
+                      {over > 0 ? (
+                        <FairMark>{formatRupees(line.fairAmount)}</FairMark>
+                      ) : (
+                        formatRupees(line.fairAmount)
+                      )}
                     </td>
                     <td className="py-3 pl-3 text-right tabular-nums">
                       <span className="block sm:hidden">
-                        {formatRupees(line.dealerAmount)}
-                        <span className="block text-xs text-muted-foreground">
-                          fair {formatRupees(line.fairAmount)}
-                        </span>
+                        {over > 0 ? (
+                          <Struck>{formatRupees(line.dealerAmount)}</Struck>
+                        ) : (
+                          formatRupees(line.dealerAmount)
+                        )}
+                        {over > 0 && (
+                          <span className="mt-1 block text-xs">
+                            fair <FairMark>{formatRupees(line.fairAmount)}</FairMark>
+                          </span>
+                        )}
                       </span>
                       {over > 0 ? (
-                        <span className="font-semibold text-danger">+{formatRupees(over)}</span>
+                        <span className="mt-1 block font-hand text-base font-bold text-danger sm:mt-0">
+                          +{formatRupees(over)}
+                        </span>
                       ) : (
                         <span className="hidden text-success sm:inline">Fair</span>
                       )}
