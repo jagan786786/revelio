@@ -34,12 +34,12 @@ export function ShowroomRow({ showroom, rank, bestPrice, expanded, onToggle }: S
     <li id={`showroom-${showroom.id}`} className="scroll-mt-24 px-5 py-6 sm:px-7">
       <div className="grid grid-cols-[2.25rem_1fr] gap-x-4 gap-y-4 sm:grid-cols-[2.75rem_1fr_auto]">
         <span
-          aria-label={`Rank ${rank}`}
           className={cn(
             "font-display text-3xl leading-none sm:text-4xl",
             isBest ? "text-success" : "text-muted-foreground/60",
           )}
         >
+          <span className="sr-only">Rank </span>
           {rank}
         </span>
 
