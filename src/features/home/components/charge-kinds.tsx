@@ -2,15 +2,17 @@ import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { formatRupees } from "@/lib/format";
-import { calculateFairPrice, getSampleQuote } from "@/services/fairquote";
+import { calculateFairPrice, getSampleQuote, type PriceLine } from "@/services/fairquote";
 
 type Kind = { title: string; detail: string; sample: ReactNode; caption: string };
 
 /** The three kinds of charge in an on-road price, each shown with its pen treatment. */
 export function ChargeKinds() {
   const fair = calculateFairPrice();
-  const roadTax = fair.lines.find((line) => line.id === "road-tax")!;
-  const handling = getSampleQuote().lines.find((line) => line.id === "handling")!;
+  const amountOf = (lines: PriceLine[], id: string, key: "fairAmount" | "dealerAmount") =>
+    lines.find((line) => line.id === id)?.[key] ?? 0;
+  const roadTax = amountOf(fair.lines, "road-tax", "fairAmount");
+  const handling = amountOf(getSampleQuote().lines, "handling", "dealerAmount");
 
   const kinds: Kind[] = [
     {
@@ -19,7 +21,7 @@ export function ChargeKinds() {
         "Ex-showroom, road tax, registration and TCS are set by the maker and Telangana. Every showroom charges the same.",
       sample: (
         <span className="inline-flex items-center gap-2">
-          {formatRupees(roadTax.fairAmount)}
+          {formatRupees(roadTax)}
           <Check className="size-6 text-success" aria-hidden />
         </span>
       ),
@@ -31,7 +33,7 @@ export function ChargeKinds() {
         "Insurance is a market price. The same zero-dep cover is often far cheaper outside the showroom.",
       sample: (
         <span className="mark-fair">
-          {formatRupees(fair.insuranceLow)}–{formatRupees(fair.insuranceHigh).slice(1)}
+          {formatRupees(fair.insuranceLow)} – {formatRupees(fair.insuranceHigh)}
         </span>
       ),
       caption: "Fair insurance range, highlighted",
@@ -42,7 +44,7 @@ export function ChargeKinds() {
         "Handling fees, accessory bundles and extended warranties are dealer extras. You can ask to remove them.",
       sample: (
         <span className="relative inline-block text-muted-foreground">
-          {formatRupees(handling.dealerAmount)}
+          {formatRupees(handling)}
           <span
             aria-hidden
             className="absolute -inset-x-2 top-[52%] h-[3px] -rotate-[5deg] rounded-full bg-danger"
