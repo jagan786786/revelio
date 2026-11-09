@@ -25,7 +25,7 @@ export function SavingsSummary({ fair, summary, secondaryActions }: SavingsSumma
       <CardContent className="space-y-5 p-5 sm:p-6">
         <div>
           <p
-            className={`flex items-center gap-2 text-sm font-semibold ${overpriced ? "text-warning-foreground" : "text-success"}`}
+            className={`flex items-center gap-2 text-sm font-semibold ${overpriced ? "text-warning" : "text-success"}`}
           >
             {overpriced ? (
               <TriangleAlert className="size-4" aria-hidden />
