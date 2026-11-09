@@ -19,7 +19,7 @@ export function PackDocument({ pack }: { pack: NegotiationPack }) {
       <CardContent className="p-6 sm:p-8">
         <div className="flex items-start justify-between gap-3 border-b pb-6">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-primary">
+            <p className="text-sm font-medium text-muted-foreground">
               {siteConfig.name} · {siteConfig.region}
             </p>
             <h2 className="mt-2 text-xl font-bold">{fair.variant.name}</h2>
@@ -52,9 +52,7 @@ export function PackDocument({ pack }: { pack: NegotiationPack }) {
 
         <div className="grid gap-8 py-6 sm:grid-cols-[0.8fr_1.2fr]">
           <section>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-danger">
-              Ask to remove or review
-            </h3>
+            <h3 className="text-base font-bold text-danger">Ask to remove or review</h3>
             {summary.flaggedLines.length > 0 ? (
               <ul className="mt-3 space-y-2.5">
                 {summary.flaggedLines.map((line) => {
@@ -77,9 +75,7 @@ export function PackDocument({ pack }: { pack: NegotiationPack }) {
             )}
           </section>
           <section>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-primary">
-              What to say
-            </h3>
+            <h3 className="text-base font-bold">What to say</h3>
             <ol className="mt-3 space-y-3">
               {script.map((line, index) => (
                 <li key={line} className="flex gap-3 text-sm leading-6">

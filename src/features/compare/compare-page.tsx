@@ -132,9 +132,7 @@ export function ComparePage() {
             <ShowroomMap showrooms={showrooms} radiusKm={radiusKm} onSelect={selectFromMap} />
           )}
           <aside className="rounded-xl border bg-card p-5 lg:sticky lg:top-24">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Selected car
-            </p>
+            <p className="text-sm text-muted-foreground">Selected car</p>
             <p className="mt-2 font-bold">{data?.variant.name}</p>
             <p className="mt-1 text-xs text-muted-foreground">
               Within {radiusKm} km of {samplePincode}

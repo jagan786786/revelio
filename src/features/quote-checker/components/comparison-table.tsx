@@ -20,7 +20,7 @@ export function ComparisonTable({ lines }: { lines: PriceLine[] }) {
     <table className="w-full text-sm">
       <caption className="sr-only">Dealer quote compared with fair price, by charge</caption>
       <thead>
-        <tr className="border-b text-[11px] uppercase tracking-wide text-muted-foreground">
+        <tr className="border-b text-sm text-muted-foreground">
           <th scope="col" className="py-2 pr-3 text-left font-semibold">
             Charge
           </th>

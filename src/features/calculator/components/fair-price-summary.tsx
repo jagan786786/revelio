@@ -16,9 +16,7 @@ export function FairPriceSummary({ price, updating }: { price: FairPrice; updati
     >
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-primary-foreground/70">
-            Fair on-road price
-          </p>
+          <p className="text-sm font-medium text-primary-foreground/70">Fair on-road price</p>
           <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight sm:text-4xl">
             {formatLakhRange(price.fairLow, price.fairHigh)}
           </p>

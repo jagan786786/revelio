@@ -85,18 +85,14 @@ export function ShowroomCard({ showroom, bestPrice, expanded, onToggle }: Showro
       {expanded && (
         <div className="mt-2 grid gap-4 rounded-lg bg-muted/60 p-4 sm:grid-cols-2">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Effective on-road price
-            </p>
+            <p className="text-sm font-semibold">Effective on-road price</p>
             <p className="mt-2 text-lg font-bold tabular-nums">
               {formatRupees(showroom.effectivePrice)}
             </p>
             <SourceNote>{provenance}</SourceNote>
           </div>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Recent price history
-            </p>
+            <p className="text-sm font-semibold">Recent price history</p>
             <dl className="mt-2 space-y-1.5">
               {showroom.history.map((point) => (
                 <div key={point.label} className="flex justify-between gap-3 text-xs">
