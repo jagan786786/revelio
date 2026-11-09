@@ -1,5 +1,6 @@
-import { ArrowDownRight, CarFront, Minus, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 
+import { FairMark, Struck } from "@/components/shared/pen-marks";
 import { SourceNote } from "@/components/shared/source-note";
 import { Stat } from "@/components/shared/stat";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,27 +16,23 @@ export function PackDocument({ pack }: { pack: NegotiationPack }) {
   const { fair, summary, bestShowroom, script } = pack;
 
   return (
-    <Card className="print:border-0 print:shadow-none">
+    <Card className="paper border-0 print:shadow-none">
       <CardContent className="p-6 sm:p-8">
-        <div className="flex items-start justify-between gap-3 border-b pb-6">
-          <div>
-            <p className="text-sm font-medium text-muted-foreground">
-              {siteConfig.name} · {siteConfig.region}
-            </p>
-            <h2 className="mt-2 text-xl font-bold">{fair.variant.name}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {fair.pincode} · {ownerLabel[fair.ownerType]} · {paymentLabel[fair.payment]}
-            </p>
-          </div>
-          <span className="flex size-11 items-center justify-center rounded-xl bg-accent text-primary">
-            <CarFront className="size-5" aria-hidden />
-          </span>
+        <div className="border-b-2 border-ink pb-6">
+          <p className="text-sm font-medium text-muted-foreground">
+            {siteConfig.name} negotiation notes, {siteConfig.region}
+          </p>
+          <h2 className="font-display mt-2 text-2xl leading-tight">{fair.variant.name}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Pincode {fair.pincode}, {ownerLabel[fair.ownerType].toLowerCase()} buyer,{" "}
+            {paymentLabel[fair.payment].toLowerCase()} purchase
+          </p>
         </div>
 
         <div className="grid gap-6 border-b py-6 sm:grid-cols-3">
           <Stat
             label="Fair on-road range"
-            value={formatLakhRange(fair.fairLow, fair.fairHigh)}
+            value={<FairMark>{formatLakhRange(fair.fairLow, fair.fairHigh)}</FairMark>}
             note={<SourceNote>{fair.sourceNote}</SourceNote>}
           />
           <Stat
@@ -54,21 +51,18 @@ export function PackDocument({ pack }: { pack: NegotiationPack }) {
           <section>
             <h3 className="text-base font-bold text-danger">Ask to remove or review</h3>
             {summary.flaggedLines.length > 0 ? (
-              <ul className="mt-3 space-y-2.5">
-                {summary.flaggedLines.map((line) => {
-                  const Icon = line.bucket === "optional" ? Minus : ArrowDownRight;
-                  return (
-                    <li key={line.id} className="flex items-start gap-2 text-sm">
-                      <Icon className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
-                      <span>
-                        {line.label}{" "}
-                        <span className="whitespace-nowrap font-semibold tabular-nums">
-                          +{formatRupees(overchargeFor(line))}
-                        </span>
+              <ul className="mt-3 divide-y divide-dashed">
+                {summary.flaggedLines.map((line) => (
+                  <li key={line.id} className="py-2.5 text-sm">
+                    <span className="font-medium">{line.label}</span>
+                    <span className="mt-1 flex items-baseline justify-between gap-3 tabular-nums">
+                      <Struck>{formatRupees(line.dealerAmount)}</Struck>
+                      <span className="font-hand text-base font-bold text-danger">
+                        save {formatRupees(overchargeFor(line))}
                       </span>
-                    </li>
-                  );
-                })}
+                    </span>
+                  </li>
+                ))}
               </ul>
             ) : (
               <p className="mt-3 text-sm text-muted-foreground">Nothing above the fair amount.</p>
