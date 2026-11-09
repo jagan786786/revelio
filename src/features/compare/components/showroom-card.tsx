@@ -56,12 +56,7 @@ export function ShowroomCard({ showroom, bestPrice, expanded, onToggle }: Showro
           <p className="text-2xl font-bold tabular-nums tracking-tight">
             {formatLakhs(showroom.effectivePrice)}
           </p>
-          <p
-            className={cn(
-              "mt-0.5 text-xs font-medium",
-              isBest ? "text-success" : "text-warning-foreground",
-            )}
-          >
+          <p className={cn("mt-0.5 text-xs font-medium", isBest ? "text-success" : "text-warning")}>
             {isBest ? "Lowest on-road price" : `+${formatRupees(difference)} vs best`}
           </p>
           <SourceNote className="sm:justify-end">{provenance}</SourceNote>

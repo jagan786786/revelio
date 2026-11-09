@@ -24,7 +24,6 @@ export function NegotiationPackPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Your negotiation pack"
         title="A calm, clear plan for the showroom."
         description="A summary you can check on your phone or print before you go."
         className="print:hidden"

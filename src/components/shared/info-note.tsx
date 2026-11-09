@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 const tones = {
   muted: "text-muted-foreground [&_svg]:text-muted-foreground",
   success: "text-muted-foreground [&_svg]:text-success",
-  danger: "rounded-md bg-danger/10 p-3 text-danger",
+  danger: "rounded-md bg-danger-soft p-3 text-danger",
 } as const;
 
 type InfoNoteProps = {

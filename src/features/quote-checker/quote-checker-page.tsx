@@ -89,7 +89,7 @@ export function QuoteCheckerPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Quote checker" {...copy[state.stage]} />
+      <PageHeader {...copy[state.stage]} />
       {state.stage === "upload" && (
         <QuoteUpload
           processing={state.processing}

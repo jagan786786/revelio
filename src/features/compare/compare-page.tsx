@@ -68,7 +68,6 @@ export function ComparePage() {
   return (
     <>
       <PageHeader
-        eyebrow="Showroom comparison"
         title="Compare the price, not just the promise."
         description={`On-road prices near ${samplePincode}, ${demoLocation.label}. Verified proformas and estimates are always labelled.`}
       />

@@ -1,45 +1,25 @@
-/* Tailwind v4 entry, compiled by @tailwindcss/postcss. Inter is self-hosted via @fontsource-variable/inter (imported in layout.tsx). */
+/*
+ * FairQuote design tokens — "the marked-up proforma".
+ *
+ * The product audits a dealer's quote the way a sharp friend would with a pen, so the
+ * visual language borrows from that desk: paper, ink, a red pen for overcharges, a
+ * highlighter for fair amounts, a stamp for verified prices, and number-plate blue for
+ * actions. Fonts are self-hosted and imported in src/app/layout.tsx.
+ */
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
-
 @theme inline {
-  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
-  --color-success: var(--success);
-  --color-success-foreground: var(--success-foreground);
-  --color-warning: var(--warning);
-  --color-warning-foreground: var(--warning-foreground);
-  --color-danger: var(--danger);
-  --color-danger-foreground: var(--danger-foreground);
-}
+  /* Archivo's width axis does the work of a second display face; Kalam is the pen. */
+  --font-sans: "Archivo Variable", "Archivo", ui-sans-serif, system-ui, sans-serif;
+  --font-hand: "Kalam", "Segoe Print", cursive;
 
-/*
- * Design system definition.
- *
- * The design lives in this file: oklch color tokens on the shadcn variables
- * (--background, --foreground, --primary, --secondary, --muted, --accent, ...) plus
- * new tokens as needed, font tokens, and custom styles and animations.
- *
- * The @theme inline block maps CSS custom properties to Tailwind utility
- * classes (e.g. --color-primary -> bg-primary, text-primary).
- *
- * The :root and .dark blocks define the actual color values using oklch.
- * All colors MUST use oklch format.
- *
- * To add a new semantic color:
- * 1. Add the variable to :root (light value) and .dark (dark value)
- * 2. Register it in @theme inline as --color-<name>: var(--<name>)
- */
-
-@theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
-  --radius-4xl: calc(var(--radius) + 16px);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -60,108 +40,88 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-ring-offset-background: var(--background);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-ink: var(--ink);
+  --color-highlight: var(--highlight);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-foreground: var(--danger-foreground);
 }
 
 :root {
-  --radius: 0.5rem;
-  --background: oklch(0.985 0.006 245);
-  --foreground: oklch(0.29 0.035 253);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.29 0.035 253);
+  --radius: 0.625rem;
+
+  /* Paper and desk */
+  --background: oklch(0.957 0.007 260.7); /* desk   #EEF1F6 */
+  --card: oklch(1 0 0); /* paper  #FFFFFF */
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.29 0.035 253);
-  --primary: oklch(0.29 0.075 253);
+  --border: oklch(0.902 0.014 258.3); /* rule   #D9DFE8 */
+  --input: oklch(0.902 0.014 258.3);
+  --muted: oklch(0.942 0.009 258.3);
+
+  /* Ink */
+  --ink: oklch(0.252 0.057 258.3); /* #10223D */
+  --foreground: var(--ink);
+  --card-foreground: var(--ink);
+  --popover-foreground: var(--ink);
+  --muted-foreground: oklch(0.505 0.033 261.4); /* #5A6578 */
+
+  /* Number-plate blue: every action */
+  --primary: oklch(0.484 0.207 264.3); /* #1F4FD1 */
   --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.95 0.014 245);
-  --secondary-foreground: oklch(0.32 0.045 253);
-  --muted: oklch(0.96 0.009 245);
-  --muted-foreground: oklch(0.53 0.025 250);
-  --accent: oklch(0.94 0.02 210);
-  --accent-foreground: oklch(0.29 0.075 253);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.91 0.014 245);
-  --input: oklch(0.91 0.014 245);
-  --ring: oklch(0.59 0.05 245);
-  --chart-1: oklch(0.56 0.13 220);
-  --chart-2: oklch(0.65 0.13 154);
-  --chart-3: oklch(0.72 0.15 74);
-  --chart-4: oklch(0.58 0.19 25);
-  --chart-5: oklch(0.56 0.09 293);
-  --sidebar: oklch(0.99 0 0);
-  --sidebar-foreground: oklch(0.29 0.035 253);
-  --sidebar-primary: oklch(0.29 0.075 253);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.94 0.02 210);
-  --sidebar-accent-foreground: oklch(0.29 0.075 253);
-  --sidebar-border: oklch(0.91 0.014 245);
-  --sidebar-ring: oklch(0.59 0.05 245);
-  --success: oklch(0.48 0.11 155);
-  --success-foreground: oklch(0.99 0.01 155);
-  --warning: oklch(0.75 0.15 75);
-  --warning-foreground: oklch(0.31 0.06 65);
-  --danger: oklch(0.56 0.18 27);
-  --danger-foreground: oklch(0.99 0.01 25);
+  --accent: oklch(0.946 0.025 268.8); /* #E6EDFF */
+  --accent-foreground: oklch(0.484 0.207 264.3);
+  --secondary: oklch(1 0 0);
+  --secondary-foreground: var(--ink);
+  --ring: oklch(0.484 0.207 264.3);
+
+  /* The desk kit */
+  --highlight: oklch(0.916 0.14 96); /* highlighter #FFE36E */
+  --success: oklch(0.505 0.108 160.2); /* stamp green #13774F */
+  --success-soft: oklch(0.952 0.021 166.1);
+  --success-foreground: oklch(0.99 0.01 166);
+  --warning: oklch(0.531 0.119 65.1); /* amber #9A5B00 */
+  --warning-soft: oklch(0.962 0.038 83.8);
+  --warning-foreground: oklch(0.99 0.01 84);
+  --danger: oklch(0.535 0.192 22.7); /* red pen #C42634 */
+  --danger-soft: oklch(0.957 0.019 9.3);
+  --danger-foreground: oklch(0.99 0.01 23);
+  --destructive: var(--danger);
+  --destructive-foreground: var(--danger-foreground);
 }
 
-.dark {
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
-  --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: oklch(0.208 0.042 265.755);
-  --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.929 0.013 255.508);
-  --primary-foreground: oklch(0.208 0.042 265.755);
-  --secondary: oklch(0.279 0.041 260.031);
-  --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.984 0.003 247.858);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.208 0.042 265.755);
-  --sidebar-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.279 0.041 260.031);
-  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.551 0.027 264.364);
-  --success: oklch(0.68 0.12 155);
-  --success-foreground: oklch(0.18 0.035 155);
-  --warning: oklch(0.8 0.15 75);
-  --warning-foreground: oklch(0.2 0.04 65);
-  --danger: oklch(0.7 0.18 27);
-  --danger-foreground: oklch(0.17 0.04 25);
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-variation-settings: "wdth" 100;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
 }
 
 @utility container-page {
   margin-inline: auto;
   width: 100%;
-  max-width: 80rem;
+  max-width: 76rem;
   padding-inline: 1rem;
   @media (width >= 40rem) {
     padding-inline: 1.5rem;
@@ -171,25 +131,52 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
+/* Wide, heavy Archivo for headlines — the road-sign voice. */
+@utility font-display {
+  font-weight: 800;
+  font-variation-settings: "wdth" 118;
+  letter-spacing: -0.02em;
+}
+
+/* Fair amounts get the highlighter. */
+@utility mark-fair {
+  background-image: linear-gradient(
+    100deg,
+    transparent 2%,
+    color-mix(in oklch, var(--highlight) 85%, transparent) 4%,
+    var(--highlight) 94%,
+    transparent 97%
+  );
+  background-size: 100% 62%;
+  background-position: 0 72%;
+  background-repeat: no-repeat;
+  padding-inline: 0.15em;
+  margin-inline: -0.15em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Overcharged amounts get struck through in red pen. */
+@utility strike-pen {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    left: -6%;
+    right: -6%;
+    top: 52%;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--danger);
+    transform: rotate(-4deg);
   }
 }
 
-@layer base {
-  * {
-    border-color: var(--color-border);
-  }
-
-  body {
-    background-color: var(--color-background);
-    color: var(--color-foreground);
-    font-feature-settings: "cv11", "ss01";
-    -webkit-font-smoothing: antialiased;
-  }
+/* A sheet of paper sitting on the desk. */
+@utility paper {
+  background-color: var(--card);
+  border-radius: 4px;
+  box-shadow:
+    0 1px 0 color-mix(in oklch, var(--ink) 6%, transparent),
+    0 18px 40px -18px color-mix(in oklch, var(--ink) 35%, transparent);
 }
