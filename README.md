@@ -19,7 +19,7 @@ and what you can refuse, then compare showroom-level prices that aggregators don
 
 > [!NOTE]
 > This is a demo build for **Hyderabad, Telangana**. Every car, price, showroom and quote comes
-> from mock data in [`src/services/fairquote/mock-data.ts`](src/services/fairquote/mock-data.ts).
+> from mock data in [`client/src/services/fairquote/mock-data.ts`](client/src/services/fairquote/mock-data.ts).
 
 ## Table of contents
 
@@ -104,7 +104,7 @@ Across the app:
 
 ```sh
 git clone https://github.com/jagan786786/revelio.git
-cd revelio
+cd revelio/client
 npm install
 npm run dev
 ```
@@ -134,6 +134,19 @@ Open [http://localhost:3000](http://localhost:3000). No environment variables or
 | `npm run test:watch`   | Run tests in watch mode                               |
 
 ## Project structure
+
+The repository is a monorepo. The Next.js frontend lives in `client/`; a backend will get its own
+top-level folder next to it.
+
+```
+revelio/
+├── client/        # Next.js frontend (this app) - all npm commands run here
+├── docs/          # Screenshots used by this README
+├── .github/       # CI workflow
+└── README.md
+```
+
+Inside `client/`:
 
 ```
 src/
@@ -214,7 +227,7 @@ flowchart LR
 
 ## How prices are calculated
 
-Rates live in `TELANGANA_RATES` in [`pricing.ts`](src/services/fairquote/pricing.ts):
+Rates live in `TELANGANA_RATES` in [`pricing.ts`](client/src/services/fairquote/pricing.ts):
 
 | Charge                | Rule (demo)                               | Bucket     |
 | --------------------- | ----------------------------------------- | ---------- |
@@ -257,8 +270,8 @@ npm run check       # typecheck + lint + tests
 
 The app is fully static, with no server code or environment variables, so it deploys anywhere Next.js runs.
 
-- **Vercel (recommended):** import the repository, keep the defaults, and the defaults (`npm install`, `npm run build`) work as is.
-- **Any Node host:** `npm ci && npm run build && npm start`.
+- **Vercel (recommended):** import the repository and set **Root Directory** to `client`; the defaults (`npm install`, `npm run build`) then work as is.
+- **Any Node host:** `cd client && npm ci && npm run build && npm start`.
 
 ## Roadmap
 
