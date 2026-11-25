@@ -28,6 +28,7 @@ and what you can refuse, then compare showroom-level prices that aggregators don
 - [Screenshots](#screenshots)
 - [Tech stack](#tech-stack)
 - [Design](#design)
+- [Performance and responsiveness](#performance-and-responsiveness)
 - [Getting started](#getting-started)
 - [Scripts](#scripts)
 - [Project structure](#project-structure)
@@ -88,16 +89,16 @@ Across the app:
 
 ## Tech stack
 
-| Area          | Choice                                                                                            |
-| ------------- | ------------------------------------------------------------------------------------------------- |
-| Framework     | [Next.js 16](https://nextjs.org) (App Router, static prerendering)                                |
-| UI            | React 19, [Tailwind CSS v4](https://tailwindcss.com), [shadcn/ui](https://ui.shadcn.com) on Radix |
-| Forms         | [react-hook-form](https://react-hook-form.com) + [zod](https://zod.dev)                           |
-| Icons & fonts | [lucide-react](https://lucide.dev), Archivo and Kalam (self-hosted via Fontsource)                |
-| Feedback      | [Sonner](https://sonner.emilkowal.ski) toasts                                                     |
-| Language      | TypeScript (strict)                                                                               |
-| Testing       | [Vitest](https://vitest.dev) + [Testing Library](https://testing-library.com)                     |
-| Tooling       | ESLint, Prettier, GitHub Actions, npm (Bun also supported)                                        |
+| Area          | Choice                                                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Framework     | [Next.js 16](https://nextjs.org) (App Router, static prerendering)                                                        |
+| UI            | React 19, [Tailwind CSS v4](https://tailwindcss.com), [shadcn/ui](https://ui.shadcn.com) on Radix                         |
+| Forms         | [react-hook-form](https://react-hook-form.com) + [zod](https://zod.dev)                                                   |
+| Icons & fonts | [lucide-react](https://lucide.dev), Archivo and Kalam (self-hosted subsets, see [`public/fonts`](public/fonts/README.md)) |
+| Feedback      | [Sonner](https://sonner.emilkowal.ski) toasts                                                                             |
+| Language      | TypeScript (strict)                                                                                                       |
+| Testing       | [Vitest](https://vitest.dev) + [Testing Library](https://testing-library.com)                                             |
+| Tooling       | ESLint, Prettier, GitHub Actions, npm (Bun also supported)                                                                |
 
 ## Design
 
@@ -115,6 +116,53 @@ Type is **Archivo**, whose variable width axis makes headlines wide like road si
 (`font-display`), plus **Kalam**, an Indian handwriting face, for pen notes (`font-hand`).
 Tokens live in [`src/app/globals.css`](src/app/globals.css). The home hero's pen-and-stamp sequence
 is the only non-interactive animation, and it is skipped under `prefers-reduced-motion`.
+
+## Performance and responsiveness
+
+Measured on a production build. Lighthouse mobile uses its default throttling (slow 4G, 4× CPU);
+interaction timings are medians of 5 runs at 390 px with a 4× CPU throttle.
+
+| Lighthouse (mobile) | Home | Check quote | Calculator | Compare | Pack | Profile | How we calculate |
+| ------------------- | ---- | ----------- | ---------- | ------- | ---- | ------- | ---------------- |
+| Before              | 73   | 95          | 86         | 94      | 89   | 96      | 95               |
+| After               | 97   | 98          | 95         | 95      | 95   | 98      | 98               |
+
+Desktop scores 100 on every page; accessibility and best practices score 100 everywhere.
+
+| Home page, mobile       | Before | After  |
+| ----------------------- | ------ | ------ |
+| Page weight             | 554 KB | 390 KB |
+| Fonts                   | 241 KB | 68 KB  |
+| First contentful paint  | 2.4 s  | 1.2 s  |
+| Total blocking time     | 476 ms | 60 ms  |
+| Cumulative layout shift | 0.045  | 0      |
+
+| Interaction (ms)                | Before | After |
+| ------------------------------- | ------ | ----- |
+| Compare list visible after load | 1,519  | 686   |
+| Change compare distance         | 831    | 752   |
+| Calculator result for a new car | 1,137  | 824   |
+| Upload a quote → review         | 1,996  | 1,443 |
+| Review → result                 | 381    | 308   |
+
+What made the difference:
+
+- **Fonts:** subset Archivo and Kalam to the characters used, trimmed Archivo's variable axes, and
+  split the ₹ glyph into a 1.3 KB file loaded via `unicode-range` (Fontsource's split pulled in an
+  85 KB Latin Extended file for that one character). The text font is preloaded and cached as
+  immutable.
+- **JavaScript:** `zod/mini` instead of full zod for the calculator, and the toast UI loads after
+  hydration instead of on every page.
+- **Response time:** no artificial delay on price lookups; the default showroom comparison is
+  rendered on the server, and filter changes keep the current list on screen (in a React
+  transition) instead of flashing a skeleton.
+- **Responsive:** checked at 320, 360, 390, 414, 600, 768, 820, 1024, 1280, 1440 and 1920 px with
+  no horizontal overflow. The header fits tablets, the calculator goes two-column from 768 px, and
+  type that must stay on one line scales with its container.
+- **Smooth scrolling:** no `backdrop-filter` on the sticky header or tab bar, `overflow-x: clip`
+  so nothing can drag the page sideways, `content-visibility: auto` for below-the-fold home
+  sections, and instant taps (`touch-action: manipulation`, no tap flash). Scrolling holds 60 fps
+  (p95 frame 17 ms) on every page under a 4× CPU throttle.
 
 ## Getting started
 
@@ -255,7 +303,7 @@ Differences under ₹500 are treated as rounding.
 ## Testing and CI
 
 ```sh
-npm test            # 17 tests across 5 files
+npm test            # 22 tests across 7 files
 npm run check       # typecheck + lint + tests
 ```
 
@@ -266,6 +314,8 @@ npm run check       # typecheck + lint + tests
 | `features/negotiation-pack/build-pack.test.ts`                | Script built from flagged lines, best showroom                                                         |
 | `features/quote-checker/components/comparison-table.test.tsx` | Overcharge display and expandable explanations                                                         |
 | `features/home/components/proforma-sheet.test.tsx`            | Hero stamp, pen notes and screen-reader caption                                                        |
+| `features/calculator/schema.test.ts`                          | Calculator validation (zod/mini)                                                                       |
+| `features/compare/compare-page.test.tsx`                      | Server-rendered list on first render, singular count                                                   |
 
 [GitHub Actions](.github/workflows/ci.yml) runs on every push to `main` and on every pull request:
 
