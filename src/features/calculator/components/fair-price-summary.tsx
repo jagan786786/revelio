@@ -10,12 +10,15 @@ export function FairPriceSummary({ price, updating }: { price: FairPrice; updati
     <section
       aria-live="polite"
       aria-busy={updating}
-      className={cn("paper px-6 py-7 transition-opacity sm:px-8", updating && "opacity-60")}
+      className={cn(
+        "paper @container px-6 py-7 transition-opacity sm:px-8",
+        updating && "opacity-60",
+      )}
     >
       <p className="text-sm font-medium text-muted-foreground">
         Fair on-road price for the {price.variant.name} in {siteConfig.region}
       </p>
-      <p className="font-display mt-3 text-4xl leading-none sm:text-5xl">
+      <p className="font-display mt-3 whitespace-nowrap text-[min(3rem,9.5cqi)] leading-none">
         <FairMark>{formatLakhRange(price.fairLow, price.fairHigh)}</FairMark>
       </p>
       <p className="mt-4 text-sm leading-6 text-muted-foreground">

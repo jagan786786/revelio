@@ -43,8 +43,8 @@ export function CalculatorPage() {
           </Button>
         }
       />
-      <div className="grid gap-6 lg:grid-cols-[minmax(300px,380px)_1fr] lg:items-start">
-        <div className="lg:sticky lg:top-24">
+      <div className="grid gap-6 md:grid-cols-[minmax(280px,340px)_1fr] md:items-start lg:grid-cols-[minmax(300px,380px)_1fr]">
+        <div className="md:sticky md:top-24">
           <CalculatorForm onCalculate={handleCalculate} />
         </div>
         <div className="space-y-6">
