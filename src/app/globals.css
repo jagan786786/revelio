@@ -143,12 +143,6 @@
     scroll-padding-top: 5rem;
   }
 
-  @media (prefers-reduced-motion: no-preference) {
-    html {
-      scroll-behavior: smooth;
-    }
-  }
-
   /* Taps feel instant: no grey flash on mobile, no double-tap-to-zoom wait on controls. */
   a,
   button,

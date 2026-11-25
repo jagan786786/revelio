@@ -4,6 +4,7 @@ import { useReducer } from "react";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/shared/page-header";
+import { scrollBehavior } from "@/lib/motion";
 import { useQuoteCheck } from "@/providers/quote-check-provider";
 import { getSampleQuote, uploadQuote, type QuoteCheck } from "@/services/fairquote";
 import { QuoteResult } from "./components/quote-result";
@@ -84,7 +85,7 @@ export function QuoteCheckerPage() {
     if (state.stage !== "review") return;
     saveQuoteCheck(state.quote);
     dispatch({ type: "confirmed" });
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
   };
 
   return (
