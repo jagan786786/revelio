@@ -9,7 +9,7 @@ export function Logo() {
     <Link
       href={routes.home}
       aria-label={`${siteConfig.name} home`}
-      className="inline-flex h-9 items-stretch overflow-hidden rounded-[5px] border-2 border-ink bg-card shadow-[0_1px_0_var(--color-ink)]"
+      className="inline-flex h-9 shrink-0 items-stretch overflow-hidden rounded-[5px] border-2 border-ink bg-card shadow-[0_1px_0_var(--color-ink)]"
     >
       <span className="flex w-5 flex-col items-center justify-center gap-0.5 bg-primary text-primary-foreground">
         <span aria-hidden className="size-1.5 rounded-full border border-primary-foreground/80" />
