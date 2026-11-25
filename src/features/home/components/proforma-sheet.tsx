@@ -147,7 +147,7 @@ export function ProformaSheet() {
               className="block -rotate-2 font-hand text-2xl font-bold leading-none text-danger motion-safe:animate-ink-in"
               style={delay(SEQUENCE.total + 250)}
             >
-              ≈ {formatLakhs(fairTotal)}
+              ~{formatLakhs(fairTotal)}
             </span>
           </span>
         </div>
