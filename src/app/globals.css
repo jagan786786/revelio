@@ -4,14 +4,49 @@
  * The product audits a dealer's quote the way a sharp friend would with a pen, so the
  * visual language borrows from that desk: paper, ink, a red pen for overcharges, a
  * highlighter for fair amounts, a stamp for verified prices, and number-plate blue for
- * actions. Fonts are self-hosted and imported in src/app/layout.tsx.
+ * actions.
  */
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/*
+ * Self-hosted subset fonts (see public/fonts/README.md). The ₹ glyph is a separate tiny file,
+ * fetched only when a ₹ is on screen. The Archivo text file is preloaded in layout.tsx.
+ */
+@font-face {
+  font-family: "Archivo";
+  src: url("/fonts/archivo-text.v1.woff2") format("woff2");
+  font-weight: 400 800;
+  font-stretch: 100% 118%;
+  font-display: swap;
+  unicode-range: U+0020-007E, U+00A0-00FF, U+2013-2014, U+2018-201D, U+2022, U+2026;
+}
+@font-face {
+  font-family: "Archivo";
+  src: url("/fonts/archivo-rupee.v1.woff2") format("woff2");
+  font-weight: 400 800;
+  font-stretch: 100% 118%;
+  font-display: swap;
+  unicode-range: U+20B9;
+}
+@font-face {
+  font-family: "Kalam";
+  src: url("/fonts/kalam-700-text.v1.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0020-007E, U+00A0-00FF, U+2013-2014, U+2018-201D, U+2022, U+2026;
+}
+@font-face {
+  font-family: "Kalam";
+  src: url("/fonts/kalam-700-rupee.v1.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+20B9;
+}
+
 @theme inline {
   /* Archivo's width axis does the work of a second display face; Kalam is the pen. */
-  --font-sans: "Archivo Variable", "Archivo", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
   --font-hand: "Kalam", "Segoe Print", cursive;
 
   --radius-sm: calc(var(--radius) - 4px);
@@ -108,7 +143,6 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
-    font-variation-settings: "wdth" 100;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -134,7 +168,7 @@
 /* Wide, heavy Archivo for headlines — the road-sign voice. */
 @utility font-display {
   font-weight: 800;
-  font-variation-settings: "wdth" 118;
+  font-stretch: 118%;
   letter-spacing: -0.02em;
 }
 

@@ -33,7 +33,7 @@ function penNote(line: PriceLine) {
 function PenNote({ children, at }: { children: ReactNode; at: number }) {
   return (
     <span
-      className="block -rotate-2 font-hand text-[15px] leading-tight text-danger motion-safe:animate-ink-in"
+      className="block -rotate-2 font-hand text-[15px] font-bold leading-tight text-danger motion-safe:animate-ink-in"
       style={delay(at)}
     >
       {children}
