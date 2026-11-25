@@ -6,13 +6,21 @@ import { sampleQuote, showrooms } from "./mock-data";
 import { calculateFairPrice, defaultFairPriceInput, findVariant } from "./pricing";
 import type { FairPrice, FairPriceInput, QuoteCheck, Showroom, ShowroomComparison } from "./types";
 
-const simulateLatency = (milliseconds = 350) =>
-  new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+/**
+ * Demo network delay. Price lookups are local and instant; only the upload keeps a short
+ * delay so the "reading your quote" steps are visible.
+ */
+const MOCK_LATENCY_MS = { lookup: 0, upload: 900 } as const;
+
+const simulateLatency = (milliseconds: number) =>
+  milliseconds > 0
+    ? new Promise<void>((resolve) => setTimeout(resolve, milliseconds))
+    : Promise.resolve();
 
 export const PINCODE_PATTERN = /^\d{6}$/;
 
 export async function getFairPrice(input: FairPriceInput): Promise<FairPrice> {
-  await simulateLatency();
+  await simulateLatency(MOCK_LATENCY_MS.lookup);
   if (!PINCODE_PATTERN.test(input.pincode)) throw new Error("Enter a valid 6-digit pincode.");
   return calculateFairPrice(input);
 }
@@ -24,7 +32,7 @@ export function getSampleQuote(): QuoteCheck {
 
 /** Demo upload: any file returns the sample proforma, ready for the buyer to review. */
 export async function uploadQuote(file: File): Promise<QuoteCheck> {
-  await simulateLatency(1_600);
+  await simulateLatency(MOCK_LATENCY_MS.upload);
   return { ...getSampleQuote(), fileName: file.name };
 }
 
@@ -48,7 +56,7 @@ export async function getShowroomComparison({
   variantId?: string;
   radiusKm?: number;
 } = {}): Promise<ShowroomComparison> {
-  await simulateLatency();
+  await simulateLatency(MOCK_LATENCY_MS.lookup);
   return {
     variant: findVariant(variantId),
     radiusKm,

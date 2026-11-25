@@ -6,7 +6,8 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
 const STEPS = ["Reading your quote", "Checking Telangana rules", "Comparing market rates"];
-const STEP_MS = 500;
+/** Three steps across the ~900 ms demo upload. */
+const STEP_MS = 280;
 
 export function ProcessingSteps() {
   const [active, setActive] = useState(0);

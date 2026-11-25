@@ -26,7 +26,7 @@ const tools: { href: string; title: string; description: string; icon: LucideIco
 
 export function ToolCards() {
   return (
-    <section aria-labelledby="tools" className="border-t border-ink/15 py-16">
+    <section aria-labelledby="tools" className="render-lazy border-t border-ink/15 py-16">
       <h2 id="tools" className="font-display text-3xl leading-tight sm:text-4xl">
         Start with what you have
       </h2>
