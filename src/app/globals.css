@@ -138,9 +138,32 @@
 
   html {
     -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    /* In-page jumps land below the sticky header. */
+    scroll-padding-top: 5rem;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
+  /* Taps feel instant: no grey flash on mobile, no double-tap-to-zoom wait on controls. */
+  a,
+  button,
+  input,
+  select,
+  label,
+  [role="button"],
+  [role="radio"] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
 
   body {
+    /* Nothing may push the page sideways on a phone; clip keeps position: sticky working. */
+    overflow-x: clip;
     background-color: var(--color-background);
     color: var(--color-foreground);
     -webkit-font-smoothing: antialiased;
@@ -254,7 +277,7 @@
   @keyframes stamp {
     0% {
       opacity: 0;
-      transform: scale(1.7);
+      transform: scale(1.35);
     }
     70% {
       opacity: 1;
@@ -265,4 +288,10 @@
       transform: scale(1);
     }
   }
+}
+
+/* Below-the-fold sections: the browser skips their rendering work until they near the viewport. */
+@utility render-lazy {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 640px;
 }

@@ -12,7 +12,7 @@ const steps = [
 
 export function HowItWorks() {
   return (
-    <section aria-labelledby="how-it-works" className="border-t border-ink/15 py-16">
+    <section aria-labelledby="how-it-works" className="render-lazy border-t border-ink/15 py-16">
       <h2 id="how-it-works" className="font-display text-3xl leading-tight sm:text-4xl">
         How it works
       </h2>
