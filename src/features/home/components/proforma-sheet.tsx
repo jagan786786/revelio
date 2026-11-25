@@ -154,12 +154,12 @@ export function ProformaSheet() {
 
         <div
           className={cn(
-            "absolute -top-5 right-3 rotate-[9deg] sm:-right-5",
+            "absolute -top-5 right-3 rotate-[9deg] xl:-right-5",
             "motion-safe:animate-stamp",
           )}
           style={delay(SEQUENCE.stamp)}
         >
-          <div className="rounded-md border-[3px] border-double border-success bg-card/80 px-3 py-1.5 text-center text-success backdrop-blur-[1px]">
+          <div className="rounded-md border-[3px] border-double border-success bg-card/90 px-3 py-1.5 text-center text-success">
             <p className="text-[10px] font-bold tracking-[0.18em]">CHECKED</p>
             <p className="font-display text-lg leading-tight tabular-nums">
               {formatRupees(summary.overcharge)}
