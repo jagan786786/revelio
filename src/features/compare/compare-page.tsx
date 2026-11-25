@@ -2,7 +2,7 @@
 
 import { ArrowRight, CircleHelp, RefreshCw, ShieldCheck, Store } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { InfoNote } from "@/components/shared/info-note";
@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { SourceNote } from "@/components/shared/source-note";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
+import { scrollBehavior } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import {
   demoLocation,
@@ -72,7 +73,7 @@ export function ComparePage({ initialData }: ComparePageProps) {
     requestAnimationFrame(() =>
       document
         .getElementById(`showroom-${showroomId}`)
-        ?.scrollIntoView({ behavior: "smooth", block: "center" }),
+        ?.scrollIntoView({ behavior: scrollBehavior(), block: "center" }),
     );
   };
 
@@ -86,8 +87,8 @@ export function ComparePage({ initialData }: ComparePageProps) {
         variantId={variantId}
         radiusKm={radiusKm}
         view={view}
-        onVariantChange={setVariantId}
-        onRadiusChange={setRadiusKm}
+        onVariantChange={(next) => startTransition(() => setVariantId(next))}
+        onRadiusChange={(next) => startTransition(() => setRadiusKm(next))}
         onViewChange={setView}
       />
 
@@ -125,7 +126,7 @@ export function ComparePage({ initialData }: ComparePageProps) {
             <section aria-labelledby="showroom-board">
               <div className="mb-3 flex items-baseline justify-between gap-4">
                 <h2 id="showroom-board" className="text-lg font-bold">
-                  {showrooms.length} showrooms near you
+                  {showrooms.length} {showrooms.length === 1 ? "showroom" : "showrooms"} near you
                 </h2>
                 <span className="text-sm text-muted-foreground">Cheapest first</span>
               </div>
