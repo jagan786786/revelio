@@ -48,7 +48,7 @@ export function Contributions({ phone, onSignOut }: ContributionsProps) {
               </span>
               <div>
                 <p className="text-sm font-semibold">Mahindra Thar LX 4WD AT · sample quote</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">Uploaded today · Hyderabad</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">Checked today · Hyderabad</p>
               </div>
             </div>
             <div className="flex items-center gap-3">
@@ -67,7 +67,7 @@ export function Contributions({ phone, onSignOut }: ContributionsProps) {
           <div className="border-l-2 border-primary pl-4">
             <p className="text-sm font-semibold">Demo contribution</p>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              Sample data · not uploaded to a live service.
+              Sample data · not saved to a live service.
             </p>
           </div>
         </div>
