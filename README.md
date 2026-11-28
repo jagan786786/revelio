@@ -56,15 +56,15 @@ FairQuote splits every quote into three buckets:
 
 ## Features
 
-| Route               | Feature               | What it does                                                                                          |
-| ------------------- | --------------------- | ----------------------------------------------------------------------------------------------------- |
-| `/`                 | Home                  | Entry points to upload a quote or calculate a fair price                                              |
-| `/quote-checker`    | **Quote checker**     | Upload (drag and drop) → review and edit extracted lines → dealer-vs-fair table with total overcharge |
-| `/calculator`       | Fair price calculator | Fair on-road range by variant, pincode, owner type and cash/loan, with a validated form               |
-| `/compare`          | Showroom comparison   | Nearby showrooms sorted by price, list or map view, verified vs estimated labels, price history       |
-| `/negotiation-pack` | Negotiation pack      | Script and summary built from **your** checked quote; print, save as PDF, or share on WhatsApp        |
-| `/profile`          | Profile               | Phone and OTP sign-in (demo) and community contributions                                              |
-| `/how-we-calculate` | How we calculate      | The three buckets, label meanings and data sources                                                    |
+| Route               | Feature               | What it does                                                                                    |
+| ------------------- | --------------------- | ----------------------------------------------------------------------------------------------- |
+| `/`                 | Home                  | Entry points to check a quote or calculate a fair price                                         |
+| `/quote-checker`    | **Quote checker**     | Pick the car → enter the dealer’s amounts → dealer-vs-fair table with total overcharge          |
+| `/calculator`       | Fair price calculator | Fair on-road range by variant, pincode, owner type and cash/loan, with a validated form         |
+| `/compare`          | Showroom comparison   | Nearby showrooms sorted by price, list or map view, verified vs estimated labels, price history |
+| `/negotiation-pack` | Negotiation pack      | Script and summary built from **your** checked quote; print, save as PDF, or share on WhatsApp  |
+| `/profile`          | Profile               | Phone and OTP sign-in (demo) and community contributions                                        |
+| `/how-we-calculate` | How we calculate      | The three buckets, label meanings and data sources                                              |
 
 Across the app:
 
@@ -142,7 +142,6 @@ Desktop scores 100 on every page; accessibility and best practices score 100 eve
 | Compare list visible after load | 1,519  | 686   |
 | Change compare distance         | 831    | 752   |
 | Calculator result for a new car | 1,137  | 824   |
-| Upload a quote → review         | 1,996  | 1,443 |
 | Review → result                 | 381    | 308   |
 
 What made the difference:
@@ -210,8 +209,8 @@ src/
 ├── features/                   # One folder per product area
 │   ├── home/
 │   ├── quote-checker/
-│   │   ├── quote-checker-page.tsx        # State machine: upload → review → result
-│   │   └── components/                   # Upload, review, comparison table, summary…
+│   │   ├── quote-checker-page.tsx        # Two steps: enter amounts → result
+│   │   └── components/                   # Entry form, comparison table, summary…
 │   ├── calculator/                       # Page, form, zod schema, breakdown
 │   ├── compare/                          # Page, filters, ranked showroom rows, map
 │   ├── negotiation-pack/                 # Page, pack document, build-pack logic
@@ -265,7 +264,7 @@ flowchart LR
 
     CTX[QuoteCheckProvider<br/>context + sessionStorage]
 
-    QC -- uploadQuote / getSampleQuote --> API
+    QC -- getQuoteForVariant --> API
     CALC -- getFairPrice --> API
     CMP -- getShowroomComparison --> API
     API --> PRICING --> DATA
@@ -303,7 +302,7 @@ Differences under ₹500 are treated as rounding.
 ## Testing and CI
 
 ```sh
-npm test            # 22 tests across 7 files
+npm test            # 26 tests across 8 files
 npm run check       # typecheck + lint + tests
 ```
 
@@ -316,6 +315,7 @@ npm run check       # typecheck + lint + tests
 | `features/home/components/proforma-sheet.test.tsx`            | Hero stamp, pen notes and screen-reader caption                                                        |
 | `features/calculator/schema.test.ts`                          | Calculator validation (zod/mini)                                                                       |
 | `features/compare/compare-page.test.tsx`                      | Server-rendered list on first render, singular count                                                   |
+| `features/quote-checker/quote-checker-page.test.tsx`          | Amount entry (no upload), typed amounts reach the result, edit keeps them                              |
 
 [GitHub Actions](.github/workflows/ci.yml) runs on every push to `main` and on every pull request:
 
@@ -336,7 +336,6 @@ The app is fully static, with no server code or environment variables, so it dep
 - [x] Feature-based structure, reusable components and a typed service layer
 - [x] Unit and component tests with CI
 - [ ] Live dealer and showroom price data in place of the mock service
-- [ ] Real OCR for uploaded proformas
 - [ ] Real phone OTP sign-in and saved quote history
 - [ ] Interactive map for showroom comparison
 - [ ] More cities and state-specific tax rules
