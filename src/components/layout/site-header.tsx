@@ -1,6 +1,6 @@
 "use client";
 
-import { Upload } from "lucide-react";
+import { FileCheck2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -39,7 +39,7 @@ export function SiteHeader() {
         </nav>
         <Button asChild size="sm" className="hidden shrink-0 lg:inline-flex">
           <Link href={routes.quoteChecker}>
-            <Upload />
+            <FileCheck2 />
             Check my quote
           </Link>
         </Button>

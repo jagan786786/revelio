@@ -1,5 +1,5 @@
 const steps = [
-  { title: "Upload the proforma", detail: "A photo or PDF of the dealer’s quote is enough." },
+  { title: "Enter the quote", detail: "Type in the amounts from the dealer’s proforma." },
   {
     title: "Check every line",
     detail: "We sort each charge into must pay, shop around, or refuse.",

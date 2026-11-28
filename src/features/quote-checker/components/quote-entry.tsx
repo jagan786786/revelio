@@ -1,24 +1,31 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, FileCheck2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 import { ChargeBucketBadge } from "@/components/shared/charge-bucket-badge";
-import { SourceNote } from "@/components/shared/source-note";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { formatRupees } from "@/lib/format";
-import { summarizeQuote, type QuoteCheck } from "@/services/fairquote";
+import { cars, summarizeQuote, type QuoteCheck } from "@/services/fairquote";
 
-type QuoteReviewProps = {
+type QuoteEntryProps = {
   quote: QuoteCheck;
+  onVariantChange: (variantId: string) => void;
   onAmountChange: (lineId: string, amount: number) => void;
-  onBack: () => void;
   onConfirm: () => void;
 };
 
-export function QuoteReview({ quote, onAmountChange, onBack, onConfirm }: QuoteReviewProps) {
+/** The buyer types in the amounts from their dealer's quote, line by line. */
+export function QuoteEntry({ quote, onVariantChange, onAmountChange, onConfirm }: QuoteEntryProps) {
   const { dealerTotal } = summarizeQuote(quote.lines);
   const visibleLines = quote.lines.filter(
     (line) => line.dealerAmount > 0 || line.bucket === "optional",
@@ -26,21 +33,30 @@ export function QuoteReview({ quote, onAmountChange, onBack, onConfirm }: QuoteR
 
   return (
     <section className="mx-auto max-w-3xl space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">
-        <div className="flex min-w-0 items-center gap-2 text-sm">
-          <FileCheck2 className="size-4 shrink-0 text-success" aria-hidden />
-          <span className="truncate font-semibold">{quote.fileName}</span>
-          <Badge variant="success">Ready to review</Badge>
-        </div>
-        <Button variant="ghost" size="sm" onClick={onBack}>
-          Replace file
-        </Button>
-      </div>
-
       <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-lg">Check the extracted charges</CardTitle>
-          <CardDescription>Edit any amount that doesn’t match your dealer’s paper.</CardDescription>
+        <CardHeader className="space-y-4 pb-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="quote-variant">Car and variant</Label>
+            <Select value={quote.fair.variantId} onValueChange={onVariantChange}>
+              <SelectTrigger id="quote-variant" className="h-11">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {cars.map((car) => (
+                  <SelectItem key={car.id} value={car.id}>
+                    {car.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <CardTitle className="text-lg">What did the dealer quote?</CardTitle>
+            <CardDescription className="mt-1">
+              We’ve filled in a typical Hyderabad quote for this car. Replace each amount with the
+              number on your dealer’s paper.
+            </CardDescription>
+          </div>
         </CardHeader>
         <CardContent>
           <div className="hidden grid-cols-[1fr_160px] border-b pb-2 text-sm text-muted-foreground sm:grid">
@@ -80,20 +96,13 @@ export function QuoteReview({ quote, onAmountChange, onBack, onConfirm }: QuoteR
           </ul>
           <div className="mt-2 flex items-center justify-between border-t pt-4">
             <span className="font-semibold">Total on quote</span>
-            <div className="text-right">
-              <span className="text-lg font-bold tabular-nums">{formatRupees(dealerTotal)}</span>
-              <SourceNote className="justify-end">Dealer proforma · your review</SourceNote>
-            </div>
+            <span className="text-lg font-bold tabular-nums">{formatRupees(dealerTotal)}</span>
           </div>
         </CardContent>
       </Card>
 
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-        <Button variant="outline" onClick={onBack}>
-          <ArrowLeft />
-          Back
-        </Button>
-        <Button size="lg" onClick={onConfirm}>
+      <div className="flex justify-end">
+        <Button size="lg" className="w-full sm:w-auto" onClick={onConfirm}>
           Compare with fair price
           <ArrowRight />
         </Button>
