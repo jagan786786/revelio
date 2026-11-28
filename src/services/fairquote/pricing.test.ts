@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { getFairPrice, getShowroomComparison, getSampleQuote, rankShowrooms } from "./api";
+import {
+  getFairPrice,
+  getQuoteForVariant,
+  getSampleQuote,
+  getShowroomComparison,
+  rankShowrooms,
+} from "./api";
 import { cars } from "./mock-data";
 import {
   calculateFairPrice,
@@ -97,5 +103,12 @@ describe("services", () => {
     const thar = rankShowrooms("thar-lx-4wd-at")[0]!;
     const nexon = rankShowrooms("nexon-creative-plus")[0]!;
     expect(nexon.effectivePrice).toBeLessThan(thar.effectivePrice);
+  });
+
+  it("pre-fills a quote for the chosen car", () => {
+    const nexon = getQuoteForVariant("nexon-creative-plus");
+    expect(nexon.fair.variantId).toBe("nexon-creative-plus");
+    const nexonTotal = summarizeQuote(nexon.lines).dealerTotal;
+    expect(nexonTotal).toBeLessThan(summarizeQuote(getSampleQuote().lines).dealerTotal);
   });
 });

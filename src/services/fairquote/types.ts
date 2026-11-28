@@ -49,7 +49,6 @@ export type FairPrice = FairPriceInput & {
 };
 
 export type QuoteCheck = {
-  fileName: string;
   lines: PriceLine[];
   fair: FairPrice;
 };
