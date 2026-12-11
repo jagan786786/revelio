@@ -13,10 +13,20 @@ export type DatabaseOptions = {
   connectionString: string;
   /** Upper bound on connections this process opens. */
   max?: number;
+  /**
+   * Called when an idle connection dies (database restart, network blip). The pool drops
+   * the connection and opens a new one on the next query. Without a listener, Node treats
+   * the event as an uncaught error and the process crashes.
+   */
+  onIdleClientError?: (error: Error) => void;
 };
 
-export function createPool({ connectionString, max = 10 }: DatabaseOptions): pg.Pool {
-  return new pg.Pool({
+export function createPool({
+  connectionString,
+  max = 10,
+  onIdleClientError = () => undefined,
+}: DatabaseOptions): pg.Pool {
+  const pool = new pg.Pool({
     connectionString,
     max,
     connectionTimeoutMillis: 5_000,
@@ -25,4 +35,6 @@ export function createPool({ connectionString, max = 10 }: DatabaseOptions): pg.
     statement_timeout: 5_000,
     application_name: "fairquote-api",
   });
+  pool.on("error", onIdleClientError);
+  return pool;
 }

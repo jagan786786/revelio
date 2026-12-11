@@ -25,6 +25,13 @@ export class PincodeNotServedError extends FairPriceError {
   }
 }
 
+export class StateNotServedError extends FairPriceError {
+  readonly code = "state_not_served";
+  constructor(stateCode: string) {
+    super(`We don't cover state ${stateCode} yet.`);
+  }
+}
+
 export class PriceNotAvailableError extends FairPriceError {
   readonly code = "price_not_available";
   constructor(variantId: string, stateCode: string, asOf: string) {
