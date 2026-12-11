@@ -1,0 +1,286 @@
+# FairQuote API
+
+The backend for FairQuote. This first version ships one feature end to end: the **fair
+on-road price engine**. Give it a car, a pincode and how the buyer is paying, and it returns
+every charge that is fixed by the manufacturer or by law, the market range for insurance, and
+the fair on-road range, each line with how it was calculated and where the rule comes from.
+
+It is the baseline every other feature builds on: the quote checker compares a dealer's
+proforma against it, and showroom comparison ranks dealers by how far above it they quote.
+
+- [Quick start](#quick-start)
+- [API](#api)
+- [Architecture](#architecture)
+- [Data model](#data-model)
+- [How a charge is chosen](#how-a-charge-is-chosen)
+- [Security](#security)
+- [Testing](#testing)
+- [Design decisions](#design-decisions)
+- [Known limits](#known-limits)
+
+## Quick start
+
+**With Docker** (Postgres, migrations, demo data and the API):
+
+```sh
+cd backend
+docker compose up --build
+curl "http://localhost:8080/v1/fair-price?variantId=thar-lx-4wd-at&pincode=500084"
+```
+
+**Without Docker** (Node 22+, Postgres 14+ with the `btree_gist` extension available):
+
+```sh
+cd backend
+npm ci
+cp .env.example .env        # set DATABASE_URL
+npm run db:seed             # migrations + Hyderabad demo catalogue
+npm run dev                 # http://localhost:8080, reloads on change
+```
+
+| Script                     | What it does                                          |
+| -------------------------- | ----------------------------------------------------- |
+| `npm run dev`              | Start with reload, reading `.env`                     |
+| `npm run build` / `start`  | Compile to `dist/` / run the compiled app             |
+| `npm run db:migrate`       | Apply pending migrations                              |
+| `npm run db:seed`          | Migrations, then the demo catalogue (safe to repeat)  |
+| `npm run check`            | Typecheck, lint, unit tests                           |
+| `npm run test:integration` | Postgres tests (needs `TEST_DATABASE_URL`, see below) |
+
+## API
+
+All responses are JSON. Money is always **integer paise** in fields ending in `Paise`
+(₹15,25,000 is `152500000`), so the unit is never ambiguous and no float crosses the wire.
+
+| Method & path                       | Auth  | Purpose                                      |
+| ----------------------------------- | ----- | -------------------------------------------- |
+| `GET /v1/variants`                  | —     | Cars we can price                            |
+| `GET /v1/fair-price`                | —     | Fair on-road breakdown                       |
+| `POST /v1/admin/ex-showroom-prices` | admin | Publish a new manufacturer price from a date |
+| `GET /healthz`                      | —     | Liveness: the process is up                  |
+| `GET /readyz`                       | —     | Readiness: the database answers              |
+
+### `GET /v1/fair-price`
+
+| Query         | Required | Values                                       |
+| ------------- | -------- | -------------------------------------------- |
+| `variantId`   | yes      | From `/v1/variants`, e.g. `thar-lx-4wd-at`   |
+| `pincode`     | yes      | 6-digit Indian pincode                       |
+| `ownerType`   | no       | `individual` (default) or `company`          |
+| `paymentMode` | no       | `cash` (default) or `loan`                   |
+| `asOf`        | no       | `YYYY-MM-DD`; defaults to today **in India** |
+
+`asOf` lets the quote checker price a proforma on the day it was issued, with the price and
+rules that applied that day.
+
+```jsonc
+// GET /v1/fair-price?variantId=thar-lx-4wd-at&pincode=500084&paymentMode=loan
+{
+  "variant": { "id": "thar-lx-4wd-at", "displayName": "Mahindra Thar LX 4WD AT", "fuel": "diesel", … },
+  "location": { "pincode": "500084", "locality": "Kondapur", "rtoCode": "TG-07", "stateCode": "TG", … },
+  "asOf": "2026-12-11",
+  "currency": "INR",
+  "fixed": {
+    "lines": [
+      { "component": "ex_showroom", "label": "Ex-showroom price", "amountPaise": 152500000, … },
+      {
+        "component": "road_tax",
+        "label": "Road tax (lifetime)",
+        "amountPaise": 25925000,
+        "basis": "17% of ex-showroom ₹15,25,000",
+        "source": "Spinny, \"Road Tax in Telangana\", updated 24 Apr 2026",
+        "ruleId": 2
+      },
+      … road safety cess, registration, HSRP, smart card, TCS, hypothecation
+    ],
+    "totalPaise": 180790000
+  },
+  "insurance": { "lowPaise": 3797300, "highPaise": 4407300, "source": "…" },
+  "onRoad": { "lowPaise": 184587300, "highPaise": 185197300 },
+  "disclaimer": "…"
+}
+```
+
+### Errors
+
+Every error is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem with a stable
+`code` to branch on and the `requestId` that appears in the logs:
+
+```json
+{
+  "type": "about:blank",
+  "status": 422,
+  "title": "Unprocessable Content",
+  "code": "rule_not_available",
+  "detail": "We can't price road tax for a diesel car owned by a company in Telangana yet.",
+  "requestId": "7c70a135-5327-455a-b415-1ec3404431d4"
+}
+```
+
+| Status | `code`                                                                              |
+| ------ | ----------------------------------------------------------------------------------- |
+| 400    | `invalid_request` (with an `errors` list of fields)                                 |
+| 401    | `unauthenticated`                                                                   |
+| 403    | `forbidden`                                                                         |
+| 404    | `variant_not_found`, `pincode_not_served`, `price_not_available`, `route_not_found` |
+| 409    | `price_version_conflict`                                                            |
+| 413    | `payload_too_large`                                                                 |
+| 422    | `rule_not_available`, `insurance_not_available`, `state_not_served`                 |
+| 429    | `rate_limited` (with `Retry-After`)                                                 |
+| 500    | `internal_error` (details only in the logs)                                         |
+| 503    | `not_ready`                                                                         |
+
+## Architecture
+
+One deployable (a modular monolith). Each feature is a module with the same four layers, and
+dependencies only point inward:
+
+```mermaid
+flowchart LR
+    client[Next.js app / CDN] --> routes
+
+    subgraph module["modules/fair-price"]
+        routes["routes.ts<br/>validate, shape JSON"] --> service["service.ts<br/>use cases"]
+        service --> engine["engine.ts<br/>pure rules"]
+        service --> repo{{"repository.ts<br/>interface"}}
+        pg["postgres-repository.ts"] -. implements .-> repo
+    end
+
+    pg --> db[(Postgres)]
+    routes --> auth["http/auth.ts<br/>Clerk verifier"]
+```
+
+| Layer        | Knows about            | Doesn't know about        | Tested with                     |
+| ------------ | ---------------------- | ------------------------- | ------------------------------- |
+| `engine.ts`  | Domain types           | Database, HTTP, the clock | Plain unit tests                |
+| `service.ts` | Engine, repository API | SQL, HTTP                 | In-memory fake repository       |
+| `routes.ts`  | Service, zod, Fastify  | SQL                       | The real app in memory (inject) |
+| `postgres-…` | SQL, `pg`              | HTTP                      | A real, throwaway Postgres      |
+
+```
+backend/
+├── migrations/               # Append-only SQL, applied in order
+├── seed/demo.sql             # Hyderabad demo catalogue (idempotent)
+└── src/
+    ├── main.ts               # Process: config, pool, listen, graceful shutdown
+    ├── app.ts                # Fastify + security middleware, from injected dependencies
+    ├── config.ts             # Environment → typed, validated Config
+    ├── db/                   # Pool, migration runner, CLI
+    ├── http/                 # Problem errors, Clerk auth
+    ├── lib/money.ts          # Paise and basis points
+    ├── modules/fair-price/   # domain, engine, service, repository, routes
+    └── test/                 # Fixtures, in-memory fake, test database helper
+```
+
+## Data model
+
+```mermaid
+erDiagram
+    states ||--o{ rtos : has
+    rtos ||--o{ pincodes : covers
+    brands ||--o{ models : makes
+    models ||--o{ variants : has
+    variants ||--o{ ex_showroom_prices : "priced over time"
+    states ||--o{ ex_showroom_prices : in
+    states ||--o{ insurance_bands : in
+    tax_rules }o--|| states : "jurisdiction (country / state / RTO)"
+```
+
+- **Location chain.** A buyer gives a pincode; tax depends on the RTO that registers the car
+  and its state, so `pincode → RTO → state` is walked on every request.
+- **Versioned, never overwritten.** Prices, rules and insurance bands each carry a
+  `valid_during daterange`. A new price closes the old one; history stays. A Postgres
+  **exclusion constraint** makes overlapping versions impossible, so there is exactly one
+  price for a car in a state on any day, guaranteed by the database, not by application code.
+- **Money is `bigint` paise, rates are integer basis points** (1,700 bps = 17%).
+- **Rules are data.** A rule row says where it applies, to whom (price band, fuel, owner type,
+  payment mode; `NULL` = any), what to charge (a percentage or a fixed amount), from when,
+  and its `source_reference`. Adding a state or a rate change is a new migration that a
+  reviewer can check against the cited source, not a code change.
+
+## How a charge is chosen
+
+For each charge (road tax, cess, registration, HSRP, smart card, TCS, hypothecation):
+
+1. Keep rules valid on `asOf` whose conditions match the car and buyer.
+2. Keep the most specific jurisdiction: **RTO > state > country**.
+3. Keep the highest `priority`. This is how a time-boxed waiver overrides the normal slab:
+   the Telangana EV waiver has priority 10 and ends on 1 Jan 2027, after which the normal
+   slab applies again with no code change.
+4. Exactly one rule must remain. No rule for road tax or registration means our data has a
+   gap, so the API answers `422` instead of guessing. Two equal winners is a data bug: `500`,
+   logged with the rule ids.
+
+## Security
+
+| Concern            | What's in place                                                               |
+| ------------------ | ----------------------------------------------------------------------------- |
+| Authentication     | Clerk session tokens, verified for signature, expiry and **authorized party** |
+| Authorization      | `admin` role from Clerk `publicMetadata`, checked per route; 401 vs 403       |
+| Rate limiting      | Per client IP, 60/min public, 10/min admin; `429` + `Retry-After`             |
+| Client IP spoofing | `X-Forwarded-For` trusted only for `TRUSTED_PROXY_HOPS` proxies               |
+| Input              | Strict zod schemas: unknown fields rejected, sizes and ranges bounded         |
+| SQL injection      | Parameterised queries only                                                    |
+| Payload abuse      | 16 KB body limit; request, connection and statement timeouts                  |
+| Browser            | CSP `default-src 'none'`, nosniff, frame-ancestors none, HSTS in production   |
+| CORS               | Explicit origin allowlist; bearer tokens, no cookies                          |
+| Information leaks  | 5xx bodies are generic; details go to logs with the request id                |
+| Secrets in logs    | `Authorization` and `Cookie` headers redacted                                 |
+| Audit              | Each published price records the Clerk user id that published it              |
+| Container          | Non-root user, production dependencies only                                   |
+
+### Setting up Clerk for the admin route
+
+1. Create an application at [dashboard.clerk.com](https://dashboard.clerk.com) and copy the
+   **secret key** into `CLERK_SECRET_KEY`. Set `CLERK_AUTHORIZED_PARTIES` to your web app's
+   origin(s).
+2. **Sessions → Customize session token**, add: `{ "metadata": "{{user.public_metadata}}" }`
+3. On your own user, set public metadata `{ "role": "admin" }`.
+4. Sign in from the web app, get a token with `await getToken()`, and send it as
+   `Authorization: Bearer <token>`.
+
+Optional: set `CLERK_JWT_KEY` (the PEM public key from the dashboard) to verify tokens
+without a network call to Clerk.
+
+## Testing
+
+```sh
+npm run check                                              # typecheck, lint, 77 unit tests
+TEST_DATABASE_URL=postgres://user:pass@localhost:5432/postgres npm run test:integration
+```
+
+| Suite                                     | Covers                                                                                                           |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `lib/money.test.ts`                       | Rounding, branded types, Indian formatting                                                                       |
+| `modules/fair-price/engine.test.ts`       | Slab edges, TCS threshold, loan-only charges, EV waiver expiry, cess start date, RTO override, conflicting rules |
+| `modules/fair-price/service.test.ts`      | India-date default, missing-data errors, price versioning                                                        |
+| `config.test.ts`                          | Defaults and rejected configuration                                                                              |
+| `app.test.ts`                             | Status codes, headers, auth (401/403), CORS, rate limits, IP spoofing, body limit, readiness                     |
+| `postgres-repository.integration.test.ts` | Real SQL: migrations, location chain, date filtering, end-to-end price, concurrent publishes                     |
+
+Integration tests create a throwaway database per file (migrated and seeded) and drop it
+after, so they never touch your data. CI runs both suites against `postgres:16`.
+
+## Design decisions
+
+- **TypeScript on Node, Fastify.** Same language as the web app, so the whole codebase can
+  be reviewed by one person and types can be shared later. At MVP traffic the API is I/O
+  bound; Node handles it comfortably.
+- **No ORM.** Queries are a handful of explicit SQL statements; daterange operators and
+  exclusion constraints are clearer in SQL than through an ORM.
+- **A small migration runner of our own.** Ordered SQL files, one transaction each, an advisory
+  lock, and checksums that refuse edited migrations. Fewer moving parts than a library.
+- **Rule engine is pure.** All rule logic is testable without a database or a clock.
+- **Auth behind an interface.** `TokenVerifier` hides Clerk; trying Firebase means writing
+  one class.
+
+## Known limits
+
+- **Rates are indicative.** Road tax slabs come from a secondary source and don't cover
+  company-owned cars (the API says so with a `422`). Registration, HSRP and smart card fees
+  are indicative. Every rule cites its source; verify against Telangana Transport Department
+  notifications before launch.
+- **Telangana only**, four demo cars and four Hyderabad pincodes.
+- **Rate limits are per instance.** With more than one instance, point `@fastify/rate-limit`
+  at Redis so the limit is shared.
+- No response cache beyond HTTP `Cache-Control`; add one if `/v1/fair-price` gets hot.

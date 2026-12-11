@@ -18,8 +18,9 @@ and what you can refuse, then compare showroom-level prices that aggregators don
 </div>
 
 > [!NOTE]
-> This is a demo build for **Hyderabad, Telangana**. Every car, price, showroom and quote comes
-> from mock data in [`src/services/fairquote/mock-data.ts`](src/services/fairquote/mock-data.ts).
+> This is a demo build for **Hyderabad, Telangana**. The web app still runs on mock data from
+> [`src/services/fairquote/mock-data.ts`](src/services/fairquote/mock-data.ts). The first backend
+> feature, the fair on-road price engine, lives in [`backend/`](backend/README.md).
 
 ## Table of contents
 
@@ -335,6 +336,8 @@ The app is fully static, with no server code or environment variables, so it dep
 - [x] Migrate from TanStack Start to Next.js App Router
 - [x] Feature-based structure, reusable components and a typed service layer
 - [x] Unit and component tests with CI
+- [x] Backend: fair on-road price engine with versioned Telangana rules ([`backend/`](backend/README.md))
+- [ ] Connect the calculator and quote checker to the backend
 - [ ] Live dealer and showroom price data in place of the mock service
 - [ ] Real phone OTP sign-in and saved quote history
 - [ ] Interactive map for showroom comparison
