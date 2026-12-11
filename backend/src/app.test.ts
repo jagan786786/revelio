@@ -1,0 +1,330 @@
+import type { FastifyInstance } from "fastify";
+import { afterEach, describe, expect, it } from "vitest";
+import { buildApp, type AppDependencies } from "./app.js";
+import type { Principal, TokenVerifier } from "./http/auth.js";
+import { FairPriceService } from "./modules/fair-price/service.js";
+import { InMemoryFairPriceRepository } from "./test/in-memory-repository.js";
+
+/** Accepts "admin-token" and "user-token"; everything else is an invalid session. */
+const fakeVerifier: TokenVerifier = {
+  verify: (token) => {
+    const principals: Record<string, Principal> = {
+      "admin-token": { userId: "user_admin", role: "admin" },
+      "user-token": { userId: "user_buyer", role: "user" },
+    };
+    const principal = principals[token];
+    return principal ? Promise.resolve(principal) : Promise.reject(new Error("bad signature"));
+  },
+};
+
+let app: FastifyInstance;
+let repository: InMemoryFairPriceRepository;
+
+async function start(overrides: Partial<AppDependencies> = {}, config = {}) {
+  repository = new InMemoryFairPriceRepository();
+  app = await buildApp({
+    config: {
+      env: "test",
+      logLevel: "fatal",
+      corsAllowedOrigins: ["https://fairquote.in"],
+      trustedProxyHops: 0,
+      rateLimitPerMinute: 100,
+      ...config,
+    },
+    fairPriceService: new FairPriceService(repository, () => new Date("2026-12-11T06:00:00Z")),
+    verifier: fakeVerifier,
+    checkDatabase: () => Promise.resolve(),
+    logger: false,
+    ...overrides,
+  });
+  return app;
+}
+
+afterEach(async () => {
+  await app.close();
+});
+
+const fairPriceUrl = "/v1/fair-price?variantId=thar-lx-4wd-at&pincode=500084";
+
+describe("GET /v1/fair-price", () => {
+  it("returns the breakdown in paise with cache and security headers", async () => {
+    await start();
+    const response = await app.inject({ method: "GET", url: fairPriceUrl });
+
+    expect(response.statusCode).toBe(200);
+    const body = response.json<Record<string, unknown>>();
+    expect(body).toMatchObject({
+      asOf: "2026-12-11",
+      ownerType: "individual",
+      paymentMode: "cash",
+      currency: "INR",
+      fixed: { totalPaise: 180_640_000 },
+      insurance: { lowPaise: 3_797_300, highPaise: 4_407_300 },
+      onRoad: { lowPaise: 184_437_300, highPaise: 185_047_300 },
+      variant: { displayName: "Mahindra Thar LX 4WD AT" },
+      location: { rtoCode: "TG-07", stateName: "Telangana" },
+    });
+    expect(response.headers["cache-control"]).toBe(
+      "public, max-age=300, stale-while-revalidate=60",
+    );
+    expect(response.headers["x-content-type-options"]).toBe("nosniff");
+    expect(response.headers["content-security-policy"]).toContain("default-src 'none'");
+    expect(response.headers["x-request-id"]).toEqual(expect.any(String));
+  });
+
+  it("returns 400 with every invalid field listed", async () => {
+    await start();
+    const response = await app.inject({
+      method: "GET",
+      url: "/v1/fair-price?variantId=Thar!&pincode=12345&ownerType=trust&asOf=11-12-2026",
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.headers["content-type"]).toBe("application/problem+json; charset=utf-8");
+    const body = response.json<{ code: string; errors: { path: string }[] }>();
+    expect(body.code).toBe("invalid_request");
+    expect(body.errors.map((error) => error.path).sort()).toEqual([
+      "asOf",
+      "ownerType",
+      "pincode",
+      "variantId",
+    ]);
+  });
+
+  it("rejects unknown query parameters instead of ignoring them", async () => {
+    await start();
+    const response = await app.inject({ method: "GET", url: `${fairPriceUrl}&owner=company` });
+    expect(response.statusCode).toBe(400);
+  });
+
+  it.each([
+    [
+      "an unknown variant",
+      "/v1/fair-price?variantId=no-such-car&pincode=500084",
+      404,
+      "variant_not_found",
+    ],
+    [
+      "a pincode we don't cover",
+      "/v1/fair-price?variantId=thar-lx-4wd-at&pincode=110001",
+      404,
+      "pincode_not_served",
+    ],
+    [
+      "a buyer our rules don't cover",
+      `${fairPriceUrl}&ownerType=company`,
+      422,
+      "rule_not_available",
+    ],
+  ])("explains %s", async (_case, url, status, code) => {
+    await start();
+    const response = await app.inject({ method: "GET", url });
+
+    expect(response.statusCode).toBe(status);
+    const body = response.json<{ status: number; code: string; requestId: string }>();
+    expect(body).toMatchObject({ status, code });
+    expect(body.requestId).toBe(response.headers["x-request-id"]);
+  });
+
+  it("never leaks the message of an unexpected error", async () => {
+    await start();
+    repository.findLocation = () =>
+      Promise.reject(new Error('relation "secret_table" does not exist'));
+    const response = await app.inject({ method: "GET", url: fairPriceUrl });
+
+    expect(response.statusCode).toBe(500);
+    expect(response.body).not.toContain("secret_table");
+    expect(response.json()).toMatchObject({ code: "internal_error" });
+  });
+});
+
+it("GET /v1/variants lists the catalogue", async () => {
+  await start();
+  const response = await app.inject({ method: "GET", url: "/v1/variants" });
+
+  expect(response.statusCode).toBe(200);
+  expect(response.json()).toEqual({
+    data: [
+      expect.objectContaining({ id: "thar-lx-4wd-at", fuel: "diesel" }),
+      expect.objectContaining({ id: "nexon-ev-creative-45", fuel: "electric" }),
+    ],
+  });
+});
+
+describe("rate limiting", () => {
+  it("returns 429 with Retry-After once a client goes over the limit", async () => {
+    await start({}, { rateLimitPerMinute: 2 });
+    for (let i = 0; i < 2; i++) {
+      expect((await app.inject({ method: "GET", url: "/v1/variants" })).statusCode).toBe(200);
+    }
+    const limited = await app.inject({ method: "GET", url: "/v1/variants" });
+
+    expect(limited.statusCode).toBe(429);
+    expect(limited.headers["retry-after"]).toEqual(expect.any(String));
+    expect(limited.json()).toMatchObject({ code: "rate_limited" });
+  });
+
+  it("ignores a spoofed X-Forwarded-For when not behind a proxy", async () => {
+    await start({}, { rateLimitPerMinute: 2 });
+    const statuses = [];
+    for (const ip of ["1.1.1.1", "2.2.2.2", "3.3.3.3"]) {
+      const response = await app.inject({
+        method: "GET",
+        url: "/v1/variants",
+        headers: { "x-forwarded-for": ip },
+      });
+      statuses.push(response.statusCode);
+    }
+    expect(statuses).toEqual([200, 200, 429]);
+  });
+
+  it("limits each real client separately behind a trusted proxy", async () => {
+    await start({}, { rateLimitPerMinute: 1, trustedProxyHops: 1 });
+    const statuses = [];
+    for (const ip of ["1.1.1.1", "2.2.2.2", "1.1.1.1"]) {
+      const response = await app.inject({
+        method: "GET",
+        url: "/v1/variants",
+        headers: { "x-forwarded-for": ip },
+      });
+      statuses.push(response.statusCode);
+    }
+    expect(statuses).toEqual([200, 200, 429]);
+  });
+
+  it("never limits the health probes", async () => {
+    await start({}, { rateLimitPerMinute: 1 });
+    for (let i = 0; i < 3; i++) {
+      expect((await app.inject({ method: "GET", url: "/healthz" })).statusCode).toBe(200);
+    }
+  });
+});
+
+describe("CORS", () => {
+  it("allows the web app's origin and no other", async () => {
+    await start();
+    const allowed = await app.inject({
+      method: "GET",
+      url: "/v1/variants",
+      headers: { origin: "https://fairquote.in" },
+    });
+    const other = await app.inject({
+      method: "GET",
+      url: "/v1/variants",
+      headers: { origin: "https://evil.example" },
+    });
+
+    expect(allowed.headers["access-control-allow-origin"]).toBe("https://fairquote.in");
+    expect(other.headers["access-control-allow-origin"]).toBeUndefined();
+  });
+});
+
+describe("POST /v1/admin/ex-showroom-prices", () => {
+  const validBody = {
+    variantId: "thar-lx-4wd-at",
+    stateCode: "TG",
+    amountPaise: 157_500_000,
+    effectiveFrom: "2027-01-01",
+    source: "Mahindra price list, Jan 2027",
+  };
+  const post = (headers: Record<string, string>, payload: Record<string, unknown> = validBody) =>
+    app.inject({ method: "POST", url: "/v1/admin/ex-showroom-prices", headers, payload });
+
+  it.each([
+    ["no token", {}, 401, "unauthenticated"],
+    ["a malformed header", { authorization: "Token abc" }, 401, "unauthenticated"],
+    ["an invalid token", { authorization: "Bearer forged-token" }, 401, "unauthenticated"],
+    ["a signed-in non-admin", { authorization: "Bearer user-token" }, 403, "forbidden"],
+  ])("refuses %s", async (_case, headers, status, code) => {
+    await start();
+    const response = await post(headers);
+
+    expect(response.statusCode).toBe(status);
+    expect(response.json()).toMatchObject({ code });
+    expect(repository.prices).toHaveLength(2);
+  });
+
+  it("lets an admin publish, recording who did it", async () => {
+    await start();
+    const response = await post({ authorization: "Bearer admin-token" });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.json()).toEqual({
+      id: 3,
+      variantId: "thar-lx-4wd-at",
+      stateCode: "TG",
+      amountPaise: 157_500_000,
+      validFrom: "2027-01-01",
+      supersededId: 1,
+    });
+  });
+
+  it("validates the body strictly", async () => {
+    await start();
+    const response = await post(
+      { authorization: "Bearer admin-token" },
+      { ...validBody, amountPaise: 15_75_000, createdBy: "someone_else" },
+    );
+
+    expect(response.statusCode).toBe(400);
+    expect(
+      response
+        .json<{ errors: { path: string }[] }>()
+        .errors.map((e) => e.path)
+        .sort(),
+    ).toEqual(["(root)", "amountPaise"]);
+  });
+
+  it("returns 409 when the new price doesn't start after the current one", async () => {
+    await start();
+    const response = await post(
+      { authorization: "Bearer admin-token" },
+      { ...validBody, effectiveFrom: "2026-01-01" },
+    );
+    expect(response.statusCode).toBe(409);
+  });
+
+  it("does not exist at all when Clerk isn't configured", async () => {
+    await start({ verifier: null });
+    const response = await post({ authorization: "Bearer admin-token" });
+    expect(response.statusCode).toBe(404);
+  });
+
+  it("rejects oversized bodies before parsing them", async () => {
+    await start();
+    const response = await post(
+      { authorization: "Bearer admin-token" },
+      { ...validBody, source: "x".repeat(20_000) },
+    );
+    expect(response.statusCode).toBe(413);
+  });
+});
+
+describe("operations", () => {
+  it("keeps a valid incoming request id so logs join up", async () => {
+    await start();
+    const response = await app.inject({
+      method: "GET",
+      url: "/healthz",
+      headers: { "x-request-id": "edge-1234abcd" },
+    });
+    expect(response.headers["x-request-id"]).toBe("edge-1234abcd");
+  });
+
+  it("reports not ready when the database is down", async () => {
+    await start({ checkDatabase: () => Promise.reject(new Error("ECONNREFUSED")) });
+    const response = await app.inject({ method: "GET", url: "/readyz" });
+
+    expect(response.statusCode).toBe(503);
+    expect(response.json()).toMatchObject({ code: "not_ready" });
+  });
+
+  it("answers unknown routes with a problem, not an HTML page", async () => {
+    await start();
+    const response = await app.inject({ method: "GET", url: "/wp-admin" });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toMatchObject({ code: "route_not_found" });
+  });
+});
