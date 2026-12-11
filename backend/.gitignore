@@ -1,0 +1,9 @@
+# Build output
+/bin/
+
+# Local environment
+.env
+
+# Test and coverage output
+coverage.out
+*.test
