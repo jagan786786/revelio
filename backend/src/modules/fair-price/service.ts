@@ -80,3 +80,12 @@ const indiaDate = new Intl.DateTimeFormat("en-CA", {
 export function todayInIndia(now: Date): IsoDate {
   return indiaDate.format(now); // en-CA formats as YYYY-MM-DD
 }
+
+/**
+ * Whole seconds from `now` until `date` ends in India (midnight IST, which is UTC+05:30
+ * all year). 0 once the day is over.
+ */
+export function secondsLeftInIndiaDay(date: IsoDate, now: Date): number {
+  const endOfDay = Date.parse(`${date}T00:00:00+05:30`) + 24 * 60 * 60 * 1000;
+  return Math.max(0, Math.floor((endOfDay - now.getTime()) / 1000));
+}

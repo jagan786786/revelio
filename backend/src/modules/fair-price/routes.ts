@@ -11,7 +11,7 @@ import { paise } from "../../lib/money.js";
 import { requireRole, type TokenVerifier } from "../../http/auth.js";
 import { parseOrThrow } from "../../http/problem.js";
 import { OWNER_TYPES, PAYMENT_MODES, type FairPrice, type Variant } from "./domain.js";
-import type { FairPriceService } from "./service.js";
+import { secondsLeftInIndiaDay, type Clock, type FairPriceService } from "./service.js";
 
 const isoDate = z.iso.date("must be a date like 2026-12-11");
 
@@ -38,7 +38,8 @@ const newExShowroomPrice = z.strictObject({
 });
 
 /** Public reads can be cached by browsers and the CDN for a few minutes. */
-const PUBLIC_CACHE = "public, max-age=300, stale-while-revalidate=60";
+const PUBLIC_CACHE_SECONDS = 300;
+const PUBLIC_CACHE = `public, max-age=${PUBLIC_CACHE_SECONDS}, stale-while-revalidate=60`;
 
 const DISCLAIMER =
   "Statutory charges are calculated from published rules. Insurance is a market range. " +
@@ -50,10 +51,12 @@ export type FairPriceRouteOptions = {
   verifier: TokenVerifier | null;
   /** Requests per minute per IP for admin writes. */
   adminRateLimitPerMinute: number;
+  /** Decides how long a "today" price may be cached. Must match the service's clock. */
+  clock?: Clock;
 };
 
 export function fairPriceRoutes(app: FastifyInstance, options: FairPriceRouteOptions): void {
-  const { service, verifier } = options;
+  const { service, verifier, clock = () => new Date() } = options;
 
   app.get("/v1/variants", async (_request, reply) => {
     const variants = await service.listVariants();
@@ -63,7 +66,12 @@ export function fairPriceRoutes(app: FastifyInstance, options: FairPriceRouteOpt
   app.get("/v1/fair-price", async (request, reply) => {
     const query = parseOrThrow(fairPriceQuery, request.query);
     const result = await service.calculate(query);
-    return reply.header("cache-control", PUBLIC_CACHE).send(toFairPriceJson(result));
+    // With an explicit date the answer is stable. Without one it is "today's price", which
+    // must not outlive that day in India: cache it only until midnight IST, with no stale
+    // serving, or a cache could hand out yesterday's rules (an expired EV waiver, say).
+    const cacheControl =
+      query.asOf === undefined ? cacheUntilEndOf(result.asOf, clock()) : PUBLIC_CACHE;
+    return reply.header("cache-control", cacheControl).send(toFairPriceJson(result));
   });
 
   if (verifier === null) {
@@ -102,6 +110,11 @@ export function fairPriceRoutes(app: FastifyInstance, options: FairPriceRouteOpt
       });
     },
   );
+}
+
+function cacheUntilEndOf(date: string, now: Date): string {
+  const seconds = Math.min(PUBLIC_CACHE_SECONDS, secondsLeftInIndiaDay(date, now));
+  return seconds > 0 ? `public, max-age=${String(seconds)}` : "no-store";
 }
 
 function toVariantJson(variant: Variant) {

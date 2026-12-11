@@ -23,6 +23,8 @@ export type AppDependencies = {
   /** Resolves when the database answers; used by the readiness probe. */
   checkDatabase: () => Promise<void>;
   logger?: boolean;
+  /** Must be the clock the service uses; tests pass a fixed one. */
+  clock?: () => Date;
 };
 
 const REQUEST_ID = /^[A-Za-z0-9-]{8,64}$/;
@@ -120,6 +122,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     service: deps.fairPriceService,
     verifier: deps.verifier,
     adminRateLimitPerMinute: 10,
+    ...(deps.clock ? { clock: deps.clock } : {}),
   });
 
   return app;

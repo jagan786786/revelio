@@ -20,7 +20,11 @@ const fakeVerifier: TokenVerifier = {
 let app: FastifyInstance;
 let repository: InMemoryFairPriceRepository;
 
-async function start(overrides: Partial<AppDependencies> = {}, config = {}) {
+/** 11:30 in India: well inside the day. */
+const MORNING = new Date("2026-12-11T06:00:00Z");
+
+async function start(overrides: Partial<AppDependencies> = {}, config = {}, now = MORNING) {
+  const clock = () => now;
   repository = new InMemoryFairPriceRepository();
   app = await buildApp({
     config: {
@@ -31,10 +35,11 @@ async function start(overrides: Partial<AppDependencies> = {}, config = {}) {
       rateLimitPerMinute: 100,
       ...config,
     },
-    fairPriceService: new FairPriceService(repository, () => new Date("2026-12-11T06:00:00Z")),
+    fairPriceService: new FairPriceService(repository, clock),
     verifier: fakeVerifier,
     checkDatabase: () => Promise.resolve(),
     logger: false,
+    clock,
     ...overrides,
   });
   return app;
@@ -64,12 +69,28 @@ describe("GET /v1/fair-price", () => {
       variant: { displayName: "Mahindra Thar LX 4WD AT" },
       location: { rtoCode: "TG-07", stateName: "Telangana" },
     });
-    expect(response.headers["cache-control"]).toBe(
-      "public, max-age=300, stale-while-revalidate=60",
-    );
+    expect(response.headers["cache-control"]).toBe("public, max-age=300");
     expect(response.headers["x-content-type-options"]).toBe("nosniff");
     expect(response.headers["content-security-policy"]).toContain("default-src 'none'");
     expect(response.headers["x-request-id"]).toEqual(expect.any(String));
+  });
+
+  it("caches today's price only until midnight in India", async () => {
+    // 23:58 in India: two minutes of "today" left.
+    await start({}, {}, new Date("2026-12-11T18:28:00Z"));
+    const response = await app.inject({ method: "GET", url: fairPriceUrl });
+
+    expect(response.json<{ asOf: string }>().asOf).toBe("2026-12-11");
+    expect(response.headers["cache-control"]).toBe("public, max-age=120");
+  });
+
+  it("caches a dated price normally, because it can't go stale overnight", async () => {
+    await start({}, {}, new Date("2026-12-11T18:28:00Z"));
+    const response = await app.inject({ method: "GET", url: `${fairPriceUrl}&asOf=2026-12-11` });
+
+    expect(response.headers["cache-control"]).toBe(
+      "public, max-age=300, stale-while-revalidate=60",
+    );
   });
 
   it("returns 400 with every invalid field listed", async () => {

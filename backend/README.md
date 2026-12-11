@@ -73,6 +73,10 @@ All responses are JSON. Money is always **integer paise** in fields ending in `P
 `asOf` lets the quote checker price a proforma on the day it was issued, with the price and
 rules that applied that day.
 
+**Caching.** With `asOf`, the response is cacheable for 5 minutes. Without it, the answer is
+"today's price", so `Cache-Control` only allows caching until midnight in India and never
+serves it stale: a CDN can't hand out yesterday's rules after a waiver or rate change ends.
+
 ```jsonc
 // GET /v1/fair-price?variantId=thar-lx-4wd-at&pincode=500084&paymentMode=loan
 {
