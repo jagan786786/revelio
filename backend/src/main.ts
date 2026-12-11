@@ -13,12 +13,7 @@ const SHUTDOWN_GRACE_MS = 10_000;
 
 const config = loadConfig();
 
-const pool = createPool({
-  connectionString: config.databaseUrl,
-  onIdleClientError: (error) => {
-    app.log.warn({ err: error }, "idle database connection failed; it will be replaced");
-  },
-});
+const pool = createPool({ connectionString: config.databaseUrl });
 
 const app = await buildApp({
   config,
@@ -27,6 +22,11 @@ const app = await buildApp({
   checkDatabase: async () => {
     await pool.query("SELECT 1");
   },
+});
+
+// Attached once the logger exists. The pool already ignores these errors safely until then.
+pool.on("error", (error) => {
+  app.log.warn({ err: error }, "idle database connection failed; it will be replaced");
 });
 
 let shuttingDown = false;

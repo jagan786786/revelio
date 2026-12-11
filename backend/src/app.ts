@@ -87,11 +87,6 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     max: config.rateLimitPerMinute,
     timeWindow: "1 minute",
     keyGenerator: (request) => request.ip,
-    addHeadersOnExceeding: {
-      "x-ratelimit-limit": false,
-      "x-ratelimit-remaining": false,
-      "x-ratelimit-reset": false,
-    },
     enableDraftSpec: true, // standard RateLimit-* headers
   });
 
