@@ -1,0 +1,87 @@
+/**
+ * Configuration comes only from environment variables, validated once at startup. A typo
+ * fails the boot with a clear message instead of surfacing later as odd behaviour.
+ */
+import { z } from "zod";
+
+const commaSeparated = z
+  .string()
+  .default("")
+  .transform((value) =>
+    value
+      .split(",")
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0),
+  );
+
+const optionalSecret = z
+  .string()
+  .optional()
+  .transform((value) => (value === undefined || value.trim() === "" ? undefined : value.trim()));
+
+const schema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  HOST: z.string().default("0.0.0.0"),
+  PORT: z.coerce.number().int().min(1).max(65_535).default(8080),
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
+
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+
+  CORS_ALLOWED_ORIGINS: commaSeparated.pipe(z.array(z.url())),
+  TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(60),
+
+  CLERK_SECRET_KEY: optionalSecret.pipe(
+    z.string().startsWith("sk_", "must be a Clerk secret key (sk_…)").optional(),
+  ),
+  CLERK_JWT_KEY: optionalSecret,
+  CLERK_AUTHORIZED_PARTIES: commaSeparated.pipe(z.array(z.url())),
+});
+
+export type Config = {
+  env: "development" | "test" | "production";
+  host: string;
+  port: number;
+  logLevel: "fatal" | "error" | "warn" | "info" | "debug" | "trace";
+  databaseUrl: string;
+  corsAllowedOrigins: string[];
+  trustedProxyHops: number;
+  rateLimitPerMinute: number;
+  /** `null` turns the admin routes off. */
+  clerk: { secretKey: string; jwtKey: string | undefined; authorizedParties: string[] } | null;
+};
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const result = schema.safeParse(env);
+  if (!result.success) {
+    const problems = result.error.issues
+      .map((issue) => `  ${issue.path.join(".")}: ${issue.message}`)
+      .join("\n");
+    throw new Error(`Invalid configuration:\n${problems}`);
+  }
+  const value = result.data;
+
+  if (value.CLERK_SECRET_KEY && value.CLERK_AUTHORIZED_PARTIES.length === 0) {
+    throw new Error(
+      "Invalid configuration:\n  CLERK_AUTHORIZED_PARTIES: required when CLERK_SECRET_KEY is set",
+    );
+  }
+
+  return {
+    env: value.NODE_ENV,
+    host: value.HOST,
+    port: value.PORT,
+    logLevel: value.LOG_LEVEL,
+    databaseUrl: value.DATABASE_URL,
+    corsAllowedOrigins: value.CORS_ALLOWED_ORIGINS,
+    trustedProxyHops: value.TRUSTED_PROXY_HOPS,
+    rateLimitPerMinute: value.RATE_LIMIT_PER_MINUTE,
+    clerk: value.CLERK_SECRET_KEY
+      ? {
+          secretKey: value.CLERK_SECRET_KEY,
+          jwtKey: value.CLERK_JWT_KEY,
+          authorizedParties: value.CLERK_AUTHORIZED_PARTIES,
+        }
+      : null,
+  };
+}
