@@ -1,0 +1,133 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { migrate } from "../../db/migrator.js";
+import { rupees } from "../../lib/money.js";
+import { createTestDatabase, type TestDatabase } from "../../test/database.js";
+import { PriceVersionConflictError, StateNotServedError, VariantNotFoundError } from "./errors.js";
+import { PostgresFairPriceRepository } from "./postgres-repository.js";
+import { FairPriceService } from "./service.js";
+
+describe("PostgresFairPriceRepository (real Postgres, migrated and seeded)", () => {
+  let database: TestDatabase;
+  let repository: PostgresFairPriceRepository;
+  let service: FairPriceService;
+
+  beforeAll(async () => {
+    database = await createTestDatabase();
+    repository = new PostgresFairPriceRepository(database.pool);
+    service = new FairPriceService(repository, () => new Date("2026-12-11T06:00:00Z"));
+  });
+
+  afterAll(async () => {
+    await database.drop();
+  });
+
+  it("re-running migrations is a no-op", async () => {
+    await expect(migrate(database.pool)).resolves.toEqual([]);
+  });
+
+  it("walks pincode → RTO → state", async () => {
+    await expect(repository.findLocation("500084")).resolves.toEqual({
+      pincode: "500084",
+      locality: "Kondapur",
+      rtoCode: "TG-07",
+      rtoName: "Ranga Reddy (Kondapur)",
+      district: "Ranga Reddy",
+      stateCode: "TG",
+      stateName: "Telangana",
+    });
+    await expect(repository.findLocation("110001")).resolves.toBeNull();
+  });
+
+  it("lists active variants with brand and model", async () => {
+    const variants = await repository.listActiveVariants();
+    expect(variants.map((variant) => variant.id)).toEqual([
+      "creta-sx-o",
+      "thar-lx-4wd-at",
+      "nexon-creative-plus",
+      "nexon-ev-creative-45",
+    ]);
+  });
+
+  it("loads only the rules valid on the date for the location's jurisdictions", async () => {
+    const location = await repository.findLocation("500084");
+    if (!location) throw new Error("seed is missing 500084");
+
+    const beforeCess = await repository.listTaxRules(location, "2026-02-01");
+    const in2027 = await repository.listTaxRules(location, "2027-01-01");
+
+    expect(beforeCess.map((rule) => rule.component)).not.toContain("road_safety_cess");
+    expect(in2027.some((rule) => rule.notes === "EV road tax waiver")).toBe(false);
+    expect(in2027.find((rule) => rule.component === "tcs")).toMatchObject({
+      jurisdiction: { level: "country", code: "IN" },
+      charge: { kind: "percent", rate: 100 },
+    });
+  });
+
+  it("prices the seeded Thar end to end, matching the engine's unit-tested figures", async () => {
+    const result = await service.calculate({
+      variantId: "thar-lx-4wd-at",
+      pincode: "500084",
+      ownerType: "individual",
+      paymentMode: "cash",
+    });
+
+    expect(result.asOf).toBe("2026-12-11");
+    expect(result.fixedTotal).toBe(rupees(18_06_400));
+    expect(result.onRoad).toEqual({ low: rupees(18_44_373), high: rupees(18_50_473) });
+  });
+
+  describe("publishing a new ex-showroom price", () => {
+    const newPrice = {
+      variantId: "creta-sx-o",
+      stateCode: "TG",
+      amount: rupees(16_49_000),
+      effectiveFrom: "2027-01-01",
+      source: "Hyundai price list, Jan 2027",
+      sourceUrl: "https://example.com/price-list",
+      createdBy: "user_test_admin",
+    };
+
+    it("closes the open version the day before and keeps history", async () => {
+      const published = await repository.publishExShowroomPrice(newPrice);
+
+      expect(published).toMatchObject({ validFrom: "2027-01-01", amount: rupees(16_49_000) });
+      expect(published.supersededId).toEqual(expect.any(Number));
+      await expect(
+        repository.findExShowroomPrice("creta-sx-o", "TG", "2026-12-31"),
+      ).resolves.toMatchObject({ amount: rupees(16_18_000) });
+      await expect(
+        repository.findExShowroomPrice("creta-sx-o", "TG", "2027-01-01"),
+      ).resolves.toMatchObject({ amount: rupees(16_49_000) });
+    });
+
+    it("refuses a price that doesn't start after the current one", async () => {
+      await expect(repository.publishExShowroomPrice(newPrice)).rejects.toBeInstanceOf(
+        PriceVersionConflictError,
+      );
+    });
+
+    it("lets only one of two simultaneous publishes win", async () => {
+      const attempt = (rupeesAmount: number) =>
+        repository.publishExShowroomPrice({
+          ...newPrice,
+          amount: rupees(rupeesAmount),
+          effectiveFrom: "2027-04-01",
+        });
+
+      const results = await Promise.allSettled([attempt(16_99_000), attempt(17_09_000)]);
+
+      expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+      const [failure] = results.filter((result) => result.status === "rejected");
+      expect(failure?.reason).toBeInstanceOf(PriceVersionConflictError);
+    });
+
+    it("reports an unknown variant or state as such, not as a database error", async () => {
+      await expect(
+        repository.publishExShowroomPrice({ ...newPrice, variantId: "no-such-car" }),
+      ).rejects.toBeInstanceOf(VariantNotFoundError);
+      await expect(
+        repository.publishExShowroomPrice({ ...newPrice, stateCode: "KA" }),
+      ).rejects.toBeInstanceOf(StateNotServedError);
+    });
+  });
+});

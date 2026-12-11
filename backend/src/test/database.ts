@@ -1,0 +1,37 @@
+/**
+ * Integration-test database: a throwaway Postgres database per test file, migrated and
+ * seeded, dropped afterwards. Needs TEST_DATABASE_URL pointing at a role that can CREATE
+ * DATABASE (the CI service container and a local superuser both can).
+ */
+import { randomBytes } from "node:crypto";
+import type { Pool } from "pg";
+import { migrate, seedDemoData } from "../db/migrator.js";
+import { createPool } from "../db/pool.js";
+
+export type TestDatabase = { pool: Pool; drop: () => Promise<void> };
+
+export async function createTestDatabase(): Promise<TestDatabase> {
+  const adminUrl = process.env.TEST_DATABASE_URL;
+  if (!adminUrl) {
+    throw new Error("Set TEST_DATABASE_URL to run integration tests (see backend/README.md).");
+  }
+
+  const name = `fairquote_test_${randomBytes(6).toString("hex")}`;
+  const admin = createPool({ connectionString: adminUrl, max: 1 });
+  await admin.query(`CREATE DATABASE ${name}`); // name is generated here, not user input
+
+  const url = new URL(adminUrl);
+  url.pathname = `/${name}`;
+  const pool = createPool({ connectionString: url.toString(), max: 4 });
+  await migrate(pool);
+  await seedDemoData(pool);
+
+  return {
+    pool,
+    drop: async () => {
+      await pool.end();
+      await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+      await admin.end();
+    },
+  };
+}
