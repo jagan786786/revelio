@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-const prefersReducedMotion = () =>
-  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+import { prefersReducedMotion } from "@/lib/motion";
 
 /** Eases a number from 0 to `target` (ease-out cubic). Jumps straight there for reduced motion. */
 export function useCountUp(target: number, duration = 850) {

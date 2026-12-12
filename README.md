@@ -18,8 +18,9 @@ and what you can refuse, then compare showroom-level prices that aggregators don
 </div>
 
 > [!NOTE]
-> This is a demo build for **Hyderabad, Telangana**. Every car, price, showroom and quote comes
-> from mock data in [`client/src/services/fairquote/mock-data.ts`](client/src/services/fairquote/mock-data.ts).
+> This is a demo build for **Hyderabad, Telangana**. The web app still runs on mock data from
+> [`client/src/services/fairquote/mock-data.ts`](client/src/services/fairquote/mock-data.ts). The
+> first backend feature, the fair on-road price engine, lives in [`backend/`](backend/README.md).
 
 ## Table of contents
 
@@ -28,6 +29,7 @@ and what you can refuse, then compare showroom-level prices that aggregators don
 - [Screenshots](#screenshots)
 - [Tech stack](#tech-stack)
 - [Design](#design)
+- [Performance and responsiveness](#performance-and-responsiveness)
 - [Getting started](#getting-started)
 - [Scripts](#scripts)
 - [Project structure](#project-structure)
@@ -55,15 +57,15 @@ FairQuote splits every quote into three buckets:
 
 ## Features
 
-| Route               | Feature               | What it does                                                                                          |
-| ------------------- | --------------------- | ----------------------------------------------------------------------------------------------------- |
-| `/`                 | Home                  | Entry points to upload a quote or calculate a fair price                                              |
-| `/quote-checker`    | **Quote checker**     | Upload (drag and drop) → review and edit extracted lines → dealer-vs-fair table with total overcharge |
-| `/calculator`       | Fair price calculator | Fair on-road range by variant, pincode, owner type and cash/loan, with a validated form               |
-| `/compare`          | Showroom comparison   | Nearby showrooms sorted by price, list or map view, verified vs estimated labels, price history       |
-| `/negotiation-pack` | Negotiation pack      | Script and summary built from **your** checked quote; print, save as PDF, or share on WhatsApp        |
-| `/profile`          | Profile               | Phone and OTP sign-in (demo) and community contributions                                              |
-| `/how-we-calculate` | How we calculate      | The three buckets, label meanings and data sources                                                    |
+| Route               | Feature               | What it does                                                                                    |
+| ------------------- | --------------------- | ----------------------------------------------------------------------------------------------- |
+| `/`                 | Home                  | Entry points to check a quote or calculate a fair price                                         |
+| `/quote-checker`    | **Quote checker**     | Pick the car → enter the dealer’s amounts → dealer-vs-fair table with total overcharge          |
+| `/calculator`       | Fair price calculator | Fair on-road range by variant, pincode, owner type and cash/loan, with a validated form         |
+| `/compare`          | Showroom comparison   | Nearby showrooms sorted by price, list or map view, verified vs estimated labels, price history |
+| `/negotiation-pack` | Negotiation pack      | Script and summary built from **your** checked quote; print, save as PDF, or share on WhatsApp  |
+| `/profile`          | Profile               | Phone and OTP sign-in (demo) and community contributions                                        |
+| `/how-we-calculate` | How we calculate      | The three buckets, label meanings and data sources                                              |
 
 Across the app:
 
@@ -88,16 +90,16 @@ Across the app:
 
 ## Tech stack
 
-| Area          | Choice                                                                                            |
-| ------------- | ------------------------------------------------------------------------------------------------- |
-| Framework     | [Next.js 16](https://nextjs.org) (App Router, static prerendering)                                |
-| UI            | React 19, [Tailwind CSS v4](https://tailwindcss.com), [shadcn/ui](https://ui.shadcn.com) on Radix |
-| Forms         | [react-hook-form](https://react-hook-form.com) + [zod](https://zod.dev)                           |
-| Icons & fonts | [lucide-react](https://lucide.dev), Archivo and Kalam (self-hosted via Fontsource)                |
-| Feedback      | [Sonner](https://sonner.emilkowal.ski) toasts                                                     |
-| Language      | TypeScript (strict)                                                                               |
-| Testing       | [Vitest](https://vitest.dev) + [Testing Library](https://testing-library.com)                     |
-| Tooling       | ESLint, Prettier, GitHub Actions, npm (Bun also supported)                                        |
+| Area          | Choice                                                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Framework     | [Next.js 16](https://nextjs.org) (App Router, static prerendering)                                                        |
+| UI            | React 19, [Tailwind CSS v4](https://tailwindcss.com), [shadcn/ui](https://ui.shadcn.com) on Radix                         |
+| Forms         | [react-hook-form](https://react-hook-form.com) + [zod](https://zod.dev)                                                   |
+| Icons & fonts | [lucide-react](https://lucide.dev), Archivo and Kalam (self-hosted subsets, see [`client/public/fonts`](client/public/fonts/README.md)) |
+| Feedback      | [Sonner](https://sonner.emilkowal.ski) toasts                                                                             |
+| Language      | TypeScript (strict)                                                                                                       |
+| Testing       | [Vitest](https://vitest.dev) + [Testing Library](https://testing-library.com)                                             |
+| Tooling       | ESLint, Prettier, GitHub Actions, npm (Bun also supported)                                                                |
 
 ## Design
 
@@ -116,6 +118,52 @@ Type is **Archivo**, whose variable width axis makes headlines wide like road si
 Tokens live in [`client/src/app/globals.css`](client/src/app/globals.css). The home hero's pen-and-stamp sequence
 is the only non-interactive animation, and it is skipped under `prefers-reduced-motion`.
 
+## Performance and responsiveness
+
+Measured on a production build. Lighthouse mobile uses its default throttling (slow 4G, 4× CPU);
+interaction timings are medians of 5 runs at 390 px with a 4× CPU throttle.
+
+| Lighthouse (mobile) | Home | Check quote | Calculator | Compare | Pack | Profile | How we calculate |
+| ------------------- | ---- | ----------- | ---------- | ------- | ---- | ------- | ---------------- |
+| Before              | 73   | 95          | 86         | 94      | 89   | 96      | 95               |
+| After               | 97   | 98          | 95         | 95      | 95   | 98      | 98               |
+
+Desktop scores 100 on every page; accessibility and best practices score 100 everywhere.
+
+| Home page, mobile       | Before | After  |
+| ----------------------- | ------ | ------ |
+| Page weight             | 554 KB | 390 KB |
+| Fonts                   | 241 KB | 68 KB  |
+| First contentful paint  | 2.4 s  | 1.2 s  |
+| Total blocking time     | 476 ms | 60 ms  |
+| Cumulative layout shift | 0.045  | 0      |
+
+| Interaction (ms)                | Before | After |
+| ------------------------------- | ------ | ----- |
+| Compare list visible after load | 1,519  | 686   |
+| Change compare distance         | 831    | 752   |
+| Calculator result for a new car | 1,137  | 824   |
+| Review → result                 | 381    | 308   |
+
+What made the difference:
+
+- **Fonts:** subset Archivo and Kalam to the characters used, trimmed Archivo's variable axes, and
+  split the ₹ glyph into a 1.3 KB file loaded via `unicode-range` (Fontsource's split pulled in an
+  85 KB Latin Extended file for that one character). The text font is preloaded and cached as
+  immutable.
+- **JavaScript:** `zod/mini` instead of full zod for the calculator, and the toast UI loads after
+  hydration instead of on every page.
+- **Response time:** no artificial delay on price lookups; the default showroom comparison is
+  rendered on the server, and filter changes keep the current list on screen (in a React
+  transition) instead of flashing a skeleton.
+- **Responsive:** checked at 320, 360, 390, 414, 600, 768, 820, 1024, 1280, 1440 and 1920 px with
+  no horizontal overflow. The header fits tablets, the calculator goes two-column from 768 px, and
+  type that must stay on one line scales with its container.
+- **Smooth scrolling:** no `backdrop-filter` on the sticky header or tab bar, `overflow-x: clip`
+  so nothing can drag the page sideways, `content-visibility: auto` for below-the-fold home
+  sections, and instant taps (`touch-action: manipulation`, no tap flash). Scrolling holds 60 fps
+  (p95 frame 17 ms) on every page under a 4× CPU throttle.
+
 ## Getting started
 
 **Prerequisites:** [Node.js](https://nodejs.org) 20.9+ (see [`.nvmrc`](.nvmrc)). npm comes with Node; [Bun](https://bun.sh) also works.
@@ -130,11 +178,14 @@ npm run dev
 Using Bun instead? `bun install && bun run dev` works too. Bun reads `package-lock.json`, so both
 package managers install the same versions.
 
-Open [http://localhost:3000](http://localhost:3000). No environment variables or API keys are needed: the app runs entirely on mock data.
+Open [http://localhost:3000](http://localhost:3000). No environment variables or API keys are needed: the frontend runs entirely on mock data.
+
+The API is a separate package and is not needed to run the web app. To bring it up (it needs
+Postgres), follow [`backend/README.md`](backend/README.md).
 
 > [!TIP]
-> `package-lock.json` is the single lockfile. Use `npm ci` for clean, reproducible installs (this is
-> what CI runs).
+> Each package has its own lockfile: `client/package-lock.json` and `backend/package-lock.json`.
+> Use `npm ci` for clean, reproducible installs (this is what CI runs).
 
 ## Scripts
 
@@ -153,14 +204,16 @@ Open [http://localhost:3000](http://localhost:3000). No environment variables or
 
 ## Project structure
 
-The repository is a monorepo. The Next.js frontend lives in `client/`; a backend will get its own
-top-level folder next to it.
+The repository is a monorepo of two independent npm packages, each with its own `package.json`,
+lockfile, ESLint config and tests.
 
 ```
 revelio/
-├── client/        # Next.js frontend (this app) - all npm commands run here
+├── client/        # Next.js frontend - run its npm commands here
+├── backend/       # Fastify + Postgres API (see backend/README.md)
+├── scripts/       # Repo tooling (build-fonts.py rebuilds client/public/fonts)
 ├── docs/          # Screenshots used by this README
-├── .github/       # CI workflow
+├── .github/       # CI: a job per package
 └── README.md
 ```
 
@@ -175,8 +228,8 @@ src/
 ├── features/                   # One folder per product area
 │   ├── home/
 │   ├── quote-checker/
-│   │   ├── quote-checker-page.tsx        # State machine: upload → review → result
-│   │   └── components/                   # Upload, review, comparison table, summary…
+│   │   ├── quote-checker-page.tsx        # Two steps: enter amounts → result
+│   │   └── components/                   # Entry form, comparison table, summary…
 │   ├── calculator/                       # Page, form, zod schema, breakdown
 │   ├── compare/                          # Page, filters, ranked showroom rows, map
 │   ├── negotiation-pack/                 # Page, pack document, build-pack logic
@@ -230,7 +283,7 @@ flowchart LR
 
     CTX[QuoteCheckProvider<br/>context + sessionStorage]
 
-    QC -- uploadQuote / getSampleQuote --> API
+    QC -- getQuoteForVariant --> API
     CALC -- getFairPrice --> API
     CMP -- getShowroomComparison --> API
     API --> PRICING --> DATA
@@ -268,7 +321,7 @@ Differences under ₹500 are treated as rounding.
 ## Testing and CI
 
 ```sh
-npm test            # 17 tests across 5 files
+npm test            # 26 tests across 8 files
 npm run check       # typecheck + lint + tests
 ```
 
@@ -279,15 +332,22 @@ npm run check       # typecheck + lint + tests
 | `features/negotiation-pack/build-pack.test.ts`                | Script built from flagged lines, best showroom                                                         |
 | `features/quote-checker/components/comparison-table.test.tsx` | Overcharge display and expandable explanations                                                         |
 | `features/home/components/proforma-sheet.test.tsx`            | Hero stamp, pen notes and screen-reader caption                                                        |
+| `features/calculator/schema.test.ts`                          | Calculator validation (zod/mini)                                                                       |
+| `features/compare/compare-page.test.tsx`                      | Server-rendered list on first render, singular count                                                   |
+| `features/quote-checker/quote-checker-page.test.tsx`          | Amount entry (no upload), typed amounts reach the result, edit keeps them                              |
 
 [GitHub Actions](.github/workflows/ci.yml) runs on every push to `main` and on every pull request:
 
-- **check:** `npm ci` → typecheck → lint → test → build
+- **check** (`client/`): `npm ci` → typecheck → lint → test → build
+- **API** (`backend/`): the same gate plus `format:check`, integration tests against a real
+  Postgres service container, and a Docker image build
 - **bun-install:** `bun install` → test, to make sure Bun users stay supported
 
 ## Deployment
 
-The app is fully static, with no server code or environment variables, so it deploys anywhere Next.js runs.
+The frontend is fully static, with no server code or environment variables, so it deploys anywhere
+Next.js runs. The API deploys as a container; [`backend/README.md`](backend/README.md) covers its
+image, environment and migrations.
 
 - **Vercel (recommended):** import the repository and set **Root Directory** to `client`; the defaults (`npm install`, `npm run build`) then work as is.
 - **Any Node host:** `cd client && npm ci && npm run build && npm start`.
@@ -298,8 +358,9 @@ The app is fully static, with no server code or environment variables, so it dep
 - [x] Migrate from TanStack Start to Next.js App Router
 - [x] Feature-based structure, reusable components and a typed service layer
 - [x] Unit and component tests with CI
+- [x] Backend: fair on-road price engine with versioned Telangana rules ([`backend/`](backend/README.md))
+- [ ] Connect the calculator and quote checker to the backend
 - [ ] Live dealer and showroom price data in place of the mock service
-- [ ] Real OCR for uploaded proformas
 - [ ] Real phone OTP sign-in and saved quote history
 - [ ] Interactive map for showroom comparison
 - [ ] More cities and state-specific tax rules

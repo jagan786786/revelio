@@ -12,7 +12,7 @@ export function MobileNav() {
   return (
     <nav
       aria-label="Bottom"
-      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-card/95 px-1 pb-[max(env(safe-area-inset-bottom),0.25rem)] pt-1 backdrop-blur md:hidden print:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-card px-1 pb-[max(env(safe-area-inset-bottom),0.25rem)] pt-1 shadow-[0_-4px_16px_-12px_var(--color-ink)] md:hidden print:hidden"
     >
       {mainNav.map(({ href, shortLabel, icon: Icon }) => {
         const active = isActiveRoute(pathname, href);

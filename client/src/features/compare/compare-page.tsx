@@ -2,17 +2,17 @@
 
 import { ArrowRight, CircleHelp, RefreshCw, ShieldCheck, Store } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { InfoNote } from "@/components/shared/info-note";
 import { PageHeader } from "@/components/shared/page-header";
 import { SourceNote } from "@/components/shared/source-note";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { routes } from "@/config/navigation";
+import { scrollBehavior } from "@/lib/motion";
+import { cn } from "@/lib/utils";
 import {
-  defaultVariantId,
   demoLocation,
   getShowroomComparison,
   samplePincode,
@@ -22,22 +22,34 @@ import { CompareFilters, type ViewMode } from "./components/compare-filters";
 import { ShowroomRow } from "./components/showroom-row";
 import { ShowroomMap } from "./components/showroom-map";
 
-type Status = "loading" | "ready" | "error";
+const DEFAULT_RADIUS_KM = 20;
 
-export function ComparePage() {
-  const [variantId, setVariantId] = useState(defaultVariantId);
-  const [radiusKm, setRadiusKm] = useState(20);
+/** Names the request for a set of inputs, so a late response for old inputs is ignored. */
+const keyFor = (variantId: string, radiusKm: number, attempt: number) =>
+  `${variantId}|${radiusKm}|${attempt}`;
+
+type ComparePageProps = {
+  /** The default comparison, fetched on the server so the list is in the first paint. */
+  initialData: ShowroomComparison;
+};
+
+export function ComparePage({ initialData }: ComparePageProps) {
+  const [variantId, setVariantId] = useState(initialData.variant.id);
+  const [radiusKm, setRadiusKm] = useState(initialData.radiusKm);
   const [view, setView] = useState<ViewMode>("list");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [loaded, setLoaded] = useState<{ key: string; data: ShowroomComparison } | null>(null);
+  const [loaded, setLoaded] = useState({
+    key: keyFor(initialData.variant.id, initialData.radiusKm, 0),
+    data: initialData,
+  });
   const [failedKey, setFailedKey] = useState<string | null>(null);
 
-  // Names the request the current inputs ask for, so a response that lands after the
-  // inputs changed is discarded instead of overwriting fresher state.
-  const requestKey = `${variantId}|${radiusKm}|${attempt}`;
+  const requestKey = keyFor(variantId, radiusKm, attempt);
+  const needsFetch = loaded.key !== requestKey;
 
   useEffect(() => {
+    if (!needsFetch) return;
     let active = true;
     getShowroomComparison({ variantId, radiusKm })
       .then((result) => active && setLoaded({ key: requestKey, data: result }))
@@ -45,14 +57,14 @@ export function ComparePage() {
     return () => {
       active = false;
     };
-  }, [variantId, radiusKm, requestKey]);
+  }, [needsFetch, variantId, radiusKm, requestKey]);
 
-  // Derived while rendering, so changing an input shows the loading state in the same
-  // render instead of through a setState inside the effect.
-  const data = loaded?.key === requestKey ? loaded.data : null;
-  const status: Status = data ? "ready" : failedKey === requestKey ? "error" : "loading";
+  // Keep showing the last result while the next one loads, dimmed, instead of a skeleton.
+  const failed = failedKey === requestKey;
+  const refreshing = needsFetch && !failed;
+  const data = loaded.data;
 
-  const showrooms = data?.showrooms ?? [];
+  const showrooms = data.showrooms;
   const bestPrice = showrooms[0]?.effectivePrice ?? 0;
 
   const selectFromMap = (showroomId: string) => {
@@ -61,7 +73,7 @@ export function ComparePage() {
     requestAnimationFrame(() =>
       document
         .getElementById(`showroom-${showroomId}`)
-        ?.scrollIntoView({ behavior: "smooth", block: "center" }),
+        ?.scrollIntoView({ behavior: scrollBehavior(), block: "center" }),
     );
   };
 
@@ -75,20 +87,12 @@ export function ComparePage() {
         variantId={variantId}
         radiusKm={radiusKm}
         view={view}
-        onVariantChange={setVariantId}
-        onRadiusChange={setRadiusKm}
+        onVariantChange={(next) => startTransition(() => setVariantId(next))}
+        onRadiusChange={(next) => startTransition(() => setRadiusKm(next))}
         onViewChange={setView}
       />
 
-      {status === "loading" && (
-        <div role="status" aria-label="Finding nearby prices" className="space-y-3">
-          {[0, 1, 2].map((item) => (
-            <Skeleton key={item} className="h-36 rounded-xl" />
-          ))}
-        </div>
-      )}
-
-      {status === "error" && (
+      {failed && (
         <EmptyState
           icon={RefreshCw}
           title="Nearby prices didn’t load"
@@ -97,26 +101,32 @@ export function ComparePage() {
         />
       )}
 
-      {status === "ready" && showrooms.length === 0 && (
+      {!failed && showrooms.length === 0 && (
         <EmptyState
           icon={Store}
           title="No showrooms in this radius"
           description="Try widening the distance to see more dealers."
           action={
-            <Button variant="outline" onClick={() => setRadiusKm(20)}>
+            <Button variant="outline" onClick={() => setRadiusKm(DEFAULT_RADIUS_KM)}>
               Show within 20 km
             </Button>
           }
         />
       )}
 
-      {status === "ready" && showrooms.length > 0 && (
-        <div className="grid items-start gap-6 lg:grid-cols-[1fr_300px]">
+      {!failed && showrooms.length > 0 && (
+        <div
+          aria-busy={refreshing}
+          className={cn(
+            "grid items-start gap-6 transition-opacity duration-150 lg:grid-cols-[1fr_300px]",
+            refreshing && "opacity-60",
+          )}
+        >
           {view === "list" ? (
             <section aria-labelledby="showroom-board">
               <div className="mb-3 flex items-baseline justify-between gap-4">
                 <h2 id="showroom-board" className="text-lg font-bold">
-                  {showrooms.length} showrooms near you
+                  {showrooms.length} {showrooms.length === 1 ? "showroom" : "showrooms"} near you
                 </h2>
                 <span className="text-sm text-muted-foreground">Cheapest first</span>
               </div>
@@ -138,7 +148,7 @@ export function ComparePage() {
           )}
           <aside className="rounded-xl border bg-card p-5 lg:sticky lg:top-24">
             <p className="text-sm text-muted-foreground">Selected car</p>
-            <p className="mt-2 font-bold">{data?.variant.name}</p>
+            <p className="mt-2 font-bold">{data.variant.name}</p>
             <p className="mt-1 text-xs text-muted-foreground">
               Within {radiusKm} km of {samplePincode}
             </p>
@@ -146,7 +156,7 @@ export function ComparePage() {
               Verified proformas show their date. Estimates come from recent dealer patterns and are
               always labelled.
             </InfoNote>
-            {data && <SourceNote>{data.sourceNote}</SourceNote>}
+            <SourceNote>{data.sourceNote}</SourceNote>
             <Link
               href={routes.howWeCalculate}
               className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"

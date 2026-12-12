@@ -1,41 +1,31 @@
 "use client";
 
 import { useReducer } from "react";
-import { toast } from "sonner";
 
 import { PageHeader } from "@/components/shared/page-header";
+import { scrollBehavior } from "@/lib/motion";
 import { useQuoteCheck } from "@/providers/quote-check-provider";
-import { getSampleQuote, uploadQuote, type QuoteCheck } from "@/services/fairquote";
+import { getQuoteForVariant, type QuoteCheck } from "@/services/fairquote";
 import { QuoteResult } from "./components/quote-result";
-import { QuoteReview } from "./components/quote-review";
-import { QuoteUpload } from "./components/quote-upload";
+import { QuoteEntry } from "./components/quote-entry";
 
-type State =
-  | { stage: "upload"; processing: boolean }
-  | { stage: "review"; quote: QuoteCheck }
-  | { stage: "result"; quote: QuoteCheck };
+type State = { stage: "entry"; quote: QuoteCheck } | { stage: "result"; quote: QuoteCheck };
 
 type Action =
-  | { type: "processing" }
-  | { type: "failed" }
-  | { type: "loaded"; quote: QuoteCheck }
+  | { type: "variantChanged"; variantId: string }
   | { type: "amountChanged"; lineId: string; amount: number }
   | { type: "confirmed" }
-  | { type: "reset" };
+  | { type: "edit" };
 
-const initialState: State = { stage: "upload", processing: false };
+const initialState: State = { stage: "entry", quote: getQuoteForVariant() };
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
-    case "processing":
-      return { stage: "upload", processing: true };
-    case "failed":
-    case "reset":
-      return initialState;
-    case "loaded":
-      return { stage: "review", quote: action.quote };
+    case "variantChanged":
+      // A different car has different charges, so start from that car's typical quote.
+      return { stage: "entry", quote: getQuoteForVariant(action.variantId) };
     case "amountChanged":
-      if (state.stage !== "review") return state;
+      if (state.stage !== "entry") return state;
       return {
         ...state,
         quote: {
@@ -46,18 +36,17 @@ function reducer(state: State, action: Action): State {
         },
       };
     case "confirmed":
-      return state.stage === "review" ? { stage: "result", quote: state.quote } : state;
+      return { stage: "result", quote: state.quote };
+    case "edit":
+      return { stage: "entry", quote: state.quote };
   }
 }
 
 const copy = {
-  upload: {
+  entry: {
     title: "Let’s check what they quoted.",
-    description: "Upload a showroom proforma and see every line next to a fair Hyderabad estimate.",
-  },
-  review: {
-    title: "Check the numbers before we compare.",
-    description: "We read these from your file. Fix anything that doesn’t match the paper.",
+    description:
+      "Enter the amounts from your dealer’s quote and see every line next to a fair Hyderabad estimate.",
   },
   result: {
     title: "Here’s where you have room to negotiate.",
@@ -70,43 +59,25 @@ export function QuoteCheckerPage() {
   const [state, dispatch] = useReducer(reducer, initialState);
   const { saveQuoteCheck } = useQuoteCheck();
 
-  const handleFile = async (file: File) => {
-    dispatch({ type: "processing" });
-    try {
-      dispatch({ type: "loaded", quote: await uploadQuote(file) });
-    } catch {
-      dispatch({ type: "failed" });
-      toast.error("We couldn’t read this file. Try a clearer photo or a PDF.");
-    }
-  };
-
   const handleConfirm = () => {
-    if (state.stage !== "review") return;
     saveQuoteCheck(state.quote);
     dispatch({ type: "confirmed" });
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
   };
 
   return (
     <>
       <PageHeader {...copy[state.stage]} />
-      {state.stage === "upload" && (
-        <QuoteUpload
-          processing={state.processing}
-          onFile={handleFile}
-          onUseSample={() => dispatch({ type: "loaded", quote: getSampleQuote() })}
-        />
-      )}
-      {state.stage === "review" && (
-        <QuoteReview
+      {state.stage === "entry" && (
+        <QuoteEntry
           quote={state.quote}
+          onVariantChange={(variantId) => dispatch({ type: "variantChanged", variantId })}
           onAmountChange={(lineId, amount) => dispatch({ type: "amountChanged", lineId, amount })}
-          onBack={() => dispatch({ type: "reset" })}
           onConfirm={handleConfirm}
         />
       )}
       {state.stage === "result" && (
-        <QuoteResult quote={state.quote} onReset={() => dispatch({ type: "reset" })} />
+        <QuoteResult quote={state.quote} onEdit={() => dispatch({ type: "edit" })} />
       )}
     </>
   );

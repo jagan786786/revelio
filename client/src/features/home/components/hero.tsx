@@ -1,4 +1,4 @@
-import { IndianRupee, LockKeyhole, Upload } from "lucide-react";
+import { FileCheck2, IndianRupee, LockKeyhole } from "lucide-react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,7 @@ export function Hero() {
         <div className="mt-9 flex flex-col gap-3 sm:flex-row">
           <Button asChild size="lg" className="h-12 px-6 text-base">
             <Link href={routes.quoteChecker}>
-              <Upload />
+              <FileCheck2 />
               Check my quote
             </Link>
           </Button>

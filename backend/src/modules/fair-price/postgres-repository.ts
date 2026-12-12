@@ -1,0 +1,298 @@
+import type { Pool, PoolClient } from "pg";
+import { basisPoints, paise } from "../../lib/money.js";
+import type {
+  ChargeComponent,
+  ExShowroomPrice,
+  FuelType,
+  InsuranceBand,
+  IsoDate,
+  JurisdictionLevel,
+  Location,
+  OwnerType,
+  PaymentMode,
+  TaxRule,
+  Variant,
+} from "./domain.js";
+import { PriceVersionConflictError, StateNotServedError, VariantNotFoundError } from "./errors.js";
+import type {
+  FairPriceRepository,
+  NewExShowroomPrice,
+  PublishedExShowroomPrice,
+} from "./repository.js";
+
+/** Postgres error codes this repository translates into domain errors. */
+const PG_FOREIGN_KEY_VIOLATION = "23503";
+const PG_EXCLUSION_VIOLATION = "23P01";
+
+/**
+ * Postgres implementation of FairPriceRepository. Every query is parameterised ($1, $2…);
+ * user input never becomes part of SQL text.
+ */
+export class PostgresFairPriceRepository implements FairPriceRepository {
+  constructor(private readonly pool: Pool) {}
+
+  async listActiveVariants(): Promise<Variant[]> {
+    const { rows } = await this.pool.query<VariantRow>(
+      `${SELECT_VARIANT} WHERE v.is_active ORDER BY b.name, m.name, v.name`,
+    );
+    return rows.map(toVariant);
+  }
+
+  async findActiveVariant(variantId: string): Promise<Variant | null> {
+    const { rows } = await this.pool.query<VariantRow>(
+      `${SELECT_VARIANT} WHERE v.id = $1 AND v.is_active`,
+      [variantId],
+    );
+    return rows[0] ? toVariant(rows[0]) : null;
+  }
+
+  async findLocation(pincode: string): Promise<Location | null> {
+    const { rows } = await this.pool.query<LocationRow>(
+      `SELECT p.pincode, p.locality, r.code AS rto_code, r.name AS rto_name, r.district,
+              s.code AS state_code, s.name AS state_name
+         FROM pincodes p
+         JOIN rtos r ON r.code = p.rto_code
+         JOIN states s ON s.code = r.state_code
+        WHERE p.pincode = $1`,
+      [pincode],
+    );
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      pincode: row.pincode,
+      locality: row.locality,
+      rtoCode: row.rto_code,
+      rtoName: row.rto_name,
+      district: row.district,
+      stateCode: row.state_code,
+      stateName: row.state_name,
+    };
+  }
+
+  async findExShowroomPrice(
+    variantId: string,
+    stateCode: string,
+    asOf: IsoDate,
+  ): Promise<ExShowroomPrice | null> {
+    const { rows } = await this.pool.query<{
+      amount_paise: number;
+      source: string;
+      valid_from: IsoDate;
+    }>(
+      `SELECT amount_paise, source, lower(valid_during) AS valid_from
+         FROM ex_showroom_prices
+        WHERE variant_id = $1 AND state_code = $2 AND valid_during @> $3::date`,
+      [variantId, stateCode, asOf],
+    );
+    const row = rows[0];
+    return row
+      ? { amount: paise(row.amount_paise), source: row.source, validFrom: row.valid_from }
+      : null;
+  }
+
+  async listTaxRules(location: Location, asOf: IsoDate): Promise<TaxRule[]> {
+    const { rows } = await this.pool.query<TaxRuleRow>(
+      `SELECT id, jurisdiction_level, jurisdiction_code, component, price_min_paise,
+              price_max_paise, fuels::text[] AS fuels, owner_type, payment_mode, formula,
+              rate_bps, amount_paise, priority, lower(valid_during) AS valid_from,
+              upper(valid_during) AS valid_to, source_reference, notes
+         FROM tax_rules
+        WHERE valid_during @> $1::date
+          AND ((jurisdiction_level = 'country' AND jurisdiction_code = 'IN')
+            OR (jurisdiction_level = 'state' AND jurisdiction_code = $2)
+            OR (jurisdiction_level = 'rto' AND jurisdiction_code = $3))
+        ORDER BY component, id`,
+      [asOf, location.stateCode, location.rtoCode],
+    );
+    return rows.map(toTaxRule);
+  }
+
+  async findInsuranceBand(stateCode: string, asOf: IsoDate): Promise<InsuranceBand | null> {
+    const { rows } = await this.pool.query<{ low_bps: number; high_bps: number; source: string }>(
+      `SELECT low_bps, high_bps, source
+         FROM insurance_bands
+        WHERE state_code = $1 AND valid_during @> $2::date`,
+      [stateCode, asOf],
+    );
+    const row = rows[0];
+    return row
+      ? { low: basisPoints(row.low_bps), high: basisPoints(row.high_bps), source: row.source }
+      : null;
+  }
+
+  async publishExShowroomPrice(price: NewExShowroomPrice): Promise<PublishedExShowroomPrice> {
+    try {
+      return await this.inTransaction((client) => this.replaceOpenPrice(client, price));
+    } catch (error) {
+      throw translateConstraintError(error, price.stateCode);
+    }
+  }
+
+  private async replaceOpenPrice(
+    client: PoolClient,
+    price: NewExShowroomPrice,
+  ): Promise<PublishedExShowroomPrice> {
+    const variant = await client.query("SELECT 1 FROM variants WHERE id = $1", [price.variantId]);
+    if (variant.rowCount === 0) throw new VariantNotFoundError(price.variantId);
+
+    // Lock the open version so two publishers can't both close it.
+    const open = await client.query<{ id: number; valid_from: IsoDate }>(
+      `SELECT id, lower(valid_during) AS valid_from
+           FROM ex_showroom_prices
+          WHERE variant_id = $1 AND state_code = $2 AND upper_inf(valid_during)
+            FOR UPDATE`,
+      [price.variantId, price.stateCode],
+    );
+    const current = open.rows[0];
+    if (current && current.valid_from >= price.effectiveFrom) {
+      throw new PriceVersionConflictError(
+        `The current price already starts on ${current.valid_from}. ` +
+          "A new price must start after it.",
+      );
+    }
+    if (current) {
+      await client.query(
+        `UPDATE ex_showroom_prices
+              SET valid_during = daterange(lower(valid_during), $2::date)
+            WHERE id = $1`,
+        [current.id, price.effectiveFrom],
+      );
+    }
+
+    const inserted = await client.query<{ id: number }>(
+      `INSERT INTO ex_showroom_prices
+           (variant_id, state_code, amount_paise, valid_during, source, source_url, created_by)
+         VALUES ($1, $2, $3, daterange($4::date, NULL), $5, $6, $7)
+         RETURNING id`,
+      [
+        price.variantId,
+        price.stateCode,
+        price.amount,
+        price.effectiveFrom,
+        price.source,
+        price.sourceUrl,
+        price.createdBy,
+      ],
+    );
+    const id = inserted.rows[0]?.id;
+    if (id === undefined) throw new Error("INSERT … RETURNING returned no row");
+
+    return {
+      id,
+      variantId: price.variantId,
+      stateCode: price.stateCode,
+      amount: price.amount,
+      validFrom: price.effectiveFrom,
+      supersededId: current?.id ?? null,
+    };
+  }
+
+  private async inTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const result = await work(client);
+      await client.query("COMMIT");
+      return result;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+}
+
+/** Turns constraint violations that reflect a user mistake or a race into domain errors. */
+function translateConstraintError(error: unknown, stateCode: string): unknown {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (code === PG_FOREIGN_KEY_VIOLATION) return new StateNotServedError(stateCode);
+  if (code === PG_EXCLUSION_VIOLATION) {
+    // Another publish for the same car and state won the race.
+    return new PriceVersionConflictError("Another price was published at the same time. Retry.");
+  }
+  return error;
+}
+
+const SELECT_VARIANT = `
+  SELECT v.id, b.name AS brand, m.name AS model, v.name, v.fuel, v.transmission
+    FROM variants v
+    JOIN models m ON m.id = v.model_id
+    JOIN brands b ON b.id = m.brand_id`;
+
+type VariantRow = {
+  id: string;
+  brand: string;
+  model: string;
+  name: string;
+  fuel: FuelType;
+  transmission: Variant["transmission"];
+};
+
+type LocationRow = {
+  pincode: string;
+  locality: string;
+  rto_code: string;
+  rto_name: string;
+  district: string;
+  state_code: string;
+  state_name: string;
+};
+
+type TaxRuleRow = {
+  id: number;
+  jurisdiction_level: JurisdictionLevel;
+  jurisdiction_code: string;
+  component: ChargeComponent;
+  price_min_paise: number;
+  price_max_paise: number | null;
+  fuels: FuelType[] | null;
+  owner_type: OwnerType | null;
+  payment_mode: PaymentMode | null;
+  formula: "percent" | "fixed";
+  rate_bps: number | null;
+  amount_paise: number | null;
+  priority: number;
+  valid_from: IsoDate;
+  valid_to: IsoDate | null;
+  source_reference: string;
+  notes: string | null;
+};
+
+function toVariant(row: VariantRow): Variant {
+  return {
+    id: row.id,
+    brand: row.brand,
+    model: row.model,
+    name: row.name,
+    fuel: row.fuel,
+    transmission: row.transmission,
+  };
+}
+
+function toTaxRule(row: TaxRuleRow): TaxRule {
+  // The table's CHECK constraint guarantees exactly one of rate_bps / amount_paise is set.
+  const charge =
+    row.formula === "percent"
+      ? { kind: "percent" as const, rate: basisPoints(row.rate_bps ?? Number.NaN) }
+      : { kind: "fixed" as const, amount: paise(row.amount_paise ?? Number.NaN) };
+
+  return {
+    id: row.id,
+    jurisdiction: { level: row.jurisdiction_level, code: row.jurisdiction_code },
+    component: row.component,
+    conditions: {
+      priceMin: paise(row.price_min_paise),
+      priceMax: row.price_max_paise === null ? null : paise(row.price_max_paise),
+      fuels: row.fuels,
+      ownerType: row.owner_type,
+      paymentMode: row.payment_mode,
+    },
+    charge,
+    priority: row.priority,
+    validFrom: row.valid_from,
+    validTo: row.valid_to,
+    sourceReference: row.source_reference,
+    notes: row.notes,
+  };
+}

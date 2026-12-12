@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, MessageCircle, RotateCcw } from "lucide-react";
+import { Check, MessageCircle, PencilLine } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,7 +10,7 @@ import { summarizeQuote, type QuoteCheck } from "@/services/fairquote";
 import { ComparisonTable } from "./comparison-table";
 import { SavingsSummary } from "./savings-summary";
 
-export function QuoteResult({ quote, onReset }: { quote: QuoteCheck; onReset: () => void }) {
+export function QuoteResult({ quote, onEdit }: { quote: QuoteCheck; onEdit: () => void }) {
   const summary = summarizeQuote(quote.lines);
   const { copied, copy } = useCopyToClipboard();
 
@@ -47,9 +47,9 @@ export function QuoteResult({ quote, onReset }: { quote: QuoteCheck; onReset: ()
                 {copied ? <Check /> : <MessageCircle />}
                 {copied ? "Copied" : "Copy summary"}
               </Button>
-              <Button variant="ghost" onClick={onReset}>
-                <RotateCcw />
-                New check
+              <Button variant="ghost" onClick={onEdit}>
+                <PencilLine />
+                Edit amounts
               </Button>
             </div>
           }

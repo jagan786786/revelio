@@ -1,6 +1,6 @@
 "use client";
 
-import { Upload } from "lucide-react";
+import { FileCheck2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -13,10 +13,10 @@ export function SiteHeader() {
   const pathname = usePathname() ?? routes.home;
 
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+    <header className="sticky top-0 z-40 border-b bg-background/95">
       <div className="container-page flex h-16 items-center justify-between gap-4">
         <Logo />
-        <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+        <nav aria-label="Main" className="hidden items-center gap-0.5 md:flex lg:gap-1">
           {mainNav.map(({ href, label, icon: Icon }) => {
             const active = isActiveRoute(pathname, href);
             return (
@@ -25,7 +25,7 @@ export function SiteHeader() {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors",
+                  "inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-2.5 text-sm font-medium transition-colors lg:px-3",
                   active
                     ? "bg-card text-foreground shadow-sm ring-1 ring-border"
                     : "text-muted-foreground hover:text-foreground",
@@ -37,9 +37,9 @@ export function SiteHeader() {
             );
           })}
         </nav>
-        <Button asChild size="sm" className="hidden md:inline-flex">
+        <Button asChild size="sm" className="hidden shrink-0 lg:inline-flex">
           <Link href={routes.quoteChecker}>
-            <Upload />
+            <FileCheck2 />
             Check my quote
           </Link>
         </Button>
