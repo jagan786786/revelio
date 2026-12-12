@@ -243,7 +243,7 @@ export const showrooms: Showroom[] = [
 export const chargeBuckets: ChargeBucketInfo[] = [
   {
     id: "fixed",
-    title: "Fixed · must pay",
+    title: "Must pay",
     shortLabel: "Fixed",
     description:
       "Ex-showroom price, Telangana road tax, registration, number plates, and applicable TCS follow published rules or the manufacturer price list.",
@@ -251,7 +251,7 @@ export const chargeBuckets: ChargeBucketInfo[] = [
   },
   {
     id: "range",
-    title: "Fair range · shop around",
+    title: "Shop around",
     shortLabel: "Market rate",
     description:
       "Insurance is a market price, not a fixed dealer charge. Compare the same cover and add-ons before choosing.",
@@ -259,7 +259,7 @@ export const chargeBuckets: ChargeBucketInfo[] = [
   },
   {
     id: "optional",
-    title: "Optional · you can refuse",
+    title: "You can refuse",
     shortLabel: "Optional",
     description:
       "Accessories and extended warranties are your choice. Separate handling and logistics fees are avoidable, not a statutory tax.",

@@ -19,9 +19,7 @@ export function ShowroomMap({ showrooms, radiusKm, onSelect }: ShowroomMapProps)
         className="absolute inset-0 opacity-60 [background-image:linear-gradient(var(--color-border)_1px,transparent_1px),linear-gradient(90deg,var(--color-border)_1px,transparent_1px)] [background-size:48px_48px]"
       />
       <div className="relative">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Showroom map
-        </p>
+        <p className="text-sm text-muted-foreground">Showroom map</p>
         <h2 className="mt-1 font-bold">Within {radiusKm} km</h2>
         <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
           {showrooms.map((showroom, index) => (

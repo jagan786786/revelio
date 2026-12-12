@@ -43,7 +43,7 @@ export function QuoteReview({ quote, onAmountChange, onBack, onConfirm }: QuoteR
           <CardDescription>Edit any amount that doesn’t match your dealer’s paper.</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="hidden grid-cols-[1fr_160px] border-b pb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:grid">
+          <div className="hidden grid-cols-[1fr_160px] border-b pb-2 text-sm text-muted-foreground sm:grid">
             <span>Quote line</span>
             <span className="text-right">Dealer quoted</span>
           </div>

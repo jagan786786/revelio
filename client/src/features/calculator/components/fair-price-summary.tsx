@@ -1,39 +1,28 @@
-import { IndianRupee, ShieldCheck } from "lucide-react";
-
-import { formatLakhRange } from "@/lib/format";
+import { FairMark } from "@/components/shared/pen-marks";
+import { SourceNote } from "@/components/shared/source-note";
+import { siteConfig } from "@/config/site";
+import { formatLakhRange, formatRupees } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { FairPrice } from "@/services/fairquote";
-import { siteConfig } from "@/config/site";
 
 export function FairPriceSummary({ price, updating }: { price: FairPrice; updating: boolean }) {
   return (
     <section
       aria-live="polite"
-      className={cn(
-        "rounded-2xl bg-primary p-6 text-primary-foreground transition-opacity sm:p-8",
-        updating && "opacity-70",
-      )}
+      aria-busy={updating}
+      className={cn("paper px-6 py-7 transition-opacity sm:px-8", updating && "opacity-60")}
     >
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-primary-foreground/70">
-            Fair on-road price
-          </p>
-          <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight sm:text-4xl">
-            {formatLakhRange(price.fairLow, price.fairHigh)}
-          </p>
-          <p className="mt-2 text-sm text-primary-foreground/80">
-            {price.variant.name} · {siteConfig.region}, {siteConfig.state}
-          </p>
-        </div>
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/10">
-          <IndianRupee className="size-5" aria-hidden />
-        </span>
-      </div>
-      <p className="mt-4 flex items-center gap-1.5 text-[11px] text-primary-foreground/70">
-        <ShieldCheck className="size-3.5" aria-hidden />
-        {price.sourceNote}
+      <p className="text-sm font-medium text-muted-foreground">
+        Fair on-road price for the {price.variant.name} in {siteConfig.region}
       </p>
+      <p className="font-display mt-3 text-4xl leading-none sm:text-5xl">
+        <FairMark>{formatLakhRange(price.fairLow, price.fairHigh)}</FairMark>
+      </p>
+      <p className="mt-4 text-sm leading-6 text-muted-foreground">
+        {formatRupees(price.fixedTotal)} you must pay, plus insurance between{" "}
+        {formatRupees(price.insuranceLow)} and {formatRupees(price.insuranceHigh)}.
+      </p>
+      <SourceNote className="mt-3">{price.sourceNote}</SourceNote>
     </section>
   );
 }

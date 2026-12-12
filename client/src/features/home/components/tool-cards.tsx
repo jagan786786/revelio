@@ -1,4 +1,4 @@
-import { ArrowRight, FileCheck2, IndianRupee, Store, type LucideIcon } from "lucide-react";
+import { ChevronRight, FileCheck2, IndianRupee, Store, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 
 import { routes } from "@/config/navigation";
@@ -6,50 +6,52 @@ import { routes } from "@/config/navigation";
 const tools: { href: string; title: string; description: string; icon: LucideIcon }[] = [
   {
     href: routes.quoteChecker,
-    title: "Quote checker",
-    description: "Compare every line of a dealer proforma with a fair Hyderabad estimate.",
+    title: "Check a dealer quote",
+    description: "Compare every line of a proforma with a fair Hyderabad estimate.",
     icon: FileCheck2,
   },
   {
     href: routes.calculator,
-    title: "Fair price calculator",
-    description: "Know the on-road number for your variant before you visit a showroom.",
+    title: "Calculate a fair price",
+    description: "Know the on-road number for your variant before you visit.",
     icon: IndianRupee,
   },
   {
     href: routes.compare,
-    title: "Showroom comparison",
-    description: "See verified and estimated prices at dealers near you, side by side.",
+    title: "Compare showrooms",
+    description: "See verified and estimated prices at dealers near you.",
     icon: Store,
   },
 ];
 
 export function ToolCards() {
   return (
-    <section aria-labelledby="tools" className="border-t py-14">
-      <h2 id="tools" className="text-2xl font-bold tracking-tight">
-        Everything you need before you sign
+    <section aria-labelledby="tools" className="border-t border-ink/15 py-16">
+      <h2 id="tools" className="font-display text-3xl leading-tight sm:text-4xl">
+        Start with what you have
       </h2>
-      <div className="mt-8 grid gap-4 md:grid-cols-3">
+      <ul className="mt-8 divide-y divide-border border-y border-border">
         {tools.map(({ href, title, description, icon: Icon }) => (
-          <Link
-            key={href}
-            href={href}
-            className="group rounded-xl border bg-card p-6 transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Icon className="size-6 text-primary" aria-hidden />
-            <h3 className="mt-4 font-semibold">{title}</h3>
-            <p className="mt-1 text-sm leading-6 text-muted-foreground">{description}</p>
-            <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-primary">
-              Open
-              <ArrowRight
-                className="size-4 transition-transform group-hover:translate-x-0.5"
+          <li key={href}>
+            <Link
+              href={href}
+              className="group grid grid-cols-[auto_1fr_auto] items-center gap-5 py-5 transition-colors hover:bg-card sm:px-4"
+            >
+              <span className="flex size-11 items-center justify-center rounded-lg bg-accent text-primary">
+                <Icon className="size-5" aria-hidden />
+              </span>
+              <span>
+                <span className="block text-lg font-bold group-hover:text-primary">{title}</span>
+                <span className="mt-0.5 block text-muted-foreground">{description}</span>
+              </span>
+              <ChevronRight
+                className="size-5 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-primary"
                 aria-hidden
               />
-            </span>
-          </Link>
+            </Link>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }

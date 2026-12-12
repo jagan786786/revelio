@@ -19,7 +19,7 @@ import {
   type ShowroomComparison,
 } from "@/services/fairquote";
 import { CompareFilters, type ViewMode } from "./components/compare-filters";
-import { ShowroomCard } from "./components/showroom-card";
+import { ShowroomRow } from "./components/showroom-row";
 import { ShowroomMap } from "./components/showroom-map";
 
 type Status = "loading" | "ready" | "error";
@@ -68,7 +68,6 @@ export function ComparePage() {
   return (
     <>
       <PageHeader
-        eyebrow="Showroom comparison"
         title="Compare the price, not just the promise."
         description={`On-road prices near ${samplePincode}, ${demoLocation.label}. Verified proformas and estimates are always labelled.`}
       />
@@ -114,28 +113,31 @@ export function ComparePage() {
       {status === "ready" && showrooms.length > 0 && (
         <div className="grid items-start gap-6 lg:grid-cols-[1fr_300px]">
           {view === "list" ? (
-            <section aria-label="Showrooms" className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="font-bold">{showrooms.length} showrooms near you</h2>
-                <span className="text-xs text-muted-foreground">Sorted by on-road price</span>
+            <section aria-labelledby="showroom-board">
+              <div className="mb-3 flex items-baseline justify-between gap-4">
+                <h2 id="showroom-board" className="text-lg font-bold">
+                  {showrooms.length} showrooms near you
+                </h2>
+                <span className="text-sm text-muted-foreground">Cheapest first</span>
               </div>
-              {showrooms.map((showroom) => (
-                <ShowroomCard
-                  key={showroom.id}
-                  showroom={showroom}
-                  bestPrice={bestPrice}
-                  expanded={expanded === showroom.id}
-                  onToggle={() => setExpanded(expanded === showroom.id ? null : showroom.id)}
-                />
-              ))}
+              <ol className="paper divide-y divide-dashed">
+                {showrooms.map((showroom, index) => (
+                  <ShowroomRow
+                    key={showroom.id}
+                    rank={index + 1}
+                    showroom={showroom}
+                    bestPrice={bestPrice}
+                    expanded={expanded === showroom.id}
+                    onToggle={() => setExpanded(expanded === showroom.id ? null : showroom.id)}
+                  />
+                ))}
+              </ol>
             </section>
           ) : (
             <ShowroomMap showrooms={showrooms} radiusKm={radiusKm} onSelect={selectFromMap} />
           )}
           <aside className="rounded-xl border bg-card p-5 lg:sticky lg:top-24">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Selected car
-            </p>
+            <p className="text-sm text-muted-foreground">Selected car</p>
             <p className="mt-2 font-bold">{data?.variant.name}</p>
             <p className="mt-1 text-xs text-muted-foreground">
               Within {radiusKm} km of {samplePincode}

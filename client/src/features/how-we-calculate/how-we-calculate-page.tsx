@@ -19,9 +19,9 @@ import { cn } from "@/lib/utils";
 import { chargeBuckets, TELANGANA_RATES, type ChargeBucket } from "@/services/fairquote";
 
 const bucketStyle: Record<ChargeBucket, { icon: LucideIcon; tone: string }> = {
-  fixed: { icon: ShieldCheck, tone: "bg-success/10 text-success" },
-  range: { icon: Gauge, tone: "bg-warning/20 text-warning-foreground" },
-  optional: { icon: X, tone: "bg-danger/10 text-danger" },
+  fixed: { icon: ShieldCheck, tone: "bg-success-soft text-success" },
+  range: { icon: Gauge, tone: "bg-warning-soft text-warning" },
+  optional: { icon: X, tone: "bg-danger-soft text-danger" },
 };
 
 const labels: {
@@ -76,7 +76,6 @@ export function HowWeCalculatePage() {
   return (
     <>
       <PageHeader
-        eyebrow="How we calculate"
         title="Three buckets. No mystery charges."
         description="We separate published rules from market prices and dealer extras so you can decide with a clear picture."
         actions={

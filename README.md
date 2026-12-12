@@ -27,6 +27,7 @@ and what you can refuse, then compare showroom-level prices that aggregators don
 - [Features](#features)
 - [Screenshots](#screenshots)
 - [Tech stack](#tech-stack)
+- [Design](#design)
 - [Getting started](#getting-started)
 - [Scripts](#scripts)
 - [Project structure](#project-structure)
@@ -82,7 +83,7 @@ Across the app:
 <p align="center">
   <img src="docs/screenshots/mobile-quote-result.png" alt="Quote result on mobile" width="260" />
   &nbsp;&nbsp;
-  <img src="docs/screenshots/mobile-compare.png" alt="Showroom comparison on mobile" width="260" />
+  <img src="docs/screenshots/mobile-home.png" alt="Marked-up proforma hero on mobile" width="260" />
 </p>
 
 ## Tech stack
@@ -92,11 +93,28 @@ Across the app:
 | Framework     | [Next.js 16](https://nextjs.org) (App Router, static prerendering)                                |
 | UI            | React 19, [Tailwind CSS v4](https://tailwindcss.com), [shadcn/ui](https://ui.shadcn.com) on Radix |
 | Forms         | [react-hook-form](https://react-hook-form.com) + [zod](https://zod.dev)                           |
-| Icons & fonts | [lucide-react](https://lucide.dev), Inter (self-hosted via Fontsource)                            |
+| Icons & fonts | [lucide-react](https://lucide.dev), Archivo and Kalam (self-hosted via Fontsource)                |
 | Feedback      | [Sonner](https://sonner.emilkowal.ski) toasts                                                     |
 | Language      | TypeScript (strict)                                                                               |
 | Testing       | [Vitest](https://vitest.dev) + [Testing Library](https://testing-library.com)                     |
 | Tooling       | ESLint, Prettier, GitHub Actions, npm (Bun also supported)                                        |
+
+## Design
+
+The visual language is **the marked-up proforma**: FairQuote reads a dealer's quote the way a
+sharp friend would with a pen.
+
+| Mark                          | Meaning                  | In code                              |
+| ----------------------------- | ------------------------ | ------------------------------------ |
+| Red-pen strike (`#C42634`)    | Overcharged, question it | `<Struck>` in `components/shared`    |
+| Highlighter (`#FFE36E`)       | The fair amount          | `<FairMark>` / `mark-fair` utility   |
+| Stamp green (`#13774F`)       | Fixed or verified        | `success` tokens, `BEST PRICE` stamp |
+| Number-plate blue (`#1F4FD1`) | Every action             | `primary` token                      |
+
+Type is **Archivo**, whose variable width axis makes headlines wide like road signage
+(`font-display`), plus **Kalam**, an Indian handwriting face, for pen notes (`font-hand`).
+Tokens live in [`client/src/app/globals.css`](client/src/app/globals.css). The home hero's pen-and-stamp sequence
+is the only non-interactive animation, and it is skipped under `prefers-reduced-motion`.
 
 ## Getting started
 
@@ -160,7 +178,7 @@ src/
 │   │   ├── quote-checker-page.tsx        # State machine: upload → review → result
 │   │   └── components/                   # Upload, review, comparison table, summary…
 │   ├── calculator/                       # Page, form, zod schema, breakdown
-│   ├── compare/                          # Page, filters, showroom card, map
+│   ├── compare/                          # Page, filters, ranked showroom rows, map
 │   ├── negotiation-pack/                 # Page, pack document, build-pack logic
 │   ├── profile/
 │   └── how-we-calculate/
@@ -250,7 +268,7 @@ Differences under ₹500 are treated as rounding.
 ## Testing and CI
 
 ```sh
-npm test            # 15 tests across 4 files
+npm test            # 17 tests across 5 files
 npm run check       # typecheck + lint + tests
 ```
 
@@ -260,6 +278,7 @@ npm run check       # typecheck + lint + tests
 | `lib/format.test.ts`                                          | Indian rupee grouping and lakh formatting                                                              |
 | `features/negotiation-pack/build-pack.test.ts`                | Script built from flagged lines, best showroom                                                         |
 | `features/quote-checker/components/comparison-table.test.tsx` | Overcharge display and expandable explanations                                                         |
+| `features/home/components/proforma-sheet.test.tsx`            | Hero stamp, pen notes and screen-reader caption                                                        |
 
 [GitHub Actions](.github/workflows/ci.yml) runs on every push to `main` and on every pull request:
 
