@@ -267,10 +267,5 @@ export const chargeBuckets: ChargeBucketInfo[] = [
   },
 ];
 
-export const sampleQuote = {
-  fileName: "dealer-proforma-sample.pdf",
-  variantId: defaultVariantId,
-} as const;
-
 /** Reference coordinates for the demo search (Kondapur, 500084). */
 export const demoLocation = { label: "Kondapur, Hyderabad", lat: 17.46, lng: 78.36 } as const;

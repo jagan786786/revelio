@@ -56,7 +56,7 @@ export function ChargeKinds() {
   ];
 
   return (
-    <section aria-labelledby="charge-kinds" className="border-t border-ink/15 py-16">
+    <section aria-labelledby="charge-kinds" className="render-lazy border-t border-ink/15 py-16">
       <h2 id="charge-kinds" className="font-display max-w-xl text-3xl leading-tight sm:text-4xl">
         Every on-road price hides three kinds of charge.
       </h2>

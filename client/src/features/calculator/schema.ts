@@ -1,10 +1,11 @@
-import { z } from "zod";
+// zod/mini: same validation as `zod`, but tree-shakable, so the calculator ships far less JS.
+import * as z from "zod/mini";
 
 import { PINCODE_PATTERN } from "@/services/fairquote";
 
 export const calculatorSchema = z.object({
-  variantId: z.string().min(1, "Choose a car and variant."),
-  pincode: z.string().regex(PINCODE_PATTERN, "Enter a valid 6-digit pincode."),
+  variantId: z.string().check(z.minLength(1, "Choose a car and variant.")),
+  pincode: z.string().check(z.regex(PINCODE_PATTERN, "Enter a valid 6-digit pincode.")),
   ownerType: z.enum(["individual", "company"]),
   payment: z.enum(["cash", "loan"]),
 });

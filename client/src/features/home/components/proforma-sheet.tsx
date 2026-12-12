@@ -33,7 +33,7 @@ function penNote(line: PriceLine) {
 function PenNote({ children, at }: { children: ReactNode; at: number }) {
   return (
     <span
-      className="block -rotate-2 font-hand text-[15px] leading-tight text-danger motion-safe:animate-ink-in"
+      className="block -rotate-2 font-hand text-[15px] font-bold leading-tight text-danger motion-safe:animate-ink-in"
       style={delay(at)}
     >
       {children}
@@ -147,19 +147,19 @@ export function ProformaSheet() {
               className="block -rotate-2 font-hand text-2xl font-bold leading-none text-danger motion-safe:animate-ink-in"
               style={delay(SEQUENCE.total + 250)}
             >
-              ≈ {formatLakhs(fairTotal)}
+              ~{formatLakhs(fairTotal)}
             </span>
           </span>
         </div>
 
         <div
           className={cn(
-            "absolute -top-5 right-3 rotate-[9deg] sm:-right-5",
+            "absolute -top-5 right-3 rotate-[9deg] xl:-right-5",
             "motion-safe:animate-stamp",
           )}
           style={delay(SEQUENCE.stamp)}
         >
-          <div className="rounded-md border-[3px] border-double border-success bg-card/80 px-3 py-1.5 text-center text-success backdrop-blur-[1px]">
+          <div className="rounded-md border-[3px] border-double border-success bg-card/90 px-3 py-1.5 text-center text-success">
             <p className="text-[10px] font-bold tracking-[0.18em]">CHECKED</p>
             <p className="font-display text-lg leading-tight tabular-nums">
               {formatRupees(summary.overcharge)}

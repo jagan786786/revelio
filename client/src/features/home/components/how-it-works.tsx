@@ -1,5 +1,5 @@
 const steps = [
-  { title: "Upload the proforma", detail: "A photo or PDF of the dealer’s quote is enough." },
+  { title: "Enter the quote", detail: "Type in the amounts from the dealer’s proforma." },
   {
     title: "Check every line",
     detail: "We sort each charge into must pay, shop around, or refuse.",
@@ -12,7 +12,7 @@ const steps = [
 
 export function HowItWorks() {
   return (
-    <section aria-labelledby="how-it-works" className="border-t border-ink/15 py-16">
+    <section aria-labelledby="how-it-works" className="render-lazy border-t border-ink/15 py-16">
       <h2 id="how-it-works" className="font-display text-3xl leading-tight sm:text-4xl">
         How it works
       </h2>

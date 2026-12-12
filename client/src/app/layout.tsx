@@ -6,9 +6,6 @@ import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { siteConfig } from "@/config/site";
 import { Providers } from "@/providers";
-import "@fontsource-variable/archivo/wdth.css";
-import "@fontsource/kalam/400.css";
-import "@fontsource/kalam/700.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -37,6 +34,15 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en-IN">
+      <head>
+        <link
+          rel="preload"
+          href="/fonts/archivo-text.v1.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+      </head>
       <body className="flex min-h-dvh flex-col">
         <Providers>
           <a
