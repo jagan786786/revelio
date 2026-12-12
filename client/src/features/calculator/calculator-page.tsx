@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
+import { workspaceActions } from "@/providers/workspace-store";
 import { calculateFairPrice, getFairPrice, type FairPrice } from "@/services/fairquote";
 import { CalculatorForm } from "./components/calculator-form";
 import { ChargeBreakdown } from "./components/charge-breakdown";
@@ -21,7 +22,9 @@ export function CalculatorPage() {
   const handleCalculate = async (values: CalculatorValues) => {
     setUpdating(true);
     try {
-      setPrice(await getFairPrice(values));
+      const next = await getFairPrice(values);
+      setPrice(next);
+      workspaceActions.recordPriceCheck(next);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "We couldn’t calculate this price.");
     } finally {
