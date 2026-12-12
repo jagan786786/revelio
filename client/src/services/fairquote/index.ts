@@ -9,3 +9,5 @@ export {
   samplePincode,
   showrooms,
 } from "./mock-data";
+export * from "./config";
+export { FairQuoteApiError } from "./live-api";

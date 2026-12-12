@@ -1,0 +1,157 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { createLiveApi, FairQuoteApiError, type ApiFairPrice } from "./live-api";
+
+/** A trimmed response from `GET /v1/fair-price` for the Thar at 500084 on a loan. */
+const tharResponse: ApiFairPrice = {
+  variant: {
+    id: "thar-lx-4wd-at",
+    brand: "Mahindra",
+    model: "Thar",
+    name: "LX 4WD AT",
+    displayName: "Mahindra Thar LX 4WD AT",
+  },
+  location: { pincode: "500084", locality: "Kondapur", rtoCode: "TG-07", rtoName: "Kondapur" },
+  asOf: "2026-12-12",
+  ownerType: "individual",
+  paymentMode: "loan",
+  fixed: {
+    lines: [
+      {
+        component: "ex_showroom",
+        label: "Ex-showroom price",
+        amountPaise: 1_525_000_00,
+        basis: "Manufacturer price",
+        source: "Mahindra price list",
+      },
+      {
+        component: "road_tax",
+        label: "Road tax",
+        amountPaise: 259_250_00,
+        basis: "17% of ex-showroom",
+        source: "Telangana MV Taxation Act",
+      },
+      {
+        component: "road_safety_cess",
+        label: "Road safety cess",
+        amountPaise: 5_000_00,
+        basis: "Fixed",
+        source: "TG MV Taxation (Amendment) Act 2026",
+      },
+    ],
+    totalPaise: 1_789_250_00,
+  },
+  insurance: { lowPaise: 37_973_00, highPaise: 44_073_00, source: "Market estimate" },
+  onRoad: { lowPaise: 1_827_223_00, highPaise: 1_833_323_00 },
+};
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": status < 400 ? "application/json" : "application/problem+json" },
+  });
+}
+
+const input = {
+  variantId: "thar-lx-4wd-at",
+  pincode: "500084",
+  ownerType: "individual",
+  payment: "loan",
+} as const;
+
+describe("createLiveApi().getFairPrice", () => {
+  it("asks the API with its own parameter names", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(tharResponse));
+    await createLiveApi("https://api.test", fetchMock).getFairPrice(input);
+
+    const url = new URL(fetchMock.mock.calls[0]?.[0] as string);
+    expect(url.pathname).toBe("/v1/fair-price");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      variantId: "thar-lx-4wd-at",
+      pincode: "500084",
+      ownerType: "individual",
+      paymentMode: "loan",
+    });
+  });
+
+  it("converts paise to rupees and keeps every fixed line", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(tharResponse));
+    const price = await createLiveApi("https://api.test", fetchMock).getFairPrice(input);
+
+    expect(price.variant.name).toBe("Mahindra Thar LX 4WD AT");
+    expect(price.variant.exShowroom).toBe(1_525_000);
+    expect(price.fixedTotal).toBe(1_789_250);
+    expect(price.fairLow).toBe(1_827_223);
+    expect(price.fairHigh).toBe(1_833_323);
+    expect(price.lines.filter((line) => line.bucket === "fixed").map((line) => line.id)).toEqual([
+      "ex_showroom",
+      "road_tax",
+      "road_safety_cess",
+    ]);
+    expect(price.sourceNote).toContain("Kondapur, TG-07");
+  });
+
+  it("prices dealer add-ons at a fair ₹0", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(tharResponse));
+    const price = await createLiveApi("https://api.test", fetchMock).getFairPrice(input);
+    const optional = price.lines.filter((line) => line.bucket === "optional");
+
+    expect(optional.length).toBeGreaterThan(0);
+    expect(optional.every((line) => line.fairAmount === 0)).toBe(true);
+  });
+
+  it("shows the API's own message for a request it can't price", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        jsonResponse(
+          { status: 422, code: "pincode_not_served", detail: "We don't cover 110001 yet." },
+          422,
+        ),
+      );
+    const call = createLiveApi("https://api.test", fetchMock).getFairPrice(input);
+
+    await expect(call).rejects.toBeInstanceOf(FairQuoteApiError);
+    await expect(call).rejects.toMatchObject({
+      message: "We don't cover 110001 yet.",
+      status: 422,
+      code: "pincode_not_served",
+    });
+  });
+
+  it("hides server error details behind a generic message", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse({ status: 500, detail: "pg: connection refused" }, 500));
+
+    await expect(
+      createLiveApi("https://api.test", fetchMock).getFairPrice(input),
+    ).rejects.toMatchObject({ message: "We couldn’t calculate this price. Please try again." });
+  });
+
+  it("explains a network failure", async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+
+    await expect(
+      createLiveApi("https://api.test", fetchMock).getFairPrice(input),
+    ).rejects.toMatchObject({ status: 0, message: expect.stringContaining("couldn’t reach") });
+  });
+});
+
+describe("createLiveApi().listVariants", () => {
+  it("returns the catalogue with display names", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: [tharResponse.variant] }));
+    const variants = await createLiveApi("https://api.test", fetchMock).listVariants();
+
+    expect(variants).toEqual([
+      {
+        id: "thar-lx-4wd-at",
+        brand: "Mahindra",
+        model: "Thar",
+        variant: "LX 4WD AT",
+        name: "Mahindra Thar LX 4WD AT",
+        exShowroom: 0,
+      },
+    ]);
+  });
+});

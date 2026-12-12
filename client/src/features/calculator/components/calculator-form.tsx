@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight, Banknote, Building2, Landmark, Loader2, UserRound } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { SegmentedControl } from "@/components/shared/segmented-control";
@@ -25,7 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { siteConfig } from "@/config/site";
-import { cars, defaultFairPriceInput } from "@/services/fairquote";
+import { cars, defaultFairPriceInput, isLiveApi, listVariants } from "@/services/fairquote";
 import { calculatorSchema, type CalculatorValues } from "../schema";
 
 type CalculatorFormProps = {
@@ -38,6 +39,18 @@ export function CalculatorForm({ onCalculate }: CalculatorFormProps) {
     defaultValues: defaultFairPriceInput,
   });
   const submitting = form.formState.isSubmitting;
+  // The demo cars render first; with the API live, its catalogue replaces them.
+  const [variants, setVariants] = useState(cars);
+  useEffect(() => {
+    if (!isLiveApi()) return;
+    let active = true;
+    listVariants()
+      .then((list) => active && list.length > 0 && setVariants(list))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <Card>
@@ -57,7 +70,7 @@ export function CalculatorForm({ onCalculate }: CalculatorFormProps) {
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {cars.map((car) => (
+                      {variants.map((car) => (
                         <SelectItem key={car.id} value={car.id}>
                           {car.name}
                         </SelectItem>

@@ -1,5 +1,9 @@
-import { HomePage } from "@/features/home/home-page";
+import type { Metadata } from "next";
+
+import { DashboardPage } from "@/features/dashboard/dashboard-page";
+
+export const metadata: Metadata = { title: "Dashboard" };
 
 export default function Page() {
-  return <HomePage />;
+  return <DashboardPage />;
 }

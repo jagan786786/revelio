@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
+import { AppSidebar } from "@/components/layout/app-sidebar";
+import { AppTopbar } from "@/components/layout/app-topbar";
 import { MobileNav } from "@/components/layout/mobile-nav";
-import { SiteFooter } from "@/components/layout/site-footer";
-import { SiteHeader } from "@/components/layout/site-header";
 import { siteConfig } from "@/config/site";
 import { Providers } from "@/providers";
 import "./globals.css";
@@ -51,11 +51,20 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           >
             Skip to content
           </a>
-          <SiteHeader />
-          <main id="main" className="container-page flex-1 pb-28 pt-6 sm:pt-10 md:pb-0">
-            {children}
-          </main>
-          <SiteFooter />
+          <AppSidebar />
+          <div className="flex min-h-dvh flex-1 flex-col md:pl-60">
+            <AppTopbar />
+            <main
+              id="main"
+              className="mx-auto w-full max-w-6xl flex-1 px-4 pb-8 pt-6 sm:px-6 sm:pt-8 md:pb-12 lg:px-8"
+            >
+              {children}
+            </main>
+            <p className="mx-auto w-full max-w-6xl px-4 pb-24 text-xs text-muted-foreground sm:px-6 md:pb-8 lg:px-8 print:hidden">
+              Estimates for {siteConfig.region}, {siteConfig.state}. Confirm the final proforma with
+              your dealer.
+            </p>
+          </div>
           <MobileNav />
         </Providers>
       </body>
