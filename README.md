@@ -171,7 +171,8 @@ What made the difference:
 
 ## Getting started
 
-**Prerequisites:** [Node.js](https://nodejs.org) 20.9+ (see [`.nvmrc`](.nvmrc)). npm comes with Node; [Bun](https://bun.sh) also works.
+**Prerequisites:** [Node.js](https://nodejs.org) 22 (see [`.nvmrc`](.nvmrc)); the web app alone
+runs on 20.9+, the API needs 22+. npm comes with Node; [Bun](https://bun.sh) also works.
 
 ```sh
 git clone https://github.com/jagan786786/revelio.git
@@ -183,10 +184,39 @@ npm run dev
 Using Bun instead? `bun install && bun run dev` works too. Bun reads `package-lock.json`, so both
 package managers install the same versions.
 
-Open [http://localhost:3000](http://localhost:3000). No environment variables are needed: without them the app runs on demo data. To use live prices, start the API (see [`backend/README.md`](backend/README.md)) and copy [`client/.env.example`](client/.env.example) to `client/.env.local`.
+Open [http://localhost:3000](http://localhost:3000). No environment variables are needed: without
+them the app runs on demo data and the badge in the top bar reads **Demo data**.
 
-The API is a separate package and is not needed to run the web app. To bring it up (it needs
-Postgres), follow [`backend/README.md`](backend/README.md).
+### Running the web app and the API together
+
+The API is a separate package, so the two run side by side, one terminal each. The API needs
+Postgres; [`backend/README.md`](backend/README.md) covers it in full, including a
+`docker compose up` that brings up Postgres, migrations, demo data and the API in one go.
+
+```sh
+# terminal 1 - the API on http://localhost:8080
+cd backend
+npm ci
+cp .env.example .env     # set DATABASE_URL
+npm run db:seed          # migrations + the Hyderabad demo catalogue
+npm run dev
+
+# terminal 2 - the web app on http://localhost:3000
+cd client
+cp .env.example .env.local
+npm run dev
+```
+
+With `NEXT_PUBLIC_FAIRQUOTE_API_URL` set, the fair price and the car list come from the API and the
+badge reads **Live prices**.
+
+> [!IMPORTANT]
+> The ports are a pair. The API answers a browser only if its origin is listed in
+> `CORS_ALLOWED_ORIGINS`, so if you move either side off its default port — say
+> `npm run dev -- -p 3002` because something else already owns 3000, or `PORT=8081` in
+> `backend/.env` because 8080 is taken — then point `NEXT_PUBLIC_FAIRQUOTE_API_URL` at the API's
+> new port *and* add the web app's new origin to `CORS_ALLOWED_ORIGINS`. Miss the second step and
+> every price reads “We couldn’t reach FairQuote” while the API itself is healthy.
 
 > [!TIP]
 > Each package has its own lockfile: `client/package-lock.json` and `backend/package-lock.json`.
@@ -206,6 +236,9 @@ Postgres), follow [`backend/README.md`](backend/README.md).
 | `npm run format:check` | Check formatting without writing                      |
 | `npm run test`         | Run the test suite once                               |
 | `npm run test:watch`   | Run tests in watch mode                               |
+
+Run these inside `client/`. The API has its own set (`db:migrate`, `db:seed`,
+`test:integration`, …), listed in [`backend/README.md`](backend/README.md).
 
 ## Project structure
 
