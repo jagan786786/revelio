@@ -9,3 +9,4 @@ export {
   samplePincode,
   showrooms,
 } from "./mock-data";
+export * from "./config";
