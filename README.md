@@ -13,14 +13,17 @@ and what you can refuse, then compare showroom-level prices that aggregators don
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-38bdf8?logo=tailwindcss&logoColor=white)
 
-![FairQuote home page](docs/screenshots/home.jpg)
+![FairQuote dashboard](docs/screenshots/dashboard.png)
 
 </div>
 
 > [!NOTE]
-> This is a demo build for **Hyderabad, Telangana**. The web app still runs on mock data from
-> [`client/src/services/fairquote/mock-data.ts`](client/src/services/fairquote/mock-data.ts). The
-> first backend feature, the fair on-road price engine, lives in [`backend/`](backend/README.md).
+> This repo is the **FairQuote app**: the tools a buyer uses (dashboard, fair price, quote
+> audit, showrooms, negotiation pack). The public product website (what FairQuote is, how it
+> works, FAQ) lives in its own repo, **fairquote-app**. The API is in [`backend/`](backend/README.md).
+> It is a demo build for **Hyderabad, Telangana**: fair prices come from the API when
+> `NEXT_PUBLIC_FAIRQUOTE_API_URL` is set, otherwise from
+> [`client/src/services/fairquote/mock-data.ts`](client/src/services/fairquote/mock-data.ts).
 
 ## Table of contents
 
@@ -59,7 +62,7 @@ FairQuote splits every quote into three buckets:
 
 | Route               | Feature               | What it does                                                                                    |
 | ------------------- | --------------------- | ----------------------------------------------------------------------------------------------- |
-| `/`                 | Home                  | Entry points to check a quote or calculate a fair price                                         |
+| `/`                 | **Dashboard**         | Your car and its fair range, a four-step buying plan, recent price checks, cheapest showrooms   |
 | `/quote-checker`    | **Quote checker**     | Pick the car → enter the dealer’s amounts → dealer-vs-fair table with total overcharge          |
 | `/calculator`       | Fair price calculator | Fair on-road range by variant, pincode, owner type and cash/loan, with a validated form         |
 | `/compare`          | Showroom comparison   | Nearby showrooms sorted by price, list or map view, verified vs estimated labels, price history |
@@ -69,7 +72,9 @@ FairQuote splits every quote into three buckets:
 
 Across the app:
 
-- Mobile-first layout with a bottom tab bar
+- App shell: a sidebar for the buying workflow on desktop, a bottom tab bar on phones
+- Your car, recent price checks and progress are kept in this browser (localStorage) until accounts arrive
+- A "Live prices" / "Demo data" badge says where the numbers come from
 - Loading skeletons, empty and error states with retry, and toast feedback
 - Accessible markup: semantic tables, radio groups, skip link, `aria-*` states, reduced-motion support
 - Per-page metadata and a static prerender of every route
@@ -85,21 +90,21 @@ Across the app:
 <p align="center">
   <img src="docs/screenshots/mobile-quote-result.png" alt="Quote result on mobile" width="260" />
   &nbsp;&nbsp;
-  <img src="docs/screenshots/mobile-home.png" alt="Marked-up proforma hero on mobile" width="260" />
+  <img src="docs/screenshots/mobile-dashboard.png" alt="Dashboard on mobile" width="260" />
 </p>
 
 ## Tech stack
 
-| Area          | Choice                                                                                                                    |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Framework     | [Next.js 16](https://nextjs.org) (App Router, static prerendering)                                                        |
-| UI            | React 19, [Tailwind CSS v4](https://tailwindcss.com), [shadcn/ui](https://ui.shadcn.com) on Radix                         |
-| Forms         | [react-hook-form](https://react-hook-form.com) + [zod](https://zod.dev)                                                   |
+| Area          | Choice                                                                                                                                  |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Framework     | [Next.js 16](https://nextjs.org) (App Router, static prerendering)                                                                      |
+| UI            | React 19, [Tailwind CSS v4](https://tailwindcss.com), [shadcn/ui](https://ui.shadcn.com) on Radix                                       |
+| Forms         | [react-hook-form](https://react-hook-form.com) + [zod](https://zod.dev)                                                                 |
 | Icons & fonts | [lucide-react](https://lucide.dev), Archivo and Kalam (self-hosted subsets, see [`client/public/fonts`](client/public/fonts/README.md)) |
-| Feedback      | [Sonner](https://sonner.emilkowal.ski) toasts                                                                             |
-| Language      | TypeScript (strict)                                                                                                       |
-| Testing       | [Vitest](https://vitest.dev) + [Testing Library](https://testing-library.com)                                             |
-| Tooling       | ESLint, Prettier, GitHub Actions, npm (Bun also supported)                                                                |
+| Feedback      | [Sonner](https://sonner.emilkowal.ski) toasts                                                                                           |
+| Language      | TypeScript (strict)                                                                                                                     |
+| Testing       | [Vitest](https://vitest.dev) + [Testing Library](https://testing-library.com)                                                           |
+| Tooling       | ESLint, Prettier, GitHub Actions, npm (Bun also supported)                                                                              |
 
 ## Design
 
@@ -115,8 +120,8 @@ sharp friend would with a pen.
 
 Type is **Archivo**, whose variable width axis makes headlines wide like road signage
 (`font-display`), plus **Kalam**, an Indian handwriting face, for pen notes (`font-hand`).
-Tokens live in [`client/src/app/globals.css`](client/src/app/globals.css). The home hero's pen-and-stamp sequence
-is the only non-interactive animation, and it is skipped under `prefers-reduced-motion`.
+Tokens live in [`client/src/app/globals.css`](client/src/app/globals.css). The pen-and-stamp hero moved to the product
+website with the rest of the marketing pages.
 
 ## Performance and responsiveness
 
@@ -178,7 +183,7 @@ npm run dev
 Using Bun instead? `bun install && bun run dev` works too. Bun reads `package-lock.json`, so both
 package managers install the same versions.
 
-Open [http://localhost:3000](http://localhost:3000). No environment variables or API keys are needed: the frontend runs entirely on mock data.
+Open [http://localhost:3000](http://localhost:3000). No environment variables are needed: without them the app runs on demo data. To use live prices, start the API (see [`backend/README.md`](backend/README.md)) and copy [`client/.env.example`](client/.env.example) to `client/.env.local`.
 
 The API is a separate package and is not needed to run the web app. To bring it up (it needs
 Postgres), follow [`backend/README.md`](backend/README.md).
@@ -222,11 +227,11 @@ Inside `client/`:
 ```
 src/
 ├── app/                        # Routing only: layout, pages, metadata, error and 404
-│   ├── layout.tsx              # Header, main, footer, mobile nav, providers
+│   ├── layout.tsx              # App shell: sidebar, top bar, main, mobile nav, providers
 │   └── <route>/page.tsx        # Thin wrapper: metadata + renders a feature page
 │
 ├── features/                   # One folder per product area
-│   ├── home/
+│   ├── dashboard/                        # Your car, buying plan, recent checks, nearby showrooms
 │   ├── quote-checker/
 │   │   ├── quote-checker-page.tsx        # Two steps: enter amounts → result
 │   │   └── components/                   # Entry form, comparison table, summary…
@@ -240,16 +245,18 @@ src/
 │   ├── ui/                     # shadcn/ui primitives (button, card, select, form, …)
 │   ├── shared/                 # Reusable app components (PageHeader, Stat, SourceNote,
 │   │                           #   ChargeBucketBadge, SegmentedControl, EmptyState, …)
-│   └── layout/                 # SiteHeader, MobileNav, SiteFooter, Logo
+│   └── layout/                 # AppSidebar, AppTopbar, MobileNav, DataSourceBadge, Logo
 │
 ├── services/fairquote/         # Data layer: the only code that knows where data comes from
 │   ├── types.ts                # Domain types (PriceLine, FairPrice, Showroom, …)
 │   ├── mock-data.ts            # Demo cars, quote lines, showrooms, bucket copy
 │   ├── pricing.ts              # Pure pricing rules (fair price, overcharge, grouping)
-│   ├── api.ts                  # Async service functions (swap for real endpoints)
+│   ├── config.ts               # NEXT_PUBLIC_FAIRQUOTE_API_URL: live API or demo data
+│   ├── live-api.ts             # Client for the FairQuote API (paise → rupees, problem+json errors)
+│   ├── api.ts                  # Async service functions: live API when configured, else demo
 │   └── index.ts                # Public API of the module
 │
-├── providers/                  # QuoteCheckProvider (shared quote state) + Toaster
+├── providers/                  # QuoteCheckProvider, workspace store (localStorage) + Toaster
 ├── hooks/                      # useCountUp, useCopyToClipboard
 ├── config/                     # siteConfig, routes, navigation
 └── lib/                        # cn() and currency formatting (formatRupees, formatLakhs)
@@ -278,8 +285,11 @@ flowchart LR
     subgraph Services["services/fairquote"]
         API[api.ts<br/>async functions]
         PRICING[pricing.ts<br/>pure rules]
+        LIVE[live-api.ts]
         DATA[(mock-data.ts)]
     end
+
+    BACKEND[(FairQuote API<br/>backend/)]
 
     CTX[QuoteCheckProvider<br/>context + sessionStorage]
 
@@ -287,12 +297,13 @@ flowchart LR
     CALC -- getFairPrice --> API
     CMP -- getShowroomComparison --> API
     API --> PRICING --> DATA
+    API -- "fair price, variants<br/>(when configured)" --> LIVE --> BACKEND
     QC -- saveQuoteCheck --> CTX
     CTX -- quoteCheck --> PACK
     PACK -- summarizeQuote / rankShowrooms --> PRICING
 ```
 
-- **Service layer.** `api.ts` exposes async functions with the same shape a real API would have. Swapping mock data for live endpoints means changing `api.ts` and `mock-data.ts` only; no UI changes.
+- **Service layer.** `api.ts` exposes async functions with one shape for both sources. With `NEXT_PUBLIC_FAIRQUOTE_API_URL` set, the fair price and variant list come from the API through `live-api.ts`; quote templates and showrooms are still demo data. No page knows which source it got.
 - **Pure pricing.** All money logic lives in `pricing.ts` as pure functions, so it's easy to unit-test.
 - **Shared quote state.** After you confirm a reviewed quote, it's saved in `QuoteCheckProvider` (in memory plus `sessionStorage`). The negotiation pack builds its script and figures from that quote, and falls back to the sample quote if you haven't checked one.
 
@@ -321,7 +332,7 @@ Differences under ₹500 are treated as rounding.
 ## Testing and CI
 
 ```sh
-npm test            # 26 tests across 8 files
+npm test            # 38 tests across 10 files
 npm run check       # typecheck + lint + tests
 ```
 
@@ -331,7 +342,9 @@ npm run check       # typecheck + lint + tests
 | `lib/format.test.ts`                                          | Indian rupee grouping and lakh formatting                                                              |
 | `features/negotiation-pack/build-pack.test.ts`                | Script built from flagged lines, best showroom                                                         |
 | `features/quote-checker/components/comparison-table.test.tsx` | Overcharge display and expandable explanations                                                         |
-| `features/home/components/proforma-sheet.test.tsx`            | Hero stamp, pen notes and screen-reader caption                                                        |
+| `services/fairquote/live-api.test.ts`                         | API request parameters, paise → rupees, add-ons at ₹0, 4xx vs 5xx and network error messages           |
+| `providers/workspace-store.test.ts`                           | Saved selection, de-duplicated and capped check history, persistence across reloads                    |
+| `features/dashboard/journey.test.ts`                          | Buying plan: one "next" step, pack done only after the others                                          |
 | `features/calculator/schema.test.ts`                          | Calculator validation (zod/mini)                                                                       |
 | `features/compare/compare-page.test.tsx`                      | Server-rendered list on first render, singular count                                                   |
 | `features/quote-checker/quote-checker-page.test.tsx`          | Amount entry (no upload), typed amounts reach the result, edit keeps them                              |
@@ -345,8 +358,8 @@ npm run check       # typecheck + lint + tests
 
 ## Deployment
 
-The frontend is fully static, with no server code or environment variables, so it deploys anywhere
-Next.js runs. The API deploys as a container; [`backend/README.md`](backend/README.md) covers its
+The frontend is fully static, with no server code, so it deploys anywhere Next.js runs. Its two
+optional variables (`NEXT_PUBLIC_FAIRQUOTE_API_URL`, `NEXT_PUBLIC_SITE_URL`) are read at build time. The API deploys as a container; [`backend/README.md`](backend/README.md) covers its
 image, environment and migrations.
 
 - **Vercel (recommended):** import the repository and set **Root Directory** to `client`; the defaults (`npm install`, `npm run build`) then work as is.
@@ -359,7 +372,9 @@ image, environment and migrations.
 - [x] Feature-based structure, reusable components and a typed service layer
 - [x] Unit and component tests with CI
 - [x] Backend: fair on-road price engine with versioned Telangana rules ([`backend/`](backend/README.md))
-- [ ] Connect the calculator and quote checker to the backend
+- [x] App shell and dashboard; marketing pages moved to the product website (fairquote-app)
+- [x] Connect the fair-price calculator to the backend
+- [ ] Connect the quote checker and showroom comparison to the backend
 - [ ] Live dealer and showroom price data in place of the mock service
 - [ ] Real phone OTP sign-in and saved quote history
 - [ ] Interactive map for showroom comparison

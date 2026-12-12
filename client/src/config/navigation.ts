@@ -1,4 +1,13 @@
-import { FileCheck2, Home, IndianRupee, Store, UserRound, type LucideIcon } from "lucide-react";
+import {
+  BookOpenCheck,
+  FileCheck2,
+  Handshake,
+  IndianRupee,
+  LayoutDashboard,
+  Store,
+  UserRound,
+  type LucideIcon,
+} from "lucide-react";
 
 export type NavItem = {
   href: string;
@@ -17,14 +26,36 @@ export const routes = {
   howWeCalculate: "/how-we-calculate",
 } as const;
 
-export const mainNav: NavItem[] = [
-  { href: routes.home, label: "Home", shortLabel: "Home", icon: Home },
-  { href: routes.quoteChecker, label: "Check quote", shortLabel: "Check", icon: FileCheck2 },
-  { href: routes.calculator, label: "Calculator", shortLabel: "Price", icon: IndianRupee },
-  { href: routes.compare, label: "Compare", shortLabel: "Compare", icon: Store },
-  { href: routes.profile, label: "Profile", shortLabel: "Profile", icon: UserRound },
+/** The buying workflow, in the order a buyer moves through it. */
+export const workspaceNav: NavItem[] = [
+  { href: routes.home, label: "Dashboard", shortLabel: "Home", icon: LayoutDashboard },
+  { href: routes.calculator, label: "Fair price", shortLabel: "Price", icon: IndianRupee },
+  { href: routes.quoteChecker, label: "Quote audit", shortLabel: "Audit", icon: FileCheck2 },
+  { href: routes.compare, label: "Showrooms", shortLabel: "Showrooms", icon: Store },
+  { href: routes.negotiationPack, label: "Negotiation pack", shortLabel: "Pack", icon: Handshake },
 ];
+
+export const supportNav: NavItem[] = [
+  { href: routes.howWeCalculate, label: "Methodology", shortLabel: "Method", icon: BookOpenCheck },
+  { href: routes.profile, label: "Account", shortLabel: "Account", icon: UserRound },
+];
+
+/** Five tabs fit a phone's bottom bar; the pack is reached from the audit and the dashboard. */
+export const mobileNav: NavItem[] = [
+  workspaceNav[0]!,
+  workspaceNav[1]!,
+  workspaceNav[2]!,
+  workspaceNav[3]!,
+  supportNav[1]!,
+];
+
+const allNav = [...workspaceNav, ...supportNav];
 
 export function isActiveRoute(pathname: string, href: string) {
   return href === routes.home ? pathname === href : pathname.startsWith(href);
+}
+
+/** The nav item for the current page, for the top bar's title. */
+export function navItemFor(pathname: string): NavItem | undefined {
+  return allNav.find((item) => isActiveRoute(pathname, item.href));
 }

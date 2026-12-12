@@ -1,16 +1,33 @@
 /**
- * Async service layer. Each function mirrors the shape of a future API call so the UI
- * never needs to change when the mock data is replaced with real endpoints.
+ * Async service layer. With the API configured (see `config.ts`), fair prices and the
+ * variant list come from the FairQuote API; otherwise from the demo data. Showroom
+ * comparisons are still demo data until the API serves them.
  */
-import { defaultVariantId, showrooms } from "./mock-data";
+import { apiBaseUrl } from "./config";
+import { createLiveApi } from "./live-api";
+import { cars, defaultVariantId, showrooms } from "./mock-data";
 import { calculateFairPrice, defaultFairPriceInput, findVariant } from "./pricing";
-import type { FairPrice, FairPriceInput, QuoteCheck, Showroom, ShowroomComparison } from "./types";
+import type {
+  CarVariant,
+  FairPrice,
+  FairPriceInput,
+  QuoteCheck,
+  Showroom,
+  ShowroomComparison,
+} from "./types";
 
 export const PINCODE_PATTERN = /^\d{6}$/;
 
+const liveApi = apiBaseUrl ? createLiveApi(apiBaseUrl) : null;
+
 export async function getFairPrice(input: FairPriceInput): Promise<FairPrice> {
   if (!PINCODE_PATTERN.test(input.pincode)) throw new Error("Enter a valid 6-digit pincode.");
-  return calculateFairPrice(input);
+  return liveApi ? liveApi.getFairPrice(input) : calculateFairPrice(input);
+}
+
+/** The cars the calculator offers: the API's catalogue when live, the demo cars otherwise. */
+export async function listVariants(): Promise<CarVariant[]> {
+  return liveApi ? liveApi.listVariants() : cars;
 }
 
 /**

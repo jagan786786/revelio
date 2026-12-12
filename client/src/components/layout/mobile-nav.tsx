@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { isActiveRoute, mainNav, routes } from "@/config/navigation";
+import { isActiveRoute, mobileNav, routes } from "@/config/navigation";
 import { cn } from "@/lib/utils";
 
 export function MobileNav() {
@@ -14,7 +14,7 @@ export function MobileNav() {
       aria-label="Bottom"
       className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-card px-1 pb-[max(env(safe-area-inset-bottom),0.25rem)] pt-1 shadow-[0_-4px_16px_-12px_var(--color-ink)] md:hidden print:hidden"
     >
-      {mainNav.map(({ href, shortLabel, icon: Icon }) => {
+      {mobileNav.map(({ href, shortLabel, icon: Icon }) => {
         const active = isActiveRoute(pathname, href);
         return (
           <Link

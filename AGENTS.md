@@ -5,8 +5,9 @@
   ESLint config. Shared repo-wide files stay at the root (`README.md`, `AGENTS.md`, `docs/`,
   `scripts/`, `.nvmrc`, `.github/`). Paths in this section are relative to `client/`, and all
   of its npm commands run from inside `client/`.
+- This is the app, not the marketing site: no hero or landing sections here. Product marketing lives in the separate fairquote-app repo; link to it with `siteConfig.websiteUrl`.
 - Next.js App Router. `src/app/<route>/page.tsx` stays thin and renders a page from `src/features/<feature>/`.
-- Keep all mock price, charge, vehicle, showroom and source data in `src/services/fairquote/mock-data.ts`; pricing rules in `pricing.ts`; async access in `api.ts`. Import through `@/services/fairquote` so replacing the demo with live data stays localized.
+- Keep all mock price, charge, vehicle, showroom and source data in `src/services/fairquote/mock-data.ts`; pricing rules in `pricing.ts`; async access in `api.ts`. Import through `@/services/fairquote` so replacing the demo with live data stays localized. Live API calls go in `live-api.ts`, switched on by `NEXT_PUBLIC_FAIRQUOTE_API_URL` (`config.ts`).
 - Reusable UI goes in `src/components/shared`; shadcn primitives in `src/components/ui`; feature-only components in `src/features/<feature>/components`.
 - Format money with `@/lib/format`; link with `routes` from `@/config/navigation`.
 - Run `npm run check` (typecheck, lint, tests) and `npm run build` before committing.
