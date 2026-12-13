@@ -8,7 +8,7 @@ import { useQuoteCheck } from "@/providers/quote-check-provider";
 import { initialsOf, type SignedInSession } from "@/providers/session-store";
 import { useWorkspace } from "@/providers/workspace-store";
 
-const memberSinceFormat = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" });
+const memberSinceFormat = new Intl.DateTimeFormat("en-IN", { month: "short", year: "numeric" });
 
 /** Who's signed in, what they've done here, and the way out. */
 export function AccountCard({ session }: { session: SignedInSession }) {
@@ -34,12 +34,12 @@ export function AccountCard({ session }: { session: SignedInSession }) {
     >
       <div className="h-20 bg-gradient-to-r from-ink via-[oklch(0.33_0.11_262)] to-primary" />
       <div className="px-5 pb-5 sm:px-6">
-        <div className="-mt-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex items-end gap-4">
-            <span className="flex size-20 shrink-0 items-center justify-center rounded-2xl border-4 border-card bg-primary text-2xl font-extrabold text-primary-foreground shadow-md">
+            <span className="-mt-10 flex size-20 shrink-0 items-center justify-center rounded-2xl border-4 border-card bg-primary text-2xl font-extrabold text-primary-foreground shadow-md">
               {initialsOf(profile.name)}
             </span>
-            <div className="min-w-0 pb-1">
+            <div className="min-w-0 pb-1 pt-3">
               <p className="truncate text-xl font-extrabold">{profile.name}</p>
               <p className="flex items-center gap-1.5 truncate text-sm text-muted-foreground">
                 <Mail className="size-3.5 shrink-0" aria-hidden />
