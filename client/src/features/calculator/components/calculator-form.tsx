@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { siteConfig } from "@/config/site";
+import { useSession } from "@/providers/session-store";
 import { cars, defaultFairPriceInput, isLiveApi, listVariants } from "@/services/fairquote";
 import { calculatorSchema, type CalculatorValues } from "../schema";
 
@@ -39,6 +40,18 @@ export function CalculatorForm({ onCalculate }: CalculatorFormProps) {
     defaultValues: defaultFairPriceInput,
   });
   const submitting = form.formState.isSubmitting;
+  // Start from the buyer's saved preferences (Settings → Buying preferences).
+  const session = useSession();
+  const buying = session.status === "signed-in" ? session.buying : null;
+  useEffect(() => {
+    if (!buying || form.formState.isDirty) return;
+    form.reset({
+      ...form.getValues(),
+      pincode: buying.pincode,
+      ownerType: buying.ownerType,
+      payment: buying.payment,
+    });
+  }, [buying, form]);
   // The demo cars render first; with the API live, its catalogue replaces them.
   const [variants, setVariants] = useState(cars);
   useEffect(() => {

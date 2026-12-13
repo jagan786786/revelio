@@ -1,6 +1,6 @@
 "use client";
 
-import { FileCheck2, MapPin, UserRound } from "lucide-react";
+import { FileCheck2, MapPin } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -9,6 +9,7 @@ import { navItemFor, routes } from "@/config/navigation";
 import { siteConfig } from "@/config/site";
 import { DataSourceBadge } from "./data-source-badge";
 import { Logo } from "./logo";
+import { UserMenu } from "./user-menu";
 
 /** The white bar above every page: where you are on the left, context and actions on the right. */
 export function AppTopbar() {
@@ -57,13 +58,7 @@ export function AppTopbar() {
               </Link>
             </Button>
           )}
-          <Link
-            href={routes.profile}
-            aria-label="Account"
-            className="hidden size-9 items-center justify-center rounded-full border bg-background text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary md:flex"
-          >
-            <UserRound className="size-4" aria-hidden />
-          </Link>
+          <UserMenu />
         </div>
       </div>
     </header>

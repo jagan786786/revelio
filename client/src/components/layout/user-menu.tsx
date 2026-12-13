@@ -1,0 +1,110 @@
+"use client";
+
+import { ArrowUpRight, ChevronDown, LogOut, Settings } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useId, useRef, useState } from "react";
+
+import { routes } from "@/config/navigation";
+import { siteConfig } from "@/config/site";
+import { useSignOut } from "@/hooks/use-sign-out";
+import { cn } from "@/lib/utils";
+import { initialsOf, useSession } from "@/providers/session-store";
+
+const itemClass =
+  "flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none";
+
+/** The avatar in the top bar: who's signed in, settings, and sign out. */
+export function UserMenu() {
+  const session = useSession();
+  const signOut = useSignOut();
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  if (session.status !== "signed-in") return null;
+  const { name, email } = session.profile;
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={menuId}
+        aria-label={`Account menu for ${name}`}
+        onClick={() => setOpen((value) => !value)}
+        className="flex items-center gap-2 rounded-full border bg-background p-0.5 pr-2 transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className="flex size-8 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+          {initialsOf(name)}
+        </span>
+        <ChevronDown
+          className={cn(
+            "size-4 text-muted-foreground transition-transform duration-200",
+            open && "rotate-180",
+          )}
+          aria-hidden
+        />
+      </button>
+
+      {open && (
+        <div
+          id={menuId}
+          role="menu"
+          aria-label="Account"
+          className="absolute right-0 top-full z-50 mt-2 w-64 origin-top-right rounded-xl border bg-popover p-1.5 shadow-lg duration-150 animate-in fade-in zoom-in-95 motion-reduce:animate-none"
+        >
+          <div className="px-3 pb-2.5 pt-2">
+            <p className="truncate text-sm font-bold">{name}</p>
+            <p className="truncate text-xs text-muted-foreground">{email}</p>
+          </div>
+          <div className="my-1 h-px bg-border" />
+          <Link
+            role="menuitem"
+            href={routes.settings}
+            onClick={() => setOpen(false)}
+            className={itemClass}
+          >
+            <Settings className="size-4 text-muted-foreground" aria-hidden />
+            Profile and settings
+          </Link>
+          {siteConfig.websiteUrl && (
+            <a role="menuitem" href={siteConfig.websiteUrl} className={itemClass}>
+              <ArrowUpRight className="size-4 text-muted-foreground" aria-hidden />
+              {siteConfig.name} website
+            </a>
+          )}
+          <div className="my-1 h-px bg-border" />
+          <button
+            type="button"
+            role="menuitem"
+            onClick={signOut}
+            className={cn(
+              itemClass,
+              "text-danger hover:bg-danger-soft focus-visible:bg-danger-soft",
+            )}
+          >
+            <LogOut className="size-4" aria-hidden />
+            Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
