@@ -12,8 +12,22 @@ describe("ComparePage", () => {
     expect(
       screen.getByText(`${initialData.showrooms.length} showrooms near you`),
     ).toBeInTheDocument();
-    expect(screen.getByText(initialData.showrooms[0]!.name)).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: initialData.showrooms[0]!.name }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("sums up the board in tiles: lowest price, spread and verified quotes", async () => {
+    const initialData = await getShowroomComparison();
+    render(<ComparePage initialData={initialData} />);
+    const verified = initialData.showrooms.filter((s) => s.confidence === "verified").length;
+
+    expect(screen.getByText("Lowest price")).toBeInTheDocument();
+    expect(screen.getByText("Price spread")).toBeInTheDocument();
+    expect(
+      screen.getByText(`${String(verified)} of ${String(initialData.showrooms.length)}`),
+    ).toBeInTheDocument();
   });
 
   it("uses the singular for a single showroom", async () => {

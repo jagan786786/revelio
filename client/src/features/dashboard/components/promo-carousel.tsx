@@ -51,7 +51,7 @@ function PromoSlide({ slide }: { slide: Slide }) {
   return (
     <div
       className={cn(
-        "relative flex h-full min-h-[13.5rem] overflow-hidden rounded-2xl bg-gradient-to-br px-6 py-7 text-white sm:px-16 sm:py-9",
+        "relative flex h-full min-h-[11.5rem] overflow-hidden rounded-2xl bg-gradient-to-br px-6 py-6 text-white sm:px-16 sm:py-7",
         slide.tone,
       )}
     >

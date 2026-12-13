@@ -1,15 +1,29 @@
 "use client";
 
-import { ArrowRight, CircleHelp, RefreshCw, ShieldCheck, Store } from "lucide-react";
+import {
+  ArrowRight,
+  BadgeCheck,
+  CircleHelp,
+  Info,
+  MapPin,
+  RefreshCw,
+  ShieldCheck,
+  Store,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react";
 import Link from "next/link";
 import { startTransition, useEffect, useState } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { InfoNote } from "@/components/shared/info-note";
 import { PageHeader } from "@/components/shared/page-header";
+import { SectionCard } from "@/components/shared/section-card";
+import { StatGrid, StatTile } from "@/components/shared/stat-tile";
 import { SourceNote } from "@/components/shared/source-note";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
+import { formatLakhs, formatRupees } from "@/lib/format";
 import { scrollBehavior } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { workspaceActions } from "@/providers/workspace-store";
@@ -70,6 +84,13 @@ export function ComparePage({ initialData }: ComparePageProps) {
 
   const showrooms = data.showrooms;
   const bestPrice = showrooms[0]?.effectivePrice ?? 0;
+  const worstPrice = showrooms.at(-1)?.effectivePrice ?? bestPrice;
+  const verifiedCount = showrooms.filter((showroom) => showroom.confidence === "verified").length;
+  const nearest = showrooms.reduce<(typeof showrooms)[number] | undefined>(
+    (closest, showroom) =>
+      !closest || showroom.distanceKm < closest.distanceKm ? showroom : closest,
+    undefined,
+  );
 
   const selectFromMap = (showroomId: string) => {
     setView("list");
@@ -84,9 +105,40 @@ export function ComparePage({ initialData }: ComparePageProps) {
   return (
     <>
       <PageHeader
-        title="Compare the price, not just the promise."
-        description={`On-road prices near ${samplePincode}, ${demoLocation.label}. Verified proformas and estimates are always labelled.`}
+        title="Showrooms"
+        description={`On-road prices for the same car at dealers near ${samplePincode}, ${demoLocation.label}. Verified quotes and estimates are always labelled.`}
       />
+      {showrooms.length > 0 && (
+        <StatGrid className="mb-6">
+          <StatTile
+            icon={TrendingDown}
+            tone="success"
+            label="Lowest price"
+            value={formatLakhs(bestPrice)}
+            hint={showrooms[0]?.name}
+          />
+          <StatTile
+            icon={TrendingUp}
+            tone="warning"
+            label="Price spread"
+            value={formatRupees(worstPrice - bestPrice)}
+            hint="Cheapest to dearest"
+          />
+          <StatTile
+            icon={BadgeCheck}
+            label="Verified quotes"
+            value={`${String(verifiedCount)} of ${String(showrooms.length)}`}
+            hint="The rest are estimates"
+          />
+          <StatTile
+            icon={MapPin}
+            tone="neutral"
+            label="Nearest"
+            value={nearest ? `${String(nearest.distanceKm)} km` : "—"}
+            hint={nearest?.name}
+          />
+        </StatGrid>
+      )}
       <CompareFilters
         variantId={variantId}
         radiusKm={radiusKm}
@@ -122,51 +174,55 @@ export function ComparePage({ initialData }: ComparePageProps) {
         <div
           aria-busy={refreshing}
           className={cn(
-            "grid items-start gap-6 transition-opacity duration-150 lg:grid-cols-[1fr_300px]",
+            "grid items-start gap-6 transition-opacity duration-150 lg:grid-cols-[1fr_300px] [&>*]:min-w-0",
             refreshing && "opacity-60",
           )}
         >
           {view === "list" ? (
-            <section aria-labelledby="showroom-board">
-              <div className="mb-3 flex items-baseline justify-between gap-4">
-                <h2 id="showroom-board" className="text-lg font-bold">
-                  {showrooms.length} {showrooms.length === 1 ? "showroom" : "showrooms"} near you
-                </h2>
-                <span className="text-sm text-muted-foreground">Cheapest first</span>
-              </div>
-              <ol className="paper divide-y divide-dashed">
+            <SectionCard
+              id="showroom-board"
+              icon={Store}
+              title={`${String(showrooms.length)} ${showrooms.length === 1 ? "showroom" : "showrooms"} near you`}
+              description={`${data.variant.name} · cheapest first`}
+              bodyClassName="p-0 sm:p-0"
+            >
+              <ol className="divide-y">
                 {showrooms.map((showroom, index) => (
                   <ShowroomRow
                     key={showroom.id}
                     rank={index + 1}
                     showroom={showroom}
                     bestPrice={bestPrice}
+                    worstPrice={worstPrice}
                     expanded={expanded === showroom.id}
                     onToggle={() => setExpanded(expanded === showroom.id ? null : showroom.id)}
                   />
                 ))}
               </ol>
-            </section>
+            </SectionCard>
           ) : (
             <ShowroomMap showrooms={showrooms} radiusKm={radiusKm} onSelect={selectFromMap} />
           )}
-          <aside className="rounded-xl border bg-card p-5 lg:sticky lg:top-24">
-            <p className="text-sm text-muted-foreground">Selected car</p>
-            <p className="mt-2 font-bold">{data.variant.name}</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Within {radiusKm} km of {samplePincode}
-            </p>
-            <InfoNote icon={ShieldCheck} tone="success" className="mt-4">
-              Verified proformas show their date. Estimates come from recent dealer patterns and are
-              always labelled.
-            </InfoNote>
-            <SourceNote>{data.sourceNote}</SourceNote>
-            <Link
-              href={routes.howWeCalculate}
-              className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+          <aside className="lg:sticky lg:top-24">
+            <SectionCard
+              id="about-prices"
+              icon={Info}
+              tone="neutral"
+              title="About these prices"
+              description={`Within ${String(radiusKm)} km of ${samplePincode}`}
             >
-              Price sources <ArrowRight className="size-3" aria-hidden />
-            </Link>
+              <InfoNote icon={ShieldCheck} tone="success">
+                Verified quotes are real proformas and show their date. Estimates come from recent
+                dealer patterns.
+              </InfoNote>
+              <SourceNote>{data.sourceNote}</SourceNote>
+              <Link
+                href={routes.howWeCalculate}
+                className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+              >
+                Price sources <ArrowRight className="size-3" aria-hidden />
+              </Link>
+            </SectionCard>
           </aside>
         </div>
       )}

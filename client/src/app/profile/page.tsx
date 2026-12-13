@@ -1,12 +1,8 @@
-import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-import { ProfilePage } from "@/features/profile/profile-page";
+import { routes } from "@/config/navigation";
 
-export const metadata: Metadata = {
-  title: "Your profile",
-  description: "Track your quote checks and contribute prices for the next buyer.",
-};
-
+/** The old account page: profile and sign-out now live in Settings. */
 export default function Page() {
-  return <ProfilePage />;
+  redirect(routes.settings);
 }

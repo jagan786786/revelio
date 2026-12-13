@@ -1,0 +1,91 @@
+"use client";
+
+import { Bell, CarFront, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
+import { useState } from "react";
+
+import { PageHeader } from "@/components/shared/page-header";
+import { cn } from "@/lib/utils";
+import { useSession } from "@/providers/session-store";
+import { AccountCard } from "./components/account-card";
+import { BuyingForm } from "./components/buying-form";
+import { NotificationsPanel } from "./components/notifications-panel";
+import { PrivacyPanel } from "./components/privacy-panel";
+import { ProfileForm } from "./components/profile-form";
+
+type TabId = "profile" | "buying" | "notifications" | "privacy";
+
+const tabs: { id: TabId; label: string; icon: LucideIcon }[] = [
+  { id: "profile", label: "Profile", icon: UserRound },
+  { id: "buying", label: "Buying preferences", icon: CarFront },
+  { id: "notifications", label: "Notifications", icon: Bell },
+  { id: "privacy", label: "Privacy and data", icon: ShieldCheck },
+];
+
+export function SettingsPage() {
+  const session = useSession();
+  const [tab, setTab] = useState<TabId>("profile");
+
+  // Signed out, the app shows the signed-out screen instead of any page.
+  if (session.status !== "signed-in") return null;
+
+  return (
+    <>
+      <PageHeader title="Settings" description="Your profile, buying preferences and data." />
+      <div className="space-y-6">
+        <AccountCard session={session} />
+        <div className="grid items-start gap-6 lg:grid-cols-[14rem_1fr] [&>*]:min-w-0">
+          <nav
+            aria-label="Settings sections"
+            className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] lg:sticky lg:top-24 lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden"
+          >
+            <ul role="tablist" aria-orientation="vertical" className="flex gap-1 lg:flex-col">
+              {tabs.map(({ id, label, icon: Icon }) => {
+                const selected = tab === id;
+                return (
+                  <li key={id} role="presentation" className="shrink-0">
+                    <button
+                      type="button"
+                      role="tab"
+                      id={`tab-${id}`}
+                      aria-selected={selected}
+                      aria-controls={`panel-${id}`}
+                      onClick={() => setTab(id)}
+                      className={cn(
+                        "flex h-10 w-full items-center gap-2.5 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition-colors duration-200",
+                        selected
+                          ? "bg-card text-primary shadow-sm ring-1 ring-border"
+                          : "text-muted-foreground hover:bg-card/70 hover:text-foreground",
+                      )}
+                    >
+                      <Icon className="size-4" aria-hidden />
+                      {label}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+          <div
+            role="tabpanel"
+            id={`panel-${tab}`}
+            aria-labelledby={`tab-${tab}`}
+            key={tab}
+            className="duration-200 animate-in fade-in motion-reduce:animate-none"
+          >
+            {/* Keyed by the saved values so a form resets to them after saving. */}
+            {tab === "profile" && (
+              <ProfileForm key={JSON.stringify(session.profile)} profile={session.profile} />
+            )}
+            {tab === "buying" && (
+              <BuyingForm key={JSON.stringify(session.buying)} buying={session.buying} />
+            )}
+            {tab === "notifications" && (
+              <NotificationsPanel notifications={session.notifications} />
+            )}
+            {tab === "privacy" && <PrivacyPanel session={session} />}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

@@ -4,8 +4,8 @@ import {
   Handshake,
   IndianRupee,
   LayoutDashboard,
+  Settings,
   Store,
-  UserRound,
   type LucideIcon,
 } from "lucide-react";
 
@@ -22,7 +22,7 @@ export const routes = {
   calculator: "/calculator",
   compare: "/compare",
   negotiationPack: "/negotiation-pack",
-  profile: "/profile",
+  settings: "/settings",
   howWeCalculate: "/how-we-calculate",
 } as const;
 
@@ -37,7 +37,7 @@ export const workspaceNav: NavItem[] = [
 
 export const supportNav: NavItem[] = [
   { href: routes.howWeCalculate, label: "Methodology", shortLabel: "Method", icon: BookOpenCheck },
-  { href: routes.profile, label: "Account", shortLabel: "Account", icon: UserRound },
+  { href: routes.settings, label: "Settings", shortLabel: "Settings", icon: Settings },
 ];
 
 /** Five tabs fit a phone's bottom bar; the pack is reached from the audit and the dashboard. */

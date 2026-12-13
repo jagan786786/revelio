@@ -1,13 +1,21 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowRight, Banknote, Building2, Landmark, Loader2, UserRound } from "lucide-react";
+import {
+  ArrowRight,
+  Banknote,
+  Building2,
+  CarFront,
+  Landmark,
+  Loader2,
+  UserRound,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 
+import { SectionCard } from "@/components/shared/section-card";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import {
   Form,
   FormControl,
@@ -26,6 +34,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { siteConfig } from "@/config/site";
+import { useSession } from "@/providers/session-store";
 import { cars, defaultFairPriceInput, isLiveApi, listVariants } from "@/services/fairquote";
 import { calculatorSchema, type CalculatorValues } from "../schema";
 
@@ -39,6 +48,18 @@ export function CalculatorForm({ onCalculate }: CalculatorFormProps) {
     defaultValues: defaultFairPriceInput,
   });
   const submitting = form.formState.isSubmitting;
+  // Start from the buyer's saved preferences (Settings → Buying preferences).
+  const session = useSession();
+  const buying = session.status === "signed-in" ? session.buying : null;
+  useEffect(() => {
+    if (!buying || form.formState.isDirty) return;
+    form.reset({
+      ...form.getValues(),
+      pincode: buying.pincode,
+      ownerType: buying.ownerType,
+      payment: buying.payment,
+    });
+  }, [buying, form]);
   // The demo cars render first; with the API live, its catalogue replaces them.
   const [variants, setVariants] = useState(cars);
   useEffect(() => {
@@ -53,96 +74,100 @@ export function CalculatorForm({ onCalculate }: CalculatorFormProps) {
   }, []);
 
   return (
-    <Card>
-      <CardContent className="p-5 sm:p-6">
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onCalculate)} className="space-y-5" noValidate>
-            <FormField
-              control={form.control}
-              name="variantId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Car and variant</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value}>
-                    <FormControl>
-                      <SelectTrigger className="h-11">
-                        <SelectValue placeholder="Choose a variant" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {variants.map((car) => (
-                        <SelectItem key={car.id} value={car.id}>
-                          {car.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="pincode"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Showroom pincode</FormLabel>
+    <SectionCard
+      id="your-car"
+      icon={CarFront}
+      title="Your car"
+      description="Pick the car and where you’ll buy it."
+      bodyClassName="py-5"
+    >
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onCalculate)} className="space-y-5" noValidate>
+          <FormField
+            control={form.control}
+            name="variantId"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Car and variant</FormLabel>
+                <Select onValueChange={field.onChange} value={field.value}>
                   <FormControl>
-                    <Input
-                      {...field}
-                      className="h-11"
-                      inputMode="numeric"
-                      autoComplete="postal-code"
-                      maxLength={6}
-                      placeholder="e.g. 500084"
-                      onChange={(event) => field.onChange(event.target.value.replace(/\D/g, ""))}
-                    />
+                    <SelectTrigger className="h-11">
+                      <SelectValue placeholder="Choose a variant" />
+                    </SelectTrigger>
                   </FormControl>
-                  <FormDescription>
-                    {siteConfig.region} · {siteConfig.state}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="ownerType"
-              render={({ field }) => (
-                <SegmentedControl
-                  label="Buying as"
-                  value={field.value}
-                  onValueChange={field.onChange}
-                  options={[
-                    { value: "individual", label: "Individual", icon: UserRound },
-                    { value: "company", label: "Company", icon: Building2 },
-                  ]}
-                />
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="payment"
-              render={({ field }) => (
-                <SegmentedControl
-                  label="Payment"
-                  value={field.value}
-                  onValueChange={field.onChange}
-                  options={[
-                    { value: "cash", label: "Cash", icon: Banknote },
-                    { value: "loan", label: "Loan", icon: Landmark },
-                  ]}
-                />
-              )}
-            />
-            <Button type="submit" size="lg" className="h-11 w-full" disabled={submitting}>
-              {submitting ? <Loader2 className="animate-spin" /> : null}
-              {submitting ? "Calculating…" : "Calculate fair price"}
-              {!submitting && <ArrowRight />}
-            </Button>
-          </form>
-        </Form>
-      </CardContent>
-    </Card>
+                  <SelectContent>
+                    {variants.map((car) => (
+                      <SelectItem key={car.id} value={car.id}>
+                        {car.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="pincode"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Showroom pincode</FormLabel>
+                <FormControl>
+                  <Input
+                    {...field}
+                    className="h-11"
+                    inputMode="numeric"
+                    autoComplete="postal-code"
+                    maxLength={6}
+                    placeholder="e.g. 500084"
+                    onChange={(event) => field.onChange(event.target.value.replace(/\D/g, ""))}
+                  />
+                </FormControl>
+                <FormDescription>
+                  {siteConfig.region} · {siteConfig.state}
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="ownerType"
+            render={({ field }) => (
+              <SegmentedControl
+                label="Buying as"
+                value={field.value}
+                onValueChange={field.onChange}
+                options={[
+                  { value: "individual", label: "Individual", icon: UserRound },
+                  { value: "company", label: "Company", icon: Building2 },
+                ]}
+              />
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="payment"
+            render={({ field }) => (
+              <SegmentedControl
+                label="Payment"
+                value={field.value}
+                onValueChange={field.onChange}
+                options={[
+                  { value: "cash", label: "Cash", icon: Banknote },
+                  { value: "loan", label: "Loan", icon: Landmark },
+                ]}
+              />
+            )}
+          />
+          <Button type="submit" size="lg" className="h-11 w-full" disabled={submitting}>
+            {submitting ? <Loader2 className="animate-spin" /> : null}
+            {submitting ? "Calculating…" : "Calculate fair price"}
+            {!submitting && <ArrowRight />}
+          </Button>
+        </form>
+      </Form>
+    </SectionCard>
   );
 }

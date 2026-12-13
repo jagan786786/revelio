@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { AppFrame } from "@/components/layout/app-frame";
 import { MobileNav } from "@/components/layout/mobile-nav";
+import { SessionGate } from "@/components/layout/session-gate";
 import { siteConfig } from "@/config/site";
 import { Providers } from "@/providers";
 import "./globals.css";
@@ -51,9 +52,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           >
             Skip to content
           </a>
-          <AppSidebar />
-          <AppFrame>{children}</AppFrame>
-          <MobileNav />
+          <SessionGate>
+            <AppSidebar />
+            <AppFrame>{children}</AppFrame>
+            <MobileNav />
+          </SessionGate>
         </Providers>
       </body>
     </html>
