@@ -44,14 +44,14 @@ function reducer(state: State, action: Action): State {
 
 const copy = {
   entry: {
-    title: "Let’s check what they quoted.",
+    title: "Quote audit",
     description:
-      "Enter the amounts from your dealer’s quote and see every line next to a fair Hyderabad estimate.",
+      "Step 1 of 2 · Copy in the amounts from your dealer’s proforma. Lines above fair turn red as you type.",
   },
   result: {
-    title: "Here’s where you have room to negotiate.",
+    title: "Your quote, audited",
     description:
-      "Every flagged charge comes with a plain-language reason and a calm way to ask about it.",
+      "Step 2 of 2 · Every charge next to its fair amount, with a reason and a calm way to ask about it.",
   },
 } as const;
 

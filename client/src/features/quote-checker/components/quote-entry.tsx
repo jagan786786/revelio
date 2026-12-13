@@ -1,12 +1,11 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, CarFront, Gauge, TriangleAlert } from "lucide-react";
 
-import { ChargeBucketBadge } from "@/components/shared/charge-bucket-badge";
+import { PriceSplitBar } from "@/components/shared/price-split-bar";
+import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -14,8 +13,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { formatRupees } from "@/lib/format";
-import { cars, summarizeQuote, type QuoteCheck } from "@/services/fairquote";
+import { bucketMeta } from "@/features/calculator/components/charge-breakdown";
+import { formatLakhRange, formatRupees } from "@/lib/format";
+import { splitQuote } from "@/lib/price-split";
+import { cn } from "@/lib/utils";
+import {
+  cars,
+  chargeBuckets,
+  groupByBucket,
+  overchargeFor,
+  summarizeQuote,
+  type QuoteCheck,
+} from "@/services/fairquote";
 
 type QuoteEntryProps = {
   quote: QuoteCheck;
@@ -24,89 +33,153 @@ type QuoteEntryProps = {
   onConfirm: () => void;
 };
 
-/** The buyer types in the amounts from their dealer's quote, line by line. */
+/**
+ * The buyer copies their dealer's quote in, grouped the way the charges behave. A live
+ * panel keeps the total, the fair range and what's above fair in view while they type.
+ */
 export function QuoteEntry({ quote, onVariantChange, onAmountChange, onConfirm }: QuoteEntryProps) {
-  const { dealerTotal } = summarizeQuote(quote.lines);
-  const visibleLines = quote.lines.filter(
-    (line) => line.dealerAmount > 0 || line.bucket === "optional",
+  const summary = summarizeQuote(quote.lines);
+  const groups = groupByBucket(
+    quote.lines.filter((line) => line.dealerAmount > 0 || line.bucket === "optional"),
   );
+  const overpriced = summary.overcharge > 0;
 
   return (
-    <section className="mx-auto max-w-3xl space-y-4">
-      <Card>
-        <CardHeader className="space-y-4 pb-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="quote-variant">Car and variant</Label>
-            <Select value={quote.fair.variantId} onValueChange={onVariantChange}>
-              <SelectTrigger id="quote-variant" className="h-11">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {cars.map((car) => (
-                  <SelectItem key={car.id} value={car.id}>
-                    {car.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <CardTitle className="text-lg">What did the dealer quote?</CardTitle>
-            <CardDescription className="mt-1">
-              We’ve filled in a typical Hyderabad quote for this car. Replace each amount with the
-              number on your dealer’s paper.
-            </CardDescription>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="hidden grid-cols-[1fr_160px] border-b pb-2 text-sm text-muted-foreground sm:grid">
-            <span>Quote line</span>
-            <span className="text-right">Dealer quoted</span>
-          </div>
-          <ul className="divide-y">
-            {visibleLines.map((line) => (
-              <li
-                key={line.id}
-                className="grid grid-cols-[1fr_auto] items-center gap-4 py-3 sm:grid-cols-[1fr_160px]"
-              >
-                <label htmlFor={`amount-${line.id}`} className="min-w-0">
-                  <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                    {line.label}
-                    <ChargeBucketBadge bucket={line.bucket} />
-                  </span>
-                </label>
-                <div className="relative">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-                    ₹
-                  </span>
-                  <Input
-                    id={`amount-${line.id}`}
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    value={line.dealerAmount}
-                    onChange={(event) =>
-                      onAmountChange(line.id, Math.max(Number(event.target.value) || 0, 0))
-                    }
-                    className="h-10 w-32 pl-7 text-right tabular-nums sm:w-full"
-                  />
-                </div>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-2 flex items-center justify-between border-t pt-4">
-            <span className="font-semibold">Total on quote</span>
-            <span className="text-lg font-bold tabular-nums">{formatRupees(dealerTotal)}</span>
-          </div>
-        </CardContent>
-      </Card>
+    <div className="grid items-start gap-6 lg:grid-cols-[1fr_340px] [&>*]:min-w-0">
+      <div className="space-y-4">
+        <SectionCard
+          id="quote-car"
+          icon={CarFront}
+          title="Which car is on the quote?"
+          description="We’ve filled in a typical Hyderabad quote. Replace each amount with your dealer’s."
+        >
+          <Select value={quote.fair.variantId} onValueChange={onVariantChange}>
+            <SelectTrigger aria-label="Car and variant" className="h-11">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {cars.map((car) => (
+                <SelectItem key={car.id} value={car.id}>
+                  {car.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SectionCard>
 
-      <div className="flex justify-end">
-        <Button size="lg" className="w-full sm:w-auto" onClick={onConfirm}>
-          Compare with fair price
-          <ArrowRight />
-        </Button>
+        {groups.map(({ bucket, lines }) => {
+          const meta = bucketMeta[bucket];
+          const info = chargeBuckets.find((item) => item.id === bucket);
+          const subtotal = lines.reduce((sum, line) => sum + line.dealerAmount, 0);
+          return (
+            <SectionCard
+              key={bucket}
+              id={`entry-${bucket}`}
+              icon={meta.icon}
+              tone={meta.tone}
+              title={info?.title ?? bucket}
+              description={meta.description}
+              aside={
+                <div className="text-right">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                    Quoted
+                  </p>
+                  <p className="font-extrabold tabular-nums">{formatRupees(subtotal)}</p>
+                </div>
+              }
+              bodyClassName="py-1"
+            >
+              <ul className="divide-y">
+                {lines.map((line) => {
+                  const above = overchargeFor(line);
+                  return (
+                    <li
+                      key={line.id}
+                      className="grid grid-cols-[1fr_auto] items-center gap-4 py-3 sm:grid-cols-[1fr_11rem]"
+                    >
+                      <label htmlFor={`amount-${line.id}`} className="min-w-0">
+                        <span className="block text-sm font-medium">{line.label}</span>
+                        <span
+                          className={cn(
+                            "mt-0.5 block text-xs",
+                            above > 0 ? "font-semibold text-danger" : "text-muted-foreground",
+                          )}
+                        >
+                          {above > 0
+                            ? `${formatRupees(above)} above fair`
+                            : `Fair: ${formatRupees(line.fairAmount)}`}
+                        </span>
+                      </label>
+                      <div className="relative">
+                        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+                          ₹
+                        </span>
+                        <Input
+                          id={`amount-${line.id}`}
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          value={line.dealerAmount}
+                          onChange={(event) =>
+                            onAmountChange(line.id, Math.max(Number(event.target.value) || 0, 0))
+                          }
+                          className={cn(
+                            "h-10 w-32 pl-7 text-right tabular-nums transition-colors sm:w-full",
+                            above > 0 && "border-danger/50 bg-danger-soft/40",
+                          )}
+                        />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </SectionCard>
+          );
+        })}
       </div>
-    </section>
+
+      <aside className="lg:sticky lg:top-24">
+        <SectionCard
+          id="live-check"
+          icon={Gauge}
+          title="Live check"
+          description="Updates as you type."
+        >
+          <dl className="space-y-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-sm text-muted-foreground">Total on quote</dt>
+              <dd className="text-xl font-extrabold tabular-nums">
+                {formatRupees(summary.dealerTotal)}
+              </dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-sm text-muted-foreground">Fair on-road</dt>
+              <dd className="font-bold tabular-nums">
+                {formatLakhRange(quote.fair.fairLow, quote.fair.fairHigh)}
+              </dd>
+            </div>
+            <div
+              className={cn(
+                "flex items-center justify-between gap-3 rounded-lg px-3 py-2.5",
+                overpriced ? "bg-danger-soft text-danger" : "bg-success-soft text-success",
+              )}
+            >
+              <dt className="flex items-center gap-1.5 text-sm font-semibold">
+                {overpriced && <TriangleAlert className="size-4" aria-hidden />}
+                {overpriced ? "Above fair" : "Looks fair"}
+              </dt>
+              <dd className="text-lg font-extrabold tabular-nums">
+                {formatRupees(summary.overcharge)}
+              </dd>
+            </div>
+          </dl>
+          <PriceSplitBar parts={splitQuote(quote.lines)} compact className="mt-5" />
+          <Button size="lg" className="mt-5 h-11 w-full" onClick={onConfirm}>
+            See the full audit
+            <ArrowRight />
+          </Button>
+        </SectionCard>
+      </aside>
+    </div>
   );
 }
