@@ -34,7 +34,7 @@ export function StatTile({
   return (
     <div
       className={cn(
-        "flex items-start gap-3 rounded-xl border bg-card p-4 shadow-sm transition-shadow duration-300 hover:shadow-md",
+        "flex flex-col gap-2.5 rounded-xl border bg-card p-3.5 shadow-sm transition-shadow duration-300 hover:shadow-md sm:flex-row sm:items-start sm:gap-3 sm:p-4",
         className,
       )}
     >
@@ -48,7 +48,7 @@ export function StatTile({
       </span>
       <div className="min-w-0">
         <p className="text-xs font-medium text-muted-foreground">{label}</p>
-        <p className="mt-0.5 truncate text-lg font-extrabold tabular-nums leading-tight sm:text-xl">
+        <p className="mt-0.5 text-[17px] font-extrabold tabular-nums leading-tight sm:text-xl">
           {value}
         </p>
         {hint && <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{hint}</p>}
