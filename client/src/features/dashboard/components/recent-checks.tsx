@@ -1,6 +1,6 @@
 import { History } from "lucide-react";
 
-import { Card } from "@/components/ui/card";
+import { SectionCard } from "@/components/shared/section-card";
 import { formatLakhRange } from "@/lib/format";
 import type { PriceCheckRecord } from "@/providers/workspace-store";
 
@@ -14,17 +14,20 @@ const dateFormatter = new Intl.DateTimeFormat("en-IN", {
 
 export function RecentChecks({ history }: { history: PriceCheckRecord[] }) {
   return (
-    <Card className="p-5 sm:p-6">
-      <h2 className="flex items-center gap-2 font-bold">
-        <History className="size-4 text-muted-foreground" aria-hidden />
-        Recent price checks
-      </h2>
+    <SectionCard
+      id="recent-checks"
+      icon={History}
+      tone="neutral"
+      title="Recent price checks"
+      description="Cars you’ve priced, newest first."
+      bodyClassName={history.length === 0 ? undefined : "p-0 sm:p-0"}
+    >
       {history.length === 0 ? (
-        <p className="mt-4 text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Checks you run in Fair price show up here, so you can compare cars side by side.
         </p>
       ) : (
-        <div className="-mx-5 mt-3 overflow-x-auto sm:-mx-6">
+        <div className="overflow-x-auto">
           <table className="w-full min-w-[30rem] text-sm">
             <thead>
               <tr className="border-b text-left text-xs text-muted-foreground">
@@ -59,6 +62,6 @@ export function RecentChecks({ history }: { history: PriceCheckRecord[] }) {
           </table>
         </div>
       )}
-    </Card>
+    </SectionCard>
   );
 }

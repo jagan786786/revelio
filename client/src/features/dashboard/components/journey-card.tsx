@@ -1,7 +1,7 @@
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, Route } from "lucide-react";
 import Link from "next/link";
 
-import { Card } from "@/components/ui/card";
+import { SectionCard } from "@/components/shared/section-card";
 import { cn } from "@/lib/utils";
 import type { JourneyStep } from "../journey";
 
@@ -9,15 +9,19 @@ export function JourneyCard({ steps }: { steps: JourneyStep[] }) {
   const doneCount = steps.filter((step) => step.status === "done").length;
 
   return (
-    <Card className="p-5 sm:p-6">
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 className="font-bold">Your buying plan</h2>
-        <p className="text-sm tabular-nums text-muted-foreground">
+    <SectionCard
+      id="buying-plan"
+      icon={Route}
+      title="Your buying plan"
+      description="Four steps to a fair deal."
+      aside={
+        <p className="text-sm font-semibold tabular-nums text-muted-foreground">
           {doneCount} of {steps.length} done
         </p>
-      </div>
+      }
+    >
       <div
-        className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted"
+        className="h-1.5 overflow-hidden rounded-full bg-muted"
         role="progressbar"
         aria-label="Buying plan progress"
         aria-valuemin={0}
@@ -29,7 +33,7 @@ export function JourneyCard({ steps }: { steps: JourneyStep[] }) {
           style={{ width: `${String((doneCount / steps.length) * 100)}%` }}
         />
       </div>
-      <ol className="mt-5 space-y-1">
+      <ol className="mt-4 space-y-1">
         {steps.map((step, index) => (
           <li key={step.id}>
             <Link
@@ -70,6 +74,6 @@ export function JourneyCard({ steps }: { steps: JourneyStep[] }) {
           </li>
         ))}
       </ol>
-    </Card>
+    </SectionCard>
   );
 }
