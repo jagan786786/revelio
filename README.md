@@ -60,21 +60,23 @@ FairQuote splits every quote into three buckets:
 
 ## Features
 
-| Route               | Feature               | What it does                                                                                    |
-| ------------------- | --------------------- | ----------------------------------------------------------------------------------------------- |
-| `/`                 | **Dashboard**         | Your car and its fair range, a four-step buying plan, recent price checks, cheapest showrooms   |
-| `/quote-checker`    | **Quote checker**     | Pick the car → enter the dealer’s amounts → dealer-vs-fair table with total overcharge          |
-| `/calculator`       | Fair price calculator | Fair on-road range by variant, pincode, owner type and cash/loan, with a validated form         |
-| `/compare`          | Showroom comparison   | Nearby showrooms sorted by price, list or map view, verified vs estimated labels, price history |
-| `/negotiation-pack` | Negotiation pack      | Script and summary built from **your** checked quote; print, save as PDF, or share on WhatsApp  |
-| `/profile`          | Profile               | Phone and OTP sign-in (demo) and community contributions                                        |
-| `/how-we-calculate` | How we calculate      | The three buckets, label meanings and data sources                                              |
+| Route               | Feature             | What it does                                                                                                               |
+| ------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `/`                 | **Dashboard**       | Greeting, four summary tiles (fair price, budget, above fair, best showroom), buying plan, recent checks, nearby showrooms |
+| `/quote-checker`    | **Quote audit**     | Enter the dealer’s amounts grouped by charge type with a live check → tiles, price split and line-by-line table            |
+| `/calculator`       | Fair price          | Tiles, a "where your money goes" bar and one card per charge type, from your saved preferences                             |
+| `/compare`          | Showroom comparison | Nearby showrooms sorted by price, list or map view, verified vs estimated labels, price history                            |
+| `/negotiation-pack` | Negotiation pack    | Script and summary built from **your** checked quote; print, save as PDF, or share on WhatsApp                             |
+| `/settings`         | Settings            | Account card with Sign out; Profile, Buying preferences, Notifications, Privacy and data tabs (`/profile` redirects here)  |
+| `/how-we-calculate` | How we calculate    | The three buckets, label meanings and data sources                                                                         |
 
 Across the app:
 
 - App shell: a dark collapsible sidebar, a white top bar and the page on the desk background on desktop; a bottom tab bar on phones
 - Dashboard carousels: a banner cycling through the three tools and a swipeable "Before you sign" checklist
-- Your car, recent price checks and progress are kept in this browser (localStorage) until accounts arrive
+- Every page opens with summary tiles and groups its content into titled section cards
+- Account menu on the avatar (Profile and settings, Sign out). Sign-in belongs to the FairQuote website; until it exists the app starts with a demo account, and signing out shows a signed-out screen
+- Your profile, preferences, car, recent price checks and progress are kept in this browser (localStorage) until accounts arrive
 - A "Live prices" / "Demo data" badge says where the numbers come from
 - Loading skeletons, empty and error states with retry, and toast feedback
 - Accessible markup: semantic tables, radio groups, skip link, `aria-*` states, reduced-motion support
@@ -333,7 +335,7 @@ Differences under ₹500 are treated as rounding.
 ## Testing and CI
 
 ```sh
-npm test            # 43 tests across 11 files
+npm test            # 53 tests across 13 files
 npm run check       # typecheck + lint + tests
 ```
 
@@ -345,6 +347,8 @@ npm run check       # typecheck + lint + tests
 | `features/quote-checker/components/comparison-table.test.tsx` | Overcharge display and expandable explanations                                                         |
 | `services/fairquote/live-api.test.ts`                         | API request parameters, paise → rupees, add-ons at ₹0, 4xx vs 5xx and network error messages           |
 | `providers/workspace-store.test.ts`                           | Saved selection, de-duplicated and capped check history, persistence across reloads                    |
+| `lib/price-split.test.ts`                                     | Every rupee of a fair price or dealer quote lands in exactly one part of the split bar                 |
+| `providers/session-store.test.ts`                             | Profile saves, sign-out forgets the profile, initials                                                  |
 | `components/shared/carousel.test.tsx`                         | Carousel labels, start state, dot navigation, autoplay pausing, reduced motion                         |
 | `features/dashboard/journey.test.ts`                          | Buying plan: one "next" step, pack done only after the others                                          |
 | `features/calculator/schema.test.ts`                          | Calculator validation (zod/mini)                                                                       |
@@ -378,7 +382,8 @@ image, environment and migrations.
 - [x] Connect the fair-price calculator to the backend
 - [ ] Connect the quote checker and showroom comparison to the backend
 - [ ] Live dealer and showroom price data in place of the mock service
-- [ ] Real phone OTP sign-in and saved quote history
+- [x] Settings: profile, buying preferences, notifications, data export and sign-out
+- [ ] Sign-in on the FairQuote website that hands buyers to the app; accounts and saved history on the server
 - [ ] Interactive map for showroom comparison
 - [ ] More cities and state-specific tax rules
 
