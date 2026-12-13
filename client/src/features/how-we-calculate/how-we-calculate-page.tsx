@@ -76,8 +76,8 @@ export function HowWeCalculatePage() {
   return (
     <>
       <PageHeader
-        title="Three buckets. No mystery charges."
-        description="We separate published rules from market prices and dealer extras so you can decide with a clear picture."
+        title="Methodology"
+        description="How a fair price is built: three kinds of charge, each from a named source. No mystery charges."
         actions={
           <Button asChild variant="outline">
             <Link href={routes.calculator}>
@@ -87,7 +87,7 @@ export function HowWeCalculatePage() {
           </Button>
         }
       />
-      <div className="mx-auto max-w-5xl space-y-12">
+      <div className="space-y-8">
         <section className="grid gap-4 md:grid-cols-3">
           {chargeBuckets.map((bucket) => {
             const { icon: Icon, tone } = bucketStyle[bucket.id];
