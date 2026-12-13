@@ -7,9 +7,9 @@
  */
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { paise } from "../../lib/money.js";
-import { requireRole, type TokenVerifier } from "../../http/auth.js";
-import { parseOrThrow } from "../../http/problem.js";
+import { paise } from "../../shared/money.js";
+import { requireRole, type TokenVerifier } from "../../shared/http/auth.js";
+import { parseOrThrow } from "../../shared/http/problem.js";
 import { OWNER_TYPES, PAYMENT_MODES, type FairPrice, type Variant } from "./domain.js";
 import { secondsLeftInIndiaDay, type Clock, type FairPriceService } from "./service.js";
 

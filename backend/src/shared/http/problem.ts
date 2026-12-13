@@ -4,7 +4,6 @@
  */
 import type { FastifyError, FastifyReply, FastifyRequest } from "fastify";
 import type { z } from "zod";
-import { FairPriceError } from "../modules/fair-price/errors.js";
 
 export type Problem = {
   type: "about:blank";
@@ -16,6 +15,20 @@ export type Problem = {
   /** Field-level problems for a 400. */
   errors?: { path: string; message: string }[];
 };
+
+/**
+ * A domain error raised by a feature. The feature declares the `code` clients branch on and
+ * the `status` it maps to, so adding a feature never means editing this file.
+ */
+export abstract class DomainError extends Error {
+  abstract readonly code: string;
+  abstract readonly status: number;
+
+  constructor(message: string) {
+    super(message);
+    this.name = new.target.name;
+  }
+}
 
 /** An error that already knows its HTTP status. */
 export class ProblemError extends Error {
@@ -29,17 +42,6 @@ export class ProblemError extends Error {
     this.name = "ProblemError";
   }
 }
-
-const FAIR_PRICE_STATUS: Record<string, number> = {
-  variant_not_found: 404,
-  pincode_not_served: 404,
-  state_not_served: 422,
-  price_not_available: 404,
-  rule_not_available: 422,
-  insurance_not_available: 422,
-  price_version_conflict: 409,
-  rule_conflict: 500, // our rule data is inconsistent: a bug for us to fix, not the caller
-};
 
 const TITLES: Record<number, string> = {
   400: "Bad Request",
@@ -87,8 +89,8 @@ export function toProblem(error: unknown, requestId: string): Problem {
     const result = problem(error.status, error.code, error.message);
     return error.errors ? { ...result, errors: error.errors } : result;
   }
-  if (error instanceof FairPriceError) {
-    const status = FAIR_PRICE_STATUS[error.code] ?? 500;
+  if (error instanceof DomainError) {
+    const status = error.status;
     return status >= 500
       ? problem(status, "internal_error", "Something went wrong on our side.")
       : problem(status, error.code, error.message);

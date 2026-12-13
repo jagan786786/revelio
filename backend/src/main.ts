@@ -4,10 +4,10 @@
  */
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config.js";
-import { createPool } from "./db/pool.js";
-import { ClerkTokenVerifier } from "./http/auth.js";
-import { PostgresFairPriceRepository } from "./modules/fair-price/postgres-repository.js";
-import { FairPriceService } from "./modules/fair-price/service.js";
+import { createPool } from "./shared/db/pool.js";
+import { ClerkTokenVerifier } from "./shared/http/auth.js";
+import { PostgresFairPriceRepository } from "./features/fair-price/postgres-repository.js";
+import { FairPriceService } from "./features/fair-price/service.js";
 
 const SHUTDOWN_GRACE_MS = 10_000;
 

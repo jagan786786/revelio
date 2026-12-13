@@ -1,18 +1,15 @@
 /**
- * Errors the fair-price module can raise. Each has a stable `code` the HTTP layer maps to a
- * status and clients can branch on; the message is for humans.
+ * Errors this feature can raise. Each carries the stable `code` clients branch on and the
+ * HTTP `status` it answers with, so the status lives next to the rule that raises it rather
+ * than in a table in the HTTP layer. The message is for humans.
  */
-export abstract class FairPriceError extends Error {
-  abstract readonly code: string;
+import { DomainError } from "../../shared/http/problem.js";
 
-  constructor(message: string) {
-    super(message);
-    this.name = new.target.name;
-  }
-}
+export abstract class FairPriceError extends DomainError {}
 
 export class VariantNotFoundError extends FairPriceError {
   readonly code = "variant_not_found";
+  readonly status = 404;
   constructor(variantId: string) {
     super(`No active car variant with id "${variantId}".`);
   }
@@ -20,6 +17,7 @@ export class VariantNotFoundError extends FairPriceError {
 
 export class PincodeNotServedError extends FairPriceError {
   readonly code = "pincode_not_served";
+  readonly status = 404;
   constructor(pincode: string) {
     super(`We don't cover pincode ${pincode} yet.`);
   }
@@ -27,6 +25,7 @@ export class PincodeNotServedError extends FairPriceError {
 
 export class StateNotServedError extends FairPriceError {
   readonly code = "state_not_served";
+  readonly status = 422;
   constructor(stateCode: string) {
     super(`We don't cover state ${stateCode} yet.`);
   }
@@ -34,6 +33,7 @@ export class StateNotServedError extends FairPriceError {
 
 export class PriceNotAvailableError extends FairPriceError {
   readonly code = "price_not_available";
+  readonly status = 404;
   constructor(variantId: string, stateCode: string, asOf: string) {
     super(`No ex-showroom price for "${variantId}" in ${stateCode} on ${asOf}.`);
   }
@@ -42,6 +42,7 @@ export class PriceNotAvailableError extends FairPriceError {
 /** A charge every car must pay has no rule for this buyer: our rule data has a gap. */
 export class NoApplicableRuleError extends FairPriceError {
   readonly code = "rule_not_available";
+  readonly status = 422;
   constructor(component: string, situation: string) {
     super(`We can't price ${component.replaceAll("_", " ")} for ${situation} yet.`);
   }
@@ -50,6 +51,8 @@ export class NoApplicableRuleError extends FairPriceError {
 /** Two equally specific, equally prioritised rules both apply: our rule data is wrong. */
 export class AmbiguousRuleError extends FairPriceError {
   readonly code = "rule_conflict";
+  // our rule data is inconsistent: a bug for us to fix, not the caller
+  readonly status = 500;
   constructor(component: string, ruleIds: readonly number[]) {
     super(`Rules ${ruleIds.join(", ")} both apply to ${component.replaceAll("_", " ")}.`);
   }
@@ -57,6 +60,7 @@ export class AmbiguousRuleError extends FairPriceError {
 
 export class InsuranceBandMissingError extends FairPriceError {
   readonly code = "insurance_not_available";
+  readonly status = 422;
   constructor(stateCode: string, asOf: string) {
     super(`No insurance market range for ${stateCode} on ${asOf}.`);
   }
@@ -65,4 +69,5 @@ export class InsuranceBandMissingError extends FairPriceError {
 /** A new price would start on or before the one it replaces. */
 export class PriceVersionConflictError extends FairPriceError {
   readonly code = "price_version_conflict";
+  readonly status = 409;
 }

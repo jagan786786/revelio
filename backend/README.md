@@ -143,7 +143,7 @@ dependencies only point inward:
 flowchart LR
     client[Next.js app / CDN] --> routes
 
-    subgraph module["modules/fair-price"]
+    subgraph module["features/fair-price"]
         routes["routes.ts<br/>validate, shape JSON"] --> service["service.ts<br/>use cases"]
         service --> engine["engine.ts<br/>pure rules"]
         service --> repo{{"repository.ts<br/>interface"}}
@@ -151,7 +151,7 @@ flowchart LR
     end
 
     pg --> db[(Postgres)]
-    routes --> auth["http/auth.ts<br/>Clerk verifier"]
+    routes --> auth["shared/http/auth.ts<br/>Clerk verifier"]
 ```
 
 | Layer        | Knows about            | Doesn't know about        | Tested with                     |
@@ -163,18 +163,46 @@ flowchart LR
 
 ```
 backend/
-├── migrations/               # Append-only SQL, applied in order
-├── seed/demo.sql             # Hyderabad demo catalogue (idempotent)
+├── migrations/                   # Append-only SQL, applied in order
+├── seed/demo.sql                 # Hyderabad demo catalogue (idempotent)
 └── src/
-    ├── main.ts               # Process: config, pool, listen, graceful shutdown
-    ├── app.ts                # Fastify + security middleware, from injected dependencies
-    ├── config.ts             # Environment → typed, validated Config
-    ├── db/                   # Pool, migration runner, CLI
-    ├── http/                 # Problem errors, Clerk auth
-    ├── lib/money.ts          # Paise and basis points
-    ├── modules/fair-price/   # domain, engine, service, repository, routes
-    └── test/                 # Fixtures, in-memory fake, test database helper
+    ├── main.ts                   # Process: config, pool, listen, graceful shutdown
+    ├── app.ts                    # Fastify + security middleware, from injected dependencies
+    ├── config.ts                 # Environment → typed, validated Config
+    │
+    ├── features/                 # One folder per feature. A new feature is a new folder here
+    │   └── fair-price/           # and nothing outside it needs to change, except the three
+    │       ├── routes.ts         # lines in app.ts and main.ts that wire it up.
+    │       ├── service.ts
+    │       ├── engine.ts
+    │       ├── domain.ts
+    │       ├── repository.ts     # The port: what the feature needs from storage
+    │       ├── postgres-repository.ts   # The adapter: how Postgres provides it
+    │       ├── errors.ts         # Its errors, each carrying the HTTP status it answers with
+    │       └── testing/          # Its own fixtures and in-memory fake (never shipped)
+    │
+    └── shared/                   # What every feature may use. Imports no feature.
+        ├── money.ts              # Paise and basis points
+        ├── db/                   # Pool, migration runner, CLI
+        ├── http/                 # problem+json errors, Clerk auth
+        └── testing/database.ts   # Throwaway Postgres for integration tests
 ```
+
+### Where does code go?
+
+| You are adding…                       | It goes in                                                      |
+| ------------------------------------- | --------------------------------------------------------------- |
+| A whole new feature                   | `features/<feature>/`, same file names as above                 |
+| A rule or calculation                 | That feature's `engine.ts` (pure, no I/O)                       |
+| A query                               | That feature's `postgres-repository.ts`, behind `repository.ts` |
+| An endpoint                           | That feature's `routes.ts`                                      |
+| A new failure the client should see   | That feature's `errors.ts`, with its `status`                   |
+| A fixture or fake used by one feature | That feature's `testing/`                                       |
+| Something two features would both use | `shared/` — and only once the second feature exists             |
+
+The dependency rule is what keeps this readable: **`features/` may import `shared/`, never the
+other way round, and never another feature.** `app.ts` and `main.ts` are the only places that
+know which features exist.
 
 ## Data model
 
@@ -249,18 +277,18 @@ without a network call to Clerk.
 ## Testing
 
 ```sh
-npm run check                                              # typecheck, lint, 77 unit tests
+npm run check                                              # typecheck, lint, 83 unit tests
 TEST_DATABASE_URL=postgres://user:pass@localhost:5432/postgres npm run test:integration
 ```
 
-| Suite                                     | Covers                                                                                                           |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `lib/money.test.ts`                       | Rounding, branded types, Indian formatting                                                                       |
-| `modules/fair-price/engine.test.ts`       | Slab edges, TCS threshold, loan-only charges, EV waiver expiry, cess start date, RTO override, conflicting rules |
-| `modules/fair-price/service.test.ts`      | India-date default, missing-data errors, price versioning                                                        |
-| `config.test.ts`                          | Defaults and rejected configuration                                                                              |
-| `app.test.ts`                             | Status codes, headers, auth (401/403), CORS, rate limits, IP spoofing, body limit, readiness                     |
-| `postgres-repository.integration.test.ts` | Real SQL: migrations, location chain, date filtering, end-to-end price, concurrent publishes                     |
+| Suite                                                         | Covers                                                                                                           |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `shared/money.test.ts`                                        | Rounding, branded types, Indian formatting                                                                       |
+| `features/fair-price/engine.test.ts`                          | Slab edges, TCS threshold, loan-only charges, EV waiver expiry, cess start date, RTO override, conflicting rules |
+| `features/fair-price/service.test.ts`                         | India-date default, missing-data errors, price versioning                                                        |
+| `config.test.ts`                                              | Defaults and rejected configuration                                                                              |
+| `app.test.ts`                                                 | Status codes, headers, auth (401/403), CORS, rate limits, IP spoofing, body limit, readiness                     |
+| `features/fair-price/postgres-repository.integration.test.ts` | Real SQL: migrations, location chain, date filtering, end-to-end price, concurrent publishes                     |
 
 Integration tests create a throwaway database per file (migrated and seeded) and drop it
 after, so they never touch your data. CI runs both suites against `postgres:16`.

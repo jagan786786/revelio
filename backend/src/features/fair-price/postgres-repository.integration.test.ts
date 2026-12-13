@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { migrate } from "../../db/migrator.js";
-import { rupees } from "../../lib/money.js";
-import { createTestDatabase, type TestDatabase } from "../../test/database.js";
+import { migrate } from "../../shared/db/migrator.js";
+import { rupees } from "../../shared/money.js";
+import { createTestDatabase, type TestDatabase } from "../../shared/testing/database.js";
 import { PriceVersionConflictError, StateNotServedError, VariantNotFoundError } from "./errors.js";
 import { PostgresFairPriceRepository } from "./postgres-repository.js";
 import { FairPriceService } from "./service.js";

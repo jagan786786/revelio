@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { basisPoints, rupees } from "../../lib/money.js";
-import {
-  engineInput,
-  exShowroom,
-  nexonEv,
-  rule,
-  telanganaRules,
-} from "../../test/fair-price-fixtures.js";
+import { basisPoints, rupees } from "../../shared/money.js";
+import { engineInput, exShowroom, nexonEv, rule, telanganaRules } from "./testing/fixtures.js";
 import type { ChargeComponent, FairPrice } from "./domain.js";
 import { calculateFairPrice } from "./engine.js";
 import { AmbiguousRuleError, NoApplicableRuleError } from "./errors.js";

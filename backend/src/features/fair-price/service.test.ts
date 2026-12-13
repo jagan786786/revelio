@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { rupees } from "../../lib/money.js";
-import { InMemoryFairPriceRepository } from "../../test/in-memory-repository.js";
+import { rupees } from "../../shared/money.js";
+import { InMemoryFairPriceRepository } from "./testing/in-memory-repository.js";
 import {
   InsuranceBandMissingError,
   PincodeNotServedError,

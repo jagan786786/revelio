@@ -1,4 +1,4 @@
-import type { Paise } from "../../lib/money.js";
+import type { Paise } from "../../shared/money.js";
 import type {
   ExShowroomPrice,
   InsuranceBand,

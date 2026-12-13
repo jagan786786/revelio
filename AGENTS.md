@@ -17,7 +17,9 @@
 ## FairQuote API (`backend/`)
 
 - A separate Node package (Fastify, TypeScript, Postgres) with its own `package.json`, lockfile, ESLint config and tests. Run commands from `backend/`.
-- Each feature is a module in `src/modules/<feature>/`: `domain.ts`, pure `engine.ts`, `service.ts`, a `repository.ts` interface with `postgres-repository.ts`, and `routes.ts`. Keep business logic out of routes and SQL out of services.
-- Money is integer paise (`Paise`) and rates are basis points (`BasisPoints`) from `src/lib/money.ts`; JSON fields carrying money end in `Paise`.
+- Each feature is a folder in `src/features/<feature>/`: `domain.ts`, pure `engine.ts`, `service.ts`, a `repository.ts` interface with `postgres-repository.ts`, `routes.ts`, and `errors.ts`. Keep business logic out of routes and SQL out of services.
+- `src/features/` may import `src/shared/` (money, db, http), never the other way round and never another feature. Only `app.ts` and `main.ts` know which features exist, so a new feature is a new folder plus its wiring in those two files.
+- A feature's own fixtures and fakes live in `src/features/<feature>/testing/`; only genuinely generic test helpers go in `src/shared/testing/`. Anything under a `testing/` folder is excluded from the build.
+- Money is integer paise (`Paise`) and rates are basis points (`BasisPoints`) from `src/shared/money.ts`; JSON fields carrying money end in `Paise`.
 - Migrations in `backend/migrations/` are append-only: never edit an applied file, add a new one. Tax rules are data with a `source_reference`.
 - Run `npm run check` and, with `TEST_DATABASE_URL` set, `npm run test:integration` before committing.

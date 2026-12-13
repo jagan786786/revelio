@@ -8,10 +8,10 @@ import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { Config } from "./config.js";
-import type { TokenVerifier } from "./http/auth.js";
-import { ProblemError, sendProblem } from "./http/problem.js";
-import { fairPriceRoutes } from "./modules/fair-price/routes.js";
-import type { FairPriceService } from "./modules/fair-price/service.js";
+import type { TokenVerifier } from "./shared/http/auth.js";
+import { ProblemError, sendProblem } from "./shared/http/problem.js";
+import { fairPriceRoutes } from "./features/fair-price/routes.js";
+import type { FairPriceService } from "./features/fair-price/service.js";
 
 export type AppDependencies = {
   config: Pick<

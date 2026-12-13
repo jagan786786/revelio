@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from "pg";
-import { basisPoints, paise } from "../../lib/money.js";
+import { basisPoints, paise } from "../../shared/money.js";
 import type {
   ChargeComponent,
   ExShowroomPrice,

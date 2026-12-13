@@ -2,7 +2,7 @@
  * Fair-price domain types. Plain data, no I/O: the engine works on these, the repository
  * produces them and the HTTP layer maps them to JSON.
  */
-import type { BasisPoints, Paise } from "../../lib/money.js";
+import type { BasisPoints, Paise } from "../../shared/money.js";
 
 export const FUEL_TYPES = ["petrol", "diesel", "cng", "electric", "hybrid"] as const;
 export type FuelType = (typeof FUEL_TYPES)[number];

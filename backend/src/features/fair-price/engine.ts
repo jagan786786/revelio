@@ -16,7 +16,7 @@ import {
   roundToRupee,
   sum,
   type Paise,
-} from "../../lib/money.js";
+} from "../../shared/money.js";
 import {
   CHARGE_COMPONENTS,
   JURISDICTION_SPECIFICITY,

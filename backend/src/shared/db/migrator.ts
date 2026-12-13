@@ -3,9 +3,13 @@ import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import type { Pool, PoolClient } from "pg";
 
-/** backend/migrations and backend/seed, resolved the same way from src/ and dist/. */
-export const MIGRATIONS_DIR = fileURLToPath(new URL("../../migrations", import.meta.url));
-export const DEMO_SEED_FILE = fileURLToPath(new URL("../../seed/demo.sql", import.meta.url));
+/**
+ * backend/migrations and backend/seed, resolved the same way from src/ and dist/: this file
+ * sits at the same depth under both (src/shared/db/, dist/shared/db/), so if you move it,
+ * keep the number of `..` equal to that depth plus one.
+ */
+export const MIGRATIONS_DIR = fileURLToPath(new URL("../../../migrations", import.meta.url));
+export const DEMO_SEED_FILE = fileURLToPath(new URL("../../../seed/demo.sql", import.meta.url));
 
 const MIGRATION_FILE = /^(\d{4})_[a-z0-9_]+\.sql$/;
 
