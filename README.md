@@ -72,7 +72,8 @@ FairQuote splits every quote into three buckets:
 
 Across the app:
 
-- App shell: a sidebar for the buying workflow on desktop, a bottom tab bar on phones
+- App shell: a dark collapsible sidebar, a white top bar and the page on the desk background on desktop; a bottom tab bar on phones
+- Dashboard carousels: a banner cycling through the three tools and a swipeable "Before you sign" checklist
 - Your car, recent price checks and progress are kept in this browser (localStorage) until accounts arrive
 - A "Live prices" / "Demo data" badge says where the numbers come from
 - Loading skeletons, empty and error states with retry, and toast feedback
@@ -365,7 +366,7 @@ Differences under ₹500 are treated as rounding.
 ## Testing and CI
 
 ```sh
-npm test            # 38 tests across 10 files
+npm test            # 43 tests across 11 files
 npm run check       # typecheck + lint + tests
 ```
 
@@ -377,6 +378,7 @@ npm run check       # typecheck + lint + tests
 | `features/quote-checker/components/comparison-table.test.tsx` | Overcharge display and expandable explanations                                                         |
 | `services/fairquote/live-api.test.ts`                         | API request parameters, paise → rupees, add-ons at ₹0, 4xx vs 5xx and network error messages           |
 | `providers/workspace-store.test.ts`                           | Saved selection, de-duplicated and capped check history, persistence across reloads                    |
+| `components/shared/carousel.test.tsx`                         | Carousel labels, start state, dot navigation, autoplay pausing, reduced motion                         |
 | `features/dashboard/journey.test.ts`                          | Buying plan: one "next" step, pack done only after the others                                          |
 | `features/calculator/schema.test.ts`                          | Calculator validation (zod/mini)                                                                       |
 | `features/compare/compare-page.test.tsx`                      | Server-rendered list on first render, singular count                                                   |
