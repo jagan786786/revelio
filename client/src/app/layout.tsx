@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
+import { AppSidebar } from "@/components/layout/app-sidebar";
+import { AppFrame } from "@/components/layout/app-frame";
 import { MobileNav } from "@/components/layout/mobile-nav";
-import { SiteFooter } from "@/components/layout/site-footer";
-import { SiteHeader } from "@/components/layout/site-header";
 import { siteConfig } from "@/config/site";
 import { Providers } from "@/providers";
 import "./globals.css";
@@ -51,11 +51,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           >
             Skip to content
           </a>
-          <SiteHeader />
-          <main id="main" className="container-page flex-1 pb-28 pt-6 sm:pt-10 md:pb-0">
-            {children}
-          </main>
-          <SiteFooter />
+          <AppSidebar />
+          <AppFrame>{children}</AppFrame>
           <MobileNav />
         </Providers>
       </body>

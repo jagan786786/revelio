@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
 import { scrollBehavior } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { workspaceActions } from "@/providers/workspace-store";
 import {
   demoLocation,
   getShowroomComparison,
@@ -44,6 +45,9 @@ export function ComparePage({ initialData }: ComparePageProps) {
     data: initialData,
   });
   const [failedKey, setFailedKey] = useState<string | null>(null);
+
+  // Opening the comparison counts as the "compare showrooms" step on the dashboard.
+  useEffect(() => workspaceActions.markCompared(), []);
 
   const requestKey = keyFor(variantId, radiusKm, attempt);
   const needsFetch = loaded.key !== requestKey;
