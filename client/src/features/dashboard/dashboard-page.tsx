@@ -8,7 +8,9 @@ import { defaultVariantId } from "@/services/fairquote";
 import { CurrentCarCard } from "./components/current-car-card";
 import { JourneyCard } from "./components/journey-card";
 import { NearbyShowrooms } from "./components/nearby-showrooms";
+import { PromoCarousel } from "./components/promo-carousel";
 import { RecentChecks } from "./components/recent-checks";
+import { TipsCarousel } from "./components/tips-carousel";
 import { buildJourney } from "./journey";
 
 export function DashboardPage() {
@@ -23,19 +25,22 @@ export function DashboardPage() {
   });
 
   return (
-    <>
+    <div className="flex flex-col gap-8">
       <PageHeader
-        title="Dashboard"
-        description={`Your car purchase in ${siteConfig.region}: the fair price, the dealer's quote and where to buy.`}
+        className="mb-0 sm:mb-0"
+        title="Your car purchase"
+        description={`Fair price, the dealer's quote and where to buy in ${siteConfig.region}.`}
       />
-      <div className="grid gap-6 lg:grid-cols-[1.25fr_1fr]">
+      <PromoCarousel />
+      <div className="grid gap-6 lg:grid-cols-[1.25fr_1fr] [&>*]:min-w-0">
         <CurrentCarCard latest={latest} />
         <JourneyCard steps={journey} />
       </div>
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1.25fr_1fr]">
+      <TipsCarousel />
+      <div className="grid gap-6 lg:grid-cols-[1.25fr_1fr] [&>*]:min-w-0">
         <RecentChecks history={workspace.history} />
         <NearbyShowrooms variantId={workspace.selection?.variantId ?? defaultVariantId} />
       </div>
-    </>
+    </div>
   );
 }
