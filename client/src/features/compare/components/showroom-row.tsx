@@ -17,26 +17,44 @@ type ShowroomRowProps = {
   /** 1-based position in the price ranking. */
   rank: number;
   bestPrice: number;
+  /** The dearest price on the board, for the bar that shows where this one sits. */
+  worstPrice: number;
   expanded: boolean;
   onToggle: () => void;
 };
 
 /** One line of the ranked price board, cheapest first. */
-export function ShowroomRow({ showroom, rank, bestPrice, expanded, onToggle }: ShowroomRowProps) {
+export function ShowroomRow({
+  showroom,
+  rank,
+  bestPrice,
+  worstPrice,
+  expanded,
+  onToggle,
+}: ShowroomRowProps) {
   const difference = showroom.effectivePrice - bestPrice;
   const isBest = rank === 1;
+  const spread = worstPrice - bestPrice;
+  // Where this price sits between the cheapest (short bar) and the dearest (full bar).
+  const position = spread > 0 ? 12 + (difference / spread) * 88 : 12;
   const provenance =
     showroom.confidence === "verified"
       ? `Verified proforma, ${showroom.verifiedDaysAgo} days ago`
       : "Estimated from recent dealer patterns";
 
   return (
-    <li id={`showroom-${showroom.id}`} className="scroll-mt-24 px-5 py-6 sm:px-7">
-      <div className="grid grid-cols-[2.25rem_1fr] gap-x-4 gap-y-4 sm:grid-cols-[2.75rem_1fr_auto]">
+    <li
+      id={`showroom-${showroom.id}`}
+      className={cn(
+        "scroll-mt-24 px-5 py-4 transition-colors duration-200 hover:bg-muted/30 sm:px-6",
+        isBest && "bg-success-soft/40 hover:bg-success-soft/60",
+      )}
+    >
+      <div className="grid grid-cols-[2.25rem_1fr] gap-x-4 gap-y-3 sm:grid-cols-[2.5rem_1fr_auto]">
         <span
           className={cn(
-            "font-display text-3xl leading-none sm:text-4xl",
-            isBest ? "text-success" : "text-muted-foreground/60",
+            "flex size-9 items-center justify-center rounded-full text-sm font-extrabold sm:size-10",
+            isBest ? "bg-success text-success-foreground" : "bg-muted text-muted-foreground",
           )}
         >
           <span className="sr-only">Rank </span>
@@ -44,12 +62,12 @@ export function ShowroomRow({ showroom, rank, bestPrice, expanded, onToggle }: S
         </span>
 
         <div className="min-w-0">
-          <h3 className="text-lg font-bold">{showroom.name}</h3>
+          <h3 className="font-bold">{showroom.name}</h3>
           <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
             <MapPin className="size-3.5" aria-hidden />
             {showroom.area}, {showroom.distanceKm} km away
           </p>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-2 flex flex-wrap gap-1.5">
             <ConfidenceBadge showroom={showroom} />
             {showroom.highlights.map((highlight) => (
               <Badge key={highlight.label} variant={toneVariant[highlight.tone]}>
@@ -60,16 +78,28 @@ export function ShowroomRow({ showroom, rank, bestPrice, expanded, onToggle }: S
         </div>
 
         <div className="col-start-2 sm:col-start-3 sm:row-start-1 sm:text-right">
-          <p className="font-display text-3xl leading-none">
+          <p className="text-2xl font-extrabold leading-none tabular-nums">
             {formatLakhs(showroom.effectivePrice)}
           </p>
+          <div
+            aria-hidden
+            className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted sm:ml-auto sm:w-36"
+          >
+            <div
+              className={cn(
+                "h-full rounded-full transition-[width] duration-500",
+                isBest ? "bg-success" : "bg-warning",
+              )}
+              style={{ width: `${String(position)}%` }}
+            />
+          </div>
           {isBest ? (
-            <p className="mt-2 inline-block -rotate-3 rounded border-2 border-double border-success px-2 py-0.5 text-xs font-bold tracking-wider text-success">
+            <p className="mt-2 inline-block rounded-full bg-success px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-success-foreground">
               BEST PRICE
             </p>
           ) : (
-            <p className="mt-2 text-sm font-medium text-warning">
-              {formatRupees(difference)} more than #1
+            <p className="mt-1.5 text-xs font-semibold text-warning">
+              +{formatRupees(difference)} vs #1
             </p>
           )}
         </div>
