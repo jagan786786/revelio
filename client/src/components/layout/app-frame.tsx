@@ -1,0 +1,43 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+
+import { siteConfig } from "@/config/site";
+import { cn } from "@/lib/utils";
+import { useSidebarCollapsed } from "@/providers/ui-store";
+import { AppTopbar } from "./app-topbar";
+
+/**
+ * Everything right of the sidebar: the top bar, then the page on the desk background.
+ * Its left offset follows the sidebar's width, and each page fades in on navigation.
+ */
+export function AppFrame({ children }: { children: ReactNode }) {
+  const collapsed = useSidebarCollapsed();
+  const pathname = usePathname();
+
+  return (
+    <div
+      className={cn(
+        "flex min-h-dvh flex-1 flex-col transition-[padding] duration-300 ease-out",
+        collapsed ? "md:pl-[4.5rem]" : "md:pl-64",
+      )}
+    >
+      <AppTopbar />
+      <main id="main" className="flex-1">
+        <div
+          key={pathname}
+          className="mx-auto w-full max-w-6xl px-4 pb-8 pt-6 duration-300 ease-out animate-in fade-in slide-in-from-bottom-2 motion-reduce:animate-none sm:px-6 sm:pt-8 md:pb-10 lg:px-8"
+        >
+          {children}
+        </div>
+      </main>
+      <footer className="border-t bg-card/60 print:hidden">
+        <p className="mx-auto w-full max-w-6xl px-4 pb-24 pt-4 text-xs text-muted-foreground sm:px-6 md:pb-4 lg:px-8">
+          Estimates for {siteConfig.region}, {siteConfig.state}. Confirm the final proforma with
+          your dealer.
+        </p>
+      </footer>
+    </div>
+  );
+}
