@@ -6,9 +6,12 @@ import { toast } from "sonner";
 
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
-import { useSignOut } from "@/hooks/use-sign-out";
+import { useClerk, useReverification, useUser } from "@clerk/nextjs";
+
+import { authRoutes } from "@/config/clerk";
+import { siteConfig } from "@/config/site";
 import { useQuoteCheck } from "@/providers/quote-check-provider";
-import type { SignedInSession } from "@/providers/session-store";
+import type { Account } from "@/features/account/use-account";
 import { useWorkspace, workspaceActions } from "@/providers/workspace-store";
 
 function Row({
@@ -36,14 +39,32 @@ function Row({
   );
 }
 
-export function PrivacyPanel({ session }: { session: SignedInSession }) {
+export function PrivacyPanel({ account }: { account: Account }) {
   const workspace = useWorkspace();
-  const { quoteCheck } = useQuoteCheck();
-  const signOut = useSignOut();
+  const { user } = useUser();
+  const { signOut } = useClerk();
+  const { quoteCheck, clearQuoteCheck } = useQuoteCheck();
+  const [deleting, setDeleting] = useState(false);
+  // Deleting needs a recent sign-in: if the session is older than Clerk allows, it asks the
+  // buyer to confirm their password (or code) first, then runs the delete.
+  const deleteUser = useReverification(() => user?.delete());
+
+  const deleteAccount = async () => {
+    setDeleting(true);
+    try {
+      await deleteUser();
+      clearQuoteCheck();
+      workspaceActions.clear();
+      await signOut({ redirectUrl: siteConfig.websiteUrl ?? authRoutes.signUp });
+    } catch {
+      setDeleting(false);
+      toast.error("Your account wasn’t deleted. Please try again.");
+    }
+  };
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const download = () => {
-    const data = { exportedAt: new Date().toISOString(), account: session, workspace, quoteCheck };
+    const data = { exportedAt: new Date().toISOString(), account, workspace, quoteCheck };
     const url = URL.createObjectURL(
       new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
     );
@@ -61,7 +82,7 @@ export function PrivacyPanel({ session }: { session: SignedInSession }) {
       icon={ShieldCheck}
       tone="success"
       title="Privacy and data"
-      description="Your checks stay on this device. Nothing is sent to dealers."
+      description="Your account is held by Clerk; your price checks stay on this device. Nothing is sent to dealers."
       bodyClassName="p-0 sm:p-0"
     >
       <ul className="divide-y">
@@ -104,7 +125,12 @@ export function PrivacyPanel({ session }: { session: SignedInSession }) {
               Delete your account and everything saved on this device?
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button variant="destructive" size="sm" onClick={signOut}>
+              <Button
+                variant="destructive"
+                size="sm"
+                disabled={deleting}
+                onClick={() => void deleteAccount()}
+              >
                 Yes, delete everything
               </Button>
               <Button variant="outline" size="sm" onClick={() => setConfirmingDelete(false)}>
@@ -117,7 +143,7 @@ export function PrivacyPanel({ session }: { session: SignedInSession }) {
             <div>
               <p className="text-sm font-semibold text-danger">Delete account</p>
               <p className="mt-0.5 text-sm text-muted-foreground">
-                Removes your profile, preferences and checks. This can’t be undone.
+                Removes your account, sign-in methods, preferences and checks. This can’t be undone.
               </p>
             </div>
             <Button

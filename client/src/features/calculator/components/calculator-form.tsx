@@ -34,7 +34,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { siteConfig } from "@/config/site";
-import { useSession } from "@/providers/session-store";
+import { useAccount } from "@/features/account/use-account";
 import { cars, defaultFairPriceInput, isLiveApi, listVariants } from "@/services/fairquote";
 import { calculatorSchema, type CalculatorValues } from "../schema";
 
@@ -49,8 +49,8 @@ export function CalculatorForm({ onCalculate }: CalculatorFormProps) {
   });
   const submitting = form.formState.isSubmitting;
   // Start from the buyer's saved preferences (Settings → Buying preferences).
-  const session = useSession();
-  const buying = session.status === "signed-in" ? session.buying : null;
+  const { account } = useAccount();
+  const buying = account?.preferences.buying ?? null;
   useEffect(() => {
     if (!buying || form.formState.isDirty) return;
     form.reset({

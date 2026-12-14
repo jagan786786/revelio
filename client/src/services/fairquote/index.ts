@@ -10,5 +10,5 @@ export {
   showrooms,
 } from "./mock-data";
 export * from "./config";
-export { FairQuoteApiError } from "./live-api";
+export { FairQuoteApiError, type ApiMe } from "./live-api";
 export * from "./telangana-rules";

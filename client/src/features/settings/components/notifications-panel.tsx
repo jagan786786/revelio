@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { SectionCard } from "@/components/shared/section-card";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { sessionActions, type NotificationPreferences } from "@/providers/session-store";
+import type { NotificationPreferences } from "@/features/account/preferences";
 
 const options: { key: keyof NotificationPreferences; title: string; detail: string }[] = [
   {
@@ -26,10 +26,20 @@ const options: { key: keyof NotificationPreferences; title: string; detail: stri
   },
 ];
 
-export function NotificationsPanel({ notifications }: { notifications: NotificationPreferences }) {
-  const toggle = (key: keyof NotificationPreferences, value: boolean) => {
-    sessionActions.updateNotifications({ ...notifications, [key]: value });
-    toast.success(value ? "Turned on" : "Turned off");
+export function NotificationsPanel({
+  notifications,
+  onSave,
+}: {
+  notifications: NotificationPreferences;
+  onSave: (notifications: NotificationPreferences) => Promise<void>;
+}) {
+  const toggle = async (key: keyof NotificationPreferences, value: boolean) => {
+    try {
+      await onSave({ ...notifications, [key]: value });
+      toast.success(value ? "Turned on" : "Turned off");
+    } catch {
+      toast.error("Couldn’t save. Check your connection and try again.");
+    }
   };
 
   return (
@@ -60,7 +70,7 @@ export function NotificationsPanel({ notifications }: { notifications: Notificat
             </div>
             <Switch
               checked={notifications[option.key]}
-              onCheckedChange={(value) => toggle(option.key, value)}
+              onCheckedChange={(value) => void toggle(option.key, value)}
               aria-labelledby={`notify-${option.key}`}
               aria-describedby={`notify-${option.key}-detail`}
             />

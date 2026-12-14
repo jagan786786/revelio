@@ -138,6 +138,56 @@ describe("createLiveApi().getFairPrice", () => {
   });
 });
 
+describe("session tokens", () => {
+  it("sends the signed-in buyer's token as a bearer header", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(tharResponse));
+    await createLiveApi("https://api.test", fetchMock, () =>
+      Promise.resolve("tok_123"),
+    ).getFairPrice(input);
+
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(init.headers).toMatchObject({ authorization: "Bearer tok_123" });
+  });
+
+  it("sends no authorization header when signed out", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(tharResponse));
+    await createLiveApi("https://api.test", fetchMock, () => Promise.resolve(null)).getFairPrice(
+      input,
+    );
+
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(init.headers).not.toHaveProperty("authorization");
+  });
+
+  it("asks the API who the caller is", async () => {
+    const me = { userId: "user_1", role: "user", sessionId: "sess_1" };
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(me));
+    const api = createLiveApi("https://api.test", fetchMock, () => Promise.resolve("tok_123"));
+
+    await expect(api.getMe()).resolves.toEqual(me);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("https://api.test/v1/me");
+  });
+
+  it("shows the API's message when it rejects the session", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse(
+        {
+          status: 401,
+          code: "unauthenticated",
+          detail: "Your session is invalid or has expired.",
+        },
+        401,
+      ),
+    );
+    const api = createLiveApi("https://api.test", fetchMock, () => Promise.resolve("old"));
+
+    await expect(api.getMe()).rejects.toMatchObject({
+      status: 401,
+      message: "Your session is invalid or has expired.",
+    });
+  });
+});
+
 describe("createLiveApi().listVariants", () => {
   it("returns the catalogue with display names", async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: [tharResponse.variant] }));

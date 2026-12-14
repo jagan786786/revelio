@@ -8,14 +8,15 @@ import { routes } from "@/config/navigation";
 import { siteConfig } from "@/config/site";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { cn } from "@/lib/utils";
-import { initialsOf, useSession } from "@/providers/session-store";
+import { initialsOf } from "@/features/account/preferences";
+import { useAccount } from "@/features/account/use-account";
 
 const itemClass =
   "flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none";
 
 /** The avatar in the top bar: who's signed in, settings, and sign out. */
 export function UserMenu() {
-  const session = useSession();
+  const { account } = useAccount();
   const signOut = useSignOut();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -37,8 +38,10 @@ export function UserMenu() {
     };
   }, [open]);
 
-  if (session.status !== "signed-in") return null;
-  const { name, email } = session.profile;
+  if (!account) {
+    return <span aria-hidden className="size-9 animate-pulse rounded-full bg-muted" />;
+  }
+  const { fullName: name, email, imageUrl } = account;
 
   return (
     <div ref={rootRef} className="relative">
@@ -51,9 +54,13 @@ export function UserMenu() {
         onClick={() => setOpen((value) => !value)}
         className="flex items-center gap-2 rounded-full border bg-background p-0.5 pr-2 transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <span className="flex size-8 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
-          {initialsOf(name)}
-        </span>
+        {imageUrl ? (
+          <img src={imageUrl} alt="" className="size-8 rounded-full object-cover" />
+        ) : (
+          <span className="flex size-8 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+            {initialsOf(name)}
+          </span>
+        )}
         <ChevronDown
           className={cn(
             "size-4 text-muted-foreground transition-transform duration-200",
@@ -94,7 +101,7 @@ export function UserMenu() {
           <button
             type="button"
             role="menuitem"
-            onClick={signOut}
+            onClick={() => void signOut()}
             className={cn(
               itemClass,
               "text-danger hover:bg-danger-soft focus-visible:bg-danger-soft",
