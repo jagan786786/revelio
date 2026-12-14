@@ -9,8 +9,8 @@ import { InMemoryFairPriceRepository } from "./test/in-memory-repository.js";
 const fakeVerifier: TokenVerifier = {
   verify: (token) => {
     const principals: Record<string, Principal> = {
-      "admin-token": { userId: "user_admin", role: "admin" },
-      "user-token": { userId: "user_buyer", role: "user" },
+      "admin-token": { userId: "user_admin", role: "admin", sessionId: "sess_admin" },
+      "user-token": { userId: "user_buyer", role: "user", sessionId: "sess_buyer" },
     };
     const principal = principals[token];
     return principal ? Promise.resolve(principal) : Promise.reject(new Error("bad signature"));
@@ -319,6 +319,50 @@ describe("POST /v1/admin/ex-showroom-prices", () => {
       { ...validBody, source: "x".repeat(20_000) },
     );
     expect(response.statusCode).toBe(413);
+  });
+});
+
+describe("GET /v1/me", () => {
+  it("returns the signed-in caller and is never cached", async () => {
+    await start();
+    const response = await app.inject({
+      method: "GET",
+      url: "/v1/me",
+      headers: { authorization: "Bearer user-token" },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      userId: "user_buyer",
+      role: "user",
+      sessionId: "sess_buyer",
+    });
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+  });
+
+  it.each([
+    ["no token", undefined],
+    ["a malformed header", "Token user-token"],
+    ["an invalid token", "Bearer forged"],
+  ])("answers 401 problem+json for %s", async (_case, authorization) => {
+    await start();
+    const response = await app.inject({
+      method: "GET",
+      url: "/v1/me",
+      headers: authorization ? { authorization } : {},
+    });
+
+    expect(response.statusCode).toBe(401);
+    expect(response.headers["content-type"]).toContain("application/problem+json");
+    expect(response.json()).toMatchObject({ code: "unauthenticated" });
+  });
+
+  it("says sign-in isn't configured when the server has no Clerk keys", async () => {
+    await start({ verifier: null });
+    const response = await app.inject({ method: "GET", url: "/v1/me" });
+
+    expect(response.statusCode).toBe(503);
+    expect(response.json()).toMatchObject({ code: "auth_unavailable" });
   });
 });
 
