@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { SsoCallback } from "@/features/auth/sso-callback";
+import { SsoCallback } from "@/features/auth/components/sso-callback";
 
 export const metadata: Metadata = { title: "Signing you in" };
 

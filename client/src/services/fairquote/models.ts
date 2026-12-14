@@ -1,3 +1,7 @@
+/**
+ * MODELS: the shapes every page works with (cars, prices, showrooms, quote checks).
+ * Plain types, no logic. Both the API client and the demo data produce these.
+ */
 export type CarVariant = {
   id: string;
   brand: string;

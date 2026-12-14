@@ -6,7 +6,7 @@ import { Stat } from "@/components/shared/stat";
 import { siteConfig } from "@/config/site";
 import { formatLakhRange, formatRupees } from "@/lib/format";
 import { overchargeFor } from "@/services/fairquote";
-import type { NegotiationPack } from "../build-pack";
+import type { NegotiationPack } from "@/features/negotiation-pack/lib/build-pack";
 
 const ownerLabel = { individual: "Individual", company: "Company" } as const;
 const paymentLabel = { cash: "Cash", loan: "Loan" } as const;

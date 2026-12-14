@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { ContinueSignUpForm } from "@/features/auth/continue-sign-up-form";
+import { ContinueSignUpForm } from "@/features/auth/components/continue-sign-up-form";
 
 export const metadata: Metadata = { title: "Finish signing up" };
 

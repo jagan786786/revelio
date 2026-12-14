@@ -5,7 +5,7 @@ import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { authRoutes } from "@/config/clerk";
-import { useFinishAuth } from "./hooks/use-finish-auth";
+import { useFinishAuth } from "@/features/auth/hooks/use-finish-auth";
 
 /**
  * Where Google sends the visitor back. Clerk finishes the OAuth exchange here, then:

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createLiveApi, FairQuoteApiError, type ApiFairPrice } from "./live-api";
+import { createLiveApi, FairQuoteApiError, type ApiFairPrice } from "./api-client";
 
 /** A trimmed response from `GET /v1/fair-price` for the Thar at 500084 on a loan. */
 const tharResponse: ApiFairPrice = {

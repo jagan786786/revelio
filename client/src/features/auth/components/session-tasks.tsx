@@ -4,7 +4,7 @@ import { TaskResetPassword, TaskSetupMFA, useSession } from "@clerk/nextjs";
 import { Loader2 } from "lucide-react";
 
 import { authRoutes } from "@/config/clerk";
-import { AuthCard } from "./components/form-parts";
+import { AuthCard } from "./form-parts";
 
 /**
  * A session can be created but held as "pending" until the buyer does something the

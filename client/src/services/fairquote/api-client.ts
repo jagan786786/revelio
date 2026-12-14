@@ -1,10 +1,10 @@
 /**
- * Client for the FairQuote API (`backend/`). It turns the API's JSON (money in integer
+ * API CLIENT: HTTP calls to the FairQuote API (`backend/`). It turns the API's JSON (money in integer
  * paise) into the same `FairPrice` the demo calculation produces, so no page changes
  * when prices go live.
  */
-import { sampleQuoteLines } from "./mock-data";
-import type { CarVariant, FairPrice, FairPriceInput, PriceLine } from "./types";
+import { sampleQuoteLines } from "./demo/demo-data";
+import type { CarVariant, FairPrice, FairPriceInput, PriceLine } from "./models";
 
 type ApiVariant = {
   id: string;

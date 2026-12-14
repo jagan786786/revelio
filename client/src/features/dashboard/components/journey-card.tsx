@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { SectionCard } from "@/components/shared/section-card";
 import { cn } from "@/lib/utils";
-import type { JourneyStep } from "../journey";
+import type { JourneyStep } from "@/features/dashboard/lib/journey";
 
 export function JourneyCard({ steps }: { steps: JourneyStep[] }) {
   const doneCount = steps.filter((step) => step.status === "done").length;

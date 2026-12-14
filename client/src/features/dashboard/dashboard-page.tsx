@@ -3,7 +3,7 @@
 import { PageHeader } from "@/components/shared/page-header";
 import { siteConfig } from "@/config/site";
 import { useQuoteCheck } from "@/providers/quote-check-provider";
-import { useAccount } from "@/features/account/use-account";
+import { useAccount } from "@/features/account/hooks/use-account";
 import { useWorkspace } from "@/providers/workspace-store";
 import { defaultVariantId } from "@/services/fairquote";
 import { CurrentCarCard } from "./components/current-car-card";
@@ -13,7 +13,7 @@ import { PromoCarousel } from "./components/promo-carousel";
 import { RecentChecks } from "./components/recent-checks";
 import { SummaryTiles } from "./components/summary-tiles";
 import { TipsCarousel } from "./components/tips-carousel";
-import { buildJourney } from "./journey";
+import { buildJourney } from "./lib/journey";
 
 export function DashboardPage() {
   const workspace = useWorkspace();

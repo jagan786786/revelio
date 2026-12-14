@@ -6,9 +6,9 @@ import {
   getSampleQuote,
   getShowroomComparison,
   rankShowrooms,
-} from "./api";
-import { cars } from "./mock-data";
-import { calculateFairPrice, groupByBucket, overchargeFor, summarizeQuote } from "./pricing";
+} from "@/services/fairquote/fairquote.service";
+import { cars } from "./demo-data";
+import { calculateFairPrice, groupByBucket, overchargeFor, summarizeQuote } from "./demo-pricing";
 
 describe("calculateFairPrice", () => {
   it("matches the FairQuote API for the Thar in Kondapur on a loan", () => {

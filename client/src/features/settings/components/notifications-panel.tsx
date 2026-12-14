@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { SectionCard } from "@/components/shared/section-card";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import type { NotificationPreferences } from "@/features/account/preferences";
+import type { NotificationPreferences } from "@/features/account/lib/preferences";
 
 const options: { key: keyof NotificationPreferences; title: string; detail: string }[] = [
   {

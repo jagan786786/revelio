@@ -1,8 +1,13 @@
 /**
  * Demo data for Hyderabad (Telangana). Every price, showroom and quote the app shows
- * comes from here, so swapping in live data only touches this file and `api.ts`.
+ * comes from here, so swapping in live data only touches this file and `fairquote.service.ts`.
  */
-import type { CarVariant, ChargeBucketInfo, PriceLine, Showroom } from "./types";
+import type {
+  CarVariant,
+  ChargeBucketInfo,
+  PriceLine,
+  Showroom,
+} from "@/services/fairquote/models";
 
 export const cars: CarVariant[] = [
   {

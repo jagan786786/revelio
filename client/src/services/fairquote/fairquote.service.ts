@@ -1,14 +1,14 @@
 /**
- * Async service layer. With the API configured (see `config.ts`), fair prices and the
+ * SERVICE: what pages call. Picks the data source: the API client or the demo data. With the API configured (see `config.ts`), fair prices and the
  * variant list come from the FairQuote API; otherwise from the demo data. Showroom
  * comparisons are still demo data until the API serves them.
  */
 import { getToken } from "@clerk/nextjs";
 
 import { apiBaseUrl } from "./config";
-import { createLiveApi, type ApiMe } from "./live-api";
-import { cars, defaultVariantId, showrooms } from "./mock-data";
-import { calculateFairPrice, defaultFairPriceInput, findVariant } from "./pricing";
+import { createLiveApi, type ApiMe } from "./api-client";
+import { cars, defaultVariantId, showrooms } from "./demo/demo-data";
+import { calculateFairPrice, defaultFairPriceInput, findVariant } from "./demo/demo-pricing";
 import type {
   CarVariant,
   FairPrice,
@@ -16,7 +16,7 @@ import type {
   QuoteCheck,
   Showroom,
   ShowroomComparison,
-} from "./types";
+} from "./models";
 
 export const PINCODE_PATTERN = /^\d{6}$/;
 

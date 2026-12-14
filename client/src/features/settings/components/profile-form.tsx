@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
-import type { Account } from "@/features/account/use-account";
+import type { Account } from "@/features/account/hooks/use-account";
 import { fullNameSchema } from "@/features/auth/lib/validation";
 import { Field, FormFooter } from "./field";
 
