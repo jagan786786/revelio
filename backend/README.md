@@ -137,73 +137,89 @@ Every error is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem wit
 
 ## Architecture
 
-One deployable (a modular monolith). Each feature is a module with the same four layers, and
-dependencies only point inward:
+One deployable (a modular monolith), organised by feature and then by layer. The full map, with a
+request walkthrough, debugging tips and how to add an endpoint, is in
+[`docs/architecture.md`](../docs/architecture.md#backend).
 
 ```mermaid
 flowchart LR
-    client[Next.js app / CDN] --> routes
+    client[Next.js app / CDN] --> registry["routes.ts<br/>every endpoint"]
 
     subgraph module["features/fair-price"]
-        routes["routes.ts<br/>validate, shape JSON"] --> service["service.ts<br/>use cases"]
-        service --> engine["engine.ts<br/>pure rules"]
-        service --> repo{{"repository.ts<br/>interface"}}
-        pg["postgres-repository.ts"] -. implements .-> repo
+        routes["*.routes.ts<br/>URL, guard, limit"] --> controller["*.controller.ts<br/>parse, call, map"]
+        controller --> service["*.service.ts<br/>use cases"]
+        service --> engine["engine/<br/>pure rules"]
+        service --> repo{{"*.repository.ts<br/>interface"}}
+        pg["*.pg-repository.ts"] -. implements .-> repo
     end
 
+    registry --> routes
+    routes --> guard["shared/middleware/auth.ts"]
     pg --> db[(Postgres)]
-    routes --> auth["shared/http/auth.ts<br/>Clerk verifier"]
 ```
 
-| Layer        | Knows about            | Doesn't know about        | Tested with                     |
-| ------------ | ---------------------- | ------------------------- | ------------------------------- |
-| `engine.ts`  | Domain types           | Database, HTTP, the clock | Plain unit tests                |
-| `service.ts` | Engine, repository API | SQL, HTTP                 | In-memory fake repository       |
-| `routes.ts`  | Service, zod, Fastify  | SQL                       | The real app in memory (inject) |
-| `postgres-…` | SQL, `pg`              | HTTP                      | A real, throwaway Postgres      |
+| Layer             | Knows about                       | Doesn't know about        | Tested with                     |
+| ----------------- | --------------------------------- | ------------------------- | ------------------------------- |
+| `engine/`         | Models                            | Database, HTTP, the clock | Plain unit tests                |
+| `*.service.ts`    | Engine, repository interface      | SQL, HTTP                 | In-memory fake repository       |
+| `*.controller.ts` | Service, schemas, mapper, Fastify | SQL, business rules       | The real app in memory (inject) |
+| `*.pg-repository` | SQL, `pg`                         | HTTP                      | A real, throwaway Postgres      |
 
 ```
 backend/
 ├── migrations/                   # Append-only SQL, applied in order
 ├── seed/demo.sql                 # Hyderabad demo catalogue (idempotent)
 └── src/
-    ├── main.ts                   # Process: config, pool, listen, graceful shutdown
-    ├── app.ts                    # Fastify + security middleware, from injected dependencies
-    ├── config.ts                 # Environment → typed, validated Config
+    ├── server.ts                 # Process: config, pool, listen, graceful shutdown
+    ├── container.ts              # Builds repositories and services (Postgres, Clerk)
+    ├── app.ts                    # Fastify settings → plugins → routes
+    ├── routes.ts                 # Every endpoint, and the feature that owns it
+    ├── config/env.ts             # Environment → typed, validated Config
     │
-    ├── features/                 # One folder per feature. A new feature is a new folder here
-    │   └── fair-price/           # and nothing outside it needs to change, except the three
-    │       ├── routes.ts         # lines in app.ts and main.ts that wire it up.
-    │       ├── service.ts
-    │       ├── engine.ts
-    │       ├── domain.ts
-    │       ├── repository.ts     # The port: what the feature needs from storage
-    │       ├── postgres-repository.ts   # The adapter: how Postgres provides it
-    │       ├── errors.ts         # Its errors, each carrying the HTTP status it answers with
-    │       └── testing/          # Its own fixtures and in-memory fake (never shipped)
+    ├── features/
+    │   ├── health/               # /healthz, /readyz
+    │   ├── account/              # /v1/me
+    │   └── fair-price/
+    │       ├── fair-price.routes.ts        # URL → controller, guard, rate limit
+    │       ├── fair-price.controller.ts    # parse → service → headers → JSON
+    │       ├── fair-price.schemas.ts       # Zod request schemas
+    │       ├── fair-price.mapper.ts        # model → JSON
+    │       ├── fair-price.service.ts       # use cases
+    │       ├── fair-price.repository.ts    # storage interface
+    │       ├── fair-price.pg-repository.ts # its Postgres version
+    │       ├── fair-price.model.ts         # domain types
+    │       ├── fair-price.errors.ts        # errors with code + HTTP status
+    │       ├── engine/pricing-engine.ts    # pure rule engine
+    │       └── testing/                    # fixtures and in-memory fake (never shipped)
     │
     └── shared/                   # What every feature may use. Imports no feature.
-        ├── money.ts              # Paise and basis points
-        ├── db/                   # Pool, migration runner, CLI
-        ├── http/                 # problem+json errors, Clerk auth
+        ├── auth/                 # TokenVerifier + Clerk
+        ├── middleware/           # requireUser, requireRole, principalOf
+        ├── errors/               # problem+json
+        ├── validation/           # parseOrThrow
+        ├── plugins/              # security headers, CORS, rate limit, error handler
+        ├── http/                 # Cache-Control values
+        ├── database/             # pool, migrations, CLI
+        ├── utils/                # money (paise), time (IST)
         └── testing/database.ts   # Throwaway Postgres for integration tests
 ```
 
 ### Where does code go?
 
-| You are adding…                       | It goes in                                                      |
-| ------------------------------------- | --------------------------------------------------------------- |
-| A whole new feature                   | `features/<feature>/`, same file names as above                 |
-| A rule or calculation                 | That feature's `engine.ts` (pure, no I/O)                       |
-| A query                               | That feature's `postgres-repository.ts`, behind `repository.ts` |
-| An endpoint                           | That feature's `routes.ts`                                      |
-| A new failure the client should see   | That feature's `errors.ts`, with its `status`                   |
-| A fixture or fake used by one feature | That feature's `testing/`                                       |
-| Something two features would both use | `shared/` — and only once the second feature exists             |
+| You are adding…                       | It goes in                                                                        |
+| ------------------------------------- | --------------------------------------------------------------------------------- |
+| A whole new feature                   | `features/<feature>/`, same file names; wire it in `container.ts` and `routes.ts` |
+| An endpoint                           | `<feature>.routes.ts` + a controller method, and a line in `routes.ts`            |
+| Request validation                    | `<feature>.schemas.ts`                                                            |
+| A use case                            | `<feature>.service.ts`                                                            |
+| A rule or calculation                 | `engine/` (pure, no I/O)                                                          |
+| A query                               | `<feature>.pg-repository.ts`, behind `<feature>.repository.ts`                    |
+| A response field                      | `<feature>.mapper.ts`                                                             |
+| A new failure the client should see   | `<feature>.errors.ts`, with its `status`                                          |
+| Something two features would both use | `shared/`, and only once the second feature exists                                |
 
-The dependency rule is what keeps this readable: **`features/` may import `shared/`, never the
-other way round, and never another feature.** `app.ts` and `main.ts` are the only places that
-know which features exist.
+The dependency rule is what keeps this readable: **routes → controller → service → repository,
+`features/` may import `shared/`, never the other way round, and never another feature.**
 
 ## Data model
 
@@ -282,14 +298,14 @@ npm run check                                              # typecheck, lint, 83
 TEST_DATABASE_URL=postgres://user:pass@localhost:5432/postgres npm run test:integration
 ```
 
-| Suite                                                         | Covers                                                                                                           |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `shared/money.test.ts`                                        | Rounding, branded types, Indian formatting                                                                       |
-| `features/fair-price/engine.test.ts`                          | Slab edges, TCS threshold, loan-only charges, EV waiver expiry, cess start date, RTO override, conflicting rules |
-| `features/fair-price/service.test.ts`                         | India-date default, missing-data errors, price versioning                                                        |
-| `config.test.ts`                                              | Defaults and rejected configuration                                                                              |
-| `app.test.ts`                                                 | Status codes, headers, auth (401/403), CORS, rate limits, IP spoofing, body limit, readiness                     |
-| `features/fair-price/postgres-repository.integration.test.ts` | Real SQL: migrations, location chain, date filtering, end-to-end price, concurrent publishes                     |
+| Suite                                                              | Covers                                                                                                           |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `shared/utils/money.test.ts`                                       | Rounding, branded types, Indian formatting                                                                       |
+| `features/fair-price/engine/pricing-engine.test.ts`                | Slab edges, TCS threshold, loan-only charges, EV waiver expiry, cess start date, RTO override, conflicting rules |
+| `features/fair-price/fair-price.service.test.ts`                   | India-date default, missing-data errors, price versioning                                                        |
+| `config.test.ts`                                                   | Defaults and rejected configuration                                                                              |
+| `app.test.ts`                                                      | Status codes, headers, auth (401/403), CORS, rate limits, IP spoofing, body limit, readiness                     |
+| `features/fair-price/fair-price.pg-repository.integration.test.ts` | Real SQL: migrations, location chain, date filtering, end-to-end price, concurrent publishes                     |
 
 Integration tests create a throwaway database per file (migrated and seeded) and drop it
 after, so they never touch your data. CI runs both suites against `postgres:16`.
