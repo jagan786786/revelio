@@ -16,7 +16,7 @@ import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
 import { cn } from "@/lib/utils";
-import { chargeBuckets, TELANGANA_RATES, type ChargeBucket } from "@/services/fairquote";
+import { chargeBuckets, telanganaRules, type ChargeBucket } from "@/services/fairquote";
 
 const bucketStyle: Record<ChargeBucket, { icon: LucideIcon; tone: string }> = {
   fixed: { icon: ShieldCheck, tone: "bg-success-soft text-success" },
@@ -50,17 +50,17 @@ const labels: {
   },
 ];
 
-const percent = (rate: number) => `${(rate * 100).toFixed(rate < 0.01 ? 2 : 0)}%`;
+const percent = (rate: number) => `${String(Number((rate * 100).toFixed(2)))}%`;
 
 const sources = [
   { title: "Ex-showroom", detail: "Manufacturer price list." },
   {
     title: "Road tax & registration",
-    detail: `Telangana Transport Department — about ${percent(TELANGANA_RATES.roadTax)} road tax and ${percent(TELANGANA_RATES.registration)} registration in this demo.`,
+    detail: `Telangana road tax by price slab (${telanganaRules.roadTaxSlabs.map((slab) => percent(slab.rate)).join(" / ")}), a ₹5,000 road safety cess, and registration, number plate and RC card fees.`,
   },
   {
     title: "TCS",
-    detail: `Income Tax Department — ${percent(TELANGANA_RATES.tcs)} on cars above ₹10 lakh, claimable in your return.`,
+    detail: `Income-tax Act s. 206C(1F) — ${percent(telanganaRules.tcsRate)} on cars above ₹10 lakh, claimable in your return.`,
   },
   {
     title: "Insurance",

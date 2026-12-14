@@ -12,5 +12,7 @@ describe("format", () => {
     expect(formatLakhs(1_800_000)).toBe("₹18 L");
     expect(formatLakhs(55_200)).toBe("₹55,200");
     expect(formatLakhRange(1_820_000, 1_830_000)).toBe("₹18.2 L – ₹18.3 L");
+    // One decimal would read "₹18.5 L – ₹18.5 L".
+    expect(formatLakhRange(1_845_873, 1_851_973)).toBe("₹18.46 L – ₹18.52 L");
   });
 });

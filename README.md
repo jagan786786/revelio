@@ -218,7 +218,7 @@ badge reads **Live prices**.
 > `CORS_ALLOWED_ORIGINS`, so if you move either side off its default port — say
 > `npm run dev -- -p 3002` because something else already owns 3000, or `PORT=8081` in
 > `backend/.env` because 8080 is taken — then point `NEXT_PUBLIC_FAIRQUOTE_API_URL` at the API's
-> new port *and* add the web app's new origin to `CORS_ALLOWED_ORIGINS`. Miss the second step and
+> new port _and_ add the web app's new origin to `CORS_ALLOWED_ORIGINS`. Miss the second step and
 > every price reads “We couldn’t reach FairQuote” while the API itself is healthy.
 
 > [!TIP]
@@ -345,17 +345,17 @@ flowchart LR
 
 ## How prices are calculated
 
-Rates live in `TELANGANA_RATES` in [`pricing.ts`](client/src/services/fairquote/pricing.ts):
+Rates live in `telanganaRules` in [`telangana-rules.ts`](client/src/services/fairquote/telangana-rules.ts), the same rules the API applies (`backend/migrations/0003`), so demo and live prices agree:
 
-| Charge                | Rule (demo)                               | Bucket     |
-| --------------------- | ----------------------------------------- | ---------- |
-| Ex-showroom           | Manufacturer price list                   | Fixed      |
-| Road tax              | 15% of ex-showroom                        | Fixed      |
-| Registration, HSRP    | 0.75% of ex-showroom                      | Fixed      |
-| TCS                   | 1% of ex-showroom, only above ₹10 lakh    | Fixed      |
-| Hypothecation         | ₹1,500, only when buying on loan          | Fixed      |
-| Insurance (zero-dep)  | 2.49%–2.89% of ex-showroom (market range) | Fair range |
-| Accessories, handling | Fair amount ₹0                            | Optional   |
+| Charge                                        | Rule (demo)                                                                    | Bucket     |
+| --------------------------------------------- | ------------------------------------------------------------------------------ | ---------- |
+| Ex-showroom                                   | Manufacturer price list                                                        | Fixed      |
+| Road tax                                      | 14% / 17% / 18% of ex-showroom by price slab (below ₹10 L / ₹10–20 L / ₹20 L+) | Fixed      |
+| Road safety cess, registration, HSRP, RC card | ₹5,000 + ₹600 + ₹1,100 + ₹200                                                  | Fixed      |
+| TCS                                           | 1% of ex-showroom, only above ₹10 lakh                                         | Fixed      |
+| Hypothecation                                 | ₹1,500, only when buying on loan                                               | Fixed      |
+| Insurance (zero-dep)                          | 2.49%–2.89% of ex-showroom (market range)                                      | Fair range |
+| Accessories, handling                         | Fair amount ₹0                                                                 | Optional   |
 
 **Fair on-road range** = sum of fixed charges + the insurance range.
 **Overcharge** = the sum, line by line, of how much the dealer's amount exceeds the fair amount.
