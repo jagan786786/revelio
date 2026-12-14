@@ -17,7 +17,7 @@ services:
 
   migrate:
     build: .
-    command: ["node", "dist/shared/db/cli.js", "seed"]
+    command: ["node", "dist/shared/database/cli.js", "seed"]
     environment:
       DATABASE_URL: postgres://fairquote:fairquote@db:5432/fairquote
     depends_on:

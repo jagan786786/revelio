@@ -3,10 +3,10 @@
 import { CalendarDays, FileCheck2, IndianRupee, LogOut, Mail, ShieldCheck } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { useSignOut } from "@/hooks/use-sign-out";
+import { useSignOut } from "@/features/auth/hooks/use-sign-out";
 import { useQuoteCheck } from "@/providers/quote-check-provider";
-import { initialsOf } from "@/features/account/preferences";
-import type { Account } from "@/features/account/use-account";
+import { initialsOf } from "@/features/account/lib/preferences";
+import type { Account } from "@/features/account/hooks/use-account";
 import { useWorkspace } from "@/providers/workspace-store";
 
 const memberSinceFormat = new Intl.DateTimeFormat("en-IN", { month: "short", year: "numeric" });

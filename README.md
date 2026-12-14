@@ -23,7 +23,7 @@ and what you can refuse, then compare showroom-level prices that aggregators don
 > works, FAQ) lives in its own repo, **fairquote-app**. The API is in [`backend/`](backend/README.md).
 > It is a demo build for **Hyderabad, Telangana**: fair prices come from the API when
 > `NEXT_PUBLIC_FAIRQUOTE_API_URL` is set, otherwise from
-> [`client/src/services/fairquote/mock-data.ts`](client/src/services/fairquote/mock-data.ts).
+> [`client/src/services/fairquote/demo/demo-data.ts`](client/src/services/fairquote/demo/demo-data.ts).
 
 ## Table of contents
 
@@ -258,49 +258,44 @@ revelio/
 ├── client/        # Next.js frontend - run its npm commands here
 ├── backend/       # Fastify + Postgres API (see backend/README.md)
 ├── scripts/       # Repo tooling (build-fonts.py rebuilds client/public/fonts)
-├── docs/          # Screenshots used by this README
+├── docs/          # architecture.md, auth.md, screenshots
 ├── .github/       # CI: a job per package
 └── README.md
 ```
 
-Inside `client/`:
+Inside `client/` (full map with request walkthroughs for both packages:
+[`docs/architecture.md`](docs/architecture.md)):
 
 ```
 src/
-├── app/                        # Routing only: layout, pages, metadata, error and 404
-│   ├── layout.tsx              # App shell: sidebar, top bar, main, mobile nav, providers
-│   └── <route>/page.tsx        # Thin wrapper: metadata + renders a feature page
+├── proxy.ts                    # Route protection: signed-out visitors go to /sign-in
+├── app/                        # Routing only: layouts, pages, metadata, error and 404
+│   ├── (app)/                  # Signed-in shell (sidebar, top bar, mobile nav) + product pages
+│   └── (auth)/                 # Sign-in, sign-up, reset password, Google callback
 │
-├── features/                   # One folder per product area
-│   ├── dashboard/                        # Your car, buying plan, recent checks, nearby showrooms
-│   ├── quote-checker/
-│   │   ├── quote-checker-page.tsx        # Two steps: enter amounts → result
-│   │   └── components/                   # Entry form, comparison table, summary…
-│   ├── calculator/                       # Page, form, zod schema, breakdown
-│   ├── compare/                          # Page, filters, ranked showroom rows, map
-│   ├── negotiation-pack/                 # Page, pack document, build-pack logic
-│   ├── profile/
-│   └── how-we-calculate/
-│
-├── components/
-│   ├── ui/                     # shadcn/ui primitives (button, card, select, form, …)
-│   ├── shared/                 # Reusable app components (PageHeader, Stat, SourceNote,
-│   │                           #   ChargeBucketBadge, SegmentedControl, EmptyState, …)
-│   └── layout/                 # AppSidebar, AppTopbar, MobileNav, DataSourceBadge, Logo
+├── features/                   # One folder per product area, each laid out the same way:
+│   ├── <feature>/
+│   │   ├── <feature>-page.tsx  #   the screen
+│   │   ├── components/         #   its UI pieces
+│   │   ├── hooks/              #   its React hooks
+│   │   └── lib/                #   pure logic and Zod schemas (unit-tested)
+│   ├── dashboard/  quote-checker/  calculator/  compare/  negotiation-pack/
+│   ├── settings/  how-we-calculate/
+│   └── auth/  account/         # Sign-in forms; useAccount() and saved preferences
 │
 ├── services/fairquote/         # Data layer: the only code that knows where data comes from
-│   ├── types.ts                # Domain types (PriceLine, FairPrice, Showroom, …)
-│   ├── mock-data.ts            # Demo cars, quote lines, showrooms, bucket copy
-│   ├── pricing.ts              # Pure pricing rules (fair price, overcharge, grouping)
-│   ├── config.ts               # NEXT_PUBLIC_FAIRQUOTE_API_URL: live API or demo data
-│   ├── live-api.ts             # Client for the FairQuote API (paise → rupees, problem+json errors)
-│   ├── api.ts                  # Async service functions: live API when configured, else demo
+│   ├── fairquote.service.ts    # SERVICE: what pages call; live API when configured, else demo
+│   ├── api-client.ts           # API CLIENT: HTTP, session token, paise → rupees, errors
+│   ├── models.ts               # MODELS: FairPrice, PriceLine, Showroom, …
+│   ├── config.ts               # NEXT_PUBLIC_FAIRQUOTE_API_URL
+│   ├── demo/                   # Demo cars, showrooms, quotes; demo pricing; Telangana rules
 │   └── index.ts                # Public API of the module
 │
-├── providers/                  # QuoteCheckProvider, workspace store (localStorage) + Toaster
-├── hooks/                      # useCountUp, useCopyToClipboard
-├── config/                     # siteConfig, routes, navigation
-└── lib/                        # cn() and currency formatting (formatRupees, formatLakhs)
+├── components/                 # ui/ (shadcn primitives), shared/ (app parts), layout/ (shell)
+├── providers/                  # Workspace store (localStorage), quote check, UI store
+├── hooks/                      # Generic hooks: useCountUp, useCopyToClipboard
+├── config/                     # siteConfig, routes, navigation, Clerk routes and theme
+└── lib/                        # cn(), money formatting, price split, motion
 ```
 
 ### Conventions
@@ -324,10 +319,10 @@ flowchart LR
     end
 
     subgraph Services["services/fairquote"]
-        API[api.ts<br/>async functions]
-        PRICING[pricing.ts<br/>pure rules]
-        LIVE[live-api.ts]
-        DATA[(mock-data.ts)]
+        API[fairquote.service.ts<br/>async functions]
+        PRICING[demo/demo-pricing.ts<br/>pure rules]
+        LIVE[api-client.ts]
+        DATA[(demo/demo-data.ts)]
     end
 
     BACKEND[(FairQuote API<br/>backend/)]
@@ -344,7 +339,7 @@ flowchart LR
     PACK -- summarizeQuote / rankShowrooms --> PRICING
 ```
 
-- **Service layer.** `api.ts` exposes async functions with one shape for both sources. With `NEXT_PUBLIC_FAIRQUOTE_API_URL` set, the fair price and variant list come from the API through `live-api.ts`; quote templates and showrooms are still demo data. No page knows which source it got.
+- **Service layer.** `fairquote.service.ts` exposes async functions with one shape for both sources. With `NEXT_PUBLIC_FAIRQUOTE_API_URL` set, the fair price and variant list come from the API through `api-client.ts`; quote templates and showrooms are still demo data. No page knows which source it got.
 - **Pure pricing.** All money logic lives in `pricing.ts` as pure functions, so it's easy to unit-test.
 - **Shared quote state.** After you confirm a reviewed quote, it's saved in `QuoteCheckProvider` (in memory plus `sessionStorage`). The negotiation pack builds its script and figures from that quote, and falls back to the sample quote if you haven't checked one.
 
@@ -379,17 +374,19 @@ npm run check       # typecheck + lint + tests
 
 | Test file                                                     | Covers                                                                                                 |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `services/fairquote/pricing.test.ts`                          | Fixed charges, TCS threshold, cash vs loan, overcharge, grouping, showroom ranking, pincode validation |
+| `services/fairquote/demo/demo-pricing.test.ts`                | Fixed charges, TCS threshold, cash vs loan, overcharge, grouping, showroom ranking, pincode validation |
 | `lib/format.test.ts`                                          | Indian rupee grouping and lakh formatting                                                              |
-| `features/negotiation-pack/build-pack.test.ts`                | Script built from flagged lines, best showroom                                                         |
+| `features/negotiation-pack/lib/build-pack.test.ts`            | Script built from flagged lines, best showroom                                                         |
 | `features/quote-checker/components/comparison-table.test.tsx` | Overcharge display and expandable explanations                                                         |
-| `services/fairquote/live-api.test.ts`                         | API request parameters, paise → rupees, add-ons at ₹0, 4xx vs 5xx and network error messages           |
+| `services/fairquote/api-client.test.ts`                       | API request parameters, paise → rupees, add-ons at ₹0, 4xx vs 5xx and network error messages           |
 | `providers/workspace-store.test.ts`                           | Saved selection, de-duplicated and capped check history, persistence across reloads                    |
 | `lib/price-split.test.ts`                                     | Every rupee of a fair price or dealer quote lands in exactly one part of the split bar                 |
-| `providers/session-store.test.ts`                             | Profile saves, sign-out forgets the profile, initials                                                  |
+| `features/account/lib/preferences.test.ts`                    | Saved preferences fall back to safe defaults, initials                                                 |
+| `features/auth/components/auth-forms.test.tsx`                | Sign-up and sign-in flows, Google, two-step, error messages                                            |
+| `features/auth/lib/auth-lib.test.ts`                          | Password rules, name split, safe redirects, Clerk errors                                               |
 | `components/shared/carousel.test.tsx`                         | Carousel labels, start state, dot navigation, autoplay pausing, reduced motion                         |
-| `features/dashboard/journey.test.ts`                          | Buying plan: one "next" step, pack done only after the others                                          |
-| `features/calculator/schema.test.ts`                          | Calculator validation (zod/mini)                                                                       |
+| `features/dashboard/lib/journey.test.ts`                      | Buying plan: one "next" step, pack done only after the others                                          |
+| `features/calculator/lib/schema.test.ts`                      | Calculator validation (zod/mini)                                                                       |
 | `features/compare/compare-page.test.tsx`                      | Server-rendered list on first render, singular count                                                   |
 | `features/quote-checker/quote-checker-page.test.tsx`          | Amount entry (no upload), typed amounts reach the result, edit keeps them                              |
 

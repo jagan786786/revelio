@@ -15,7 +15,7 @@ import { calculateFairPrice, getFairPrice, type FairPrice } from "@/services/fai
 import { CalculatorForm } from "./components/calculator-form";
 import { ChargeBreakdown } from "./components/charge-breakdown";
 import { FairPriceSummary } from "./components/fair-price-summary";
-import type { CalculatorValues } from "./schema";
+import type { CalculatorValues } from "./lib/schema";
 
 export function CalculatorPage() {
   const [price, setPrice] = useState<FairPrice>(() => calculateFairPrice());

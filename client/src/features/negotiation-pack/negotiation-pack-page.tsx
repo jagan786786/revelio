@@ -24,7 +24,7 @@ import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { formatLakhRange, formatLakhs, formatRupees } from "@/lib/format";
 import { useQuoteCheck } from "@/providers/quote-check-provider";
 import { getSampleQuote } from "@/services/fairquote";
-import { buildNegotiationPack } from "./build-pack";
+import { buildNegotiationPack } from "./lib/build-pack";
 import { PackDocument } from "./components/pack-document";
 
 export function NegotiationPackPage() {

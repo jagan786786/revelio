@@ -5,8 +5,8 @@
  */
 import { randomBytes } from "node:crypto";
 import type { Pool } from "pg";
-import { migrate, seedDemoData } from "../db/migrator.js";
-import { createPool } from "../db/pool.js";
+import { migrate, seedDemoData } from "../database/migrator.js";
+import { createPool } from "../database/pool.js";
 
 export type TestDatabase = { pool: Pool; drop: () => Promise<void> };
 

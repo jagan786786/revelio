@@ -6,8 +6,8 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { authRoutes } from "@/config/clerk";
-import { useAfterAuthPath } from "../hooks/use-finish-auth";
-import { callMessage } from "../lib/clerk-errors";
+import { useAfterAuthPath } from "@/features/auth/hooks/use-finish-auth";
+import { callMessage } from "@/features/auth/lib/clerk-errors";
 
 /**
  * "Continue with Google". The same button works for new and returning users: Clerk signs

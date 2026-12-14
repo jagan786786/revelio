@@ -111,44 +111,41 @@ client/src/
 │   └── (app)/                    # sidebar shell; every product page
 ├── features/
 │   ├── auth/
-│   │   ├── sign-up-form.tsx      # details → email code
-│   │   ├── sign-in-form.tsx      # password → authenticator / email code / backup code
-│   │   ├── reset-password-form.tsx
-│   │   ├── continue-sign-up-form.tsx, sso-callback.tsx, session-tasks.tsx
-│   │   ├── components/           # AuthCard, Field, PasswordField, checklist, GoogleButton
-│   │   ├── hooks/use-finish-auth.ts  # where to go once a session exists
+│   │   ├── components/           # sign-up, sign-in, reset, continue, sso-callback, session-tasks
+│   │   │                         #   forms + AuthCard, Field, PasswordField, GoogleButton
+│   │   ├── hooks/                # use-finish-auth (where to go after sign-in), use-sign-out
 │   │   └── lib/                  # Zod schemas, redirect guard, Clerk error messages
-│   ├── account/                  # useAccount(): the Clerk user + validated preferences
+│   ├── account/                  # hooks/use-account: the Clerk user; lib/preferences
 │   └── settings/                 # Profile, Sign-in and security, preferences, privacy
-└── hooks/use-sign-out.ts
 
 backend/src/
-├── shared/http/auth.ts           # TokenVerifier, ClerkTokenVerifier, requireUser, requireRole
-└── features/account/routes.ts    # GET /v1/me
+├── shared/auth/token-verifier.ts # TokenVerifier, ClerkTokenVerifier
+├── shared/middleware/auth.ts    # requireUser, requireRole, principalOf
+└── features/account/            # GET /v1/me (routes + controller)
 ```
 
 Pages never call Clerk for account data directly: they use `useAccount()`. The API never
-imports Clerk outside `shared/http/auth.ts`: routes depend on the `TokenVerifier` interface.
+imports Clerk outside `shared/auth/token-verifier.ts`: routes depend on the `TokenVerifier` interface.
 
 ## Security controls
 
-| Risk                                              | Control                                                                                                                                                                      | Where                             |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| Weak or reused passwords                          | 8–72 characters with a letter and a number or symbol; Clerk rejects passwords found in known breaches                                                                        | `lib/validation.ts`, Clerk        |
-| Fake or mistyped emails                           | Email must be verified with a 6-digit code before the account exists                                                                                                         | sign-up form, Clerk               |
-| Bots creating accounts                            | Clerk bot protection (challenge in `#clerk-captcha`)                                                                                                                         | sign-up form, Clerk               |
-| Password guessing                                 | Clerk's per-account lockout and rate limits; the API's own per-IP limits                                                                                                     | Clerk, `app.ts`                   |
-| Stolen password                                   | Optional two-step (authenticator app, backup codes); "new device" email code                                                                                                 | sign-in form, Clerk               |
-| Stolen session                                    | Session JWT lives about 60 seconds and is refreshed in the background; sign-out and "sign out of other devices" revoke sessions; password reset signs out every other device | Clerk, reset form                 |
-| Half-finished sessions                            | Sessions with a pending task (set up MFA, replace a breached password) are refused by the API (`sts: pending`)                                                               | `ClerkTokenVerifier`              |
-| Token from another app on the same Clerk instance | API checks `azp` against `CLERK_AUTHORIZED_PARTIES`                                                                                                                          | `ClerkTokenVerifier`              |
-| Open redirect after sign-in                       | `redirect_url` followed only for same-site paths, never back into the auth pages                                                                                             | `lib/redirect.ts`                 |
-| CSRF on the API                                   | The API uses a bearer header, not cookies, and a CORS allow-list                                                                                                             | `live-api.ts`, `app.ts`           |
-| Clickjacking, sniffing, referrer leaks            | `X-Frame-Options: DENY`, `nosniff`, `strict-origin-when-cross-origin`, HSTS, Permissions-Policy                                                                              | `next.config.ts`                  |
-| Account enumeration                               | Turn on Clerk's enumeration protection (dashboard) so sign-in and reset don't confirm whether an email exists                                                                | Clerk dashboard                   |
-| Tampered preferences                              | Preferences live in `unsafeMetadata` (browser-writable) and are validated on every read; roles live in `publicMetadata`, which only the server can set                       | `features/account/preferences.ts` |
-| Destructive actions on an old session             | Delete account goes through Clerk's step-up check (re-enter password or code)                                                                                                | privacy panel                     |
-| Secrets in logs                                   | The API redacts `authorization` and `cookie` headers                                                                                                                         | `app.ts`                          |
+| Risk                                              | Control                                                                                                                                                                      | Where                                         |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Weak or reused passwords                          | 8–72 characters with a letter and a number or symbol; Clerk rejects passwords found in known breaches                                                                        | `lib/validation.ts`, Clerk                    |
+| Fake or mistyped emails                           | Email must be verified with a 6-digit code before the account exists                                                                                                         | sign-up form, Clerk                           |
+| Bots creating accounts                            | Clerk bot protection (challenge in `#clerk-captcha`)                                                                                                                         | sign-up form, Clerk                           |
+| Password guessing                                 | Clerk's per-account lockout and rate limits; the API's own per-IP limits                                                                                                     | Clerk, `app.ts`                               |
+| Stolen password                                   | Optional two-step (authenticator app, backup codes); "new device" email code                                                                                                 | sign-in form, Clerk                           |
+| Stolen session                                    | Session JWT lives about 60 seconds and is refreshed in the background; sign-out and "sign out of other devices" revoke sessions; password reset signs out every other device | Clerk, reset form                             |
+| Half-finished sessions                            | Sessions with a pending task (set up MFA, replace a breached password) are refused by the API (`sts: pending`)                                                               | `ClerkTokenVerifier`                          |
+| Token from another app on the same Clerk instance | API checks `azp` against `CLERK_AUTHORIZED_PARTIES`                                                                                                                          | `ClerkTokenVerifier`                          |
+| Open redirect after sign-in                       | `redirect_url` followed only for same-site paths, never back into the auth pages                                                                                             | `lib/redirect.ts`                             |
+| CSRF on the API                                   | The API uses a bearer header, not cookies, and a CORS allow-list                                                                                                             | `api-client.ts`, `shared/plugins/security.ts` |
+| Clickjacking, sniffing, referrer leaks            | `X-Frame-Options: DENY`, `nosniff`, `strict-origin-when-cross-origin`, HSTS, Permissions-Policy                                                                              | `next.config.ts`                              |
+| Account enumeration                               | Turn on Clerk's enumeration protection (dashboard) so sign-in and reset don't confirm whether an email exists                                                                | Clerk dashboard                               |
+| Tampered preferences                              | Preferences live in `unsafeMetadata` (browser-writable) and are validated on every read; roles live in `publicMetadata`, which only the server can set                       | `features/account/lib/preferences.ts`         |
+| Destructive actions on an old session             | Delete account goes through Clerk's step-up check (re-enter password or code)                                                                                                | privacy panel                                 |
+| Secrets in logs                                   | The API redacts `authorization` and `cookie` headers                                                                                                                         | `app.ts`                                      |
 
 **Not done yet:** a Content-Security-Policy (needs the production Clerk domains), per-user
 rate limits in the API, a users table synced by Clerk webhooks, and an audit log.
@@ -202,6 +199,6 @@ Moving to Firebase (or Auth0, Supabase) touches three places:
 1. **API**: write a `FirebaseTokenVerifier` that implements `TokenVerifier` (`verifyIdToken`,
    map `uid` and custom claims to `Principal`). Routes don't change.
 2. **App**: replace `features/auth/*` forms' calls (`signUp.password` →
-   `createUserWithEmailAndPassword`, and so on), `useAccount()`, `use-sign-out.ts`, and
+   `createUserWithEmailAndPassword`, and so on), `useAccount()`, `hooks/use-sign-out.ts`, and
    `proxy.ts` (verify a session cookie with the Admin SDK).
 3. **Users**: export from Clerk and import with password hashes (both support bcrypt).

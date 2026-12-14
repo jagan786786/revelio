@@ -6,7 +6,7 @@ import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { passwordRules } from "../lib/validation";
+import { passwordRules } from "@/features/auth/lib/validation";
 
 /** The card every auth step sits in: a title, one line under it, the form, then a footer. */
 export function AuthCard({

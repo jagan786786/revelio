@@ -13,7 +13,7 @@ import { useState } from "react";
 
 import { PageHeader } from "@/components/shared/page-header";
 import { cn } from "@/lib/utils";
-import { useAccount } from "@/features/account/use-account";
+import { useAccount } from "@/features/account/hooks/use-account";
 import { AccountCard } from "./components/account-card";
 import { BuyingForm } from "./components/buying-form";
 import { NotificationsPanel } from "./components/notifications-panel";

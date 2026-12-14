@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { SectionCard } from "@/components/shared/section-card";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { Button } from "@/components/ui/button";
-import type { BuyingPreferences } from "@/features/account/preferences";
+import type { BuyingPreferences } from "@/features/account/lib/preferences";
 import { PINCODE_PATTERN } from "@/services/fairquote";
 import { Field, FormFooter } from "./field";
 

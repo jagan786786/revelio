@@ -1,0 +1,69 @@
+import { todayInIndia, type Clock } from "../../../shared/utils/time.js";
+import type {
+  FairPrice,
+  FairPriceRequest,
+  IsoDate,
+  Variant,
+  NewExShowroomPrice,
+  PublishedExShowroomPrice,
+} from "../models/fair-price.model.js";
+import { calculateFairPrice } from "../engine/pricing-engine.js";
+import {
+  InsuranceBandMissingError,
+  PincodeNotServedError,
+  PriceNotAvailableError,
+  VariantNotFoundError,
+} from "../errors/fair-price.errors.js";
+import type { FairPriceRepository } from "../repositories/fair-price.repository.js";
+
+/**
+ * SERVICE layer: the fair-price use cases. Loads what the engine needs from the
+ * repository, runs the engine, and turns missing data into specific errors.
+ * No SQL (that is the repository) and no HTTP (that is the controller).
+ */
+export class FairPriceService {
+  constructor(
+    private readonly repository: FairPriceRepository,
+    private readonly clock: Clock = () => new Date(),
+  ) {}
+
+  listVariants(): Promise<Variant[]> {
+    return this.repository.listActiveVariants();
+  }
+
+  async calculate(
+    request: Omit<FairPriceRequest, "asOf"> & { asOf?: IsoDate | undefined },
+  ): Promise<FairPrice> {
+    const asOf = request.asOf ?? todayInIndia(this.clock());
+
+    const [variant, location] = await Promise.all([
+      this.repository.findActiveVariant(request.variantId),
+      this.repository.findLocation(request.pincode),
+    ]);
+    if (variant === null) throw new VariantNotFoundError(request.variantId);
+    if (location === null) throw new PincodeNotServedError(request.pincode);
+
+    const [exShowroom, rules, insurance] = await Promise.all([
+      this.repository.findExShowroomPrice(variant.id, location.stateCode, asOf),
+      this.repository.listTaxRules(location, asOf),
+      this.repository.findInsuranceBand(location.stateCode, asOf),
+    ]);
+    if (exShowroom === null) throw new PriceNotAvailableError(variant.id, location.stateCode, asOf);
+    if (insurance === null) throw new InsuranceBandMissingError(location.stateCode, asOf);
+
+    return calculateFairPrice({
+      variant,
+      location,
+      ownerType: request.ownerType,
+      paymentMode: request.paymentMode,
+      asOf,
+      exShowroom,
+      rules,
+      insurance,
+    });
+  }
+
+  publishExShowroomPrice(price: NewExShowroomPrice): Promise<PublishedExShowroomPrice> {
+    return this.repository.publishExShowroomPrice(price);
+  }
+}

@@ -1,8 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildApp, type AppDependencies } from "./app.js";
-import type { Principal, TokenVerifier } from "./shared/http/auth.js";
-import { FairPriceService } from "./features/fair-price/service.js";
+import type { Principal, TokenVerifier } from "./shared/auth/token-verifier.js";
+import { FairPriceService } from "./features/fair-price/services/fair-price.service.js";
 import { InMemoryFairPriceRepository } from "./features/fair-price/testing/in-memory-repository.js";
 
 /** Accepts "admin-token" and "user-token"; everything else is an invalid session. */

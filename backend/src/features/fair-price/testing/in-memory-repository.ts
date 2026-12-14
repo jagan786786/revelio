@@ -1,4 +1,4 @@
-import { paise } from "../../../shared/money.js";
+import { paise } from "../../../shared/utils/money.js";
 import type {
   ExShowroomPrice,
   InsuranceBand,
@@ -6,13 +6,11 @@ import type {
   Location,
   TaxRule,
   Variant,
-} from "../domain.js";
-import { PriceVersionConflictError, VariantNotFoundError } from "../errors.js";
-import type {
-  FairPriceRepository,
   NewExShowroomPrice,
   PublishedExShowroomPrice,
-} from "../repository.js";
+} from "../models/fair-price.model.js";
+import { PriceVersionConflictError, VariantNotFoundError } from "../errors/fair-price.errors.js";
+import type { FairPriceRepository } from "../repositories/fair-price.repository.js";
 import { insuranceBand, kondapur, nexonEv, telanganaRules, thar } from "./fixtures.js";
 
 type StoredPrice = ExShowroomPrice & {
