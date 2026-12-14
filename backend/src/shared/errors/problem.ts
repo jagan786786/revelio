@@ -3,7 +3,6 @@
  * failure, with a stable `code` clients can branch on and a `requestId` to find the log.
  */
 import type { FastifyError, FastifyReply, FastifyRequest } from "fastify";
-import type { z } from "zod";
 
 export type Problem = {
   type: "about:blank";
@@ -56,24 +55,6 @@ const TITLES: Record<number, string> = {
   500: "Internal Server Error",
   503: "Service Unavailable",
 };
-
-/** Parses `input` with `schema`, or throws a 400 listing every invalid field. */
-export function parseOrThrow<Schema extends z.ZodType>(
-  schema: Schema,
-  input: unknown,
-): z.output<Schema> {
-  const result = schema.safeParse(input);
-  if (result.success) return result.data;
-  throw new ProblemError(
-    400,
-    "invalid_request",
-    "Some fields are missing or invalid.",
-    result.error.issues.map((issue) => ({
-      path: issue.path.join(".") || "(root)",
-      message: issue.message,
-    })),
-  );
-}
 
 export function toProblem(error: unknown, requestId: string): Problem {
   const problem = (status: number, code: string, detail: string): Problem => ({

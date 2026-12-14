@@ -1,0 +1,12 @@
+/**
+ * ROUTES: GET /healthz, GET /readyz.
+ * Not rate limited: the load balancer calls them constantly.
+ */
+import type { FastifyInstance } from "fastify";
+import type { HealthController } from "./health.controller.js";
+
+export function healthRoutes(app: FastifyInstance, controller: HealthController): void {
+  const noLimit = { config: { rateLimit: false as const } };
+  app.get("/healthz", noLimit, controller.live);
+  app.get("/readyz", noLimit, controller.ready);
+}

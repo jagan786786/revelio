@@ -1,23 +1,22 @@
-import type { FairPrice, FairPriceRequest, IsoDate, Variant } from "./domain.js";
-import { calculateFairPrice } from "./engine.js";
+import { todayInIndia, type Clock } from "../../shared/utils/time.js";
+import type { FairPrice, FairPriceRequest, IsoDate, Variant } from "./fair-price.model.js";
+import { calculateFairPrice } from "./engine/pricing-engine.js";
 import {
   InsuranceBandMissingError,
   PincodeNotServedError,
   PriceNotAvailableError,
   VariantNotFoundError,
-} from "./errors.js";
+} from "./fair-price.errors.js";
 import type {
   FairPriceRepository,
   NewExShowroomPrice,
   PublishedExShowroomPrice,
-} from "./repository.js";
-
-export type Clock = () => Date;
+} from "./fair-price.repository.js";
 
 /**
- * Use cases of the fair-price module. Loads what the engine needs, runs it, and turns
- * missing data into specific errors. No SQL here and no HTTP: those live in the repository
- * and the routes.
+ * SERVICE layer: the fair-price use cases. Loads what the engine needs from the
+ * repository, runs the engine, and turns missing data into specific errors.
+ * No SQL (that is the repository) and no HTTP (that is the controller).
  */
 export class FairPriceService {
   constructor(
@@ -64,28 +63,4 @@ export class FairPriceService {
   publishExShowroomPrice(price: NewExShowroomPrice): Promise<PublishedExShowroomPrice> {
     return this.repository.publishExShowroomPrice(price);
   }
-}
-
-const indiaDate = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Asia/Kolkata",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-/**
- * Today's date in India. Servers run in UTC, and between midnight and 05:30 IST the UTC
- * date is still yesterday, which would price a buyer's quote against the wrong day.
- */
-export function todayInIndia(now: Date): IsoDate {
-  return indiaDate.format(now); // en-CA formats as YYYY-MM-DD
-}
-
-/**
- * Whole seconds from `now` until `date` ends in India (midnight IST, which is UTC+05:30
- * all year). 0 once the day is over.
- */
-export function secondsLeftInIndiaDay(date: IsoDate, now: Date): number {
-  const endOfDay = Date.parse(`${date}T00:00:00+05:30`) + 24 * 60 * 60 * 1000;
-  return Math.max(0, Math.floor((endOfDay - now.getTime()) / 1000));
 }

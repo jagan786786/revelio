@@ -1,4 +1,4 @@
-import type { Paise } from "../../shared/money.js";
+import type { Paise } from "../../shared/utils/money.js";
 import type {
   ExShowroomPrice,
   InsuranceBand,
@@ -6,7 +6,7 @@ import type {
   Location,
   TaxRule,
   Variant,
-} from "./domain.js";
+} from "./fair-price.model.js";
 
 export type NewExShowroomPrice = {
   variantId: string;
@@ -30,7 +30,7 @@ export type PublishedExShowroomPrice = {
 };
 
 /**
- * Everything the fair-price module reads from or writes to storage. The service depends on
+ * REPOSITORY (interface): everything the fair-price feature reads from or writes to storage. The service depends on
  * this interface, not on Postgres, so it can be tested with an in-memory fake and the
  * storage can change without touching business logic.
  */

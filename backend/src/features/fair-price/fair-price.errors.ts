@@ -1,9 +1,9 @@
 /**
- * Errors this feature can raise. Each carries the stable `code` clients branch on and the
+ * ERRORS: what this feature can raise. Each carries the stable `code` clients branch on and the
  * HTTP `status` it answers with, so the status lives next to the rule that raises it rather
  * than in a table in the HTTP layer. The message is for humans.
  */
-import { DomainError } from "../../shared/http/problem.js";
+import { DomainError } from "../../shared/errors/problem.js";
 
 export abstract class FairPriceError extends DomainError {}
 

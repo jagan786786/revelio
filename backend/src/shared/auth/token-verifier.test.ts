@@ -26,7 +26,7 @@ vi.mock("@clerk/backend", () => ({
   },
 }));
 
-const { ClerkTokenVerifier } = await import("./auth.js");
+const { ClerkTokenVerifier } = await import("./token-verifier.js");
 
 const verifier = new ClerkTokenVerifier({
   secretKey: "sk_test_x",

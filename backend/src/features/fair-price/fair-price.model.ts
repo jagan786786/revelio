@@ -1,8 +1,8 @@
 /**
- * Fair-price domain types. Plain data, no I/O: the engine works on these, the repository
- * produces them and the HTTP layer maps them to JSON.
+ * MODEL layer: fair-price domain types and constants. Plain data, no I/O. The engine
+ * works on these, the repository produces them and the mapper turns them into JSON.
  */
-import type { BasisPoints, Paise } from "../../shared/money.js";
+import type { BasisPoints, Paise } from "../../shared/utils/money.js";
 
 export const FUEL_TYPES = ["petrol", "diesel", "cng", "electric", "hybrid"] as const;
 export type FuelType = (typeof FUEL_TYPES)[number];
@@ -40,8 +40,8 @@ export const JURISDICTION_SPECIFICITY: Record<JurisdictionLevel, number> = {
   rto: 2,
 };
 
-/** ISO calendar date, "2026-12-11". */
-export type IsoDate = string;
+export type { IsoDate } from "../../shared/utils/types.js";
+import type { IsoDate } from "../../shared/utils/types.js";
 
 export type Variant = {
   id: string;

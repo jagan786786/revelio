@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from "pg";
-import { basisPoints, paise } from "../../shared/money.js";
+import { basisPoints, paise } from "../../shared/utils/money.js";
 import type {
   ChargeComponent,
   ExShowroomPrice,
@@ -12,20 +12,24 @@ import type {
   PaymentMode,
   TaxRule,
   Variant,
-} from "./domain.js";
-import { PriceVersionConflictError, StateNotServedError, VariantNotFoundError } from "./errors.js";
+} from "./fair-price.model.js";
+import {
+  PriceVersionConflictError,
+  StateNotServedError,
+  VariantNotFoundError,
+} from "./fair-price.errors.js";
 import type {
   FairPriceRepository,
   NewExShowroomPrice,
   PublishedExShowroomPrice,
-} from "./repository.js";
+} from "./fair-price.repository.js";
 
 /** Postgres error codes this repository translates into domain errors. */
 const PG_FOREIGN_KEY_VIOLATION = "23503";
 const PG_EXCLUSION_VIOLATION = "23P01";
 
 /**
- * Postgres implementation of FairPriceRepository. Every query is parameterised ($1, $2…);
+ * REPOSITORY (Postgres): implements FairPriceRepository. The only fair-price file with SQL. Every query is parameterised ($1, $2…);
  * user input never becomes part of SQL text.
  */
 export class PostgresFairPriceRepository implements FairPriceRepository {

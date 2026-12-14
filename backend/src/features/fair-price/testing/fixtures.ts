@@ -2,9 +2,15 @@
  * Test fixtures shaped like the Telangana reference rules in migrations/0003, so unit tests
  * exercise the same situations the real data produces.
  */
-import { basisPoints, paise, rupees } from "../../../shared/money.js";
-import type { ExShowroomPrice, InsuranceBand, Location, TaxRule, Variant } from "../domain.js";
-import type { EngineInput } from "../engine.js";
+import { basisPoints, paise, rupees } from "../../../shared/utils/money.js";
+import type {
+  ExShowroomPrice,
+  InsuranceBand,
+  Location,
+  TaxRule,
+  Variant,
+} from "../fair-price.model.js";
+import type { EngineInput } from "../engine/pricing-engine.js";
 
 export const thar: Variant = {
   id: "thar-lx-4wd-at",

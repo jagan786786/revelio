@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { rupees } from "../../shared/money.js";
+import { rupees } from "../../shared/utils/money.js";
 import { InMemoryFairPriceRepository } from "./testing/in-memory-repository.js";
 import {
   InsuranceBandMissingError,
@@ -7,8 +7,9 @@ import {
   PriceNotAvailableError,
   PriceVersionConflictError,
   VariantNotFoundError,
-} from "./errors.js";
-import { FairPriceService, secondsLeftInIndiaDay, todayInIndia } from "./service.js";
+} from "./fair-price.errors.js";
+import { secondsLeftInIndiaDay, todayInIndia } from "../../shared/utils/time.js";
+import { FairPriceService } from "./fair-price.service.js";
 
 const request = {
   variantId: "thar-lx-4wd-at",

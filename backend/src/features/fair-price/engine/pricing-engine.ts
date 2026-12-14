@@ -1,5 +1,5 @@
 /**
- * The fair-price rule engine. Pure: same input, same output, no I/O, no clock. Everything
+ * ENGINE (pure domain logic): the fair-price rule engine. Pure: same input, same output, no I/O, no clock. Everything
  * it needs (price, rules, insurance band, date) is passed in, which is why it can be tested
  * exhaustively without a database.
  *
@@ -16,7 +16,7 @@ import {
   roundToRupee,
   sum,
   type Paise,
-} from "../../shared/money.js";
+} from "../../../shared/utils/money.js";
 import {
   CHARGE_COMPONENTS,
   JURISDICTION_SPECIFICITY,
@@ -32,8 +32,8 @@ import {
   type PriceLine,
   type TaxRule,
   type Variant,
-} from "./domain.js";
-import { AmbiguousRuleError, NoApplicableRuleError } from "./errors.js";
+} from "../fair-price.model.js";
+import { AmbiguousRuleError, NoApplicableRuleError } from "../fair-price.errors.js";
 
 export type EngineInput = {
   variant: Variant;

@@ -1,13 +1,12 @@
 /**
- * Process entry point: read config, open the pool, build the app, listen, and shut down
- * cleanly. The only file that touches process-level concerns.
+ * Process entry point: read config → open the pool → wire dependencies (container.ts) →
+ * build the app (app.ts) → listen, and shut down cleanly. The only file that touches
+ * process-level concerns.
  */
 import { buildApp } from "./app.js";
-import { loadConfig } from "./config.js";
-import { createPool } from "./shared/db/pool.js";
-import { ClerkTokenVerifier } from "./shared/http/auth.js";
-import { PostgresFairPriceRepository } from "./features/fair-price/postgres-repository.js";
-import { FairPriceService } from "./features/fair-price/service.js";
+import { loadConfig } from "./config/env.js";
+import { createContainer } from "./container.js";
+import { createPool } from "./shared/database/pool.js";
 
 const SHUTDOWN_GRACE_MS = 10_000;
 
@@ -15,14 +14,12 @@ const config = loadConfig();
 
 const pool = createPool({ connectionString: config.databaseUrl });
 
-const app = await buildApp({
-  config,
-  fairPriceService: new FairPriceService(new PostgresFairPriceRepository(pool)),
-  verifier: config.clerk ? new ClerkTokenVerifier(config.clerk) : null,
-  checkDatabase: async () => {
-    await pool.query("SELECT 1");
-  },
-});
+const app = await buildApp({ config, ...createContainer(config, pool) });
+
+if (config.env === "development") {
+  await app.ready();
+  app.log.info(`routes:\n${app.printRoutes({ commonPrefix: false })}`);
+}
 
 // Attached once the logger exists. The pool already ignores these errors safely until then.
 pool.on("error", (error) => {

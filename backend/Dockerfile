@@ -26,4 +26,4 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
   CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1
 
 # `node` directly (not npm) so SIGTERM reaches the app and shutdown is graceful.
-CMD ["node", "dist/main.js"]
+CMD ["node", "dist/server.js"]
