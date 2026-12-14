@@ -3,7 +3,7 @@
  *   npm run db:migrate   apply pending migrations
  *   npm run db:seed      apply migrations, then load the demo catalogue
  */
-import { createPool } from "./pool.js";
+import { Database } from "./database.js";
 import { migrate, seedDemoData } from "./migrator.js";
 
 const command = process.argv[2];
@@ -18,7 +18,7 @@ if (!connectionString) {
   process.exit(2);
 }
 
-const pool = createPool({ connectionString, max: 1 });
+const { pool } = Database.connect({ connectionString, max: 1 });
 try {
   const applied = await migrate(pool);
   console.log(applied.length > 0 ? `Applied ${applied.join(", ")}` : "Schema is up to date");
@@ -30,5 +30,5 @@ try {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
 } finally {
-  await pool.end();
+  await Database.disconnect();
 }
