@@ -8,12 +8,17 @@ const rupeeFormatter = new Intl.NumberFormat("en-IN", {
 export const formatRupees = (value: number) => rupeeFormatter.format(value);
 
 /** ₹18.2 L for amounts of a lakh or more, otherwise the full figure. */
-export function formatLakhs(value: number) {
+export function formatLakhs(value: number, decimals = 1) {
   if (value < 100_000) return formatRupees(value);
   const lakhs = value / 100_000;
-  return `₹${lakhs.toFixed(lakhs % 1 === 0 ? 0 : 1)} L`;
+  return `₹${lakhs.toFixed(lakhs % 1 === 0 ? 0 : decimals)} L`;
 }
 
-/** ₹18.2 L – ₹18.3 L */
-export const formatLakhRange = (low: number, high: number) =>
-  `${formatLakhs(low)} – ${formatLakhs(high)}`;
+/**
+ * ₹18.2 L – ₹18.3 L. When one decimal would show the same figure twice (₹18.5 L – ₹18.5 L),
+ * it uses two, so a range always looks like a range.
+ */
+export function formatLakhRange(low: number, high: number) {
+  const decimals = low !== high && formatLakhs(low) === formatLakhs(high) ? 2 : 1;
+  return `${formatLakhs(low, decimals)} – ${formatLakhs(high, decimals)}`;
+}
