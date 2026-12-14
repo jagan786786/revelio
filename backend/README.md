@@ -175,7 +175,7 @@ backend/
 ```
 backend/src/
 ├── server.ts                 1. starts the process: config → database → container → app → listen
-├── container.ts              2. creates repositories and services (Postgres, Clerk)
+├── container.ts              2. opens the Database + Clerk singletons, creates repositories and services
 ├── app.ts                    3. Fastify settings + plugins + routes
 ├── routes.ts                 4. THE list of every URL, and which feature owns it
 ├── config/env.ts             environment variables → typed config
@@ -198,6 +198,7 @@ backend/src/
 │   └── health/               GET /healthz, /readyz   index.ts, routes/, controllers/
 │
 └── shared/                   reusable code every feature may use (never imports a feature)
+    ├── auth/clerk.ts                 SINGLETON: the one Clerk connection (verifier + API client)
     ├── auth/token-verifier.ts        checks Clerk login tokens
     ├── middleware/auth.ts            requireUser, requireRole, principalOf
     ├── errors/problem.ts             error → problem+json
@@ -207,7 +208,8 @@ backend/src/
     ├── http/feature.ts               defineFeature(): the contract each feature's index.ts follows
     ├── validation/parse.ts           parseOrThrow(schema, input) → 400 with every bad field
     ├── plugins/                      security.ts (headers, CORS, rate limit), error-handler.ts
-    ├── database/                     pool, migrations, CLI
+    ├── database/database.ts          SINGLETON: the one Postgres pool (connect, instance, disconnect)
+    ├── database/                     pool settings, migrations, CLI
     ├── utils/                        money.ts (paise), time.ts (India dates, Clock)
     └── testing/database.ts           throwaway Postgres for integration tests
 ```

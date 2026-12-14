@@ -64,7 +64,7 @@ import each other.
 ```
 backend/src/
 ├── server.ts                 1. starts the process: config → database → container → app → listen
-├── container.ts              2. creates repositories and services (Postgres, Clerk)
+├── container.ts              2. opens the Database + Clerk singletons, creates repositories and services
 ├── app.ts                    3. Fastify settings + plugins + routes
 ├── routes.ts                 4. THE list of every URL, and which feature owns it
 ├── config/env.ts             environment variables → typed config
@@ -87,6 +87,7 @@ backend/src/
 │   └── health/               GET /healthz, /readyz   index.ts, routes/, controllers/
 │
 └── shared/                   reusable code every feature may use (never imports a feature)
+    ├── auth/clerk.ts                 SINGLETON: the one Clerk connection (verifier + API client)
     ├── auth/token-verifier.ts        checks Clerk login tokens
     ├── middleware/auth.ts            requireUser, requireRole, principalOf
     ├── errors/problem.ts             error → problem+json
@@ -96,10 +97,25 @@ backend/src/
     ├── http/feature.ts               defineFeature(): the contract each feature's index.ts follows
     ├── validation/parse.ts           parseOrThrow(schema, input) → 400 with every bad field
     ├── plugins/                      security.ts (headers, CORS, rate limit), error-handler.ts
-    ├── database/                     pool, migrations, CLI
+    ├── database/database.ts          SINGLETON: the one Postgres pool (connect, instance, disconnect)
+    ├── database/                     pool settings, migrations, CLI
     ├── utils/                        money.ts (paise), time.ts (India dates, Clock)
     └── testing/database.ts           throwaway Postgres for integration tests
 ```
+
+### Singletons: one database pool, one Clerk connection
+
+`shared/database/database.ts` and `shared/auth/clerk.ts` use the **singleton pattern**: a private
+constructor, a static `connect()` / `init()` that creates the instance on the first call and returns
+the same one after that, `instance()` to read it, and `disconnect()` / `reset()` to close it.
+
+- **Why:** a Postgres pool holds real connections and has a connection limit; Clerk caches its
+  signing keys. Creating either per request would waste connections and refetch keys.
+- **Where they are created:** only in `container.ts`, at start-up. `server.ts` closes the database
+  on shutdown.
+- **How code gets them:** still through constructors (`new PostgresFairPriceRepository(database.pool)`,
+  `verifier` in route dependencies). Services and repositories never call `Database.instance()`
+  themselves, so tests can hand them a fake or a throwaway database.
 
 ### Following a request: `GET /v1/fair-price?variantId=thar-lx-4wd-at&pincode=500084`
 

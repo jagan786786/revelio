@@ -24,6 +24,7 @@
 - `src/features/` may import `src/shared/` (auth, middleware, errors, validation, plugins, http, database, utils), never the other way round and never another feature. Only `container.ts` (builds repositories and services) and `routes.ts` (the `features` list, and every endpoint in its header) know which features exist. Add every new endpoint to that list.
 - A feature's own fixtures and fakes live in `src/features/<feature>/testing/`; only genuinely generic test helpers go in `src/shared/testing/`. Anything under a `testing/` folder is excluded from the build.
 - Protect routes with `requireUser(verifier)` or `requireRole(verifier, role)` from `src/shared/middleware/auth.ts` and read the caller with `principalOf(request)`; Clerk is only used in `src/shared/auth/token-verifier.ts`.
+- The Postgres pool (`shared/database/database.ts`) and Clerk (`shared/auth/clerk.ts`) are singletons, created only in `container.ts`. Pass `database.pool` and `clerk.verifier` into constructors; never call `Database.instance()` or `Clerk.instance()` inside services or repositories.
 - Money is integer paise (`Paise`) and rates are basis points (`BasisPoints`) from `src/shared/utils/money.ts`; JSON fields carrying money end in `Paise`.
 - Migrations in `backend/migrations/` are append-only: never edit an applied file, add a new one. Tax rules are data with a `source_reference`.
 - Run `npm run check` and, with `TEST_DATABASE_URL` set, `npm run test:integration` before committing.

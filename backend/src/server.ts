@@ -1,20 +1,20 @@
 /**
- * Process entry point: read config → open the pool → wire dependencies (container.ts) →
+ * Process entry point: read config → wire dependencies (container.ts, which opens the
+ * Database and Clerk singletons) →
  * build the app (app.ts) → listen, and shut down cleanly. The only file that touches
  * process-level concerns.
  */
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config/env.js";
 import { createContainer } from "./container.js";
-import { createPool } from "./shared/database/pool.js";
+import { Database } from "./shared/database/database.js";
 
 const SHUTDOWN_GRACE_MS = 10_000;
 
 const config = loadConfig();
 
-const pool = createPool({ connectionString: config.databaseUrl });
-
-const app = await buildApp({ config, ...createContainer(config, pool) });
+// Creates the Database and Clerk singletons, then every service from them.
+const app = await buildApp({ config, ...createContainer(config) });
 
 if (config.env === "development") {
   await app.ready();
@@ -22,7 +22,7 @@ if (config.env === "development") {
 }
 
 // Attached once the logger exists. The pool already ignores these errors safely until then.
-pool.on("error", (error) => {
+Database.instance().pool.on("error", (error) => {
   app.log.warn({ err: error }, "idle database connection failed; it will be replaced");
 });
 
@@ -41,7 +41,7 @@ async function shutdown(signal: string): Promise<void> {
 
   try {
     await app.close(); // stop accepting connections, finish in-flight requests
-    await pool.end();
+    await Database.disconnect();
     process.exit(0);
   } catch (error) {
     app.log.error({ err: error }, "error during shutdown");
@@ -60,6 +60,6 @@ try {
   await app.listen({ host: config.host, port: config.port });
 } catch (error) {
   app.log.fatal({ err: error }, "failed to start");
-  await pool.end();
+  await Database.disconnect();
   process.exit(1);
 }

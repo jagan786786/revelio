@@ -18,6 +18,8 @@ if (!connectionString) {
   process.exit(2);
 }
 
+// A one-off command with its own short-lived pool. It deliberately does not use the
+// Database singleton: that is created only in container.ts, for the running server.
 const pool = createPool({ connectionString, max: 1 });
 try {
   const applied = await migrate(pool);
