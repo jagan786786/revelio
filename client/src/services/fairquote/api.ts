@@ -44,13 +44,17 @@ export const getSampleQuote = (): QuoteCheck => getQuoteForVariant(defaultVarian
 
 /** Showrooms within `radiusKm`, priced for the chosen variant, cheapest first. */
 export function rankShowrooms(variantId: string, radiusKm = 20): Showroom[] {
-  const variant = findVariant(variantId);
-  const scale = variant.exShowroom / findVariant(defaultFairPriceInput.variantId).exShowroom;
+  // Each sample showroom keeps its markup over the Thar's fair price and applies it to the
+  // chosen car, scaled to the car's price, so no showroom ever lands below the fair price.
+  const baseVariant = defaultFairPriceInput.variantId;
+  const baseFair = calculateFairPrice({ variantId: baseVariant }).fairLow;
+  const fair = calculateFairPrice({ variantId }).fairLow;
+  const scale = findVariant(variantId).exShowroom / findVariant(baseVariant).exShowroom;
   return showrooms
     .filter((showroom) => showroom.distanceKm <= radiusKm)
     .map((showroom) => ({
       ...showroom,
-      effectivePrice: Math.round(showroom.effectivePrice * scale),
+      effectivePrice: fair + Math.round(Math.max(showroom.effectivePrice - baseFair, 0) * scale),
     }))
     .sort((left, right) => left.effectivePrice - right.effectivePrice);
 }

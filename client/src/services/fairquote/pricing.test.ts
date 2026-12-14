@@ -8,26 +8,23 @@ import {
   rankShowrooms,
 } from "./api";
 import { cars } from "./mock-data";
-import {
-  calculateFairPrice,
-  groupByBucket,
-  overchargeFor,
-  summarizeQuote,
-  TELANGANA_RATES,
-} from "./pricing";
+import { calculateFairPrice, groupByBucket, overchargeFor, summarizeQuote } from "./pricing";
 
 describe("calculateFairPrice", () => {
-  it("applies Telangana fixed charges to the ex-showroom price", () => {
+  it("matches the FairQuote API for the Thar in Kondapur on a loan", () => {
+    // GET /v1/fair-price?variantId=thar-lx-4wd-at&pincode=500084&ownerType=individual&paymentMode=loan
     const price = calculateFairPrice({ variantId: "thar-lx-4wd-at", payment: "loan" });
-    const ex = 1_525_000;
-    const expected =
-      ex +
-      Math.round(ex * TELANGANA_RATES.roadTax) +
-      Math.round(ex * TELANGANA_RATES.registration) +
-      Math.round(ex * TELANGANA_RATES.tcs) +
-      TELANGANA_RATES.hypothecation;
-    expect(price.fixedTotal).toBe(expected);
-    expect(price.fairLow).toBeLessThan(price.fairHigh);
+    expect(price.fixedTotal).toBe(1_807_900);
+    expect(price.fairLow).toBe(1_845_873);
+    expect(price.fairHigh).toBe(1_851_973);
+  });
+
+  it("applies the road-tax slab for the car's price", () => {
+    const thar = calculateFairPrice({ variantId: "thar-lx-4wd-at" });
+    expect(thar.lines.find((line) => line.id === "road-tax")).toMatchObject({
+      label: "Road tax (17%)",
+      fairAmount: 259_250,
+    });
   });
 
   it("drops hypothecation for cash buyers", () => {
@@ -40,6 +37,15 @@ describe("calculateFairPrice", () => {
     const price = calculateFairPrice({ variantId: "test-cheap" });
     expect(price.lines.find((line) => line.id === "tcs")?.fairAmount).toBe(0);
     cars.pop();
+  });
+
+  it("never ranks a showroom below the fair price", () => {
+    for (const car of cars) {
+      const fair = calculateFairPrice({ variantId: car.id });
+      for (const showroom of rankShowrooms(car.id)) {
+        expect(showroom.effectivePrice).toBeGreaterThanOrEqual(fair.fairLow);
+      }
+    }
   });
 
   it("treats optional add-ons as ₹0 fair amount", () => {

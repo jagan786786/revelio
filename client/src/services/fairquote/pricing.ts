@@ -1,4 +1,5 @@
 import { cars, defaultVariantId, sampleQuoteLines, samplePincode } from "./mock-data";
+import { roadTaxRate, telanganaRules } from "./telangana-rules";
 import type {
   CarVariant,
   ChargeBucket,
@@ -7,17 +8,6 @@ import type {
   PriceLine,
   QuoteSummary,
 } from "./types";
-
-/** Telangana rates used by the demo calculation. */
-export const TELANGANA_RATES = {
-  roadTax: 0.15,
-  registration: 0.0075,
-  tcs: 0.01,
-  tcsThreshold: 1_000_000,
-  hypothecation: 1_500,
-  insuranceLow: 0.0249,
-  insuranceHigh: 0.0289,
-} as const;
 
 /** Dealer amounts on the sample proforma, scaled to other cars by ex-showroom price. */
 const SAMPLE_DEALER_EXTRAS = { insurance: 55_200, accessories: 13_200, handling: 8_000 } as const;
@@ -37,25 +27,33 @@ export function calculateFairPrice(input: Partial<FairPriceInput> = {}): FairPri
   const resolved = { ...defaultFairPriceInput, ...input };
   const variant = findVariant(resolved.variantId);
   const exShowroom = variant.exShowroom;
-  const rates = TELANGANA_RATES;
+  const rules = telanganaRules;
+  const loan = resolved.payment === "loan";
 
   const fixed = {
     "ex-showroom": exShowroom,
-    "road-tax": Math.round(exShowroom * rates.roadTax),
-    registration: Math.round(exShowroom * rates.registration),
-    tcs: exShowroom > rates.tcsThreshold ? Math.round(exShowroom * rates.tcs) : 0,
-    hypothecation: resolved.payment === "loan" ? rates.hypothecation : 0,
+    "road-tax": Math.round(exShowroom * roadTaxRate(exShowroom)),
+    "road-safety-cess": rules.roadSafetyCess,
+    registration: rules.registration,
+    hsrp: rules.hsrp,
+    "smart-card": rules.smartCard,
+    tcs: exShowroom > rules.tcsAbove ? Math.round(exShowroom * rules.tcsRate) : 0,
+    hypothecation: loan ? rules.hypothecation : 0,
   } satisfies Record<string, number>;
 
   const fixedTotal = Object.values(fixed).reduce((sum, amount) => sum + amount, 0);
-  const insuranceLow = Math.round(exShowroom * rates.insuranceLow);
-  const insuranceHigh = Math.round(exShowroom * rates.insuranceHigh);
+  const insuranceLow = Math.round(exShowroom * rules.insuranceLow);
+  const insuranceHigh = Math.round(exShowroom * rules.insuranceHigh);
   const scale = exShowroom / findVariant(defaultVariantId).exShowroom;
 
   const lines: PriceLine[] = sampleQuoteLines.map((line) => {
     if (line.id in fixed) {
       const amount = fixed[line.id as keyof typeof fixed];
-      return { ...line, fairAmount: amount, dealerAmount: amount };
+      const label =
+        line.id === "road-tax"
+          ? `Road tax (${String(Math.round(roadTaxRate(exShowroom) * 100))}%)`
+          : line.label;
+      return { ...line, label, fairAmount: amount, dealerAmount: amount };
     }
     if (line.id === "insurance") {
       return {
@@ -79,7 +77,7 @@ export function calculateFairPrice(input: Partial<FairPriceInput> = {}): FairPri
     insuranceLow,
     insuranceHigh,
     lines,
-    sourceNote: "Calculated · Telangana rules · today",
+    sourceNote: "Calculated · Telangana rules",
   };
 }
 
