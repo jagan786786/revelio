@@ -7,14 +7,19 @@
  * No business rules here (that is the service) and no SQL (that is the repository).
  */
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { cacheControl, PUBLIC_CACHE_SECONDS } from "../../shared/http/cache.js";
-import { principalOf } from "../../shared/middleware/auth.js";
-import { paise } from "../../shared/utils/money.js";
-import { secondsLeftInIndiaDay, systemClock, type Clock } from "../../shared/utils/time.js";
-import { parseOrThrow } from "../../shared/validation/parse.js";
-import { toFairPriceJson, toPublishedPriceJson, toVariantJson } from "./fair-price.mapper.js";
-import { fairPriceQuery, newExShowroomPriceBody } from "./fair-price.schemas.js";
-import type { FairPriceService } from "./fair-price.service.js";
+import { cacheControl, PUBLIC_CACHE_SECONDS } from "../../../shared/http/cache.js";
+import { created, ok } from "../../../shared/http/reply.js";
+import { principalOf } from "../../../shared/middleware/auth.js";
+import { paise } from "../../../shared/utils/money.js";
+import { secondsLeftInIndiaDay, systemClock, type Clock } from "../../../shared/utils/time.js";
+import { parseOrThrow } from "../../../shared/validation/parse.js";
+import {
+  toFairPriceJson,
+  toPublishedPriceJson,
+  toVariantJson,
+} from "../dto/fair-price.response.js";
+import { fairPriceQuery, newExShowroomPriceBody } from "../dto/fair-price.request.js";
+import type { FairPriceService } from "../services/fair-price.service.js";
 
 export class FairPriceController {
   constructor(
@@ -26,9 +31,7 @@ export class FairPriceController {
   /** GET /v1/variants */
   listVariants = async (_request: FastifyRequest, reply: FastifyReply) => {
     const variants = await this.service.listVariants();
-    return reply
-      .header("cache-control", cacheControl.public)
-      .send({ data: variants.map(toVariantJson) });
+    return ok(reply, { data: variants.map(toVariantJson) }, cacheControl.public);
   };
 
   /** GET /v1/fair-price */
@@ -44,7 +47,7 @@ export class FairPriceController {
             Math.min(PUBLIC_CACHE_SECONDS, secondsLeftInIndiaDay(result.asOf, this.clock())),
           )
         : cacheControl.public;
-    return reply.header("cache-control", cache).send(toFairPriceJson(result));
+    return ok(reply, toFairPriceJson(result), cache);
   };
 
   /** POST /v1/admin/ex-showroom-prices (admin) */
@@ -62,9 +65,6 @@ export class FairPriceController {
       "published ex-showroom price",
     );
 
-    return reply
-      .status(201)
-      .header("cache-control", cacheControl.noStore)
-      .send(toPublishedPriceJson(published));
+    return created(reply, toPublishedPriceJson(published));
   };
 }

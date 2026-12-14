@@ -1,14 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { migrate } from "../../shared/database/migrator.js";
-import { rupees } from "../../shared/utils/money.js";
-import { createTestDatabase, type TestDatabase } from "../../shared/testing/database.js";
+import { migrate } from "../../../shared/database/migrator.js";
+import { rupees } from "../../../shared/utils/money.js";
+import { createTestDatabase, type TestDatabase } from "../../../shared/testing/database.js";
 import {
   PriceVersionConflictError,
   StateNotServedError,
   VariantNotFoundError,
-} from "./fair-price.errors.js";
+} from "../errors/fair-price.errors.js";
 import { PostgresFairPriceRepository } from "./fair-price.pg-repository.js";
-import { FairPriceService } from "./fair-price.service.js";
+import { FairPriceService } from "../services/fair-price.service.js";
 
 describe("PostgresFairPriceRepository (real Postgres, migrated and seeded)", () => {
   let database: TestDatabase;

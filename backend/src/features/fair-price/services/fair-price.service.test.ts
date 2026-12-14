@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { rupees } from "../../shared/utils/money.js";
-import { InMemoryFairPriceRepository } from "./testing/in-memory-repository.js";
+import { rupees } from "../../../shared/utils/money.js";
+import { InMemoryFairPriceRepository } from "../testing/in-memory-repository.js";
 import {
   InsuranceBandMissingError,
   PincodeNotServedError,
   PriceNotAvailableError,
   PriceVersionConflictError,
   VariantNotFoundError,
-} from "./fair-price.errors.js";
-import { secondsLeftInIndiaDay, todayInIndia } from "../../shared/utils/time.js";
+} from "../errors/fair-price.errors.js";
+import { secondsLeftInIndiaDay, todayInIndia } from "../../../shared/utils/time.js";
 import { FairPriceService } from "./fair-price.service.js";
 
 const request = {

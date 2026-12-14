@@ -146,10 +146,10 @@ flowchart LR
     client[Next.js app / CDN] --> registry["routes.ts<br/>every endpoint"]
 
     subgraph module["features/fair-price"]
-        routes["*.routes.ts<br/>URL, guard, limit"] --> controller["*.controller.ts<br/>parse, call, map"]
-        controller --> service["*.service.ts<br/>use cases"]
+        routes["routes/<br/>URL, guard, limit"] --> controller["controllers/<br/>parse, call, reply"]
+        controller --> service["services/<br/>use cases"]
         service --> engine["engine/<br/>pure rules"]
-        service --> repo{{"*.repository.ts<br/>interface"}}
+        service --> repo{{"repositories/<br/>interface"}}
         pg["*.pg-repository.ts"] -. implements .-> repo
     end
 
@@ -161,62 +161,70 @@ flowchart LR
 | Layer             | Knows about                       | Doesn't know about        | Tested with                     |
 | ----------------- | --------------------------------- | ------------------------- | ------------------------------- |
 | `engine/`         | Models                            | Database, HTTP, the clock | Plain unit tests                |
-| `*.service.ts`    | Engine, repository interface      | SQL, HTTP                 | In-memory fake repository       |
-| `*.controller.ts` | Service, schemas, mapper, Fastify | SQL, business rules       | The real app in memory (inject) |
+| `services/`       | Engine, repository interface      | SQL, HTTP                 | In-memory fake repository       |
+| `controllers/`    | Service, schemas, mapper, Fastify | SQL, business rules       | The real app in memory (inject) |
 | `*.pg-repository` | SQL, `pg`                         | HTTP                      | A real, throwaway Postgres      |
 
 ```
 backend/
-├── migrations/                   # Append-only SQL, applied in order
-├── seed/demo.sql                 # Hyderabad demo catalogue (idempotent)
-└── src/
-    ├── server.ts                 # Process: config, pool, listen, graceful shutdown
-    ├── container.ts              # Builds repositories and services (Postgres, Clerk)
-    ├── app.ts                    # Fastify settings → plugins → routes
-    ├── routes.ts                 # Every endpoint, and the feature that owns it
-    ├── config/env.ts             # Environment → typed, validated Config
-    │
-    ├── features/
-    │   ├── health/               # /healthz, /readyz
-    │   ├── account/              # /v1/me
-    │   └── fair-price/
-    │       ├── fair-price.routes.ts        # URL → controller, guard, rate limit
-    │       ├── fair-price.controller.ts    # parse → service → headers → JSON
-    │       ├── fair-price.schemas.ts       # Zod request schemas
-    │       ├── fair-price.mapper.ts        # model → JSON
-    │       ├── fair-price.service.ts       # use cases
-    │       ├── fair-price.repository.ts    # storage interface
-    │       ├── fair-price.pg-repository.ts # its Postgres version
-    │       ├── fair-price.model.ts         # domain types
-    │       ├── fair-price.errors.ts        # errors with code + HTTP status
-    │       ├── engine/pricing-engine.ts    # pure rule engine
-    │       └── testing/                    # fixtures and in-memory fake (never shipped)
-    │
-    └── shared/                   # What every feature may use. Imports no feature.
-        ├── auth/                 # TokenVerifier + Clerk
-        ├── middleware/           # requireUser, requireRole, principalOf
-        ├── errors/               # problem+json
-        ├── validation/           # parseOrThrow
-        ├── plugins/              # security headers, CORS, rate limit, error handler
-        ├── http/                 # Cache-Control values
-        ├── database/             # pool, migrations, CLI
-        ├── utils/                # money (paise), time (IST)
-        └── testing/database.ts   # Throwaway Postgres for integration tests
+├── migrations/      # Append-only SQL, applied in order
+├── seed/demo.sql     # Hyderabad demo catalogue (idempotent)
+└── src/           # see below
+```
+
+```
+backend/src/
+├── server.ts                 1. starts the process: config → database → container → app → listen
+├── container.ts              2. creates repositories and services (Postgres, Clerk)
+├── app.ts                    3. Fastify settings + plugins + routes
+├── routes.ts                 4. THE list of every URL, and which feature owns it
+├── config/env.ts             environment variables → typed config
+│
+├── features/                 one folder per feature, every feature laid out the same way
+│   ├── fair-price/
+│   │   ├── index.ts                      entry point: the only file others import
+│   │   ├── routes/fair-price.routes.ts   URL → controller method (+ login check, rate limit)
+│   │   ├── controllers/fair-price.controller.ts   read request → call service → reply
+│   │   ├── dto/fair-price.request.ts     what a valid request looks like (Zod)
+│   │   ├── dto/fair-price.response.ts    model → JSON reply
+│   │   ├── services/fair-price.service.ts         business logic (use cases)
+│   │   ├── engine/pricing-engine.ts      pure calculation: road tax, registration, …
+│   │   ├── repositories/fair-price.repository.ts     interface: what we need from storage
+│   │   ├── repositories/fair-price.pg-repository.ts  the SQL (Postgres)
+│   │   ├── models/fair-price.model.ts    types: Variant, Location, TaxRule, FairPrice, …
+│   │   ├── errors/fair-price.errors.ts   what can go wrong, with its HTTP status
+│   │   └── testing/                      fixtures + in-memory repository (tests only)
+│   ├── account/              GET /v1/me          index.ts, routes/, controllers/
+│   └── health/               GET /healthz, /readyz   index.ts, routes/, controllers/
+│
+└── shared/                   reusable code every feature may use (never imports a feature)
+    ├── auth/token-verifier.ts        checks Clerk login tokens
+    ├── middleware/auth.ts            requireUser, requireRole, principalOf
+    ├── errors/problem.ts             error → problem+json
+    ├── errors/http-errors.ts         httpErrors.unauthorized(), .forbidden(), .notFound(), …
+    ├── http/reply.ts                 ok(reply, body, cache), created(reply, body)
+    ├── http/cache.ts                 Cache-Control values
+    ├── http/feature.ts               defineFeature(): the contract each feature's index.ts follows
+    ├── validation/parse.ts           parseOrThrow(schema, input) → 400 with every bad field
+    ├── plugins/                      security.ts (headers, CORS, rate limit), error-handler.ts
+    ├── database/                     pool, migrations, CLI
+    ├── utils/                        money.ts (paise), time.ts (India dates, Clock)
+    └── testing/database.ts           throwaway Postgres for integration tests
 ```
 
 ### Where does code go?
 
-| You are adding…                       | It goes in                                                                        |
-| ------------------------------------- | --------------------------------------------------------------------------------- |
-| A whole new feature                   | `features/<feature>/`, same file names; wire it in `container.ts` and `routes.ts` |
-| An endpoint                           | `<feature>.routes.ts` + a controller method, and a line in `routes.ts`            |
-| Request validation                    | `<feature>.schemas.ts`                                                            |
-| A use case                            | `<feature>.service.ts`                                                            |
-| A rule or calculation                 | `engine/` (pure, no I/O)                                                          |
-| A query                               | `<feature>.pg-repository.ts`, behind `<feature>.repository.ts`                    |
-| A response field                      | `<feature>.mapper.ts`                                                             |
-| A new failure the client should see   | `<feature>.errors.ts`, with its `status`                                          |
-| Something two features would both use | `shared/`, and only once the second feature exists                                |
+| You are adding…                       | It goes in                                                                                   |
+| ------------------------------------- | -------------------------------------------------------------------------------------------- |
+| A whole new feature                   | `features/<feature>/`, same folders, an `index.ts`; add it to `container.ts` and `routes.ts` |
+| An endpoint                           | `routes/` + a method in `controllers/`, and a line in the `routes.ts` table                  |
+| Request validation                    | `dto/<feature>.request.ts`                                                                   |
+| A use case                            | `services/`                                                                                  |
+| A rule or calculation                 | `engine/` (pure, no I/O)                                                                     |
+| A query                               | `repositories/<feature>.pg-repository.ts`, behind the interface beside it                    |
+| A response field                      | `dto/<feature>.response.ts`                                                                  |
+| A new failure the client should see   | `errors/`, with its `status`                                                                 |
+| Something two features would both use | `shared/`, and only once the second feature exists                                           |
 
 The dependency rule is what keeps this readable: **routes → controller → service → repository,
 `features/` may import `shared/`, never the other way round, and never another feature.**
@@ -298,14 +306,14 @@ npm run check                                              # typecheck, lint, 83
 TEST_DATABASE_URL=postgres://user:pass@localhost:5432/postgres npm run test:integration
 ```
 
-| Suite                                                              | Covers                                                                                                           |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `shared/utils/money.test.ts`                                       | Rounding, branded types, Indian formatting                                                                       |
-| `features/fair-price/engine/pricing-engine.test.ts`                | Slab edges, TCS threshold, loan-only charges, EV waiver expiry, cess start date, RTO override, conflicting rules |
-| `features/fair-price/fair-price.service.test.ts`                   | India-date default, missing-data errors, price versioning                                                        |
-| `config.test.ts`                                                   | Defaults and rejected configuration                                                                              |
-| `app.test.ts`                                                      | Status codes, headers, auth (401/403), CORS, rate limits, IP spoofing, body limit, readiness                     |
-| `features/fair-price/fair-price.pg-repository.integration.test.ts` | Real SQL: migrations, location chain, date filtering, end-to-end price, concurrent publishes                     |
+| Suite                                                                           | Covers                                                                                                           |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `shared/utils/money.test.ts`                                                    | Rounding, branded types, Indian formatting                                                                       |
+| `features/fair-price/engine/pricing-engine.test.ts`                             | Slab edges, TCS threshold, loan-only charges, EV waiver expiry, cess start date, RTO override, conflicting rules |
+| `features/fair-price/services/fair-price.service.test.ts`                       | India-date default, missing-data errors, price versioning                                                        |
+| `config.test.ts`                                                                | Defaults and rejected configuration                                                                              |
+| `app.test.ts`                                                                   | Status codes, headers, auth (401/403), CORS, rate limits, IP spoofing, body limit, readiness                     |
+| `features/fair-price/repositories/fair-price.pg-repository.integration.test.ts` | Real SQL: migrations, location chain, date filtering, end-to-end price, concurrent publishes                     |
 
 Integration tests create a throwaway database per file (migrated and seeded) and drop it
 after, so they never touch your data. CI runs both suites against `postgres:16`.

@@ -1,17 +1,20 @@
-import { todayInIndia, type Clock } from "../../shared/utils/time.js";
-import type { FairPrice, FairPriceRequest, IsoDate, Variant } from "./fair-price.model.js";
-import { calculateFairPrice } from "./engine/pricing-engine.js";
+import { todayInIndia, type Clock } from "../../../shared/utils/time.js";
+import type {
+  FairPrice,
+  FairPriceRequest,
+  IsoDate,
+  Variant,
+  NewExShowroomPrice,
+  PublishedExShowroomPrice,
+} from "../models/fair-price.model.js";
+import { calculateFairPrice } from "../engine/pricing-engine.js";
 import {
   InsuranceBandMissingError,
   PincodeNotServedError,
   PriceNotAvailableError,
   VariantNotFoundError,
-} from "./fair-price.errors.js";
-import type {
-  FairPriceRepository,
-  NewExShowroomPrice,
-  PublishedExShowroomPrice,
-} from "./fair-price.repository.js";
+} from "../errors/fair-price.errors.js";
+import type { FairPriceRepository } from "../repositories/fair-price.repository.js";
 
 /**
  * SERVICE layer: the fair-price use cases. Loads what the engine needs from the

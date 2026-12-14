@@ -9,7 +9,7 @@ import type {
   Location,
   TaxRule,
   Variant,
-} from "../fair-price.model.js";
+} from "../models/fair-price.model.js";
 import type { EngineInput } from "../engine/pricing-engine.js";
 
 export const thar: Variant = {

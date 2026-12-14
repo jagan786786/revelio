@@ -1,6 +1,6 @@
 /**
  * Every route in the API, in one place. To find the code behind a URL, find it here,
- * then open the feature's `*.routes.ts` → `*.controller.ts` → `*.service.ts`.
+ * then open that feature's folder: routes/ → controllers/ → services/ → repositories/.
  *
  *   GET  /healthz                        health      liveness
  *   GET  /readyz                         health      readiness (database answers)
@@ -12,38 +12,16 @@
  * In development the server also logs this table at start-up (see server.ts).
  */
 import type { FastifyInstance } from "fastify";
-import type { TokenVerifier } from "./shared/auth/token-verifier.js";
-import type { Clock } from "./shared/utils/time.js";
-import { AccountController } from "./features/account/account.controller.js";
-import { accountRoutes } from "./features/account/account.routes.js";
-import { FairPriceController } from "./features/fair-price/fair-price.controller.js";
-import { fairPriceRoutes } from "./features/fair-price/fair-price.routes.js";
-import type { FairPriceService } from "./features/fair-price/fair-price.service.js";
-import { HealthController } from "./features/health/health.controller.js";
-import { healthRoutes } from "./features/health/health.routes.js";
+import { accountFeature, type AccountDependencies } from "./features/account/index.js";
+import { fairPriceFeature, type FairPriceDependencies } from "./features/fair-price/index.js";
+import { healthFeature, type HealthDependencies } from "./features/health/index.js";
 
-/** The services and helpers controllers need. Built by container.ts, or by tests. */
-export type RouteDependencies = {
-  fairPriceService: FairPriceService;
-  verifier: TokenVerifier | null;
-  /** Resolves when the database answers; used by the readiness probe. */
-  checkDatabase: () => Promise<void>;
-  /** Must be the clock the services use; tests pass a fixed one. */
-  clock?: Clock;
-};
+/** Everything the features need. Built by container.ts, or by tests with fakes. */
+export type RouteDependencies = HealthDependencies & AccountDependencies & FairPriceDependencies;
+
+/** Every feature, in the order its routes are mounted. A new feature is one line here. */
+const features = [healthFeature, accountFeature, fairPriceFeature];
 
 export function registerRoutes(app: FastifyInstance, deps: RouteDependencies): void {
-  healthRoutes(app, new HealthController(deps.checkDatabase));
-
-  accountRoutes(app, {
-    controller: new AccountController(),
-    verifier: deps.verifier,
-    rateLimitPerMinute: 60,
-  });
-
-  fairPriceRoutes(app, {
-    controller: new FairPriceController(deps.fairPriceService, deps.clock),
-    verifier: deps.verifier,
-    adminRateLimitPerMinute: 10,
-  });
+  for (const feature of features) feature.register(app, deps);
 }

@@ -6,9 +6,9 @@
  *   POST /v1/admin/ex-showroom-prices    admin only, 10/min
  */
 import type { FastifyInstance } from "fastify";
-import type { TokenVerifier } from "../../shared/auth/token-verifier.js";
-import { requireRole } from "../../shared/middleware/auth.js";
-import type { FairPriceController } from "./fair-price.controller.js";
+import type { TokenVerifier } from "../../../shared/auth/token-verifier.js";
+import { requireRole } from "../../../shared/middleware/auth.js";
+import type { FairPriceController } from "../controllers/fair-price.controller.js";
 
 export type FairPriceRouteOptions = {
   controller: FairPriceController;

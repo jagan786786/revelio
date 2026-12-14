@@ -27,34 +27,35 @@ flowchart LR
     plugins["shared/plugins<br/>request id · headers · CORS · rate limit"]
   end
   plugins --> registry["routes.ts<br/>every endpoint"]
-  registry --> routes["*.routes.ts<br/>URL · guard · limit"]
+  registry --> routes["routes/<br/>URL · guard · limit"]
   routes --> guard["shared/middleware/auth.ts<br/>requireUser / requireRole"]
-  guard --> controller["*.controller.ts<br/>parse · call · headers · map"]
-  controller --> schemas["*.schemas.ts<br/>Zod"]
-  controller --> service["*.service.ts<br/>use cases"]
-  controller --> mapper["*.mapper.ts<br/>model → JSON"]
+  guard --> controller["controllers/<br/>parse · call · reply"]
+  controller --> schemas["dto/*.request.ts<br/>Zod"]
+  controller --> service["services/<br/>use cases"]
+  controller --> mapper["dto/*.response.ts<br/>model → JSON"]
   service --> engine["engine/*.ts<br/>pure rules"]
-  service --> repo{{"*.repository.ts<br/>interface"}}
+  service --> repo{{"repositories/<br/>interface"}}
   pg["*.pg-repository.ts<br/>SQL"] -. implements .-> repo
   pg --> db[(Postgres)]
-  service -. throws .-> errors["*.errors.ts"]
+  service -. throws .-> errors["errors/"]
   errors -. become .-> handler["shared/plugins/error-handler.ts<br/>problem+json"]
 ```
 
-| Layer          | File                         | Does                                                                                             | Must not                    |
-| -------------- | ---------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------- |
-| **Routes**     | `<feature>.routes.ts`        | Maps a method + URL to a controller method, with its guard and rate limit                        | Contain logic               |
-| **Controller** | `<feature>.controller.ts`    | Parses the request with a schema, calls **one** service method, sets cache headers, maps to JSON | Hold business rules or SQL  |
-| **Schemas**    | `<feature>.schemas.ts`       | Zod shapes for queries and bodies (what a valid request is)                                      | Know about HTTP replies     |
-| **Mapper**     | `<feature>.mapper.ts`        | Domain model → response JSON (field names, paise)                                                | Fetch anything              |
-| **Service**    | `<feature>.service.ts`       | The use case: load data, run rules, raise domain errors                                          | Import Fastify or write SQL |
-| **Engine**     | `engine/*.ts`                | Pure calculations: same input, same output                                                       | Do I/O or read the clock    |
-| **Repository** | `<feature>.repository.ts`    | Interface: what the service needs from storage                                                   | Know which database         |
-|                | `<feature>.pg-repository.ts` | Postgres version of it: parameterised SQL, rows → models                                         | Contain business rules      |
-| **Model**      | `<feature>.model.ts`         | Domain types and constants                                                                       | Do anything                 |
-| **Errors**     | `<feature>.errors.ts`        | Errors with a stable `code` and the HTTP `status` they answer with                               |                             |
+| Layer          | File                              | Does                                                                                            | Must not                    |
+| -------------- | --------------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------- |
+| **Routes**     | `routes/`                         | Maps a method + URL to a controller method, with its guard and rate limit                       | Contain logic               |
+| **Controller** | `controllers/`                    | Parses the request with a schema, calls **one** service method, replies with `ok()`/`created()` | Hold business rules or SQL  |
+| **DTO (in)**   | `dto/*.request.ts`                | Zod shapes for queries and bodies (what a valid request is)                                     | Know about HTTP replies     |
+| **DTO (out)**  | `dto/*.response.ts`               | Domain model → response JSON (field names, paise)                                               | Fetch anything              |
+| **Service**    | `services/`                       | The use case: load data, run rules, raise domain errors                                         | Import Fastify or write SQL |
+| **Engine**     | `engine/*.ts`                     | Pure calculations: same input, same output                                                      | Do I/O or read the clock    |
+| **Repository** | `repositories/*.repository.ts`    | Interface: what the service needs from storage                                                  | Know which database         |
+|                | `repositories/*.pg-repository.ts` | Postgres version of it: parameterised SQL, rows → models                                        | Contain business rules      |
+| **Model**      | `models/`                         | Domain types and constants                                                                      | Do anything                 |
+| **Errors**     | `errors/`                         | Errors with a stable `code` and the HTTP `status` they answer with                              |                             |
 
-Rule of direction: routes → controller → service → repository/engine → model. Nothing points
+Each feature's `index.ts` is its front door: it builds the controller and mounts the routes,
+and is the only file other code imports. Rule of direction: routes → controller → service → repository/engine → model. Nothing points
 back up. `features/` may import `shared/`; `shared/` never imports a feature; features never
 import each other.
 
@@ -62,52 +63,56 @@ import each other.
 
 ```
 backend/src/
-├── server.ts            process: config → pool → container → app → listen → shutdown
-├── container.ts         builds repositories and services (Postgres, Clerk). Tests skip it
-├── app.ts               Fastify settings → plugins → routes
-├── routes.ts            THE route table: every endpoint, and which feature owns it
-├── config/env.ts        environment → typed, validated Config
+├── server.ts                 1. starts the process: config → database → container → app → listen
+├── container.ts              2. creates repositories and services (Postgres, Clerk)
+├── app.ts                    3. Fastify settings + plugins + routes
+├── routes.ts                 4. THE list of every URL, and which feature owns it
+├── config/env.ts             environment variables → typed config
 │
-├── features/
-│   ├── health/          GET /healthz, /readyz           routes + controller
-│   ├── account/         GET /v1/me                      routes + controller
-│   └── fair-price/      variants, fair price, admin prices
-│       ├── fair-price.routes.ts
-│       ├── fair-price.controller.ts
-│       ├── fair-price.schemas.ts
-│       ├── fair-price.mapper.ts
-│       ├── fair-price.service.ts        (+ .test.ts)
-│       ├── fair-price.repository.ts
-│       ├── fair-price.pg-repository.ts  (+ .integration.test.ts)
-│       ├── fair-price.model.ts
-│       ├── fair-price.errors.ts
-│       ├── engine/pricing-engine.ts     (+ .test.ts)
-│       └── testing/                     fixtures, in-memory repository (never shipped)
+├── features/                 one folder per feature, every feature laid out the same way
+│   ├── fair-price/
+│   │   ├── index.ts                      entry point: the only file others import
+│   │   ├── routes/fair-price.routes.ts   URL → controller method (+ login check, rate limit)
+│   │   ├── controllers/fair-price.controller.ts   read request → call service → reply
+│   │   ├── dto/fair-price.request.ts     what a valid request looks like (Zod)
+│   │   ├── dto/fair-price.response.ts    model → JSON reply
+│   │   ├── services/fair-price.service.ts         business logic (use cases)
+│   │   ├── engine/pricing-engine.ts      pure calculation: road tax, registration, …
+│   │   ├── repositories/fair-price.repository.ts     interface: what we need from storage
+│   │   ├── repositories/fair-price.pg-repository.ts  the SQL (Postgres)
+│   │   ├── models/fair-price.model.ts    types: Variant, Location, TaxRule, FairPrice, …
+│   │   ├── errors/fair-price.errors.ts   what can go wrong, with its HTTP status
+│   │   └── testing/                      fixtures + in-memory repository (tests only)
+│   ├── account/              GET /v1/me          index.ts, routes/, controllers/
+│   └── health/               GET /healthz, /readyz   index.ts, routes/, controllers/
 │
-└── shared/
-    ├── auth/token-verifier.ts   TokenVerifier interface + Clerk implementation
-    ├── middleware/auth.ts       requireUser, requireRole, principalOf
-    ├── errors/problem.ts        DomainError, ProblemError, problem+json
-    ├── validation/parse.ts      parseOrThrow (400 with every bad field)
-    ├── plugins/                 security.ts (headers, CORS, rate limit), error-handler.ts
-    ├── http/cache.ts            Cache-Control values
-    ├── database/                pool, migrator, CLI
-    ├── utils/                   money (paise, basis points), time (IST dates, Clock)
-    └── testing/database.ts      throwaway Postgres for integration tests
+└── shared/                   reusable code every feature may use (never imports a feature)
+    ├── auth/token-verifier.ts        checks Clerk login tokens
+    ├── middleware/auth.ts            requireUser, requireRole, principalOf
+    ├── errors/problem.ts             error → problem+json
+    ├── errors/http-errors.ts         httpErrors.unauthorized(), .forbidden(), .notFound(), …
+    ├── http/reply.ts                 ok(reply, body, cache), created(reply, body)
+    ├── http/cache.ts                 Cache-Control values
+    ├── http/feature.ts               defineFeature(): the contract each feature's index.ts follows
+    ├── validation/parse.ts           parseOrThrow(schema, input) → 400 with every bad field
+    ├── plugins/                      security.ts (headers, CORS, rate limit), error-handler.ts
+    ├── database/                     pool, migrations, CLI
+    ├── utils/                        money.ts (paise), time.ts (India dates, Clock)
+    └── testing/database.ts           throwaway Postgres for integration tests
 ```
 
 ### Following a request: `GET /v1/fair-price?variantId=thar-lx-4wd-at&pincode=500084`
 
-| Step | File                                       | What happens                                            | A bug here looks like                                                |
-| ---- | ------------------------------------------ | ------------------------------------------------------- | -------------------------------------------------------------------- |
-| 1    | `shared/plugins/security.ts`               | Request id assigned, CORS checked, rate limit counted   | 429, CORS error in the browser                                       |
-| 2    | `routes.ts` → `fair-price.routes.ts`       | URL matched to `controller.getFairPrice`                | 404 `route_not_found`                                                |
-| 3    | `fair-price.controller.ts` + `.schemas.ts` | Query parsed: pincode is 6 digits, variant id is a slug | 400 `invalid_request` with `errors[]`                                |
-| 4    | `fair-price.service.ts`                    | Loads variant + location, then price, rules, insurance  | 404 `variant_not_found`, `pincode_not_served`, `price_not_available` |
-| 5    | `fair-price.pg-repository.ts`              | The SQL                                                 | 500, or wrong data                                                   |
-| 6    | `engine/pricing-engine.ts`                 | Picks one rule per charge, adds it up                   | wrong amount, 422 `rule_not_available`, 500 `rule_conflict`          |
-| 7    | `fair-price.mapper.ts`                     | Model → JSON in paise                                   | wrong field name or unit                                             |
-| 8    | `shared/plugins/error-handler.ts`          | Any throw becomes problem+json with `requestId`         | —                                                                    |
+| Step | File                                                                 | What happens                                            | A bug here looks like                                                |
+| ---- | -------------------------------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------- |
+| 1    | `shared/plugins/security.ts`                                         | Request id assigned, CORS checked, rate limit counted   | 429, CORS error in the browser                                       |
+| 2    | `routes.ts` → `routes/fair-price.routes.ts`                          | URL matched to `controller.getFairPrice`                | 404 `route_not_found`                                                |
+| 3    | `controllers/fair-price.controller.ts` + `dto/fair-price.request.ts` | Query parsed: pincode is 6 digits, variant id is a slug | 400 `invalid_request` with `errors[]`                                |
+| 4    | `services/fair-price.service.ts`                                     | Loads variant + location, then price, rules, insurance  | 404 `variant_not_found`, `pincode_not_served`, `price_not_available` |
+| 5    | `repositories/fair-price.pg-repository.ts`                           | The SQL                                                 | 500, or wrong data                                                   |
+| 6    | `engine/pricing-engine.ts`                                           | Picks one rule per charge, adds it up                   | wrong amount, 422 `rule_not_available`, 500 `rule_conflict`          |
+| 7    | `dto/fair-price.response.ts`                                         | Model → JSON in paise                                   | wrong field name or unit                                             |
+| 8    | `shared/plugins/error-handler.ts`                                    | Any throw becomes problem+json with `requestId`         | —                                                                    |
 
 **Debugging tips**
 
@@ -125,20 +130,21 @@ backend/src/
 
 Example: `GET /v1/variants/:id`.
 
-1. **Schema**: add `variantParams` to `fair-price.schemas.ts`.
-2. **Service**: add `getVariant(id)` to `fair-price.service.ts`; throw `VariantNotFoundError`
+1. **DTO**: add `variantParams` to `dto/fair-price.request.ts`.
+2. **Service**: add `getVariant(id)` to `services/fair-price.service.ts`; throw `VariantNotFoundError`
    when the repository returns `null`.
 3. **Repository**: use (or add) `findActiveVariant` in the interface and the Postgres version.
-4. **Controller**: add `getVariant`: parse params → call service → `toVariantJson`.
-5. **Route**: `app.get("/v1/variants/:id", controller.getVariant)` in `fair-price.routes.ts`, and
+4. **Controller**: add `getVariant` in `controllers/`: parse params → call service → `ok(reply, toVariantJson(v))`.
+5. **Route**: `app.get("/v1/variants/:id", controller.getVariant)` in `routes/fair-price.routes.ts`, and
    add the line to the table at the top of `routes.ts`.
 6. **Tests**: service test with the in-memory repository, and one request in `app.test.ts`.
 
 ### Adding a feature
 
-Create `features/<name>/` with the files it needs (a read-only feature may have just routes,
-controller and service). Build its service in `container.ts`, its controller in `routes.ts`, and
-add its routes there. Nothing else changes.
+Copy the layout of `features/fair-price/` into `features/<name>/` and keep only the folders it
+needs (`health/` has just `routes/` and `controllers/`). Export a `defineFeature({ name, register })`
+from its `index.ts`, build its services in `container.ts`, and add it to the `features` list in
+`routes.ts`. Nothing else changes.
 
 ---
 

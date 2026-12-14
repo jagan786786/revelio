@@ -4,7 +4,7 @@
  */
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { Principal, Role, TokenVerifier } from "../auth/token-verifier.js";
-import { ProblemError } from "../errors/problem.js";
+import { httpErrors } from "../errors/http-errors.js";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -29,7 +29,7 @@ export function requireRole(verifier: TokenVerifier, role: Role) {
     const principal = await authenticateRequest(verifier, request);
     if (principal.role !== role) {
       request.log.warn({ userId: principal.userId, role }, "forbidden: missing role");
-      throw new ProblemError(403, "forbidden", "You don't have access to this endpoint.");
+      throw httpErrors.forbidden();
     }
     request.principal = principal;
   };
@@ -42,14 +42,14 @@ async function authenticateRequest(
 ): Promise<Principal> {
   const token = bearerToken(request.headers.authorization);
   if (token === null) {
-    throw new ProblemError(401, "unauthenticated", "Sign in to use this endpoint.");
+    throw httpErrors.unauthorized();
   }
   try {
     return await verifier.verify(token);
   } catch (error) {
     // Log why (expired, bad signature, pending…) for us; tell the caller only that it failed.
     request.log.info({ reason: (error as Error).message }, "rejected session token");
-    throw new ProblemError(401, "unauthenticated", "Your session is invalid or has expired.");
+    throw httpErrors.unauthorized("Your session is invalid or has expired.");
   }
 }
 

@@ -2,7 +2,7 @@
  * MODEL layer: fair-price domain types and constants. Plain data, no I/O. The engine
  * works on these, the repository produces them and the mapper turns them into JSON.
  */
-import type { BasisPoints, Paise } from "../../shared/utils/money.js";
+import type { BasisPoints, Paise } from "../../../shared/utils/money.js";
 
 export const FUEL_TYPES = ["petrol", "diesel", "cng", "electric", "hybrid"] as const;
 export type FuelType = (typeof FUEL_TYPES)[number];
@@ -40,8 +40,8 @@ export const JURISDICTION_SPECIFICITY: Record<JurisdictionLevel, number> = {
   rto: 2,
 };
 
-export type { IsoDate } from "../../shared/utils/types.js";
-import type { IsoDate } from "../../shared/utils/types.js";
+export type { IsoDate } from "../../../shared/utils/types.js";
+import type { IsoDate } from "../../../shared/utils/types.js";
 
 export type Variant = {
   id: string;
@@ -129,4 +129,26 @@ export type FairPrice = {
   /** Market range for comprehensive insurance with zero-dep: the buyer can shop around. */
   insurance: { low: Paise; high: Paise; source: string };
   onRoad: { low: Paise; high: Paise };
+};
+
+/** A new manufacturer price an admin publishes. */
+export type NewExShowroomPrice = {
+  variantId: string;
+  stateCode: string;
+  amount: Paise;
+  effectiveFrom: IsoDate;
+  source: string;
+  sourceUrl: string | null;
+  /** Who published it: a Clerk user id. */
+  createdBy: string;
+};
+
+export type PublishedExShowroomPrice = {
+  id: number;
+  variantId: string;
+  stateCode: string;
+  amount: Paise;
+  validFrom: IsoDate;
+  /** The price this one replaced, now ending the day before `validFrom`. */
+  supersededId: number | null;
 };

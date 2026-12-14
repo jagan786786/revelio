@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from "pg";
-import { basisPoints, paise } from "../../shared/utils/money.js";
+import { basisPoints, paise } from "../../../shared/utils/money.js";
 import type {
   ChargeComponent,
   ExShowroomPrice,
@@ -12,17 +12,15 @@ import type {
   PaymentMode,
   TaxRule,
   Variant,
-} from "./fair-price.model.js";
+  NewExShowroomPrice,
+  PublishedExShowroomPrice,
+} from "../models/fair-price.model.js";
 import {
   PriceVersionConflictError,
   StateNotServedError,
   VariantNotFoundError,
-} from "./fair-price.errors.js";
-import type {
-  FairPriceRepository,
-  NewExShowroomPrice,
-  PublishedExShowroomPrice,
-} from "./fair-price.repository.js";
+} from "../errors/fair-price.errors.js";
+import type { FairPriceRepository } from "./fair-price.repository.js";
 
 /** Postgres error codes this repository translates into domain errors. */
 const PG_FOREIGN_KEY_VIOLATION = "23503";

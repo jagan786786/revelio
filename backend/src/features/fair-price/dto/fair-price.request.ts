@@ -3,7 +3,7 @@
  * with these before the service sees it.
  */
 import { z } from "zod";
-import { OWNER_TYPES, PAYMENT_MODES } from "./fair-price.model.js";
+import { OWNER_TYPES, PAYMENT_MODES } from "../models/fair-price.model.js";
 
 const isoDate = z.iso.date("must be a date like 2026-12-11");
 const variantId = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "must be a variant id");

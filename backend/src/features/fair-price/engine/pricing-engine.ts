@@ -32,8 +32,8 @@ import {
   type PriceLine,
   type TaxRule,
   type Variant,
-} from "../fair-price.model.js";
-import { AmbiguousRuleError, NoApplicableRuleError } from "../fair-price.errors.js";
+} from "../models/fair-price.model.js";
+import { AmbiguousRuleError, NoApplicableRuleError } from "../errors/fair-price.errors.js";
 
 export type EngineInput = {
   variant: Variant;

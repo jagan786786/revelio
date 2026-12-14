@@ -2,9 +2,9 @@
  * ROUTES: GET /v1/me (signed-in user).
  */
 import type { FastifyInstance } from "fastify";
-import type { TokenVerifier } from "../../shared/auth/token-verifier.js";
-import { requireUser } from "../../shared/middleware/auth.js";
-import type { AccountController } from "./account.controller.js";
+import type { TokenVerifier } from "../../../shared/auth/token-verifier.js";
+import { requireUser } from "../../../shared/middleware/auth.js";
+import type { AccountController } from "../controllers/account.controller.js";
 
 export type AccountRouteOptions = {
   controller: AccountController;

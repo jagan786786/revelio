@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { basisPoints, rupees } from "../../../shared/utils/money.js";
 import { engineInput, exShowroom, nexonEv, rule, telanganaRules } from "../testing/fixtures.js";
-import type { ChargeComponent, FairPrice } from "../fair-price.model.js";
+import type { ChargeComponent, FairPrice } from "../models/fair-price.model.js";
 import { calculateFairPrice } from "./pricing-engine.js";
-import { AmbiguousRuleError, NoApplicableRuleError } from "../fair-price.errors.js";
+import { AmbiguousRuleError, NoApplicableRuleError } from "../errors/fair-price.errors.js";
 
 /** Line amounts in rupees by component, which makes expectations easy to read. */
 function amountsInRupees(result: FairPrice): Record<string, number> {

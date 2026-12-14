@@ -1,37 +1,17 @@
-import type { Paise } from "../../shared/utils/money.js";
 import type {
   ExShowroomPrice,
   InsuranceBand,
   IsoDate,
   Location,
   TaxRule,
+  NewExShowroomPrice,
+  PublishedExShowroomPrice,
   Variant,
-} from "./fair-price.model.js";
-
-export type NewExShowroomPrice = {
-  variantId: string;
-  stateCode: string;
-  amount: Paise;
-  effectiveFrom: IsoDate;
-  source: string;
-  sourceUrl: string | null;
-  /** Who published it: a Clerk user id. */
-  createdBy: string;
-};
-
-export type PublishedExShowroomPrice = {
-  id: number;
-  variantId: string;
-  stateCode: string;
-  amount: Paise;
-  validFrom: IsoDate;
-  /** The price this one replaced, now ending the day before `validFrom`. */
-  supersededId: number | null;
-};
+} from "../models/fair-price.model.js";
 
 /**
- * REPOSITORY (interface): everything the fair-price feature reads from or writes to storage. The service depends on
- * this interface, not on Postgres, so it can be tested with an in-memory fake and the
+ * REPOSITORY (interface): everything the fair-price feature reads from or writes to
+ * storage. The service depends on this interface, not on Postgres, so it can be tested with an in-memory fake and the
  * storage can change without touching business logic.
  */
 export interface FairPriceRepository {

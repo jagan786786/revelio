@@ -5,8 +5,7 @@
  * JSON uses camelCase and carries money as integer paise in fields ending in `Paise`, so
  * the unit is never ambiguous and no float ever crosses the wire.
  */
-import type { FairPrice, Variant } from "./fair-price.model.js";
-import type { PublishedExShowroomPrice } from "./fair-price.repository.js";
+import type { FairPrice, Variant, PublishedExShowroomPrice } from "../models/fair-price.model.js";
 
 const DISCLAIMER =
   "Statutory charges are calculated from published rules. Insurance is a market range. " +
