@@ -56,6 +56,7 @@ All responses are JSON. Money is always **integer paise** in fields ending in `P
 | ----------------------------------- | ----- | -------------------------------------------- |
 | `GET /v1/variants`                  | —     | Cars we can price                            |
 | `GET /v1/fair-price`                | —     | Fair on-road breakdown                       |
+| `GET /v1/me`                        | user  | The signed-in caller: user id, role, session |
 | `POST /v1/admin/ex-showroom-prices` | admin | Publish a new manufacturer price from a date |
 | `GET /healthz`                      | —     | Liveness: the process is up                  |
 | `GET /readyz`                       | —     | Readiness: the database answers              |

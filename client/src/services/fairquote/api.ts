@@ -3,8 +3,10 @@
  * variant list come from the FairQuote API; otherwise from the demo data. Showroom
  * comparisons are still demo data until the API serves them.
  */
+import { getToken } from "@clerk/nextjs";
+
 import { apiBaseUrl } from "./config";
-import { createLiveApi } from "./live-api";
+import { createLiveApi, type ApiMe } from "./live-api";
 import { cars, defaultVariantId, showrooms } from "./mock-data";
 import { calculateFairPrice, defaultFairPriceInput, findVariant } from "./pricing";
 import type {
@@ -18,7 +20,14 @@ import type {
 
 export const PINCODE_PATTERN = /^\d{6}$/;
 
-const liveApi = apiBaseUrl ? createLiveApi(apiBaseUrl) : null;
+const liveApi = apiBaseUrl
+  ? createLiveApi(apiBaseUrl, undefined, () => getToken().catch(() => null))
+  : null;
+
+/** The signed-in buyer as the API sees them; null when no API is configured. */
+export async function getApiMe(): Promise<ApiMe | null> {
+  return liveApi ? liveApi.getMe() : null;
+}
 
 export async function getFairPrice(input: FairPriceInput): Promise<FairPrice> {
   if (!PINCODE_PATTERN.test(input.pincode)) throw new Error("Enter a valid 6-digit pincode.");

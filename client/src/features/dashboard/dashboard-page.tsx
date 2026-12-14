@@ -3,7 +3,7 @@
 import { PageHeader } from "@/components/shared/page-header";
 import { siteConfig } from "@/config/site";
 import { useQuoteCheck } from "@/providers/quote-check-provider";
-import { useSession } from "@/providers/session-store";
+import { useAccount } from "@/features/account/use-account";
 import { useWorkspace } from "@/providers/workspace-store";
 import { defaultVariantId } from "@/services/fairquote";
 import { CurrentCarCard } from "./components/current-car-card";
@@ -18,10 +18,9 @@ import { buildJourney } from "./journey";
 export function DashboardPage() {
   const workspace = useWorkspace();
   const { quoteCheck } = useQuoteCheck();
-  const session = useSession();
+  const { account } = useAccount();
   const latest = workspace.history[0];
-  const signedIn = session.status === "signed-in" ? session : null;
-  const firstName = signedIn?.profile.name.trim().split(/\s+/)[0];
+  const firstName = account?.firstName || undefined;
   const variantId = workspace.selection?.variantId ?? defaultVariantId;
 
   const journey = buildJourney({
@@ -40,7 +39,7 @@ export function DashboardPage() {
         <SummaryTiles
           latest={latest}
           quoteCheck={quoteCheck}
-          budgetLakh={signedIn?.buying.budgetLakh ?? null}
+          budgetLakh={account?.preferences.buying.budgetLakh ?? null}
           variantId={variantId}
         />
       </div>

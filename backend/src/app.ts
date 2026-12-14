@@ -10,6 +10,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import type { Config } from "./config.js";
 import type { TokenVerifier } from "./shared/http/auth.js";
 import { ProblemError, sendProblem } from "./shared/http/problem.js";
+import { accountRoutes } from "./features/account/routes.js";
 import { fairPriceRoutes } from "./features/fair-price/routes.js";
 import type { FairPriceService } from "./features/fair-price/service.js";
 
@@ -112,6 +113,8 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
       );
     }
   });
+
+  accountRoutes(app, { verifier: deps.verifier, rateLimitPerMinute: 60 });
 
   fairPriceRoutes(app, {
     service: deps.fairPriceService,

@@ -35,6 +35,12 @@ export type ApiFairPrice = {
 
 type Fetch = typeof fetch;
 
+/** Returns the signed-in buyer's short-lived session token, or null when signed out. */
+export type TokenProvider = () => Promise<string | null>;
+
+/** The caller as the API sees them (GET /v1/me). */
+export type ApiMe = { userId: string; role: "admin" | "user"; sessionId: string | null };
+
 /** An API error with the problem+json detail, which is written for the buyer to read. */
 export class FairQuoteApiError extends Error {
   constructor(
@@ -49,10 +55,15 @@ export class FairQuoteApiError extends Error {
 
 const toRupees = (paise: number) => Math.round(paise / 100);
 
-async function getJson<T>(fetchImpl: Fetch, url: string): Promise<T> {
+async function getJson<T>(fetchImpl: Fetch, url: string, getToken?: TokenProvider): Promise<T> {
+  // The session token goes with every call, so the API knows who's asking (per-user limits,
+  // saved data). It's a bearer token, never a cookie, so other sites can't send it for us.
+  const token = getToken ? await getToken() : null;
+  const headers: Record<string, string> = { accept: "application/json" };
+  if (token) headers.authorization = `Bearer ${token}`;
   let response: Response;
   try {
-    response = await fetchImpl(url, { headers: { accept: "application/json" } });
+    response = await fetchImpl(url, { headers });
   } catch {
     throw new FairQuoteApiError(
       "We couldn’t reach FairQuote. Check your connection.",
@@ -159,10 +170,23 @@ export function toFairPrice(api: ApiFairPrice, pincode: string): FairPrice {
   };
 }
 
-export function createLiveApi(baseUrl: string, fetchImpl: Fetch = (...args) => fetch(...args)) {
+export function createLiveApi(
+  baseUrl: string,
+  fetchImpl: Fetch = (...args) => fetch(...args),
+  getToken?: TokenProvider,
+) {
   return {
+    /** Who the API thinks the caller is. 401 when the session isn't accepted. */
+    async getMe(): Promise<ApiMe> {
+      return getJson<ApiMe>(fetchImpl, `${baseUrl}/v1/me`, getToken);
+    },
+
     async listVariants(): Promise<CarVariant[]> {
-      const body = await getJson<{ data: ApiVariant[] }>(fetchImpl, `${baseUrl}/v1/variants`);
+      const body = await getJson<{ data: ApiVariant[] }>(
+        fetchImpl,
+        `${baseUrl}/v1/variants`,
+        getToken,
+      );
       return body.data.map((variant) => toVariant(variant));
     },
 
@@ -173,7 +197,11 @@ export function createLiveApi(baseUrl: string, fetchImpl: Fetch = (...args) => f
         ownerType: input.ownerType,
         paymentMode: input.payment,
       });
-      const body = await getJson<ApiFairPrice>(fetchImpl, `${baseUrl}/v1/fair-price?${query}`);
+      const body = await getJson<ApiFairPrice>(
+        fetchImpl,
+        `${baseUrl}/v1/fair-price?${query}`,
+        getToken,
+      );
       return toFairPrice(body, input.pincode);
     },
   };

@@ -1,10 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
-import { AppSidebar } from "@/components/layout/app-sidebar";
-import { AppFrame } from "@/components/layout/app-frame";
-import { MobileNav } from "@/components/layout/mobile-nav";
-import { SessionGate } from "@/components/layout/session-gate";
+import { ClerkProvider } from "@clerk/nextjs";
+
+import { clerkAppearance } from "@/config/clerk";
 import { siteConfig } from "@/config/site";
 import { Providers } from "@/providers";
 import "./globals.css";
@@ -45,19 +44,17 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         />
       </head>
       <body className="flex min-h-dvh flex-col">
-        <Providers>
-          <a
-            href="#main"
-            className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:shadow"
-          >
-            Skip to content
-          </a>
-          <SessionGate>
-            <AppSidebar />
-            <AppFrame>{children}</AppFrame>
-            <MobileNav />
-          </SessionGate>
-        </Providers>
+        <ClerkProvider appearance={clerkAppearance}>
+          <Providers>
+            <a
+              href="#main"
+              className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:shadow"
+            >
+              Skip to content
+            </a>
+            {children}
+          </Providers>
+        </ClerkProvider>
       </body>
     </html>
   );

@@ -1,21 +1,21 @@
 "use client";
 
-import { CalendarDays, FileCheck2, IndianRupee, LogOut, Mail } from "lucide-react";
+import { CalendarDays, FileCheck2, IndianRupee, LogOut, Mail, ShieldCheck } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { useQuoteCheck } from "@/providers/quote-check-provider";
-import { initialsOf, type SignedInSession } from "@/providers/session-store";
+import { initialsOf } from "@/features/account/preferences";
+import type { Account } from "@/features/account/use-account";
 import { useWorkspace } from "@/providers/workspace-store";
 
 const memberSinceFormat = new Intl.DateTimeFormat("en-IN", { month: "short", year: "numeric" });
 
 /** Who's signed in, what they've done here, and the way out. */
-export function AccountCard({ session }: { session: SignedInSession }) {
+export function AccountCard({ account }: { account: Account }) {
   const workspace = useWorkspace();
   const { quoteCheck } = useQuoteCheck();
   const signOut = useSignOut();
-  const { profile } = session;
 
   const facts = [
     { icon: IndianRupee, label: "Price checks", value: String(workspace.history.length) },
@@ -23,7 +23,7 @@ export function AccountCard({ session }: { session: SignedInSession }) {
     {
       icon: CalendarDays,
       label: "Member since",
-      value: memberSinceFormat.format(new Date(session.memberSince)),
+      value: account.createdAt ? memberSinceFormat.format(account.createdAt) : "—",
     },
   ];
 
@@ -36,18 +36,39 @@ export function AccountCard({ session }: { session: SignedInSession }) {
       <div className="px-5 pb-5 sm:px-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex items-end gap-4">
-            <span className="-mt-10 flex size-20 shrink-0 items-center justify-center rounded-2xl border-4 border-card bg-primary text-2xl font-extrabold text-primary-foreground shadow-md">
-              {initialsOf(profile.name)}
-            </span>
+            {account.imageUrl ? (
+              <img
+                src={account.imageUrl}
+                alt=""
+                className="-mt-10 size-20 shrink-0 rounded-2xl border-4 border-card object-cover shadow-md"
+              />
+            ) : (
+              <span className="-mt-10 flex size-20 shrink-0 items-center justify-center rounded-2xl border-4 border-card bg-primary text-2xl font-extrabold text-primary-foreground shadow-md">
+                {initialsOf(account.fullName)}
+              </span>
+            )}
             <div className="min-w-0 pb-1 pt-3">
-              <p className="truncate text-xl font-extrabold">{profile.name}</p>
+              <p className="truncate text-xl font-extrabold">{account.fullName}</p>
               <p className="flex items-center gap-1.5 truncate text-sm text-muted-foreground">
                 <Mail className="size-3.5 shrink-0" aria-hidden />
-                {profile.email}
+                {account.email}
+              </p>
+              <p className="mt-1 flex flex-wrap gap-1.5">
+                {account.providers.includes("google") && (
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium">
+                    Google linked
+                  </span>
+                )}
+                {account.twoFactorEnabled && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-medium text-success">
+                    <ShieldCheck className="size-3" aria-hidden />
+                    Two-step on
+                  </span>
+                )}
               </p>
             </div>
           </div>
-          <Button variant="outline" onClick={signOut} className="sm:mb-1">
+          <Button variant="outline" onClick={() => void signOut()} className="sm:mb-1">
             <LogOut />
             Sign out
           </Button>

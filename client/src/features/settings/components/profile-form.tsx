@@ -1,37 +1,49 @@
 "use client";
 
-import { UserRound } from "lucide-react";
+import { Mail, UserRound } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
-import { sessionActions, type Profile } from "@/providers/session-store";
+import type { Account } from "@/features/account/use-account";
+import { fullNameSchema } from "@/features/auth/lib/validation";
 import { Field, FormFooter } from "./field";
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_PATTERN = /^[6-9]\d{9}$/;
+/**
+ * The name is editable here; the email is managed in the Security tab, because changing it
+ * needs Clerk to verify the new address first.
+ */
+export function ProfileForm({
+  account,
+  onSave,
+  onManageEmail,
+}: {
+  account: Account;
+  onSave: (firstName: string, lastName: string) => Promise<void>;
+  onManageEmail: () => void;
+}) {
+  const [firstName, setFirstName] = useState(account.firstName);
+  const [lastName, setLastName] = useState(account.lastName);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const dirty = firstName !== account.firstName || lastName !== account.lastName;
 
-export function ProfileForm({ profile }: { profile: Profile }) {
-  const [draft, setDraft] = useState(profile);
-  const [errors, setErrors] = useState<Partial<Record<keyof Profile, string>>>({});
-  const dirty = JSON.stringify(draft) !== JSON.stringify(profile);
-
-  const set = (key: keyof Profile) => (event: React.ChangeEvent<HTMLInputElement>) =>
-    setDraft((current) => ({ ...current, [key]: event.target.value }));
-
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const next: typeof errors = {};
-    if (!draft.name.trim()) next.name = "Enter your name.";
-    if (!EMAIL_PATTERN.test(draft.email.trim()))
-      next.email = "Enter an email like name@example.com.";
-    if (draft.phone && !PHONE_PATTERN.test(draft.phone))
-      next.phone = "Enter a 10-digit Indian mobile number.";
-    setErrors(next);
-    if (Object.keys(next).length > 0) return;
-    sessionActions.updateProfile({ ...draft, name: draft.name.trim(), email: draft.email.trim() });
-    toast.success("Profile saved");
+    const parsed = fullNameSchema.safeParse(`${firstName} ${lastName}`.trim());
+    if (!firstName.trim()) return setError("Enter your first name.");
+    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? "Check your name.");
+    setError(null);
+    setSaving(true);
+    try {
+      await onSave(firstName.trim(), lastName.trim());
+      toast.success("Profile saved");
+    } catch {
+      toast.error("Couldn’t save. Check your connection and try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -39,62 +51,44 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       id="profile"
       icon={UserRound}
       title="Profile"
-      description="How we address you, and where to reach you about your car."
+      description="How we address you across FairQuote."
     >
-      <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
+      <form
+        onSubmit={(event) => void submit(event)}
+        noValidate
+        className="grid gap-4 sm:grid-cols-2"
+      >
         <Field
-          id="profile-name"
-          label="Full name"
-          autoComplete="name"
-          value={draft.name}
-          onChange={set("name")}
-          aria-invalid={Boolean(errors.name)}
-          hint={errors.name && <span className="text-danger">{errors.name}</span>}
+          id="profile-first-name"
+          label="First name"
+          autoComplete="given-name"
+          value={firstName}
+          onChange={(event) => setFirstName(event.target.value)}
+          aria-invalid={Boolean(error)}
+          hint={error && <span className="text-danger">{error}</span>}
         />
         <Field
-          id="profile-email"
-          label="Email"
-          type="email"
-          autoComplete="email"
-          value={draft.email}
-          onChange={set("email")}
-          aria-invalid={Boolean(errors.email)}
-          hint={
-            errors.email ? (
-              <span className="text-danger">{errors.email}</span>
-            ) : (
-              "For your saved checks and alerts."
-            )
-          }
+          id="profile-last-name"
+          label="Last name"
+          autoComplete="family-name"
+          value={lastName}
+          onChange={(event) => setLastName(event.target.value)}
         />
-        <Field
-          id="profile-phone"
-          label="Mobile (optional)"
-          type="tel"
-          inputMode="numeric"
-          autoComplete="tel-national"
-          placeholder="10-digit number"
-          value={draft.phone}
-          onChange={set("phone")}
-          aria-invalid={Boolean(errors.phone)}
-          hint={
-            errors.phone ? (
-              <span className="text-danger">{errors.phone}</span>
-            ) : (
-              "Never shared with dealers."
-            )
-          }
-        />
-        <Field
-          id="profile-city"
-          label="City"
-          autoComplete="address-level2"
-          value={draft.city}
-          onChange={set("city")}
-        />
+        <div className="space-y-1.5 sm:col-span-2">
+          <p className="text-sm font-medium">Email</p>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-muted/40 px-3 py-2.5">
+            <span className="flex min-w-0 items-center gap-2 text-sm">
+              <Mail className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              <span className="truncate">{account.email}</span>
+            </span>
+            <Button type="button" variant="ghost" size="sm" onClick={onManageEmail}>
+              Change in Security
+            </Button>
+          </div>
+        </div>
         <div className="sm:col-span-2">
           <FormFooter dirty={dirty}>
-            <Button type="submit" disabled={!dirty}>
+            <Button type="submit" disabled={!dirty || saving}>
               Save profile
             </Button>
           </FormFooter>

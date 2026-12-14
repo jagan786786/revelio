@@ -1,38 +1,57 @@
 "use client";
 
-import { Bell, CarFront, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
+import {
+  Bell,
+  CarFront,
+  KeyRound,
+  Loader2,
+  ShieldCheck,
+  UserRound,
+  type LucideIcon,
+} from "lucide-react";
 import { useState } from "react";
 
 import { PageHeader } from "@/components/shared/page-header";
 import { cn } from "@/lib/utils";
-import { useSession } from "@/providers/session-store";
+import { useAccount } from "@/features/account/use-account";
 import { AccountCard } from "./components/account-card";
 import { BuyingForm } from "./components/buying-form";
 import { NotificationsPanel } from "./components/notifications-panel";
 import { PrivacyPanel } from "./components/privacy-panel";
 import { ProfileForm } from "./components/profile-form";
+import { SecurityPanel } from "./components/security-panel";
 
-type TabId = "profile" | "buying" | "notifications" | "privacy";
+type TabId = "profile" | "security" | "buying" | "notifications" | "privacy";
 
 const tabs: { id: TabId; label: string; icon: LucideIcon }[] = [
   { id: "profile", label: "Profile", icon: UserRound },
+  { id: "security", label: "Sign-in and security", icon: KeyRound },
   { id: "buying", label: "Buying preferences", icon: CarFront },
   { id: "notifications", label: "Notifications", icon: Bell },
   { id: "privacy", label: "Privacy and data", icon: ShieldCheck },
 ];
 
 export function SettingsPage() {
-  const session = useSession();
+  const { isLoaded, account, savePreferences, saveName } = useAccount();
   const [tab, setTab] = useState<TabId>("profile");
 
-  // Signed out, the app shows the signed-out screen instead of any page.
-  if (session.status !== "signed-in") return null;
+  // proxy.ts only lets signed-in buyers reach this page; this covers Clerk still loading.
+  if (!isLoaded || !account) {
+    return (
+      <div className="flex min-h-[40vh] items-center justify-center" role="status">
+        <Loader2 className="size-6 animate-spin text-primary" aria-label="Loading your account" />
+      </div>
+    );
+  }
 
   return (
     <>
-      <PageHeader title="Settings" description="Your profile, buying preferences and data." />
+      <PageHeader
+        title="Settings"
+        description="Your profile, sign-in and security, buying preferences and data."
+      />
       <div className="space-y-6">
-        <AccountCard session={session} />
+        <AccountCard account={account} />
         <div className="grid items-start gap-6 lg:grid-cols-[14rem_1fr] [&>*]:min-w-0">
           <nav
             aria-label="Settings sections"
@@ -74,15 +93,28 @@ export function SettingsPage() {
           >
             {/* Keyed by the saved values so a form resets to them after saving. */}
             {tab === "profile" && (
-              <ProfileForm key={JSON.stringify(session.profile)} profile={session.profile} />
+              <ProfileForm
+                key={`${account.firstName}|${account.lastName}`}
+                account={account}
+                onSave={saveName}
+                onManageEmail={() => setTab("security")}
+              />
             )}
+            {tab === "security" && <SecurityPanel />}
             {tab === "buying" && (
-              <BuyingForm key={JSON.stringify(session.buying)} buying={session.buying} />
+              <BuyingForm
+                key={JSON.stringify(account.preferences.buying)}
+                buying={account.preferences.buying}
+                onSave={(buying) => savePreferences({ buying })}
+              />
             )}
             {tab === "notifications" && (
-              <NotificationsPanel notifications={session.notifications} />
+              <NotificationsPanel
+                notifications={account.preferences.notifications}
+                onSave={(notifications) => savePreferences({ notifications })}
+              />
             )}
-            {tab === "privacy" && <PrivacyPanel session={session} />}
+            {tab === "privacy" && <PrivacyPanel account={account} />}
           </div>
         </div>
       </div>

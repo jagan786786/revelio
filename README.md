@@ -60,23 +60,25 @@ FairQuote splits every quote into three buckets:
 
 ## Features
 
-| Route               | Feature             | What it does                                                                                                               |
-| ------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `/`                 | **Dashboard**       | Greeting, four summary tiles (fair price, budget, above fair, best showroom), buying plan, recent checks, nearby showrooms |
-| `/quote-checker`    | **Quote audit**     | Enter the dealer’s amounts grouped by charge type with a live check → tiles, price split and line-by-line table            |
-| `/calculator`       | Fair price          | Tiles, a "where your money goes" bar and one card per charge type, from your saved preferences                             |
-| `/compare`          | Showroom comparison | Nearby showrooms sorted by price, list or map view, verified vs estimated labels, price history                            |
-| `/negotiation-pack` | Negotiation pack    | Script and summary built from **your** checked quote; print, save as PDF, or share on WhatsApp                             |
-| `/settings`         | Settings            | Account card with Sign out; Profile, Buying preferences, Notifications, Privacy and data tabs (`/profile` redirects here)  |
-| `/how-we-calculate` | How we calculate    | The three buckets, label meanings and data sources                                                                         |
+| Route                  | Feature               | What it does                                                                                                                                       |
+| ---------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                    | **Dashboard**         | Greeting, four summary tiles (fair price, budget, above fair, best showroom), buying plan, recent checks, nearby showrooms                         |
+| `/quote-checker`       | **Quote audit**       | Enter the dealer’s amounts grouped by charge type with a live check → tiles, price split and line-by-line table                                    |
+| `/calculator`          | Fair price            | Tiles, a "where your money goes" bar and one card per charge type, from your saved preferences                                                     |
+| `/compare`             | Showroom comparison   | Nearby showrooms sorted by price, list or map view, verified vs estimated labels, price history                                                    |
+| `/negotiation-pack`    | Negotiation pack      | Script and summary built from **your** checked quote; print, save as PDF, or share on WhatsApp                                                     |
+| `/sign-up`, `/sign-in` | **Sign up / sign in** | Name, email, password and confirm password with an email code, or Continue with Google; forgot password; two-step codes (Clerk)                    |
+| `/settings`            | Settings              | Account card with Sign out; Profile, Sign-in and security (Clerk), Buying preferences, Notifications, Privacy and data (`/profile` redirects here) |
+| `/how-we-calculate`    | How we calculate      | The three buckets, label meanings and data sources                                                                                                 |
 
 Across the app:
 
 - App shell: a dark collapsible sidebar, a white top bar and the page on the desk background on desktop; a bottom tab bar on phones
 - Dashboard carousels: a banner cycling through the three tools and a swipeable "Before you sign" checklist
 - Every page opens with summary tiles and groups its content into titled section cards
-- Account menu on the avatar (Profile and settings, Sign out). Sign-in belongs to the FairQuote website; until it exists the app starts with a demo account, and signing out shows a signed-out screen
-- Your profile, preferences, car, recent price checks and progress are kept in this browser (localStorage) until accounts arrive
+- Sign-in with [Clerk](https://clerk.com): every page needs an account; preferences are saved to it and follow you across devices. See [`docs/auth.md`](docs/auth.md) for the design, security controls and setup
+- Account menu on the avatar (Profile and settings, Sign out)
+- Your car, recent price checks and progress are kept in this browser (localStorage) until saved history moves to the server
 - A "Live prices" / "Demo data" badge says where the numbers come from
 - Loading skeletons, empty and error states with retry, and toast feedback
 - Accessible markup: semantic tables, radio groups, skip link, `aria-*` states, reduced-motion support
@@ -187,8 +189,11 @@ npm run dev
 Using Bun instead? `bun install && bun run dev` works too. Bun reads `package-lock.json`, so both
 package managers install the same versions.
 
-Open [http://localhost:3000](http://localhost:3000). No environment variables are needed: without
-them the app runs on demo data and the badge in the top bar reads **Demo data**.
+Copy [`client/.env.example`](client/.env.example) to `client/.env.local` and add your Clerk keys
+(free development keys from [dashboard.clerk.com](https://dashboard.clerk.com); setup steps in
+[`docs/auth.md`](docs/auth.md#set-up-clerk)). Open [http://localhost:3000](http://localhost:3000)
+and sign up. Without `NEXT_PUBLIC_FAIRQUOTE_API_URL` the app runs on demo data and the badge in
+the top bar reads **Demo data**.
 
 ### Running the web app and the API together
 
@@ -416,7 +421,9 @@ image, environment and migrations.
 - [ ] Connect the quote checker and showroom comparison to the backend
 - [ ] Live dealer and showroom price data in place of the mock service
 - [x] Settings: profile, buying preferences, notifications, data export and sign-out
-- [ ] Sign-in on the FairQuote website that hands buyers to the app; accounts and saved history on the server
+- [x] Sign-up and sign-in with Clerk (email + password with email code, Google), protected pages, API session checks
+- [ ] Users table synced from Clerk webhooks; saved history and preferences on the server
+- [ ] Content-Security-Policy and per-user API rate limits
 - [ ] Interactive map for showroom comparison
 - [ ] More cities and state-specific tax rules
 
