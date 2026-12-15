@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback } from "react";
 
 import { authRoutes } from "@/config/clerk";
-import { safeRedirectPath } from "@/features/auth/lib/redirect";
+import { safeRedirectPath } from "../lib/redirect";
 
 type NavigateParams = {
   session: { currentTask?: { key: string } | undefined } | null;

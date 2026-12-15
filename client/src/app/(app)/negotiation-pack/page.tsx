@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { NegotiationPackPage } from "@/features/negotiation-pack/negotiation-pack-page";
+import { NegotiationPackPage } from "@/features/negotiation-pack";
 
 export const metadata: Metadata = {
   title: "Negotiation pack",

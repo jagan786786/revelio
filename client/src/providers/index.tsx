@@ -1,7 +1,9 @@
 "use client";
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
-import type { ReactNode } from "react";
+import { NuqsAdapter } from "nuqs/adapters/next/app";
+import { useState, type ReactNode } from "react";
 
 import { QuoteCheckProvider } from "./quote-check-provider";
 
@@ -11,11 +13,26 @@ const Toaster = dynamic(() => import("@/components/ui/sonner").then((mod) => mod
   ssr: false,
 });
 
+/**
+ * App-wide providers only (Provider pattern): the query cache (server state), URL state
+ * (nuqs), the current quote check, and toasts. Feature state stays in its feature.
+ */
 export function Providers({ children }: { children: ReactNode }) {
+  // One cache per browser tab, created once (not per render, not shared between users).
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { staleTime: 60_000, refetchOnWindowFocus: false } },
+      }),
+  );
   return (
-    <QuoteCheckProvider>
-      {children}
-      <Toaster position="top-center" richColors closeButton />
-    </QuoteCheckProvider>
+    <QueryClientProvider client={queryClient}>
+      <NuqsAdapter>
+        <QuoteCheckProvider>
+          {children}
+          <Toaster position="top-center" richColors closeButton />
+        </QuoteCheckProvider>
+      </NuqsAdapter>
+    </QueryClientProvider>
   );
 }

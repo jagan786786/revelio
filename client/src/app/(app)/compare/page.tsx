@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { ComparePage } from "@/features/compare/compare-page";
+import { ComparePage } from "@/features/compare";
 import { getShowroomComparison } from "@/services/fairquote";
 
 export const metadata: Metadata = {

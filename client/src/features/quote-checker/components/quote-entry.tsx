@@ -13,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { bucketMeta } from "@/features/calculator/components/charge-breakdown";
+import { bucketMeta } from "@/components/shared/charge-bucket-meta";
 import { formatLakhRange, formatRupees } from "@/lib/format";
 import { splitQuote } from "@/lib/price-split";
 import { cn } from "@/lib/utils";

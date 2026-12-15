@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { CalculatorPage } from "@/features/calculator/calculator-page";
+import { CalculatorPage } from "@/features/calculator";
 
 export const metadata: Metadata = {
   title: "Fair price calculator",

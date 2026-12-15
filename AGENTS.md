@@ -8,6 +8,7 @@
 - This is the app, not the marketing site: no hero or landing sections here. Product marketing lives in the separate fairquote-app repo; link to it with `siteConfig.websiteUrl`.
 - Next.js App Router. `src/app/<route>/page.tsx` stays thin and renders a page from `src/features/<feature>/`.
 - Structure is described in `docs/architecture.md`; keep it true when you move things.
+- Frontend patterns and the checklist for new client code are in `docs/frontend-guide.md`: features used only through their `index.ts` (ESLint-enforced), server data via TanStack Query (`services/fairquote/queries.ts`, never a `useEffect` fetch), shareable state in the URL (nuqs), and a hook + props-only view for screens. The compare screen is the reference.
 - Every feature folder is `src/features/<feature>/` with `<feature>-page.tsx`, `components/`, `hooks/` and `lib/` (pure logic and Zod schemas). A feature has only the folders it uses.
 - Data layer `src/services/fairquote/`: `models.ts` (types), `api-client.ts` (HTTP to the API), `fairquote.service.ts` (what pages call; picks live API or demo), `demo/` (demo data, demo pricing, Telangana rules), `config.ts` (`NEXT_PUBLIC_FAIRQUOTE_API_URL`). Import only through `@/services/fairquote`.
 - Reusable UI goes in `src/components/shared`; shadcn primitives in `src/components/ui`; feature-only components in `src/features/<feature>/components`.

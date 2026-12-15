@@ -1,6 +1,5 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import {
   ArrowRight,
   Banknote,
@@ -10,9 +9,6 @@ import {
   Loader2,
   UserRound,
 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
-
 import { SectionCard } from "@/components/shared/section-card";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { Button } from "@/components/ui/button";
@@ -34,45 +30,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { siteConfig } from "@/config/site";
-import { useAccount } from "@/features/account/hooks/use-account";
-import { cars, defaultFairPriceInput, isLiveApi, listVariants } from "@/services/fairquote";
-import { calculatorSchema, type CalculatorValues } from "@/features/calculator/lib/schema";
+import { type CalculatorValues } from "../lib/schema";
+import { useCalculatorForm } from "../hooks/use-calculator-form";
 
 type CalculatorFormProps = {
   onCalculate: (values: CalculatorValues) => Promise<void>;
 };
 
 export function CalculatorForm({ onCalculate }: CalculatorFormProps) {
-  const form = useForm<CalculatorValues>({
-    resolver: zodResolver(calculatorSchema),
-    defaultValues: defaultFairPriceInput,
-  });
-  const submitting = form.formState.isSubmitting;
-  // Start from the buyer's saved preferences (Settings → Buying preferences).
-  const { account } = useAccount();
-  const buying = account?.preferences.buying ?? null;
-  useEffect(() => {
-    if (!buying || form.formState.isDirty) return;
-    form.reset({
-      ...form.getValues(),
-      pincode: buying.pincode,
-      ownerType: buying.ownerType,
-      payment: buying.payment,
-    });
-  }, [buying, form]);
-  // The demo cars render first; with the API live, its catalogue replaces them.
-  const [variants, setVariants] = useState(cars);
-  useEffect(() => {
-    if (!isLiveApi()) return;
-    let active = true;
-    listVariants()
-      .then((list) => active && list.length > 0 && setVariants(list))
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, []);
-
+  const { form, submitting, variants } = useCalculatorForm();
   return (
     <SectionCard
       id="your-car"

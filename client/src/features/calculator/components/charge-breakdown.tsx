@@ -1,43 +1,14 @@
 "use client";
 
-import { Ban, ChevronDown, Scale, ShieldCheck, type LucideIcon } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 
 import { ChargeExplanation } from "@/components/shared/charge-explanation";
 import { SectionCard } from "@/components/shared/section-card";
-import type { Tone } from "@/components/shared/stat-tile";
+import { bucketMeta } from "@/components/shared/charge-bucket-meta";
 import { formatRupees } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import {
-  chargeBuckets,
-  groupByBucket,
-  type ChargeBucket,
-  type FairPrice,
-} from "@/services/fairquote";
-
-export const bucketMeta: Record<
-  ChargeBucket,
-  { icon: LucideIcon; tone: Tone; description: string; totalLabel: string }
-> = {
-  fixed: {
-    icon: ShieldCheck,
-    tone: "success",
-    description: "Set by law or the manufacturer. The same at every showroom.",
-    totalLabel: "Total",
-  },
-  range: {
-    icon: Scale,
-    tone: "warning",
-    description: "A market price. Compare the same cover outside the showroom.",
-    totalLabel: "Range",
-  },
-  optional: {
-    icon: Ban,
-    tone: "danger",
-    description: "Dealer extras, not required to register the car. Fair price: ₹0.",
-    totalLabel: "Fair",
-  },
-};
+import { chargeBuckets, groupByBucket, type FairPrice } from "@/services/fairquote";
 
 /** One titled card per kind of charge, each line expandable to the reason behind it. */
 export function ChargeBreakdown({ price }: { price: FairPrice }) {

@@ -9,7 +9,7 @@ import {
   type BuyingPreferences,
   type NotificationPreferences,
   type Preferences,
-} from "@/features/account/lib/preferences";
+} from "../lib/preferences";
 
 export type Account = {
   id: string;

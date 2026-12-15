@@ -3,7 +3,8 @@
 How the code is laid out, what each layer does, and how to follow a request from the
 browser to the database and back. For sign-in and security, see [auth.md](auth.md). For the
 design patterns used, how the backend behaves with many requests and many processes, and the
-checklist for new backend code, see [design-review.md](design-review.md).
+checklist for new backend code, see [design-review.md](design-review.md); for the frontend,
+[frontend-guide.md](frontend-guide.md).
 
 ```
 revelio/

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { SessionTasks } from "@/features/auth/components/session-tasks";
+import { SessionTasks } from "@/features/auth";
 
 export const metadata: Metadata = { title: "One more step" };
 

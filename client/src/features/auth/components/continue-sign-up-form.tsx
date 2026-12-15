@@ -8,9 +8,9 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { authRoutes } from "@/config/clerk";
 import { AuthCard, Field, FormAlert } from "./form-parts";
-import { useFinishAuth } from "@/features/auth/hooks/use-finish-auth";
-import { callMessage, globalMessage } from "@/features/auth/lib/clerk-errors";
-import { fullNameSchema, splitFullName } from "@/features/auth/lib/validation";
+import { useFinishAuth } from "../hooks/use-finish-auth";
+import { callMessage, globalMessage } from "../lib/clerk-errors";
+import { fullNameSchema, splitFullName } from "../lib/validation";
 
 /**
  * A new account from Google that still needs something Clerk requires (usually the name,

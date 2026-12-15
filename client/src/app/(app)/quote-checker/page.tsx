@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { QuoteCheckerPage } from "@/features/quote-checker/quote-checker-page";
+import { QuoteCheckerPage } from "@/features/quote-checker";
 
 export const metadata: Metadata = {
   title: "Check your quote",

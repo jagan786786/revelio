@@ -3,7 +3,7 @@
 import { PageHeader } from "@/components/shared/page-header";
 import { siteConfig } from "@/config/site";
 import { useQuoteCheck } from "@/providers/quote-check-provider";
-import { useAccount } from "@/features/account/hooks/use-account";
+import { useAccount } from "@/features/account";
 import { useWorkspace } from "@/providers/workspace-store";
 import { defaultVariantId } from "@/services/fairquote";
 import { CurrentCarCard } from "./components/current-car-card";
