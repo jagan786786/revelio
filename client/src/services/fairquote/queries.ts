@@ -12,7 +12,9 @@ export const fairquoteKeys = {
   variants: () => [...fairquoteKeys.all, "variants"] as const,
   comparison: (params: { variantId: string; radiusKm: number }) =>
     [...fairquoteKeys.all, "comparison", params] as const,
-  me: () => [...fairquoteKeys.all, "me"] as const,
+  /** Per Clerk session: a different session in the same tab never reuses this answer. */
+  me: (sessionId: string | null | undefined) =>
+    [...fairquoteKeys.all, "me", sessionId ?? null] as const,
 };
 
 /** Cars we can price. Changes on deploy, so keep it for the session. */
@@ -26,6 +28,14 @@ export const showroomComparisonQuery = (params: { variantId: string; radiusKm: n
     queryFn: () => getShowroomComparison(params),
   });
 
-/** Who the API thinks we are: proves the session works end to end. Never retried. */
-export const apiMeQuery = () =>
-  queryOptions({ queryKey: fairquoteKeys.me(), queryFn: getApiMe, retry: false });
+/**
+ * Who the API thinks we are: proves the session works end to end. Keyed by the session and
+ * always re-checked (staleTime 0), so it never shows another session's answer. Never retried.
+ */
+export const apiMeQuery = (sessionId: string | null | undefined) =>
+  queryOptions({
+    queryKey: fairquoteKeys.me(sessionId),
+    queryFn: getApiMe,
+    retry: false,
+    staleTime: 0,
+  });

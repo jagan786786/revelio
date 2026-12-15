@@ -1,6 +1,6 @@
 "use client";
 
-import { UserProfile } from "@clerk/nextjs";
+import { UserProfile, useAuth } from "@clerk/nextjs";
 import { CheckCircle2, KeyRound, Loader2, Server, XCircle } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -17,7 +17,8 @@ type ApiCheck =
 /** Asks the FairQuote API who it thinks we are, proving the session works end to end. */
 function useApiCheck(): ApiCheck {
   const live = isLiveApi();
-  const me = useQuery({ ...apiMeQuery(), enabled: live });
+  const { sessionId } = useAuth();
+  const me = useQuery({ ...apiMeQuery(sessionId), enabled: live && Boolean(sessionId) });
   if (!live) return { state: "off" };
   if (me.isError) return { state: "failed", message: me.error.message };
   if (me.data) return { state: "ok", me: me.data };
