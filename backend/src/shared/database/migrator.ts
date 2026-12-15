@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import type { Pool, PoolClient } from "pg";
+import type { Pool } from "pg";
+import { inTransaction, releaseClient, withTransaction } from "./transaction.js";
 
 /**
  * backend/migrations and backend/seed, resolved the same way from src/ and dist/: this file
- * sits at the same depth under both (src/shared/db/, dist/shared/db/), so if you move it,
- * keep the number of `..` equal to that depth plus one.
+ * sits at the same depth under both (src/shared/database/, dist/shared/database/), so if you
+ * move it, keep the number of `..` equal to that depth plus one.
  */
 export const MIGRATIONS_DIR = fileURLToPath(new URL("../../../migrations", import.meta.url));
 export const DEMO_SEED_FILE = fileURLToPath(new URL("../../../seed/demo.sql", import.meta.url));
@@ -65,20 +66,21 @@ export async function migrate(pool: Pool, directory = MIGRATIONS_DIR): Promise<s
     }
     return newlyApplied;
   } finally {
-    await client.query("SELECT pg_advisory_unlock($1)", [MIGRATION_LOCK_ID]).catch(() => undefined);
-    client.release();
+    // The advisory lock belongs to this connection's session. If unlocking fails, destroy
+    // the connection (which ends the session and frees the lock) instead of returning a
+    // connection that still holds it to the pool.
+    const unlocked = await client.query("SELECT pg_advisory_unlock($1)", [MIGRATION_LOCK_ID]).then(
+      () => true,
+      () => false,
+    );
+    releaseClient(client, unlocked ? undefined : new Error("could not release the migration lock"));
   }
 }
 
 /** Loads the demo catalogue. The seed file is idempotent. */
 export async function seedDemoData(pool: Pool, file = DEMO_SEED_FILE): Promise<void> {
   const sql = await readFile(file, "utf8");
-  const client = await pool.connect();
-  try {
-    await inTransaction(client, () => client.query(sql));
-  } finally {
-    client.release();
-  }
+  await withTransaction(pool, (client) => client.query(sql));
 }
 
 async function loadMigrations(directory: string): Promise<Migration[]> {
@@ -97,15 +99,4 @@ async function loadMigrations(directory: string): Promise<Migration[]> {
     migrations.push({ version, file, sql, checksum });
   }
   return migrations;
-}
-
-async function inTransaction(client: PoolClient, work: () => Promise<unknown>): Promise<void> {
-  await client.query("BEGIN");
-  try {
-    await work();
-    await client.query("COMMIT");
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  }
 }

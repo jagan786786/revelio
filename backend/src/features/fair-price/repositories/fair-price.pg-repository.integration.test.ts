@@ -1,12 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { migrate } from "../../../shared/database/migrator.js";
 import { rupees } from "../../../shared/utils/money.js";
+import { createPool } from "../../../shared/database/pool.js";
 import { createTestDatabase, type TestDatabase } from "../../../shared/testing/database.js";
 import {
   PriceVersionConflictError,
   StateNotServedError,
   VariantNotFoundError,
 } from "../errors/fair-price.errors.js";
+import { CachedFairPriceRepository } from "./fair-price.cached-repository.js";
 import { PostgresFairPriceRepository } from "./fair-price.pg-repository.js";
 import { FairPriceService } from "../services/fair-price.service.js";
 
@@ -80,6 +82,22 @@ describe("PostgresFairPriceRepository (real Postgres, migrated and seeded)", () 
     expect(result.onRoad).toEqual({ low: rupees(18_44_373), high: rupees(18_50_473) });
   });
 
+  it("gives identical answers through the cache, and stays correct under 50 parallel requests", async () => {
+    const cached = new FairPriceService(
+      new CachedFairPriceRepository(repository, { ttlMs: 60_000 }),
+      () => new Date("2026-12-11T06:00:00Z"),
+    );
+    const request = {
+      variantId: "thar-lx-4wd-at",
+      pincode: "500084",
+      ownerType: "individual",
+      paymentMode: "cash",
+    } as const;
+    const expected = await service.calculate(request);
+    const results = await Promise.all(Array.from({ length: 50 }, () => cached.calculate(request)));
+    for (const result of results) expect(result).toEqual(expected);
+  });
+
   describe("publishing a new ex-showroom price", () => {
     const newPrice = {
       variantId: "creta-sx-o",
@@ -123,6 +141,53 @@ describe("PostgresFairPriceRepository (real Postgres, migrated and seeded)", () 
       expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
       const [failure] = results.filter((result) => result.status === "rejected");
       expect(failure?.reason).toBeInstanceOf(PriceVersionConflictError);
+    });
+
+    it("handles publishes from two processes in order, never as a spurious race", async () => {
+      // Two pools = two server processes sharing one database. Each round, both publish a
+      // different, later start date at the same moment. Done in order, the earlier date
+      // lands first and the later one supersedes it; or the later lands first and the
+      // earlier is refused as "must start after". Either way both outcomes are decided by
+      // the data, never "published at the same time, retry".
+      const url = (database.pool as unknown as { options: { connectionString: string } }).options
+        .connectionString;
+      const otherProcess = new PostgresFairPriceRepository(
+        createPool({ connectionString: url, max: 2 }),
+      );
+      try {
+        for (let round = 0; round < 10; round += 1) {
+          const month = String(round + 1).padStart(2, "0");
+          const results = await Promise.allSettled([
+            repository.publishExShowroomPrice({
+              ...newPrice,
+              variantId: "nexon-creative-plus",
+              effectiveFrom: `2028-${month}-01`,
+            }),
+            otherProcess.publishExShowroomPrice({
+              ...newPrice,
+              variantId: "nexon-creative-plus",
+              effectiveFrom: `2028-${month}-15`,
+            }),
+          ]);
+          for (const result of results) {
+            if (result.status === "rejected") {
+              expect(result.reason).toBeInstanceOf(PriceVersionConflictError);
+              expect((result.reason as Error).message).toMatch(/A new price must start after it/);
+            }
+          }
+          // The later date always ends up as the open version.
+          await expect(
+            repository.findExShowroomPrice("nexon-creative-plus", "TG", `2028-${month}-20`),
+          ).resolves.not.toBeNull();
+        }
+        const { rows } = await database.pool.query<{ open: number }>(
+          `SELECT count(*)::int AS open FROM ex_showroom_prices
+            WHERE variant_id = 'nexon-creative-plus' AND state_code = 'TG' AND upper_inf(valid_during)`,
+        );
+        expect(rows[0]?.open).toBe(1);
+      } finally {
+        await (otherProcess as unknown as { pool: { end: () => Promise<void> } }).pool.end();
+      }
     });
 
     it("reports an unknown variant or state as such, not as a database error", async () => {

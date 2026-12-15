@@ -19,6 +19,7 @@ import { FairPriceController } from "./controllers/fair-price.controller.js";
 import { fairPriceRoutes } from "./routes/fair-price.routes.js";
 import type { FairPriceService } from "./services/fair-price.service.js";
 
+export { CachedFairPriceRepository } from "./repositories/fair-price.cached-repository.js";
 export { PostgresFairPriceRepository } from "./repositories/fair-price.pg-repository.js";
 export type { FairPriceRepository } from "./repositories/fair-price.repository.js";
 export { FairPriceService } from "./services/fair-price.service.js";

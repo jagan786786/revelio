@@ -21,10 +21,13 @@ describe("Clerk singleton", () => {
     expect(clerk.client).toBe(clerk.client);
   });
 
-  it("refuses a different secret key", () => {
+  it("refuses different settings", () => {
     Clerk.init(options);
     expect(() => Clerk.init({ ...options, secretKey: "sk_test_other" })).toThrow(
-      /different secret key/,
+      /different settings/,
+    );
+    expect(() => Clerk.init({ ...options, authorizedParties: ["https://evil.example"] })).toThrow(
+      /different settings/,
     );
   });
 

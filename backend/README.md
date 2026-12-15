@@ -191,6 +191,7 @@ backend/src/
 │   │   ├── engine/pricing-engine.ts      pure calculation: road tax, registration, …
 │   │   ├── repositories/fair-price.repository.ts     interface: what we need from storage
 │   │   ├── repositories/fair-price.pg-repository.ts  the SQL (Postgres)
+│   │   ├── repositories/fair-price.cached-repository.ts  DECORATOR: caches reference data
 │   │   ├── models/fair-price.model.ts    types: Variant, Location, TaxRule, FairPrice, …
 │   │   ├── errors/fair-price.errors.ts   what can go wrong, with its HTTP status
 │   │   └── testing/                      fixtures + in-memory repository (tests only)
@@ -209,7 +210,9 @@ backend/src/
     ├── validation/parse.ts           parseOrThrow(schema, input) → 400 with every bad field
     ├── plugins/                      security.ts (headers, CORS, rate limit), error-handler.ts
     ├── database/database.ts          SINGLETON: the one Postgres pool (connect, instance, disconnect)
+    ├── database/transaction.ts       withTransaction(): commit / rollback on one connection
     ├── database/                     pool settings, migrations, CLI
+    ├── cache/ttl-cache.ts            in-memory cache: expiry, single flight, size cap
     ├── utils/                        money.ts (paise), time.ts (India dates, Clock)
     └── testing/database.ts           throwaway Postgres for integration tests
 ```

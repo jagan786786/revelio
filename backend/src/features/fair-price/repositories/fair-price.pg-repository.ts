@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from "pg";
+import { withTransaction } from "../../../shared/database/transaction.js";
 import { basisPoints, paise } from "../../../shared/utils/money.js";
 import type {
   ChargeComponent,
@@ -27,8 +28,10 @@ const PG_FOREIGN_KEY_VIOLATION = "23503";
 const PG_EXCLUSION_VIOLATION = "23P01";
 
 /**
- * REPOSITORY (Postgres): implements FairPriceRepository. The only fair-price file with SQL. Every query is parameterised ($1, $2…);
- * user input never becomes part of SQL text.
+ * REPOSITORY (Postgres): implements FairPriceRepository. The only fair-price file with SQL.
+ * Every query is parameterised ($1, $2…); user input never becomes part of SQL text.
+ * Reads use the shared pool directly (any free connection); the one write runs in a
+ * transaction on a single connection (withTransaction).
  */
 export class PostgresFairPriceRepository implements FairPriceRepository {
   constructor(private readonly pool: Pool) {}
@@ -124,7 +127,7 @@ export class PostgresFairPriceRepository implements FairPriceRepository {
 
   async publishExShowroomPrice(price: NewExShowroomPrice): Promise<PublishedExShowroomPrice> {
     try {
-      return await this.inTransaction((client) => this.replaceOpenPrice(client, price));
+      return await withTransaction(this.pool, (client) => this.replaceOpenPrice(client, price));
     } catch (error) {
       throw translateConstraintError(error, price.stateCode);
     }
@@ -134,10 +137,20 @@ export class PostgresFairPriceRepository implements FairPriceRepository {
     client: PoolClient,
     price: NewExShowroomPrice,
   ): Promise<PublishedExShowroomPrice> {
-    const variant = await client.query("SELECT 1 FROM variants WHERE id = $1", [price.variantId]);
+    // Serialise publishers of the same car, across every process sharing this database.
+    // Locking only the open price row is not enough: a second publisher waiting on it wakes
+    // after the first commits, finds that row is no longer open (its WHERE is re-checked),
+    // sees no open row at all, and collides with the first one's new row. Locking the
+    // variant row first makes the second publisher start only after the first has
+    // committed, so it reads the new open price and is accepted or refused on the dates.
+    // NO KEY UPDATE conflicts with itself but not with the KEY SHARE lock that foreign keys
+    // take, so ordinary inserts referencing this variant are not blocked.
+    const variant = await client.query("SELECT 1 FROM variants WHERE id = $1 FOR NO KEY UPDATE", [
+      price.variantId,
+    ]);
     if (variant.rowCount === 0) throw new VariantNotFoundError(price.variantId);
 
-    // Lock the open version so two publishers can't both close it.
+    // Lock the open version too: it is the row this transaction changes.
     const open = await client.query<{ id: number; valid_from: IsoDate }>(
       `SELECT id, lower(valid_during) AS valid_from
            FROM ex_showroom_prices
@@ -187,21 +200,6 @@ export class PostgresFairPriceRepository implements FairPriceRepository {
       validFrom: price.effectiveFrom,
       supersededId: current?.id ?? null,
     };
-  }
-
-  private async inTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
-    const client = await this.pool.connect();
-    try {
-      await client.query("BEGIN");
-      const result = await work(client);
-      await client.query("COMMIT");
-      return result;
-    } catch (error) {
-      await client.query("ROLLBACK");
-      throw error;
-    } finally {
-      client.release();
-    }
   }
 }
 

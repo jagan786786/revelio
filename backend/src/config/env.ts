@@ -26,6 +26,13 @@ const schema = z.object({
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
 
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  // Connections THIS process may open. Every process (pod, container, cluster worker) has
+  // its own pool, so keep  instances × DATABASE_POOL_MAX  below Postgres max_connections.
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+
+  // How long each process keeps reference data (variants, pincodes, tax rules, insurance
+  // bands) in memory. 0 turns the cache off.
+  FAIR_PRICE_CACHE_TTL_SECONDS: z.coerce.number().int().min(0).max(3_600).default(60),
 
   CORS_ALLOWED_ORIGINS: commaSeparated.pipe(z.array(z.url())),
   TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
@@ -44,6 +51,10 @@ export type Config = {
   port: number;
   logLevel: "fatal" | "error" | "warn" | "info" | "debug" | "trace";
   databaseUrl: string;
+  /** Upper bound on this process's database connections. */
+  databasePoolMax: number;
+  /** 0 = no cache. */
+  fairPriceCacheTtlSeconds: number;
   corsAllowedOrigins: string[];
   trustedProxyHops: number;
   rateLimitPerMinute: number;
@@ -73,6 +84,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: value.PORT,
     logLevel: value.LOG_LEVEL,
     databaseUrl: value.DATABASE_URL,
+    databasePoolMax: value.DATABASE_POOL_MAX,
+    fairPriceCacheTtlSeconds: value.FAIR_PRICE_CACHE_TTL_SECONDS,
     corsAllowedOrigins: value.CORS_ALLOWED_ORIGINS,
     trustedProxyHops: value.TRUSTED_PROXY_HOPS,
     rateLimitPerMinute: value.RATE_LIMIT_PER_MINUTE,

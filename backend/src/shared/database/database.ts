@@ -10,11 +10,15 @@
  *   Database.instance().pool                              // anywhere after that
  *   await Database.disconnect();                          // shutdown
  *
+ * One instance per PROCESS. Node runs a process's JavaScript on one thread, so there is no
+ * race inside `connect()`. Several processes (pods, cluster workers) each have their own
+ * instance and pool; Postgres is what they share, and the repositories handle that.
+ *
  * Code that needs the database still receives the pool through its constructor (see
  * container.ts), so tests can pass a fake or a throwaway database instead.
  */
 import type pg from "pg";
-import { createPool, type DatabaseOptions } from "./pool.js";
+import { createPool, DEFAULT_POOL_MAX, type DatabaseOptions } from "./pool.js";
 
 export class Database {
   private static current: Database | null = null;
@@ -22,18 +26,22 @@ export class Database {
   /** Private: the only way to get one is `connect()`, so there is never a second pool. */
   private constructor(
     readonly pool: pg.Pool,
-    private readonly connectionString: string,
+    private readonly options: DatabaseOptions,
   ) {}
 
   /** Opens the pool on the first call; later calls return the same instance. */
   static connect(options: DatabaseOptions): Database {
     if (Database.current) {
-      if (Database.current.connectionString !== options.connectionString) {
-        throw new Error("Database is already connected to a different URL");
+      const existing = Database.current.options;
+      if (
+        existing.connectionString !== options.connectionString ||
+        (existing.max ?? DEFAULT_POOL_MAX) !== (options.max ?? DEFAULT_POOL_MAX)
+      ) {
+        throw new Error("Database is already connected with different settings");
       }
       return Database.current;
     }
-    Database.current = new Database(createPool(options), options.connectionString);
+    Database.current = new Database(createPool(options), options);
     return Database.current;
   }
 

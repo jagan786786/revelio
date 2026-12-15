@@ -1,0 +1,161 @@
+# Backend design review: patterns and concurrency
+
+A check of every backend file against the design patterns it uses and against how it behaves
+with many requests at once, many processes, and failures. Reviewed December 2026; every fix
+below keeps the API's behaviour the same and has a test.
+
+Use the [checklist](#checklist-for-new-backend-code) at the end for any new code.
+
+## How the backend runs
+
+| Level              | What runs there                                                                                                 | What is shared                                                                                |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| **One request**    | `async` code: route → controller → service → repository. Waits for Postgres or Clerk without blocking anything. | —                                                                                             |
+| **One process**    | One JavaScript thread (Node's event loop) runs every request in turn, switching whenever one waits.             | The singletons (`Database` pool, `Clerk`), the reference-data cache, the rate-limit counters. |
+| **Many processes** | Replicas (pods, containers). Each has its own copy of everything above.                                         | Only Postgres (and Clerk).                                                                    |
+
+What follows from this:
+
+- **No locks are needed in JavaScript.** Two pieces of synchronous code never run at the same time
+  in one process, so `Database.connect()` or a cache check-then-set can't race. Races can only
+  happen _across an `await`_, or _between processes_, and both meet in Postgres, so Postgres is
+  where we prevent them (row locks, constraints, transactions).
+- **No worker threads.** Pricing is a few dozen integer additions: microseconds. Worker threads
+  help only with heavy CPU work (image processing, hashing passwords), which this API doesn't do.
+  To use more cores, run more processes.
+- **Per-process state multiplies.** N replicas means N pools (N × `DATABASE_POOL_MAX`
+  connections), N caches, and N rate-limit counters.
+
+Measured on this sandbox (2 cores, load generator on the same machine), two server processes
+with `DATABASE_POOL_MAX=5`, 4,000 `GET /v1/fair-price` requests, 50 at a time:
+
+| Cache | OK    | Requests/s | p50   | p99    | Peak DB connections |
+| ----- | ----- | ---------- | ----- | ------ | ------------------- |
+| off   | 4,000 | 641        | 75 ms | 159 ms | 10                  |
+| 60 s  | 4,000 | 1,258      | 36 ms | 93 ms  | 10                  |
+
+## Patterns in the code
+
+| Pattern                                     | Where                                                                              | Why                                                                                                                                           |
+| ------------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Layered architecture**                    | `routes/ → controllers/ → services/ → repositories/`                               | Each layer has one job; see [architecture.md](architecture.md)                                                                                |
+| **Composition root + dependency injection** | `container.ts` builds everything; classes take what they need in the constructor   | Swap Postgres for a fake in tests, Clerk for Firebase later, without touching the classes                                                     |
+| **Singleton**                               | `Database` (`shared/database/database.ts`), `Clerk` (`shared/auth/clerk.ts`)       | One pool and one Clerk connection per process. Created only in `container.ts`; private constructor; refuses a second, different configuration |
+| **Repository**                              | `FairPriceRepository` interface + `PostgresFairPriceRepository`                    | The service never sees SQL                                                                                                                    |
+| **Decorator**                               | `CachedFairPriceRepository` wraps the Postgres repository                          | Adds caching with the same interface; the service can't tell                                                                                  |
+| **Strategy**                                | `TokenVerifier` interface; `ClerkTokenVerifier` is one strategy, tests use another | Change the auth provider by writing one class                                                                                                 |
+| **Unit of Work**                            | `withTransaction()` (`shared/database/transaction.ts`)                             | Several writes commit or roll back together, on one connection                                                                                |
+| **Data Transfer Object + Mapper**           | `dto/*.request.ts` (in), `dto/*.response.ts` (out)                                 | The JSON shape is decided in one place, separate from domain models                                                                           |
+| **Chain of Responsibility**                 | Fastify hooks and `preHandler` guards (`requireUser`, `requireRole`)               | Each step can stop the request (401, 403, 429) before the controller                                                                          |
+| **Factory**                                 | `createPool()`, `createContainer()`, `httpErrors.*`                                | One place creates each kind of object with the right settings                                                                                 |
+| **Plugin / Module**                         | `defineFeature()` per feature; `features` list in `routes.ts`                      | Adding a feature never edits another                                                                                                          |
+| **Pure function**                           | `engine/pricing-engine.ts`                                                         | Same input, same output; tested exhaustively without a database                                                                               |
+
+## Findings and fixes
+
+### 1. Two simultaneous price publishes gave a false "retry" error (bug, fixed)
+
+**Where:** `PostgresFairPriceRepository.publishExShowroomPrice`.
+
+**What happened:** it locked the _open_ price row with `SELECT … FOR UPDATE`. Publisher B waited
+for publisher A's lock. When A committed, A had closed that row, so Postgres re-checked B's
+`WHERE upper_inf(valid_during)` and B found **no open row at all**. B then inserted its own
+open-ended price, which collided with A's new one and came back as "Another price was published
+at the same time. Retry." Reproduced with two pools (two processes) before the fix.
+
+**Fix:** lock the variant row first (`SELECT … FROM variants … FOR NO KEY UPDATE`). B now starts
+only after A has committed, reads A's new price, and is accepted or refused on the dates, the
+same as if the two requests had come a second apart. `NO KEY UPDATE` doesn't block foreign-key
+checks on that variant, so nothing else waits.
+
+**Test:** `handles publishes from two processes in order…`, 10 rounds of simultaneous publishes
+from two pools. It failed before the fix and passes after, across 5 repeated runs.
+
+### 2. A failed `ROLLBACK` put a broken connection back in the pool (bug, fixed)
+
+**Where:** the transaction code, copied in the repository and the migrator.
+
+**What happened:** if the connection broke mid-transaction, `ROLLBACK` threw. That error replaced
+the real one, and `client.release()` returned the dead connection to the pool for the next
+request.
+
+**Fix:** one shared `withTransaction()` / `inTransaction()`. A failed ROLLBACK marks the
+connection; it is released with an error, which tells `pg` to destroy it; the caller gets the
+original error.
+
+**Test:** `transaction.test.ts` covers the commit, rollback and broken-rollback paths.
+
+### 3. A failed unlock could leak the migration lock into the pool (bug, fixed)
+
+**Where:** `migrate()`.
+
+**What happened:** the advisory lock belongs to the connection's session. If `pg_advisory_unlock`
+failed, the error was swallowed and the connection, still holding the lock, went back to the pool.
+
+**Fix:** if unlocking fails, the connection is destroyed, which ends the session and frees the lock.
+
+### 4. Pool size was fixed at 10 per process (multi-process, fixed)
+
+With 15 replicas that is 150 connections, more than Postgres's default `max_connections` of 100.
+**Fix:** `DATABASE_POOL_MAX` (default 10). Keep `replicas × DATABASE_POOL_MAX` under
+`max_connections`, with room to spare. The load test confirmed the limit holds (10 = 2 × 5).
+
+### 5. Four of five queries per price request re-read data that only changes on deploy (optimisation, fixed)
+
+**Fix:** `CachedFairPriceRepository` (Decorator) caches variants, pincodes, tax rules and insurance
+bands for `FAIR_PRICE_CACHE_TTL_SECONDS` (default 60; 0 = off). It never caches ex-showroom prices,
+which admins change through the API, so "publish, then price" is correct on every process at once.
+`TtlCache` loads each key once even when 100 requests ask together (single flight), doesn't cache
+failures, caps its size, and freezes values so one request can't change another's data. Result:
+about 2× throughput and half the latency (table above). Tests show identical answers with and
+without the cache, on fakes and on real Postgres.
+
+### 6. Smaller fixes
+
+| Finding                                                                                                                                                                | Fix                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `Database.connect()` compared only the URL, `Clerk.init()` only the secret key, so a second call with a different pool size or authorized origins was silently ignored | Both compare all settings and throw on a mismatch                                             |
+| The service and the controller each had their own default clock, so "today" could differ                                                                               | `container.ts` injects one `systemClock` into both                                            |
+| `uncaughtException` wasn't handled, so a crash printed a bare stack with no context                                                                                    | Logged as fatal, pool closed, exit 1 (no graceful drain: state is unknown)                    |
+| Migrator comment pointed at the old `shared/db/` path                                                                                                                  | Updated                                                                                       |
+| The Clerk comment claimed JWKS caching "per client"                                                                                                                    | Corrected; recommends `CLERK_JWT_KEY` in production so verifying needs no network call at all |
+
+### Known limits (deliberate, documented)
+
+- **Rate limits are per process.** With N replicas a client gets up to N × the limit. Moving the
+  store to Redis (an option of `@fastify/rate-limit`) fixes it when it matters.
+- **Caches are per process.** After running the seed without a deploy, each process may serve old
+  reference data for up to the TTL. Prices are never cached.
+- **JWKS on cold start.** Without `CLERK_JWT_KEY`, the first requests after start fetch Clerk's keys.
+  Set the key in production.
+
+## Checklist for new backend code
+
+Ask these before opening a PR:
+
+**Design**
+
+- [ ] Is the code in the right layer? (No SQL in services, no business rules in controllers, no Fastify in services.)
+- [ ] Does each class get what it needs through its constructor, and is it built in `container.ts`?
+- [ ] Is a new kind of storage or provider behind an interface (Repository, Strategy)?
+- [ ] Is anything process-wide (pool, client) a singleton created only in `container.ts`?
+
+**Concurrency**
+
+- [ ] Can two requests, or two processes, do this at the same moment? What does Postgres see?
+- [ ] Do related writes run in `withTransaction()`?
+- [ ] Is a read-then-write protected by a row lock (`FOR UPDATE` / `FOR NO KEY UPDATE`) or a constraint?
+- [ ] Is there a test that runs it concurrently against real Postgres, ideally from two pools?
+- [ ] Is anything shared between requests (a cache, a module variable) immutable or frozen?
+
+**Resources**
+
+- [ ] Is every `pool.connect()` released on every path, including errors?
+- [ ] Is anything CPU-heavy (> a few ms) kept off the request path?
+- [ ] Does per-process state (pool, cache, counters) still make sense with N replicas?
+
+**Failure**
+
+- [ ] Does the caller get the original error, not one from cleanup code?
+- [ ] Are failures never cached?
+- [ ] Does shutdown close what this code opened?
