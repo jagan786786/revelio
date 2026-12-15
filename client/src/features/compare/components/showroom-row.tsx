@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { formatLakhs, formatRupees } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Showroom } from "@/services/fairquote";
-import { ConfidenceBadge } from "./confidence-badge";
+import { ConfidenceBadge } from "@/components/shared/confidence-badge";
 
 const toneVariant = { positive: "success", negative: "warning", neutral: "muted" } as const;
 

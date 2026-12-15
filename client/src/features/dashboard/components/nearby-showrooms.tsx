@@ -5,7 +5,7 @@ import { SectionCard } from "@/components/shared/section-card";
 import { routes } from "@/config/navigation";
 import { formatLakhs } from "@/lib/format";
 import { rankShowrooms } from "@/services/fairquote";
-import { ConfidenceBadge } from "@/features/compare/components/confidence-badge";
+import { ConfidenceBadge } from "@/components/shared/confidence-badge";
 
 export function NearbyShowrooms({ variantId }: { variantId: string }) {
   const showrooms = rankShowrooms(variantId).slice(0, 3);

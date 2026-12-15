@@ -8,9 +8,9 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { authRoutes } from "@/config/clerk";
 import { AuthCard, Field, FormAlert, PasswordChecklist, PasswordField } from "./form-parts";
-import { useFinishAuth } from "@/features/auth/hooks/use-finish-auth";
-import { callMessage, fieldMessage, globalMessage } from "@/features/auth/lib/clerk-errors";
-import { codeSchema, newPasswordSchema, signInSchema } from "@/features/auth/lib/validation";
+import { useFinishAuth } from "../hooks/use-finish-auth";
+import { callMessage, fieldMessage, globalMessage } from "../lib/clerk-errors";
+import { codeSchema, newPasswordSchema, signInSchema } from "../lib/validation";
 
 /**
  * Forgot password: email → 6-digit code → new password. Choosing a new password signs the

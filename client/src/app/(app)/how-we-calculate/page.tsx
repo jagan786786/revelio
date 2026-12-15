@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { HowWeCalculatePage } from "@/features/how-we-calculate/how-we-calculate-page";
+import { HowWeCalculatePage } from "@/features/how-we-calculate";
 
 export const metadata: Metadata = {
   title: "How we calculate",

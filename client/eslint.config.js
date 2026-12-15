@@ -22,5 +22,50 @@ export default tseslint.config(
       "@typescript-eslint/no-unused-vars": "off",
     },
   },
+  // Architecture boundaries (docs/frontend-guide.md):
+  //   app → features → components / hooks / providers → services / lib / config
+  // A feature is used only through its public index.ts, never by reaching into its folders.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/features/*/*"],
+              message:
+                'Import a feature through its index ("@/features/<name>"), not its internals.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      "src/components/ui/**",
+      "src/components/shared/**",
+      "src/hooks/**",
+      "src/lib/**",
+      "src/services/**",
+      "src/config/**",
+      "src/providers/**",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/features", "@/features/*", "@/app/*"],
+              message:
+                "Shared code must not depend on a feature. Move the shared part down a layer.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   eslintPluginPrettier,
 );

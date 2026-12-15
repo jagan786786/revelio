@@ -16,14 +16,9 @@ import {
   PasswordField,
 } from "./form-parts";
 import { GoogleButton } from "./google-button";
-import { useFinishAuth } from "@/features/auth/hooks/use-finish-auth";
-import { callMessage, fieldMessage, globalMessage } from "@/features/auth/lib/clerk-errors";
-import {
-  codeSchema,
-  signUpSchema,
-  splitFullName,
-  type SignUpValues,
-} from "@/features/auth/lib/validation";
+import { useFinishAuth } from "../hooks/use-finish-auth";
+import { callMessage, fieldMessage, globalMessage } from "../lib/clerk-errors";
+import { codeSchema, signUpSchema, splitFullName, type SignUpValues } from "../lib/validation";
 
 type Errors = Partial<Record<keyof SignUpValues | "code", string>>;
 

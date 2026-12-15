@@ -11,7 +11,7 @@ import { useClerk, useReverification, useUser } from "@clerk/nextjs";
 import { authRoutes } from "@/config/clerk";
 import { siteConfig } from "@/config/site";
 import { useQuoteCheck } from "@/providers/quote-check-provider";
-import type { Account } from "@/features/account/hooks/use-account";
+import type { Account } from "@/features/account";
 import { useWorkspace, workspaceActions } from "@/providers/workspace-store";
 
 function Row({

@@ -9,9 +9,9 @@ import { Button } from "@/components/ui/button";
 import { authRoutes } from "@/config/clerk";
 import { AuthCard, Field, FormAlert, OrDivider, PasswordField } from "./form-parts";
 import { GoogleButton } from "./google-button";
-import { useFinishAuth } from "@/features/auth/hooks/use-finish-auth";
-import { callMessage, fieldMessage, globalMessage } from "@/features/auth/lib/clerk-errors";
-import { codeSchema, signInSchema, type SignInValues } from "@/features/auth/lib/validation";
+import { useFinishAuth } from "../hooks/use-finish-auth";
+import { callMessage, fieldMessage, globalMessage } from "../lib/clerk-errors";
+import { codeSchema, signInSchema, type SignInValues } from "../lib/validation";
 
 /**
  * The second step, when Clerk asks for one:

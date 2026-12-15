@@ -6,10 +6,10 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { routes } from "@/config/navigation";
 import { siteConfig } from "@/config/site";
-import { useSignOut } from "@/features/auth/hooks/use-sign-out";
+import { useSignOut } from "@/features/auth";
 import { cn } from "@/lib/utils";
-import { initialsOf } from "@/features/account/lib/preferences";
-import { useAccount } from "@/features/account/hooks/use-account";
+import { initialsOf } from "@/features/account";
+import { useAccount } from "@/features/account";
 
 const itemClass =
   "flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none";

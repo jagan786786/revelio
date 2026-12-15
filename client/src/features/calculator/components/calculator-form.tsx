@@ -34,9 +34,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { siteConfig } from "@/config/site";
-import { useAccount } from "@/features/account/hooks/use-account";
+import { useAccount } from "@/features/account";
 import { cars, defaultFairPriceInput, isLiveApi, listVariants } from "@/services/fairquote";
-import { calculatorSchema, type CalculatorValues } from "@/features/calculator/lib/schema";
+import { calculatorSchema, type CalculatorValues } from "../lib/schema";
 
 type CalculatorFormProps = {
   onCalculate: (values: CalculatorValues) => Promise<void>;
