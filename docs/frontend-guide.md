@@ -22,8 +22,21 @@ equivalent is [design-review.md](design-review.md); the folder map is in
 | **Error boundaries**                               | `app/error.tsx`, `app/(app)/error.tsx`                                    | A page error keeps the shell usable. Add a closer `error.tsx` for a section that can fail on its own.                |
 | **Forms**                                          | react-hook-form + Zod (`lib/` schema)                                     | One schema validates the form and types the values.                                                                  |
 
-Reference implementation: the compare screen (`features/compare`), with the URL filters hook,
-the `useComparePage` hook, the pure `CompareView` and `lib/summarize-showrooms.ts`.
+Reference implementations:
+
+- **Hook + view + URL state:** compare (`use-compare-filters`, `use-compare-page`, `CompareView`,
+  `lib/summarize-showrooms.ts`).
+- **Server shell + client screen:** calculator and negotiation pack. The page file is a Server
+  Component with the static header; the interactive part is `components/<x>-screen.tsx` with its
+  hook. Only the print button in the pack's header is client.
+- **State machine in lib/:** quote checker (`lib/quote-check-flow.ts` + `useQuoteChecker`).
+- **Form hooks:** `use-sign-up-form`, `use-sign-in-form`, `use-reset-password-form`,
+  `use-calculator-form`.
+- **Compound components / slots:** `SectionCard` (`aside` slot, children), `StatGrid` + `StatTile`,
+  `PageHeader` (`actions` slot). Prefer a slot or children over a new boolean prop.
+
+Pages that stay fully client, on purpose: dashboard (its header greets the signed-in user),
+quote checker (the header follows the current step) and settings (waits for the account).
 
 ## Checklist for new frontend code
 
@@ -48,5 +61,6 @@ the `useComparePage` hook, the pure `CompareView` and `lib/summarize-showrooms.t
 
 **Behaviour**
 
-- [ ] Does the UI look the same? Check the pre-rendered HTML and a screenshot for UI changes.
+- [ ] Does the UI look the same? Compare the visible text and markup of the built pages with
+      main (see the PR for the script), and take a screenshot for anything visual.
 - [ ] Do `npm run check` and `npm run build` pass, with static routes still static (○)?
