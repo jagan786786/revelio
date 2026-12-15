@@ -1,8 +1,13 @@
 /**
  * Process entry point: read config → wire dependencies (container.ts, which opens the
- * Database and Clerk singletons) →
- * build the app (app.ts) → listen, and shut down cleanly. The only file that touches
- * process-level concerns.
+ * Database and Clerk singletons) → build the app (app.ts) → listen, and shut down cleanly.
+ * The only file that touches process-level concerns.
+ *
+ * Concurrency model: one process runs all its requests on one JavaScript thread (Node's
+ * event loop). While a request waits for Postgres or Clerk, others run. No request does
+ * heavy CPU work (pricing is a few dozen additions), so one process uses one core well.
+ * To use more cores or machines, run more processes (replicas); each gets its own
+ * singletons, pool and cache, and they share only Postgres. See docs/design-review.md.
  */
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config/env.js";
@@ -51,6 +56,16 @@ async function shutdown(signal: string): Promise<void> {
 
 process.on("SIGTERM", () => void shutdown("SIGTERM"));
 process.on("SIGINT", () => void shutdown("SIGINT"));
+// A synchronous throw nobody caught: the process state is unknown, so don't try to finish
+// requests. Log it (otherwise Node prints a bare stack with no request context), close the
+// pool and exit non-zero; the orchestrator starts a fresh process.
+process.on("uncaughtException", (error) => {
+  app.log.fatal({ err: error }, "uncaught exception");
+  // pool.end() waits for checked-out connections; don't let a stuck query keep a broken
+  // process alive.
+  setTimeout(() => process.exit(1), 2_000).unref();
+  void Database.disconnect().finally(() => process.exit(1));
+});
 process.on("unhandledRejection", (reason) => {
   app.log.fatal({ err: reason }, "unhandled promise rejection");
   void shutdown("unhandledRejection");

@@ -1,24 +1,44 @@
 /**
- * Composition root: builds every repository and service once, from the two process-wide
- * singletons (the Database pool and the Clerk connection). The only file that knows which
- * implementation backs each interface. Tests skip it and pass fakes instead.
+ * Composition root: builds every object once, at start-up, and is the only file that knows
+ * which implementation backs each interface. Tests skip it and pass fakes instead.
  *
- *   Database ──▶ PostgresFairPriceRepository ──▶ FairPriceService ──▶ (controllers, in routes.ts)
- *   Clerk    ──▶ verifier ─────────────────────────────────────────▶ (route guards)
+ *   Database (singleton) ─▶ PostgresFairPriceRepository
+ *                           └▶ CachedFairPriceRepository (decorator, reference data)
+ *                               └▶ FairPriceService ─▶ (controllers, in routes.ts)
+ *   Clerk (singleton) ─────▶ verifier ─────────────────▶ (route guards)
+ *   systemClock ───────────▶ service and controller (one clock, so "today" agrees)
  */
 import type { Config } from "./config/env.js";
 import type { RouteDependencies } from "./routes.js";
 import { Clerk } from "./shared/auth/clerk.js";
 import { Database } from "./shared/database/database.js";
-import { FairPriceService, PostgresFairPriceRepository } from "./features/fair-price/index.js";
+import { systemClock } from "./shared/utils/time.js";
+import {
+  CachedFairPriceRepository,
+  FairPriceService,
+  PostgresFairPriceRepository,
+  type FairPriceRepository,
+} from "./features/fair-price/index.js";
 
 export function createContainer(config: Config): RouteDependencies {
-  const database = Database.connect({ connectionString: config.databaseUrl });
+  const database = Database.connect({
+    connectionString: config.databaseUrl,
+    max: config.databasePoolMax,
+  });
   const clerk = config.clerk ? Clerk.init(config.clerk) : null;
+  const clock = systemClock;
+
+  let fairPriceRepository: FairPriceRepository = new PostgresFairPriceRepository(database.pool);
+  if (config.fairPriceCacheTtlSeconds > 0) {
+    fairPriceRepository = new CachedFairPriceRepository(fairPriceRepository, {
+      ttlMs: config.fairPriceCacheTtlSeconds * 1_000,
+    });
+  }
 
   return {
-    fairPriceService: new FairPriceService(new PostgresFairPriceRepository(database.pool)),
+    fairPriceService: new FairPriceService(fairPriceRepository, clock),
     verifier: clerk?.verifier ?? null,
     checkDatabase: () => database.ping(),
+    clock,
   };
 }

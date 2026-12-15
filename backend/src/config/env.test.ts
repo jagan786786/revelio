@@ -11,6 +11,8 @@ describe("loadConfig", () => {
       port: 8080,
       logLevel: "info",
       databaseUrl: minimal.DATABASE_URL,
+      databasePoolMax: 10,
+      fairPriceCacheTtlSeconds: 60,
       corsAllowedOrigins: [],
       trustedProxyHops: 0,
       rateLimitPerMinute: 60,
@@ -45,6 +47,7 @@ describe("loadConfig", () => {
   it.each([
     [{ DATABASE_URL: "mysql://localhost/db" }, "DATABASE_URL"],
     [{ ...minimal, PORT: "eighty" }, "PORT"],
+    [{ ...minimal, DATABASE_POOL_MAX: "0" }, "DATABASE_POOL_MAX"],
     [{ ...minimal, CORS_ALLOWED_ORIGINS: "not a url" }, "CORS_ALLOWED_ORIGINS"],
     [{ ...minimal, CLERK_SECRET_KEY: "pk_test_abc" }, "CLERK_SECRET_KEY"],
     [{ ...minimal, CLERK_SECRET_KEY: "sk_test_abc" }, "CLERK_AUTHORIZED_PARTIES"],

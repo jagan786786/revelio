@@ -1,4 +1,4 @@
-import { todayInIndia, type Clock } from "../../../shared/utils/time.js";
+import { systemClock, todayInIndia, type Clock } from "../../../shared/utils/time.js";
 import type {
   FairPrice,
   FairPriceRequest,
@@ -24,7 +24,7 @@ import type { FairPriceRepository } from "../repositories/fair-price.repository.
 export class FairPriceService {
   constructor(
     private readonly repository: FairPriceRepository,
-    private readonly clock: Clock = () => new Date(),
+    private readonly clock: Clock = systemClock,
   ) {}
 
   listVariants(): Promise<Variant[]> {

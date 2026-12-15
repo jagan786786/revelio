@@ -21,9 +21,12 @@ export type DatabaseOptions = {
   onIdleClientError?: (error: Error) => void;
 };
 
+/** Connections per process when DATABASE_POOL_MAX isn't set. */
+export const DEFAULT_POOL_MAX = 10;
+
 export function createPool({
   connectionString,
-  max = 10,
+  max = DEFAULT_POOL_MAX,
   onIdleClientError = () => undefined,
 }: DatabaseOptions): pg.Pool {
   const pool = new pg.Pool({

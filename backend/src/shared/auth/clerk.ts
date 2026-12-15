@@ -3,8 +3,9 @@
  *
  * Holds the Clerk settings, the token verifier every protected route uses, and (created on
  * first use) Clerk's Backend API client for user lookups. Clerk caches its signing keys
- * (JWKS) per client, so sharing one instance means the keys are fetched once, not per
- * request.
+ * (JWKS) in memory, so with one instance per process the keys are fetched once and reused.
+ * In production set CLERK_JWT_KEY: tokens are then verified with no network call at all,
+ * so a cold start under load doesn't send a burst of key fetches to Clerk.
  *
  *   Clerk.init(config.clerk);          // server.ts, once
  *   Clerk.instance().verifier          // the TokenVerifier for requireUser / requireRole
@@ -30,8 +31,8 @@ export class Clerk {
   /** Sets Clerk up on the first call; later calls return the same instance. */
   static init(options: ClerkVerifierOptions): Clerk {
     if (Clerk.current) {
-      if (Clerk.current.options.secretKey !== options.secretKey) {
-        throw new Error("Clerk is already initialised with a different secret key");
+      if (!sameOptions(Clerk.current.options, options)) {
+        throw new Error("Clerk is already initialised with different settings");
       }
       return Clerk.current;
     }
@@ -62,4 +63,13 @@ export class Clerk {
     });
     return this.apiClient;
   }
+}
+
+function sameOptions(a: ClerkVerifierOptions, b: ClerkVerifierOptions): boolean {
+  return (
+    a.secretKey === b.secretKey &&
+    a.jwtKey === b.jwtKey &&
+    a.authorizedParties.length === b.authorizedParties.length &&
+    a.authorizedParties.every((party, index) => party === b.authorizedParties[index])
+  );
 }
