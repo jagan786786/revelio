@@ -1,7 +1,5 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { zodResolver } from "@hookform/resolvers/zod";
 import {
   ArrowRight,
   Banknote,
@@ -11,9 +9,6 @@ import {
   Loader2,
   UserRound,
 } from "lucide-react";
-import { useEffect } from "react";
-import { useForm } from "react-hook-form";
-
 import { SectionCard } from "@/components/shared/section-card";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { Button } from "@/components/ui/button";
@@ -35,36 +30,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { siteConfig } from "@/config/site";
-import { useAccount } from "@/features/account";
-import { cars, defaultFairPriceInput, isLiveApi, variantsQuery } from "@/services/fairquote";
-import { calculatorSchema, type CalculatorValues } from "../lib/schema";
+import { type CalculatorValues } from "../lib/schema";
+import { useCalculatorForm } from "../hooks/use-calculator-form";
 
 type CalculatorFormProps = {
   onCalculate: (values: CalculatorValues) => Promise<void>;
 };
 
 export function CalculatorForm({ onCalculate }: CalculatorFormProps) {
-  const form = useForm<CalculatorValues>({
-    resolver: zodResolver(calculatorSchema),
-    defaultValues: defaultFairPriceInput,
-  });
-  const submitting = form.formState.isSubmitting;
-  // Start from the buyer's saved preferences (Settings → Buying preferences).
-  const { account } = useAccount();
-  const buying = account?.preferences.buying ?? null;
-  useEffect(() => {
-    if (!buying || form.formState.isDirty) return;
-    form.reset({
-      ...form.getValues(),
-      pincode: buying.pincode,
-      ownerType: buying.ownerType,
-      payment: buying.payment,
-    });
-  }, [buying, form]);
-  // The demo cars render first; with the API live, its catalogue replaces them.
-  const { data: liveVariants } = useQuery({ ...variantsQuery(), enabled: isLiveApi() });
-  const variants = liveVariants && liveVariants.length > 0 ? liveVariants : cars;
-
+  const { form, submitting, variants } = useCalculatorForm();
   return (
     <SectionCard
       id="your-car"
