@@ -12,3 +12,4 @@ export {
 export * from "./config";
 export { FairQuoteApiError, type ApiMe } from "./api-client";
 export * from "./demo/telangana-rules";
+export * from "./queries";

@@ -2,11 +2,11 @@
 
 import { UserProfile } from "@clerk/nextjs";
 import { CheckCircle2, KeyRound, Loader2, Server, XCircle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 import { SectionCard } from "@/components/shared/section-card";
 import { clerkAppearance } from "@/config/clerk";
-import { getApiMe, isLiveApi, type ApiMe } from "@/services/fairquote";
+import { apiMeQuery, isLiveApi, type ApiMe } from "@/services/fairquote";
 
 type ApiCheck =
   | { state: "off" }
@@ -16,24 +16,12 @@ type ApiCheck =
 
 /** Asks the FairQuote API who it thinks we are, proving the session works end to end. */
 function useApiCheck(): ApiCheck {
-  const [check, setCheck] = useState<ApiCheck>(
-    isLiveApi() ? { state: "checking" } : { state: "off" },
-  );
-  useEffect(() => {
-    if (!isLiveApi()) return;
-    let active = true;
-    getApiMe()
-      .then((me) => {
-        if (active && me) setCheck({ state: "ok", me });
-      })
-      .catch((error: unknown) => {
-        if (active) setCheck({ state: "failed", message: (error as Error).message });
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-  return check;
+  const live = isLiveApi();
+  const me = useQuery({ ...apiMeQuery(), enabled: live });
+  if (!live) return { state: "off" };
+  if (me.isError) return { state: "failed", message: me.error.message };
+  if (me.data) return { state: "ok", me: me.data };
+  return { state: "checking" };
 }
 
 /**

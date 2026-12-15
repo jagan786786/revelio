@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   ArrowRight,
@@ -10,7 +11,7 @@ import {
   Loader2,
   UserRound,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 
 import { SectionCard } from "@/components/shared/section-card";
@@ -35,7 +36,7 @@ import {
 } from "@/components/ui/select";
 import { siteConfig } from "@/config/site";
 import { useAccount } from "@/features/account";
-import { cars, defaultFairPriceInput, isLiveApi, listVariants } from "@/services/fairquote";
+import { cars, defaultFairPriceInput, isLiveApi, variantsQuery } from "@/services/fairquote";
 import { calculatorSchema, type CalculatorValues } from "../lib/schema";
 
 type CalculatorFormProps = {
@@ -61,17 +62,8 @@ export function CalculatorForm({ onCalculate }: CalculatorFormProps) {
     });
   }, [buying, form]);
   // The demo cars render first; with the API live, its catalogue replaces them.
-  const [variants, setVariants] = useState(cars);
-  useEffect(() => {
-    if (!isLiveApi()) return;
-    let active = true;
-    listVariants()
-      .then((list) => active && list.length > 0 && setVariants(list))
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, []);
+  const { data: liveVariants } = useQuery({ ...variantsQuery(), enabled: isLiveApi() });
+  const variants = liveVariants && liveVariants.length > 0 ? liveVariants : cars;
 
   return (
     <SectionCard
