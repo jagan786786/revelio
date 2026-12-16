@@ -88,6 +88,7 @@ backend/src/
 │   │   ├── errors/fair-price.errors.ts   what can go wrong, with its HTTP status
 │   │   └── testing/                      fixtures + in-memory repository (tests only)
 │   ├── account/              GET /v1/me          index.ts, routes/, controllers/
+│   ├── quote-audit/          POST /v1/quote-audits   engine/ (Strategy per line kind), models/ (FairPriceSource port)
 │   └── health/               GET /healthz, /readyz   index.ts, routes/, controllers/
 │
 └── shared/                   reusable code every feature may use (never imports a feature)
