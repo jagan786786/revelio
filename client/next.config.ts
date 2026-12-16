@@ -1,14 +1,16 @@
 import type { NextConfig } from "next";
 
+import { buildCsp } from "./src/config/csp";
+
 /**
  * Headers on every page. They're browser-side defences that cost nothing:
  * - no framing (stops clickjacking a sign-in or delete button),
  * - no MIME sniffing,
  * - no full URLs (with redirect_url or query data) leaked to other sites as the referrer,
  * - HTTPS only for a year once seen over HTTPS,
- * - no camera, microphone or location unless a page asks for them.
- * A Content-Security-Policy comes next; it needs Clerk's script, frame and API origins for
- * the production instance listed first, so it isn't guessed here.
+ * - no camera, microphone or location unless a page asks for them,
+ * - a Content-Security-Policy listing exactly where scripts, frames and connections may come
+ *   from (src/config/csp.ts).
  */
 const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
@@ -17,6 +19,14 @@ const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+  {
+    key: "Content-Security-Policy",
+    value: buildCsp({
+      clerkPublishableKey: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
+      apiUrl: process.env.NEXT_PUBLIC_FAIRQUOTE_API_URL,
+      isDev: process.env.NODE_ENV === "development",
+    }),
+  },
 ];
 
 const nextConfig: NextConfig = {

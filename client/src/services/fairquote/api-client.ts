@@ -4,7 +4,15 @@
  * when prices go live.
  */
 import { sampleQuoteLines } from "./demo/demo-data";
-import type { CarVariant, FairPrice, FairPriceInput, PriceLine, QuoteCheck } from "./models";
+import type {
+  CarVariant,
+  FairPrice,
+  FairPriceInput,
+  NewExShowroomPrice,
+  PriceLine,
+  PublishedExShowroomPrice,
+  QuoteCheck,
+} from "./models";
 
 type ApiVariant = {
   id: string;
@@ -258,6 +266,33 @@ export function createLiveApi(
           const fairAmount = code === null ? undefined : fairByCode.get(code);
           return fairAmount === undefined ? line : { ...line, fairAmount };
         }),
+      };
+    },
+
+    /** Admin only: the API answers 403 unless the session's role is admin. */
+    async publishExShowroomPrice(price: NewExShowroomPrice): Promise<PublishedExShowroomPrice> {
+      const body = await requestJson<{
+        id: number;
+        variantId: string;
+        stateCode: string;
+        amountPaise: number;
+        validFrom: string;
+        supersededId: number | null;
+      }>(fetchImpl, `${baseUrl}/v1/admin/ex-showroom-prices`, getToken, {
+        variantId: price.variantId,
+        stateCode: price.stateCode,
+        amountPaise: Math.round(price.amountRupees * 100),
+        effectiveFrom: price.effectiveFrom,
+        source: price.source,
+        sourceUrl: price.sourceUrl,
+      });
+      return {
+        id: body.id,
+        variantId: body.variantId,
+        stateCode: body.stateCode,
+        amountRupees: toRupees(body.amountPaise),
+        validFrom: body.validFrom,
+        supersededId: body.supersededId,
       };
     },
 

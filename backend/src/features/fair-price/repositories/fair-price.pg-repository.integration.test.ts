@@ -98,6 +98,18 @@ describe("PostgresFairPriceRepository (real Postgres, migrated and seeded)", () 
     for (const result of results) expect(result).toEqual(expected);
   });
 
+  it("treats SQL injection payloads as plain values (parameterised queries)", async () => {
+    // Called directly, without the request validation in front, to prove the SQL itself is safe.
+    await expect(repository.findLocation("500084' OR '1'='1")).resolves.toBeNull();
+    await expect(repository.findActiveVariant("x'; DROP TABLE variants; --")).resolves.toBeNull();
+    await expect(
+      repository.findExShowroomPrice("thar-lx-4wd-at' --", "TG", "2026-12-11"),
+    ).resolves.toBeNull();
+    // Nothing was dropped or changed.
+    await expect(repository.listActiveVariants()).resolves.not.toHaveLength(0);
+    await expect(repository.findActiveVariant("thar-lx-4wd-at")).resolves.not.toBeNull();
+  });
+
   describe("publishing a new ex-showroom price", () => {
     const newPrice = {
       variantId: "creta-sx-o",

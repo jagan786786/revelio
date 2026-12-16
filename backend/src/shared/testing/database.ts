@@ -4,7 +4,7 @@
  * DATABASE (the CI service container and a local superuser both can).
  */
 import { randomBytes } from "node:crypto";
-import type { Pool } from "pg";
+import pg, { type Pool } from "pg";
 import { migrate, seedDemoData } from "../database/migrator.js";
 import { createPool } from "../database/pool.js";
 
@@ -17,8 +17,13 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   }
 
   const name = `fairquote_test_${randomBytes(6).toString("hex")}`;
+  // Database names can't be $1 parameters, so the (internally generated) name is quoted as
+  // an identifier, never pasted in raw.
+  const quoted = pg.escapeIdentifier(name);
+  const createSql = `CREATE DATABASE ${quoted}`;
+  const dropSql = `DROP DATABASE IF EXISTS ${quoted} WITH (FORCE)`;
   const admin = createPool({ connectionString: adminUrl, max: 1 });
-  await admin.query(`CREATE DATABASE ${name}`); // name is generated here, not user input
+  await admin.query(createSql);
 
   const url = new URL(adminUrl);
   url.pathname = `/${name}`;
@@ -30,7 +35,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
     pool,
     drop: async () => {
       await pool.end();
-      await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+      await admin.query(dropSql);
       await admin.end();
     },
   };

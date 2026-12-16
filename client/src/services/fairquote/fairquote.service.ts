@@ -16,6 +16,8 @@ import type {
   QuoteCheck,
   Showroom,
   ShowroomComparison,
+  NewExShowroomPrice,
+  PublishedExShowroomPrice,
 } from "./models";
 
 export const PINCODE_PATTERN = /^\d{6}$/;
@@ -64,6 +66,14 @@ export async function getQuoteTemplate(variantId: string): Promise<QuoteCheck> {
  */
 export async function auditQuote(quote: QuoteCheck): Promise<QuoteCheck> {
   return liveApi ? liveApi.auditQuote(quote) : quote;
+}
+
+/** Admin: publish a manufacturer price. Needs the live API; there is nothing to publish to in the demo. */
+export async function publishExShowroomPrice(
+  price: NewExShowroomPrice,
+): Promise<PublishedExShowroomPrice> {
+  if (!liveApi) throw new Error("Connect the FairQuote API to publish prices.");
+  return liveApi.publishExShowroomPrice(price);
 }
 
 /** The sample quote used on the home page and in the demo negotiation pack. */

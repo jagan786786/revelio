@@ -455,3 +455,65 @@ describe("POST /v1/quote-audits", () => {
     expect(response.statusCode).toBe(404);
   });
 });
+
+describe("CSRF protection", () => {
+  const audit = {
+    variantId: "thar-lx-4wd-at",
+    pincode: "500084",
+    lines: [{ code: "road_tax", amountPaise: 1_00 }],
+  };
+
+  it("refuses a write from a page on another site", async () => {
+    await start();
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/quote-audits",
+      headers: { origin: "https://evil.example" },
+      payload: audit,
+    });
+    expect(response.statusCode).toBe(403);
+  });
+
+  it("accepts a write from the app's own origin, and from servers with no Origin", async () => {
+    await start();
+    const fromApp = await app.inject({
+      method: "POST",
+      url: "/v1/quote-audits",
+      headers: { origin: "https://fairquote.in" },
+      payload: audit,
+    });
+    expect(fromApp.statusCode).toBe(200);
+    const fromServer = await app.inject({
+      method: "POST",
+      url: "/v1/quote-audits",
+      payload: audit,
+    });
+    expect(fromServer.statusCode).toBe(200);
+  });
+
+  it("accepts only JSON bodies: no form posts or text/plain beacons", async () => {
+    await start();
+    for (const contentType of [
+      "application/x-www-form-urlencoded",
+      "text/plain",
+      "multipart/form-data; boundary=x",
+    ]) {
+      const response = await app.inject({
+        method: "POST",
+        url: "/v1/quote-audits",
+        headers: { "content-type": contentType },
+        payload: "variantId=thar-lx-4wd-at",
+      });
+      expect(response.statusCode).toBe(415);
+    }
+  });
+
+  it("still serves reads from any origin (they change nothing)", async () => {
+    await start();
+    const response = await app.inject({
+      url: "/v1/variants",
+      headers: { origin: "https://evil.example" },
+    });
+    expect(response.statusCode).toBe(200);
+  });
+});
