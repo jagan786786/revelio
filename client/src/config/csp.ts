@@ -3,6 +3,7 @@
  * attacker got markup onto a page, the browser would refuse scripts, frames, form targets
  * and connections from anywhere not listed here.
  *
+ * Clerk's required sources follow https://clerk.com/docs/guides/secure/best-practices/csp-headers.
  * Origins come from configuration, never guessed:
  * - Clerk's Frontend API host is encoded in the publishable key (pk_test_/pk_live_ + base64
  *   of "host$"), so each Clerk instance gets exactly its own host;
@@ -43,6 +44,9 @@ export function buildCsp({ clerkPublishableKey, apiUrl, isDev }: CspOptions): st
   const clerk = clerkHost ? [`https://${clerkHost}`] : [];
   const api = originOf(apiUrl);
   const captcha = "https://challenges.cloudflare.com"; // Clerk's bot protection
+  // Clerk's abuse and fraud protection (device checks); on by default for new instances. Its
+  // hosts also serve on ports other than 443, hence ":*" for connections.
+  const protect = "https://*.protect.clerk.com";
 
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
@@ -52,12 +56,19 @@ export function buildCsp({ clerkPublishableKey, apiUrl, isDev }: CspOptions): st
       ...(isDev ? ["'unsafe-eval'"] : []),
       ...clerk,
       captcha,
+      protect,
     ],
-    "connect-src": ["'self'", ...clerk, ...(api ? [api] : []), "https://clerk-telemetry.com"],
+    "connect-src": [
+      "'self'",
+      ...clerk,
+      ...(api ? [api] : []),
+      `${protect}:*`,
+      "https://clerk-telemetry.com",
+    ],
     "img-src": ["'self'", "data:", "blob:", "https://img.clerk.com"],
     "style-src": ["'self'", "'unsafe-inline'"],
     "font-src": ["'self'", "data:"],
-    "frame-src": [captcha, ...clerk],
+    "frame-src": [captcha, protect, ...clerk],
     "worker-src": ["'self'", "blob:"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],

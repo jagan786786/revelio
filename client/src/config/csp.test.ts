@@ -32,6 +32,10 @@ describe("buildCsp", () => {
     });
     expect(directive(csp, "script-src")).toContain("https://clerk.fairquote.in");
     expect(directive(csp, "connect-src")).toContain("https://api.fairquote.in");
+    // Clerk's fraud protection: scripts, frames, and connections on any port.
+    expect(directive(csp, "script-src")).toContain("https://*.protect.clerk.com");
+    expect(directive(csp, "frame-src")).toContain("https://*.protect.clerk.com");
+    expect(directive(csp, "connect-src")).toContain("https://*.protect.clerk.com:*");
     expect(directive(csp, "object-src")).toBe("object-src 'none'");
     expect(directive(csp, "frame-ancestors")).toBe("frame-ancestors 'none'");
     expect(directive(csp, "form-action")).toBe("form-action 'self'");
