@@ -37,17 +37,12 @@ export class PostgresFairPriceRepository implements FairPriceRepository {
   constructor(private readonly pool: Pool) {}
 
   async listActiveVariants(): Promise<Variant[]> {
-    const { rows } = await this.pool.query<VariantRow>(
-      `${SELECT_VARIANT} WHERE v.is_active ORDER BY b.name, m.name, v.name`,
-    );
+    const { rows } = await this.pool.query<VariantRow>(SQL_ACTIVE_VARIANTS);
     return rows.map(toVariant);
   }
 
   async findActiveVariant(variantId: string): Promise<Variant | null> {
-    const { rows } = await this.pool.query<VariantRow>(
-      `${SELECT_VARIANT} WHERE v.id = $1 AND v.is_active`,
-      [variantId],
-    );
+    const { rows } = await this.pool.query<VariantRow>(SQL_ACTIVE_VARIANT_BY_ID, [variantId]);
     return rows[0] ? toVariant(rows[0]) : null;
   }
 
@@ -296,3 +291,7 @@ function toTaxRule(row: TaxRuleRow): TaxRule {
     notes: row.notes,
   };
 }
+
+// Composed once, at load time, from constants only; never from request data.
+const SQL_ACTIVE_VARIANTS = `${SELECT_VARIANT} WHERE v.is_active ORDER BY b.name, m.name, v.name`;
+const SQL_ACTIVE_VARIANT_BY_ID = `${SELECT_VARIANT} WHERE v.id = $1 AND v.is_active`;
