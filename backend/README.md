@@ -52,14 +52,15 @@ npm run dev                 # http://localhost:8080, reloads on change
 All responses are JSON. Money is always **integer paise** in fields ending in `Paise`
 (₹15,25,000 is `152500000`), so the unit is never ambiguous and no float crosses the wire.
 
-| Method & path                       | Auth  | Purpose                                      |
-| ----------------------------------- | ----- | -------------------------------------------- |
-| `GET /v1/variants`                  | —     | Cars we can price                            |
-| `GET /v1/fair-price`                | —     | Fair on-road breakdown                       |
-| `GET /v1/me`                        | user  | The signed-in caller: user id, role, session |
-| `POST /v1/admin/ex-showroom-prices` | admin | Publish a new manufacturer price from a date |
-| `GET /healthz`                      | —     | Liveness: the process is up                  |
-| `GET /readyz`                       | —     | Readiness: the database answers              |
+| Method & path                       | Auth  | Purpose                                                                                                                         |
+| ----------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/variants`                  | —     | Cars we can price                                                                                                               |
+| `GET /v1/fair-price`                | —     | Fair on-road breakdown                                                                                                          |
+| `GET /v1/me`                        | user  | The signed-in caller: user id, role, session                                                                                    |
+| `POST /v1/quote-audits`             | —     | A dealer quote checked line by line: fair amount, overcharge and verdict (fair / overcharged / refusable) per line, plus totals |
+| `POST /v1/admin/ex-showroom-prices` | admin | Publish a new manufacturer price from a date                                                                                    |
+| `GET /healthz`                      | —     | Liveness: the process is up                                                                                                     |
+| `GET /readyz`                       | —     | Readiness: the database answers                                                                                                 |
 
 ### `GET /v1/fair-price`
 
@@ -196,6 +197,7 @@ backend/src/
 │   │   ├── errors/fair-price.errors.ts   what can go wrong, with its HTTP status
 │   │   └── testing/                      fixtures + in-memory repository (tests only)
 │   ├── account/              GET /v1/me          index.ts, routes/, controllers/
+│   ├── quote-audit/          POST /v1/quote-audits   engine/ (Strategy per line kind), models/ (FairPriceSource port)
 │   └── health/               GET /healthz, /readyz   index.ts, routes/, controllers/
 │
 └── shared/                   reusable code every feature may use (never imports a feature)

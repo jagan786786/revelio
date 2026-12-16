@@ -5,7 +5,12 @@
  */
 import { queryOptions } from "@tanstack/react-query";
 
-import { getApiMe, getShowroomComparison, listVariants } from "./fairquote.service";
+import {
+  getApiMe,
+  getQuoteTemplate,
+  getShowroomComparison,
+  listVariants,
+} from "./fairquote.service";
 
 export const fairquoteKeys = {
   all: ["fairquote"] as const,
@@ -13,6 +18,8 @@ export const fairquoteKeys = {
   comparison: (params: { variantId: string; radiusKm: number }) =>
     [...fairquoteKeys.all, "comparison", params] as const,
   /** Per Clerk session: a different session in the same tab never reuses this answer. */
+  quoteTemplate: (variantId: string) =>
+    [...fairquoteKeys.all, "quote-template", variantId] as const,
   me: (sessionId: string | null | undefined) =>
     [...fairquoteKeys.all, "me", sessionId ?? null] as const,
 };
@@ -26,6 +33,14 @@ export const showroomComparisonQuery = (params: { variantId: string; radiusKm: n
   queryOptions({
     queryKey: fairquoteKeys.comparison(params),
     queryFn: () => getShowroomComparison(params),
+  });
+
+/** The starting quote for a car (live fair prices when the API is configured). */
+export const quoteTemplateQuery = (variantId: string) =>
+  queryOptions({
+    queryKey: fairquoteKeys.quoteTemplate(variantId),
+    queryFn: () => getQuoteTemplate(variantId),
+    staleTime: 5 * 60_000,
   });
 
 /**

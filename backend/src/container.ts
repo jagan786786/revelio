@@ -5,6 +5,7 @@
  *   Database (singleton) ─▶ PostgresFairPriceRepository
  *                           └▶ CachedFairPriceRepository (decorator, reference data)
  *                               └▶ FairPriceService ─▶ (controllers, in routes.ts)
+ *                                   └▶ QuoteAuditService (via its FairPriceSource port)
  *   Clerk (singleton) ─────▶ verifier ─────────────────▶ (route guards)
  *   systemClock ───────────▶ service and controller (one clock, so "today" agrees)
  */
@@ -19,6 +20,7 @@ import {
   PostgresFairPriceRepository,
   type FairPriceRepository,
 } from "./features/fair-price/index.js";
+import { QuoteAuditService } from "./features/quote-audit/index.js";
 
 export function createContainer(config: Config): RouteDependencies {
   const database = Database.connect({
@@ -35,8 +37,12 @@ export function createContainer(config: Config): RouteDependencies {
     });
   }
 
+  const fairPriceService = new FairPriceService(fairPriceRepository, clock);
+
   return {
-    fairPriceService: new FairPriceService(fairPriceRepository, clock),
+    fairPriceService,
+    // The fair-price service is the quote audit's FairPriceSource (port → adapter).
+    quoteAuditService: new QuoteAuditService(fairPriceService),
     verifier: clerk?.verifier ?? null,
     checkDatabase: () => database.ping(),
     clock,

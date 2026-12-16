@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { buildApp, type AppDependencies } from "./app.js";
 import type { Principal, TokenVerifier } from "./shared/auth/token-verifier.js";
 import { FairPriceService } from "./features/fair-price/services/fair-price.service.js";
+import { QuoteAuditService } from "./features/quote-audit/index.js";
 import { InMemoryFairPriceRepository } from "./features/fair-price/testing/in-memory-repository.js";
 
 /** Accepts "admin-token" and "user-token"; everything else is an invalid session. */
@@ -36,6 +37,7 @@ async function start(overrides: Partial<AppDependencies> = {}, config = {}, now 
       ...config,
     },
     fairPriceService: new FairPriceService(repository, clock),
+    quoteAuditService: new QuoteAuditService(new FairPriceService(repository, clock)),
     verifier: fakeVerifier,
     checkDatabase: () => Promise.resolve(),
     logger: false,
@@ -391,5 +393,65 @@ describe("operations", () => {
 
     expect(response.statusCode).toBe(404);
     expect(response.json()).toMatchObject({ code: "route_not_found" });
+  });
+});
+
+describe("POST /v1/quote-audits", () => {
+  const quote = {
+    variantId: "thar-lx-4wd-at",
+    pincode: "500084",
+    asOf: "2026-12-11",
+    lines: [
+      { code: "road_tax", amountPaise: 999_999_00 },
+      { code: "insurance", amountPaise: 1_00 },
+      { code: "accessories", amountPaise: 25_000_00 },
+    ],
+  };
+
+  it("audits each line against the fair price", async () => {
+    await start();
+    const fair = await app.inject({
+      url: "/v1/fair-price?variantId=thar-lx-4wd-at&pincode=500084&asOf=2026-12-11",
+    });
+    const roadTax =
+      fair
+        .json<{ fixed: { lines: { component: string; amountPaise: number }[] } }>()
+        .fixed.lines.find((line) => line.component === "road_tax")?.amountPaise ?? -1;
+
+    const response = await app.inject({ method: "POST", url: "/v1/quote-audits", payload: quote });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    const body = response.json<{
+      lines: { code: string; verdict: string; fairAmountPaise: number; overchargePaise: number }[];
+      totals: { overchargePaise: number };
+    }>();
+    expect(body.lines.map((line) => [line.code, line.verdict])).toEqual([
+      ["road_tax", "overcharged"],
+      ["insurance", "fair"],
+      ["accessories", "refusable"],
+    ]);
+    expect(body.lines[0]?.fairAmountPaise).toBe(roadTax);
+    expect(body.totals.overchargePaise).toBe(999_999_00 - roadTax + 25_000_00);
+  });
+
+  it("rejects a repeated line code", async () => {
+    await start();
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/quote-audits",
+      payload: { ...quote, lines: [quote.lines[0], quote.lines[0]] },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json<{ code: string }>().code).toBe("invalid_request");
+  });
+
+  it("answers 404 for a car we can't price", async () => {
+    await start();
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/quote-audits",
+      payload: { ...quote, variantId: "no-such-car" },
+    });
+    expect(response.statusCode).toBe(404);
   });
 });

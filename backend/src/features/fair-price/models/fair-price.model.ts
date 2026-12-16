@@ -7,11 +7,9 @@ import type { BasisPoints, Paise } from "../../../shared/utils/money.js";
 export const FUEL_TYPES = ["petrol", "diesel", "cng", "electric", "hybrid"] as const;
 export type FuelType = (typeof FUEL_TYPES)[number];
 
-export const OWNER_TYPES = ["individual", "company"] as const;
-export type OwnerType = (typeof OWNER_TYPES)[number];
-
-export const PAYMENT_MODES = ["cash", "loan"] as const;
-export type PaymentMode = (typeof PAYMENT_MODES)[number];
+export { OWNER_TYPES, PAYMENT_MODES } from "../../../shared/domain/purchase.js";
+export type { OwnerType, PaymentMode } from "../../../shared/domain/purchase.js";
+import type { OwnerType, PaymentMode } from "../../../shared/domain/purchase.js";
 
 /** Statutory charges, in the order they appear on a proforma. */
 export const CHARGE_COMPONENTS = [

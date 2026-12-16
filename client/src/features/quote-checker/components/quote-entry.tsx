@@ -18,12 +18,12 @@ import { formatLakhRange, formatRupees } from "@/lib/format";
 import { splitQuote } from "@/lib/price-split";
 import { cn } from "@/lib/utils";
 import {
-  cars,
   chargeBuckets,
   groupByBucket,
   overchargeFor,
   summarizeQuote,
   type QuoteCheck,
+  type CarVariant,
 } from "@/services/fairquote";
 
 type QuoteEntryProps = {
@@ -31,13 +31,24 @@ type QuoteEntryProps = {
   onVariantChange: (variantId: string) => void;
   onAmountChange: (lineId: string, amount: number) => void;
   onConfirm: () => void;
+  /** The cars to choose from (the API's catalogue when live). */
+  variants: CarVariant[];
+  /** True while the audit is running. */
+  confirming?: boolean;
 };
 
 /**
  * The buyer copies their dealer's quote in, grouped the way the charges behave. A live
  * panel keeps the total, the fair range and what's above fair in view while they type.
  */
-export function QuoteEntry({ quote, onVariantChange, onAmountChange, onConfirm }: QuoteEntryProps) {
+export function QuoteEntry({
+  quote,
+  onVariantChange,
+  onAmountChange,
+  onConfirm,
+  variants,
+  confirming = false,
+}: QuoteEntryProps) {
   const summary = summarizeQuote(quote.lines);
   const groups = groupByBucket(
     quote.lines.filter((line) => line.dealerAmount > 0 || line.bucket === "optional"),
@@ -58,7 +69,7 @@ export function QuoteEntry({ quote, onVariantChange, onAmountChange, onConfirm }
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {cars.map((car) => (
+              {variants.map((car) => (
                 <SelectItem key={car.id} value={car.id}>
                   {car.name}
                 </SelectItem>
@@ -174,7 +185,7 @@ export function QuoteEntry({ quote, onVariantChange, onAmountChange, onConfirm }
             </div>
           </dl>
           <PriceSplitBar parts={splitQuote(quote.lines)} compact className="mt-5" />
-          <Button size="lg" className="mt-5 h-11 w-full" onClick={onConfirm}>
+          <Button size="lg" className="mt-5 h-11 w-full" onClick={onConfirm} disabled={confirming}>
             See the full audit
             <ArrowRight />
           </Button>
