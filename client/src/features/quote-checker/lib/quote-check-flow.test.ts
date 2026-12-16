@@ -16,15 +16,34 @@ describe("quote check flow", () => {
     expect(reducer(result, { type: "edit" }).stage).toBe("entry");
   });
 
-  it("takes a live template only for the same car and before the buyer types", () => {
+  it("takes live fair data only for the car on screen", () => {
     const template = getQuoteForVariant(initialState.quote.fair.variantId);
-    expect(reducer(initialState, { type: "templateLoaded", quote: template }).quote).toBe(template);
-
+    expect(reducer(initialState, { type: "templateLoaded", quote: template }).quote).toEqual(
+      template,
+    );
     const otherCar = getQuoteForVariant("creta-sx-o");
     expect(reducer(initialState, { type: "templateLoaded", quote: otherCar })).toBe(initialState);
+  });
 
-    const line = initialState.quote.lines[0]!;
+  it("keeps what the buyer typed when live fair data arrives late", () => {
+    const line = initialState.quote.lines.find((l) => l.id === "road-tax")!;
     const typed = reducer(initialState, { type: "amountChanged", lineId: line.id, amount: 5 });
-    expect(reducer(typed, { type: "templateLoaded", quote: template })).toBe(typed);
+
+    // The API's template: snake_case ids and a different fair on-road range.
+    const live = getQuoteForVariant(initialState.quote.fair.variantId);
+    const liveTemplate = {
+      fair: { ...live.fair, fairLow: 1, fairHigh: 2 },
+      lines: live.lines.map((l) => ({ ...l, id: l.id.replace(/-/g, "_"), fairAmount: 7 })),
+    };
+    const merged = reducer(typed, { type: "templateLoaded", quote: liveTemplate });
+
+    expect(merged.quote.fair).toEqual(liveTemplate.fair);
+    const roadTax = merged.quote.lines.find((l) => l.id === "road_tax");
+    expect(roadTax?.dealerAmount).toBe(5); // the buyer's amount
+    expect(roadTax?.fairAmount).toBe(7); // the live fair amount
+    const untouched = merged.quote.lines.find((l) => l.id !== "road_tax");
+    expect(untouched?.dealerAmount).toBe(
+      liveTemplate.lines.find((l) => l.id === untouched?.id)?.dealerAmount,
+    );
   });
 });

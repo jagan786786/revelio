@@ -49,5 +49,15 @@ export function useQuoteChecker() {
 
   const handleConfirm = () => audit.mutate(state.quote);
 
-  return { state, dispatch, handleConfirm, variants, confirming: audit.isPending };
+  // With the API live, wait for its fair data before auditing, so the result never mixes
+  // live line checks with the demo's fair range.
+  const waitingForLiveData = live && template?.fair.variantId !== variantId;
+
+  return {
+    state,
+    dispatch,
+    handleConfirm,
+    variants,
+    confirming: audit.isPending || waitingForLiveData,
+  };
 }
