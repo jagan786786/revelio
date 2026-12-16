@@ -4,7 +4,7 @@
  * when prices go live.
  */
 import { sampleQuoteLines } from "./demo/demo-data";
-import type { CarVariant, FairPrice, FairPriceInput, PriceLine } from "./models";
+import type { CarVariant, FairPrice, FairPriceInput, PriceLine, QuoteCheck } from "./models";
 
 type ApiVariant = {
   id: string;
@@ -55,15 +55,25 @@ export class FairQuoteApiError extends Error {
 
 const toRupees = (paise: number) => Math.round(paise / 100);
 
-async function getJson<T>(fetchImpl: Fetch, url: string, getToken?: TokenProvider): Promise<T> {
+/** One request, any method: auth header, JSON body and problem+json errors in one place. */
+async function requestJson<T>(
+  fetchImpl: Fetch,
+  url: string,
+  getToken?: TokenProvider,
+  body?: unknown,
+): Promise<T> {
   // The session token goes with every call, so the API knows who's asking (per-user limits,
   // saved data). It's a bearer token, never a cookie, so other sites can't send it for us.
   const token = getToken ? await getToken() : null;
   const headers: Record<string, string> = { accept: "application/json" };
   if (token) headers.authorization = `Bearer ${token}`;
+  if (body !== undefined) headers["content-type"] = "application/json";
   let response: Response;
   try {
-    response = await fetchImpl(url, { headers });
+    response = await fetchImpl(
+      url,
+      body === undefined ? { headers } : { method: "POST", headers, body: JSON.stringify(body) },
+    );
   } catch {
     throw new FairQuoteApiError(
       "We couldn’t reach FairQuote. Check your connection.",
@@ -103,6 +113,33 @@ function explanationFor(component: string, basis: string): string {
   const lineId = LINE_FOR_COMPONENT[component];
   const template = sampleQuoteLines.find((line) => line.id === lineId);
   return template?.explanation ?? basis;
+}
+
+/** The API's audit, as JSON (money in paise). */
+type ApiQuoteAudit = {
+  lines: { code: string; fairAmountPaise: number; overchargePaise: number; verdict: string }[];
+  totals: { dealerPaise: number; fairPaise: number; overchargePaise: number };
+};
+
+const AUDIT_CODES = new Set([
+  "ex_showroom",
+  "road_tax",
+  "road_safety_cess",
+  "registration",
+  "hsrp",
+  "smart_card",
+  "tcs",
+  "hypothecation",
+  "insurance",
+  "accessories",
+  "handling",
+  "extended_warranty",
+]);
+
+/** App line id ("road-tax" or "road_tax") → the API's line code, or null if it has none. */
+export function toAuditCode(lineId: string): string | null {
+  const code = lineId.replace(/-/g, "_");
+  return AUDIT_CODES.has(code) ? code : null;
 }
 
 export function toVariant(api: ApiVariant, exShowroom = 0): CarVariant {
@@ -178,16 +215,50 @@ export function createLiveApi(
   return {
     /** Who the API thinks the caller is. 401 when the session isn't accepted. */
     async getMe(): Promise<ApiMe> {
-      return getJson<ApiMe>(fetchImpl, `${baseUrl}/v1/me`, getToken);
+      return requestJson<ApiMe>(fetchImpl, `${baseUrl}/v1/me`, getToken);
     },
 
     async listVariants(): Promise<CarVariant[]> {
-      const body = await getJson<{ data: ApiVariant[] }>(
+      const body = await requestJson<{ data: ApiVariant[] }>(
         fetchImpl,
         `${baseUrl}/v1/variants`,
         getToken,
       );
       return body.data.map((variant) => toVariant(variant));
+    },
+
+    /**
+     * Sends the buyer's quote for the server's line-by-line audit and returns the same
+     * lines with the server's fair amounts. Labels and explanations stay the app's.
+     */
+    async auditQuote(quote: QuoteCheck): Promise<QuoteCheck> {
+      const audited = quote.lines.filter((line) => toAuditCode(line.id) !== null);
+      const body = await requestJson<ApiQuoteAudit>(
+        fetchImpl,
+        `${baseUrl}/v1/quote-audits`,
+        getToken,
+        {
+          variantId: quote.fair.variantId,
+          pincode: quote.fair.pincode,
+          ownerType: quote.fair.ownerType,
+          paymentMode: quote.fair.payment,
+          lines: audited.map((line) => ({
+            code: toAuditCode(line.id),
+            amountPaise: Math.round(line.dealerAmount * 100),
+          })),
+        },
+      );
+      const fairByCode = new Map(
+        body.lines.map((line) => [line.code, toRupees(line.fairAmountPaise)]),
+      );
+      return {
+        ...quote,
+        lines: quote.lines.map((line) => {
+          const code = toAuditCode(line.id);
+          const fairAmount = code === null ? undefined : fairByCode.get(code);
+          return fairAmount === undefined ? line : { ...line, fairAmount };
+        }),
+      };
     },
 
     async getFairPrice(input: FairPriceInput): Promise<FairPrice> {
@@ -197,7 +268,7 @@ export function createLiveApi(
         ownerType: input.ownerType,
         paymentMode: input.payment,
       });
-      const body = await getJson<ApiFairPrice>(
+      const body = await requestJson<ApiFairPrice>(
         fetchImpl,
         `${baseUrl}/v1/fair-price?${query}`,
         getToken,

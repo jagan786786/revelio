@@ -19,13 +19,15 @@ const copy = {
 } as const;
 
 export function QuoteCheckerPage() {
-  const { state, dispatch, handleConfirm } = useQuoteChecker();
+  const { state, dispatch, handleConfirm, variants, confirming } = useQuoteChecker();
   return (
     <>
       <PageHeader {...copy[state.stage]} />
       {state.stage === "entry" && (
         <QuoteEntry
           quote={state.quote}
+          variants={variants}
+          confirming={confirming}
           onVariantChange={(variantId) => dispatch({ type: "variantChanged", variantId })}
           onAmountChange={(lineId, amount) => dispatch({ type: "amountChanged", lineId, amount })}
           onConfirm={handleConfirm}

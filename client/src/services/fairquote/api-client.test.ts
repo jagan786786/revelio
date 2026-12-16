@@ -205,3 +205,51 @@ describe("createLiveApi().listVariants", () => {
     ]);
   });
 });
+
+describe("auditQuote", () => {
+  it("posts the quote in paise with API line codes and takes the server's fair amounts", async () => {
+    const { getQuoteForVariant } = await import("./fairquote.service");
+    const quote = getQuoteForVariant();
+    const requests: { url: string; init: RequestInit | undefined }[] = [];
+    const fetchImpl = (url: string | URL | Request, init?: RequestInit) => {
+      requests.push({ url: String(url), init });
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            lines: [
+              {
+                code: "road_tax",
+                fairAmountPaise: 1_23_45_600,
+                overchargePaise: 0,
+                verdict: "fair",
+              },
+            ],
+            totals: { dealerPaise: 0, fairPaise: 0, overchargePaise: 0 },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      );
+    };
+    const api = createLiveApi("https://api.test", fetchImpl, () => Promise.resolve("token"));
+
+    const audited = await api.auditQuote(quote);
+
+    const [request] = requests;
+    expect(request?.url).toBe("https://api.test/v1/quote-audits");
+    expect(request?.init?.method).toBe("POST");
+    expect((request?.init?.headers as Record<string, string>).authorization).toBe("Bearer token");
+    const body = JSON.parse(String(request?.init?.body)) as {
+      lines: { code: string; amountPaise: number }[];
+    };
+    const roadTax = quote.lines.find((line) => line.id === "road-tax");
+    expect(body.lines).toContainEqual({
+      code: "road_tax",
+      amountPaise: Math.round((roadTax?.dealerAmount ?? 0) * 100),
+    });
+    expect(audited.lines.find((line) => line.id === "road-tax")?.fairAmount).toBe(1_23_456);
+    // Lines the server didn't return keep the app's figures.
+    expect(audited.lines.find((line) => line.id === "insurance")).toEqual(
+      quote.lines.find((line) => line.id === "insurance"),
+    );
+  });
+});

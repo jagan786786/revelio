@@ -1,7 +1,7 @@
 /**
  * SERVICE: what pages call. Picks the data source: the API client or the demo data. With the API configured (see `config.ts`), fair prices and the
- * variant list come from the FairQuote API; otherwise from the demo data. Showroom
- * comparisons are still demo data until the API serves them.
+ * variant list, quote templates and quote audits come from the FairQuote API; otherwise from
+ * the demo data. Showroom comparisons are still demo data until the API serves them.
  */
 import { getToken } from "@clerk/nextjs";
 
@@ -46,6 +46,24 @@ export async function listVariants(): Promise<CarVariant[]> {
 export function getQuoteForVariant(variantId: string = defaultVariantId): QuoteCheck {
   const fair = calculateFairPrice({ variantId });
   return { lines: fair.lines, fair };
+}
+
+/**
+ * The starting quote for a car: with the API live, its fair price for the buyer's default
+ * area, so the red-as-you-type check matches the audit; otherwise the demo quote.
+ */
+export async function getQuoteTemplate(variantId: string): Promise<QuoteCheck> {
+  if (!liveApi) return getQuoteForVariant(variantId);
+  const fair = await liveApi.getFairPrice({ ...defaultFairPriceInput, variantId });
+  return { lines: fair.lines, fair };
+}
+
+/**
+ * The line-by-line audit: the server's fair amounts when the API is live. The demo quote
+ * already carries fair amounts from the same rules, so it is returned as it is.
+ */
+export async function auditQuote(quote: QuoteCheck): Promise<QuoteCheck> {
+  return liveApi ? liveApi.auditQuote(quote) : quote;
 }
 
 /** The sample quote used on the home page and in the demo negotiation pack. */
