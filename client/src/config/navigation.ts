@@ -7,6 +7,7 @@ import {
   Settings,
   Store,
   type LucideIcon,
+  ShieldCheck,
 } from "lucide-react";
 
 export type NavItem = {
@@ -17,6 +18,7 @@ export type NavItem = {
 };
 
 export const routes = {
+  adminPrices: "/admin/prices",
   home: "/",
   quoteChecker: "/quote-checker",
   calculator: "/calculator",
@@ -33,6 +35,11 @@ export const workspaceNav: NavItem[] = [
   { href: routes.quoteChecker, label: "Quote audit", shortLabel: "Audit", icon: FileCheck2 },
   { href: routes.compare, label: "Showrooms", shortLabel: "Showrooms", icon: Store },
   { href: routes.negotiationPack, label: "Negotiation pack", shortLabel: "Pack", icon: Handshake },
+];
+
+/** Shown only to admins (Clerk publicMetadata.role = "admin"). */
+export const adminNav: NavItem[] = [
+  { href: routes.adminPrices, label: "Publish prices", shortLabel: "Admin", icon: ShieldCheck },
 ];
 
 export const supportNav: NavItem[] = [

@@ -52,6 +52,26 @@ export type FairPrice = FairPriceInput & {
   sourceNote: string;
 };
 
+/** A new manufacturer price an admin publishes (rupees, as typed). */
+export type NewExShowroomPrice = {
+  variantId: string;
+  stateCode: string;
+  amountRupees: number;
+  effectiveFrom: string;
+  source: string;
+  sourceUrl: string | null;
+};
+
+/** What the API stored: the new price, and the one it closed, if any. */
+export type PublishedExShowroomPrice = {
+  id: number;
+  variantId: string;
+  stateCode: string;
+  amountRupees: number;
+  validFrom: string;
+  supersededId: number | null;
+};
+
 export type QuoteCheck = {
   lines: PriceLine[];
   fair: FairPrice;
