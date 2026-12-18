@@ -595,7 +595,12 @@ describe("POST /v1/admin/showroom-offers", () => {
     effectiveFrom: "2026-12-20",
     source: "dealer_quote",
     collectedOn: "2026-12-11",
-    charges: [{ code: "ex_showroom", amountPaise: 15_25_000_00 }],
+    charges: [
+      { code: "ex_showroom", amountPaise: 15_25_000_00 },
+      { code: "road_tax", amountPaise: 2_59_250_00 },
+      { code: "registration", amountPaise: 600_00 },
+      { code: "insurance", amountPaise: 42_000_00 },
+    ],
     benefits: [{ kind: "free_service", description: "2 free services", valuePaise: 6_000_00 }],
   };
   const post = (token: string | null, payload: unknown = offer) =>
@@ -620,14 +625,18 @@ describe("POST /v1/admin/showroom-offers", () => {
     expect(showrooms.offers.find((o) => o.id === 1)?.validUntil).toBe("2026-12-20");
   });
 
-  it("refuses an offer that doesn't start after the current one, and a quote without the ex-showroom price", async () => {
+  it("refuses an offer that doesn't start after the current one, and a quote missing core charges", async () => {
     await start();
     expect((await post("admin-token", { ...offer, effectiveFrom: "2026-11-01" })).statusCode).toBe(
       409,
     );
     expect(
-      (await post("admin-token", { ...offer, charges: [{ code: "insurance", amountPaise: 1 }] }))
-        .statusCode,
+      (
+        await post("admin-token", {
+          ...offer,
+          charges: offer.charges.filter((charge) => charge.code !== "road_tax"),
+        })
+      ).statusCode,
     ).toBe(400);
   });
 });

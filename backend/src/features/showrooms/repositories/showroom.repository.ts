@@ -7,6 +7,7 @@ import type {
   NearbyOffer,
   NewShowroomOffer,
   PublishedOffer,
+  Ranking,
   Showroom,
   ShowroomContact,
   ShowroomOffer,
@@ -14,13 +15,18 @@ import type {
 
 export interface ShowroomRepository {
   findPincodeLocation(pincode: string): Promise<GeoPoint | null>;
-  /** Active showrooms within `radiusKm` with an offer for the car on `asOf`, nearest first. */
+  /**
+   * Active showrooms within `radiusKm` with an offer for the car on `asOf`: the best `limit`
+   * by the buyer's ranking (so a cut list never drops a better showroom), plus how many matched.
+   */
   findOffersNear(query: {
     variantId: string;
     origin: GeoPoint;
     radiusKm: number;
     asOf: IsoDate;
-  }): Promise<NearbyOffer[]>;
+    ranking: Ranking;
+    limit: number;
+  }): Promise<{ offers: NearbyOffer[]; total: number }>;
   findShowroom(showroomId: string): Promise<Showroom | null>;
   /** Every offer valid on `asOf` at one showroom, for any car. */
   findCurrentOffers(showroomId: string, asOf: IsoDate): Promise<ShowroomOffer[]>;

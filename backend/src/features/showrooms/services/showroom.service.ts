@@ -40,6 +40,9 @@ export interface ShowroomUseCases {
   publishOffer(offer: NewShowroomOffer): Promise<PublishedOffer>;
 }
 
+/** At most this many showrooms in one comparison (the best by the chosen ranking). */
+export const MAX_RESULTS = 50;
+
 export class ShowroomService<
   Fair extends FairPriceForShowrooms = FairPriceForShowrooms,
 > implements ShowroomUseCases {
@@ -58,11 +61,13 @@ export class ShowroomService<
     ]);
     if (!origin) throw new PincodeNotLocatedError(request.pincode);
 
-    const nearby = await this.repository.findOffersNear({
+    const { offers: nearby, total } = await this.repository.findOffersNear({
       variantId: request.variantId,
       origin,
       radiusKm: request.radiusKm,
       asOf: fair.asOf,
+      ranking: request.ranking,
+      limit: MAX_RESULTS,
     });
     const evaluated = nearby.map((entry) => ({
       ...entry,
@@ -86,6 +91,7 @@ export class ShowroomService<
         onRoadHigh: fair.onRoad.high,
       },
       offers: rankOffers(evaluated, request.ranking),
+      total,
     };
   }
 

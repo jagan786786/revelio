@@ -65,6 +65,8 @@ function toRankedJson(entry: RankedOffer, rank: number) {
     },
     conditionalSavings: e.conditionalSavings.map(toBenefitJson),
     reasons: e.reasons,
+    complete: e.complete,
+    missingCharges: e.missingCharges,
     confidence: e.confidence,
     daysSinceCollected: e.daysSinceCollected,
     history: entry.history.map((point) => ({
@@ -81,6 +83,8 @@ export function toComparisonJson(comparison: ShowroomComparison) {
     origin: comparison.origin,
     radiusKm: comparison.radiusKm,
     sort: comparison.ranking,
+    /** Showrooms that matched; the list holds the best `showrooms.length` of them. */
+    total: comparison.total,
     currency: "INR",
     fair: {
       fixedTotalPaise: comparison.fair.fixedTotal,

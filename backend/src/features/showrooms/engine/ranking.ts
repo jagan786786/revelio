@@ -27,6 +27,12 @@ export const rankings: Record<Ranking, Comparator> = {
   delivery: (a, b) => waiting(a) - waiting(b) || stable(a, b),
 };
 
+/** A quote that leaves charges out isn't comparable: it goes after every complete one. */
+const completeFirst =
+  (comparator: Comparator): Comparator =>
+  (a, b) =>
+    Number(!a.evaluation.complete) - Number(!b.evaluation.complete) || comparator(a, b);
+
 function winners(offers: Evaluated[], comparator: Comparator): Set<string> {
   const best = [...offers].sort(comparator)[0];
   if (!best) return new Set();
@@ -34,19 +40,21 @@ function winners(offers: Evaluated[], comparator: Comparator): Set<string> {
 }
 
 export function rankOffers(offers: Evaluated[], ranking: Ranking): RankedOffer[] {
+  // Badges only among complete quotes: a partial quote must never look cheapest.
+  const complete = offers.filter((offer) => offer.evaluation.complete);
   const badgeWinners: [Badge, Set<string>][] = [
-    ["best_value", winners(offers, (a, b) => a.evaluation.valuePrice - b.evaluation.valuePrice)],
-    ["lowest_price", winners(offers, (a, b) => a.evaluation.payable - b.evaluation.payable)],
-    ["nearest", winners(offers, byDistance)],
+    ["best_value", winners(complete, (a, b) => a.evaluation.valuePrice - b.evaluation.valuePrice)],
+    ["lowest_price", winners(complete, (a, b) => a.evaluation.payable - b.evaluation.payable)],
+    ["nearest", winners(complete, byDistance)],
     [
       "fastest_delivery",
       winners(
-        offers.filter((offer) => offer.offer.waitingDays !== null),
+        complete.filter((offer) => offer.offer.waitingDays !== null),
         (a, b) => waiting(a) - waiting(b),
       ),
     ],
   ];
-  return [...offers].sort(rankings[ranking]).map((offer) => ({
+  return [...offers].sort(completeFirst(rankings[ranking])).map((offer) => ({
     ...offer,
     badges: badgeWinners.filter(([, ids]) => ids.has(offer.showroom.id)).map(([badge]) => badge),
   }));

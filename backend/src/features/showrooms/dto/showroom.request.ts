@@ -37,6 +37,8 @@ const CHARGE_CODES = [
   "handling",
   "extended_warranty",
 ] as const;
+/** Without these a quote can't be compared (the comparison also checks against the fair lines). */
+const REQUIRED_CHARGES = ["ex_showroom", "road_tax", "registration", "insurance"] as const;
 const amountPaise = z.number().int().min(0).max(10_00_00_000_00);
 
 /** POST /v1/admin/showroom-offers */
@@ -57,8 +59,8 @@ export const newOfferBody = z.strictObject({
       "each charge code may appear once",
     )
     .refine(
-      (charges) => charges.some((c) => c.code === "ex_showroom"),
-      "the quote must include the ex-showroom price",
+      (charges) => REQUIRED_CHARGES.every((code) => charges.some((c) => c.code === code)),
+      `a quote must include at least ${REQUIRED_CHARGES.join(", ")}`,
     ),
   benefits: z
     .array(

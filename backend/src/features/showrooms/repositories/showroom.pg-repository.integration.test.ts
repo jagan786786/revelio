@@ -31,12 +31,15 @@ describe("showrooms and enquiries on real Postgres (migrated and seeded)", () =>
   });
 
   it("finds seeded showrooms by distance, with charges, benefits and history", async () => {
-    const all = await repository.findOffersNear({
+    const { offers: all, total } = await repository.findOffersNear({
       variantId: "thar-lx-4wd-at",
       origin: KONDAPUR,
       radiusKm: 20,
       asOf: today,
+      ranking: "distance",
+      limit: 50,
     });
+    expect(total).toBe(6);
     expect(all).toHaveLength(6);
     const distances = all.map((entry) => entry.distanceKm);
     expect(distances).toEqual([...distances].sort((a, b) => a - b));
@@ -46,11 +49,13 @@ describe("showrooms and enquiries on real Postgres (migrated and seeded)", () =>
     expect(deccan?.offer.benefits).toHaveLength(1);
     expect(deccan?.history).toHaveLength(2); // the earlier quote and today's
 
-    const close = await repository.findOffersNear({
+    const { offers: close } = await repository.findOffersNear({
       variantId: "thar-lx-4wd-at",
       origin: KONDAPUR,
       radiusKm: 3,
       asOf: today,
+      ranking: "distance",
+      limit: 50,
     });
     expect(close.length).toBeGreaterThan(0);
     expect(close.length).toBeLessThan(6);
@@ -177,6 +182,21 @@ describe("showrooms and enquiries on real Postgres (migrated and seeded)", () =>
     await expect(repository.findShowroom("deccan-auto")).resolves.not.toBeNull();
   });
 
+  it("cuts the list by the buyer's ranking, not by distance", async () => {
+    const query = { variantId: "thar-lx-4wd-at", origin: KONDAPUR, radiusKm: 20, asOf: today };
+    const full = await repository.findOffersNear({ ...query, ranking: "price", limit: 50 });
+    const top2 = await repository.findOffersNear({ ...query, ranking: "price", limit: 2 });
+    const nearest2 = await repository.findOffersNear({ ...query, ranking: "distance", limit: 2 });
+    expect(top2.total).toBe(6);
+    expect(top2.offers.map((o) => o.showroom.id)).toEqual(
+      full.offers.slice(0, 2).map((o) => o.showroom.id),
+    );
+    // The two cheapest aren't the two nearest, so a distance cut would have lost them.
+    expect(top2.offers.map((o) => o.showroom.id)).not.toEqual(
+      nearest2.offers.map((o) => o.showroom.id),
+    );
+  });
+
   it("enforces the rules in the database too", async () => {
     // A bad phone number, overlapping offers: refused by constraints, whatever the code path.
     await expect(
@@ -188,5 +208,47 @@ describe("showrooms and enquiries on real Postgres (migrated and seeded)", () =>
          VALUES ('deccan-auto', 'thar-lx-4wd-at', daterange(CURRENT_DATE - 1, NULL), 'dealer_quote', CURRENT_DATE, 'x')`,
       ),
     ).rejects.toMatchObject({ code: "23P01" });
+  });
+
+  it("history counts every unconditional money-off benefit, like the comparison", async () => {
+    await repository.publishOffer({
+      showroomId: "city-motors",
+      variantId: "thar-lx-4wd-at",
+      effectiveFrom: today,
+      waitingDays: 20,
+      source: "dealer_quote",
+      collectedOn: today,
+      notes: null,
+      charges: [
+        { code: "ex_showroom", amount: rupees(15_25_000) },
+        { code: "road_tax", amount: rupees(2_59_250) },
+        { code: "registration", amount: rupees(600) },
+        { code: "insurance", amount: rupees(43_000) },
+      ],
+      benefits: [
+        {
+          kind: "exchange_bonus",
+          description: "Exchange bonus for everyone",
+          value: rupees(10_000),
+          conditions: null,
+        },
+      ],
+      createdBy: "test",
+    });
+    const fair = new FairPriceService(new PostgresFairPriceRepository(database.pool));
+    const service = new ShowroomService(repository, fair, (charges, f) =>
+      auditQuote(charges as QuoteLine[], f),
+    );
+    const result = await service.compare({
+      variantId: "thar-lx-4wd-at",
+      pincode: "500084",
+      radiusKm: 20,
+      ranking: "value",
+      ownerType: "individual",
+      paymentMode: "cash",
+    });
+    const city = result.offers.find((o) => o.showroom.id === "city-motors");
+    expect(city?.evaluation.cashDiscount).toBe(rupees(10_000));
+    expect(city?.history.at(-1)?.payable).toBe(city?.evaluation.payable);
   });
 });

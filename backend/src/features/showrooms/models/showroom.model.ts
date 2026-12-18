@@ -103,6 +103,10 @@ export type OfferEvaluation = {
   reasons: Reason[];
   confidence: Confidence;
   daysSinceCollected: number;
+  /** Charges the buyer will pay that this quote leaves out (by label). Empty = complete. */
+  missingCharges: string[];
+  /** False when charges are missing: listed, but ranked after complete quotes, no badges. */
+  complete: boolean;
 };
 
 export const RANKINGS = ["value", "price", "distance", "delivery"] as const;
@@ -130,6 +134,8 @@ export type ShowroomComparison = {
   ranking: Ranking;
   fair: { fixedTotal: Paise; onRoadLow: Paise; onRoadHigh: Paise };
   offers: RankedOffer[];
+  /** How many showrooms matched; more than `offers.length` when the list was cut. */
+  total: number;
 };
 
 export type NewShowroomOffer = {
@@ -162,6 +168,8 @@ export type ShowroomContact = {
 /** The fair price (met by the fair-price service). */
 export type FairPriceForShowrooms = {
   asOf: IsoDate;
+  /** The fixed charges every buyer pays for this car here (a quote must include them). */
+  fixedLines: { component: string; label: string }[];
   fixedTotal: Paise;
   onRoad: { low: Paise; high: Paise };
   insurance: { low: Paise; high: Paise };

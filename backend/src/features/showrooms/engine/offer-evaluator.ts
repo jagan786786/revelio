@@ -25,8 +25,22 @@ export const FRESH_FOR_DAYS = 30;
 /** Insurance within this much of the fair low end isn't worth flagging. */
 const INSURANCE_FLAG_PERCENT = 5;
 
+/**
+ * Charges every buyer pays that a quote must show to be comparable: the fair price's fixed
+ * lines (except hypothecation, which depends on how the buyer pays) plus insurance.
+ */
+export function missingCharges(offer: ShowroomOffer, fair: FairPriceForShowrooms): string[] {
+  const quoted = new Set(offer.charges.map((charge) => charge.code));
+  const required = [
+    ...fair.fixedLines.filter((line) => line.component !== "hypothecation"),
+    { component: "insurance", label: "Insurance" },
+  ];
+  return required.filter((line) => !quoted.has(line.component)).map((line) => line.label);
+}
+
 type Context = {
   offer: ShowroomOffer;
+  missing: string[];
   audit: LineAudit;
   fair: FairPriceForShowrooms;
   amounts: Pick<OfferEvaluation, "cashDiscount" | "includedValue" | "refusable">;
@@ -98,6 +112,16 @@ const delivery: ReasonRule = ({ offer }) => {
   ];
 };
 
+const incompleteQuote: ReasonRule = ({ missing }) =>
+  missing.length > 0
+    ? [
+        {
+          tone: "negative",
+          text: `Quote leaves out ${missing.join(", ").toLowerCase()}: you'd pay more`,
+        },
+      ]
+    : [];
+
 const freshness: ReasonRule = ({ daysSinceCollected }) =>
   daysSinceCollected > FRESH_FOR_DAYS
     ? [{ tone: "neutral", text: `Quote is ${String(daysSinceCollected)} days old` }]
@@ -105,6 +129,7 @@ const freshness: ReasonRule = ({ daysSinceCollected }) =>
 
 /** In display order: what costs you most first, then what you get, then the details. */
 export const reasonRules: readonly ReasonRule[] = [
+  incompleteQuote,
   insuranceMarkup,
   overchargedFixedLines,
   refusableAddOns,
@@ -140,9 +165,11 @@ export function evaluateOffer(
   );
   const payable = paise(Math.max(0, quoted - cashDiscount));
   const daysSinceCollected = Math.max(0, daysBetween(offer.collectedOn, asOf));
+  const missing = missingCharges(offer, fair);
 
   const context: Context = {
     offer,
+    missing,
     audit,
     fair,
     amounts: { cashDiscount, includedValue, refusable },
@@ -166,5 +193,7 @@ export function evaluateOffer(
         ? "verified"
         : "estimated",
     daysSinceCollected,
+    missingCharges: missing,
+    complete: missing.length === 0,
   };
 }

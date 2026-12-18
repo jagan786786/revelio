@@ -4,7 +4,11 @@ import { InMemoryFairPriceRepository } from "../../fair-price/testing/in-memory-
 import { auditQuote, type QuoteLine } from "../../quote-audit/index.js";
 import { ShowroomNotFoundError, PincodeNotLocatedError } from "../errors/showroom.errors.js";
 import type { Ranking } from "../models/showroom.model.js";
-import { InMemoryShowroomRepository } from "../testing/in-memory-showroom-repository.js";
+import { rupees } from "../../../shared/utils/money.js";
+import {
+  InMemoryShowroomRepository,
+  sampleShowrooms,
+} from "../testing/in-memory-showroom-repository.js";
 import { ShowroomService } from "./showroom.service.js";
 
 const clock = () => new Date("2026-12-11T06:00:00Z");
@@ -111,6 +115,29 @@ describe("ShowroomService.compare", () => {
       "cheap-motors": "verified",
       "value-motors": "estimated",
     });
+  });
+
+  it("never lets a partial quote look cheapest: ranked last, flagged, no badges", async () => {
+    const data = sampleShowrooms();
+    const partialOffer = data.offers.find((offer) => offer.showroomId === "far-motors");
+    const far = data.showrooms.find((showroom) => showroom.id === "far-motors");
+    if (!partialOffer || !far) throw new Error("fixture changed");
+    // A quote with only the ex-showroom price and insurance: far below every real total.
+    partialOffer.charges = [
+      { code: "ex_showroom", amount: rupees(15_25_000) },
+      { code: "insurance", amount: rupees(40_000) },
+    ];
+    far.location = { latitude: 17.465, longitude: 78.365 }; // bring it close
+    const result = await service(new InMemoryShowroomRepository(data)).compare(request("price"));
+    const partial = result.offers.at(-1);
+    expect(partial?.showroom.id).toBe("far-motors");
+    expect(partial?.evaluation.complete).toBe(false);
+    expect(partial?.evaluation.missingCharges).toEqual(
+      expect.arrayContaining([expect.stringMatching(/road tax/i)]),
+    );
+    expect(partial?.badges).toEqual([]);
+    expect(partial?.evaluation.reasons[0]?.text).toMatch(/^Quote leaves out .*you'd pay more$/);
+    expect(result.offers[0]?.badges).toContain("lowest_price");
   });
 
   it("says when it can't place the pincode on the map", async () => {

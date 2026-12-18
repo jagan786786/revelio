@@ -145,7 +145,8 @@ export class InMemoryShowroomRepository implements ShowroomRepository {
     origin: GeoPoint;
     radiusKm: number;
     asOf: IsoDate;
-  }): Promise<NearbyOffer[]> {
+    limit: number;
+  }): Promise<{ offers: NearbyOffer[]; total: number }> {
     const found = this.showrooms
       .map((showroom) => ({ showroom, km: distanceKm(query.origin, showroom.location) }))
       .filter(({ km }) => km <= query.radiusKm)
@@ -161,7 +162,8 @@ export class InMemoryShowroomRepository implements ShowroomRepository {
           : [];
       })
       .sort((a, b) => a.distanceKm - b.distanceKm);
-    return Promise.resolve(found);
+    // The service re-ranks; tests here stay well under the limit.
+    return Promise.resolve({ offers: found.slice(0, query.limit), total: found.length });
   }
 
   findShowroom(showroomId: string): Promise<Showroom | null> {

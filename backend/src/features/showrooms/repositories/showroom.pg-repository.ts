@@ -12,26 +12,26 @@ import {
   ShowroomNotFoundError,
   VariantNotSoldHereError,
 } from "../errors/showroom.errors.js";
-import type {
-  BenefitKind,
-  GeoPoint,
-  NearbyOffer,
-  NewShowroomOffer,
-  OfferBenefit,
-  OfferCharge,
-  OfferHistoryPoint,
-  OfferSource,
-  PublishedOffer,
-  Showroom,
-  ShowroomContact,
-  ShowroomOffer,
+import {
+  MONEY_OFF_KINDS,
+  type BenefitKind,
+  type GeoPoint,
+  type NearbyOffer,
+  type NewShowroomOffer,
+  type OfferBenefit,
+  type OfferCharge,
+  type OfferHistoryPoint,
+  type OfferSource,
+  type PublishedOffer,
+  type Showroom,
+  type ShowroomContact,
+  type Ranking,
+  type ShowroomOffer,
 } from "../models/showroom.model.js";
 import type { ShowroomRepository } from "./showroom.repository.js";
 
 const PG_EXCLUSION_VIOLATION = "23P01";
 const KM_PER_DEGREE_LATITUDE = 111.32;
-/** At most this many showrooms in one comparison. */
-const MAX_RESULTS = 50;
 const HISTORY_POINTS = 3;
 
 type ShowroomRow = {
@@ -77,9 +77,22 @@ const DISTANCE_KM = `
     + cos(radians($2)) * cos(radians(s.latitude)) * power(sin(radians(s.longitude - $3) / 2), 2)
   ))`;
 
-// A latitude band first (cheap, can use an index later), then the exact distance.
-const SQL_OFFERS_NEAR = `
-  SELECT ${SHOWROOM_COLUMNS}, ${OFFER_COLUMNS}, d.km
+// What everyone pays (charges − unconditional money-off) and what included extras are worth,
+// in SQL, so the candidates can be ordered by the buyer's ranking BEFORE the limit. $7 is the
+// list of money-off benefit kinds (MONEY_OFF_KINDS), the same list the evaluator uses.
+// `kinds` is the placeholder that carries that list in each query ("$7", "$4"): fixed text.
+const payableSql = (kinds: string) => `
+  (SELECT coalesce(sum(c.amount_paise), 0) FROM showroom_offer_charges c WHERE c.offer_id = o.id)
+  - (SELECT coalesce(sum(x.value_paise), 0) FROM showroom_offer_benefits x
+      WHERE x.offer_id = o.id AND x.conditions IS NULL AND x.kind::text = ANY(${kinds}::text[]))`;
+const INCLUDED = `
+  (SELECT coalesce(sum(x.value_paise), 0) FROM showroom_offer_benefits x
+    WHERE x.offer_id = o.id AND x.conditions IS NULL AND NOT (x.kind::text = ANY($7::text[])))`;
+
+// A latitude band first (cheap), then the exact distance.
+const SQL_CANDIDATES = `
+  SELECT ${SHOWROOM_COLUMNS}, ${OFFER_COLUMNS}, d.km,
+         ${payableSql("$7")} AS payable, ${INCLUDED} AS included, count(*) OVER () AS total
     FROM showroom_offers o
     JOIN showrooms s ON s.id = o.showroom_id AND s.is_active
     JOIN brands b ON b.id = s.brand_id
@@ -87,9 +100,15 @@ const SQL_OFFERS_NEAR = `
    WHERE o.variant_id = $1
      AND o.valid_during @> $5::date
      AND s.latitude BETWEEN $2 - $6::numeric AND $2 + $6::numeric
-     AND d.km <= $4
-   ORDER BY d.km, s.id
-   LIMIT ${String(MAX_RESULTS)}`;
+     AND d.km <= $4`;
+
+// One fixed query per ranking (chosen by the validated enum, never built from input).
+const SQL_OFFERS_NEAR: Record<Ranking, string> = {
+  value: `SELECT * FROM (${SQL_CANDIDATES}) c ORDER BY payable - included, km, id LIMIT $8`,
+  price: `SELECT * FROM (${SQL_CANDIDATES}) c ORDER BY payable, km, id LIMIT $8`,
+  distance: `SELECT * FROM (${SQL_CANDIDATES}) c ORDER BY km, id LIMIT $8`,
+  delivery: `SELECT * FROM (${SQL_CANDIDATES}) c ORDER BY waiting_days NULLS LAST, km, id LIMIT $8`,
+};
 
 const SQL_SHOWROOM = `
   SELECT ${SHOWROOM_COLUMNS}
@@ -114,9 +133,7 @@ const SQL_BENEFITS = `
 const SQL_HISTORY = `
   SELECT showroom_id, valid_from, payable FROM (
     SELECT o.showroom_id, lower(o.valid_during) AS valid_from,
-           (SELECT coalesce(sum(c.amount_paise), 0) FROM showroom_offer_charges c WHERE c.offer_id = o.id)
-         - (SELECT coalesce(sum(x.value_paise), 0) FROM showroom_offer_benefits x
-             WHERE x.offer_id = o.id AND x.conditions IS NULL AND x.kind = 'cash_discount') AS payable,
+           ${payableSql("$4")} AS payable,
            row_number() OVER (PARTITION BY o.showroom_id ORDER BY lower(o.valid_during) DESC) AS n
       FROM showroom_offers o
      WHERE o.showroom_id = ANY($1::text[]) AND o.variant_id = $2 AND lower(o.valid_during) <= $3::date
@@ -154,9 +171,11 @@ export class PostgresShowroomRepository implements ShowroomRepository {
     origin: GeoPoint;
     radiusKm: number;
     asOf: IsoDate;
-  }): Promise<NearbyOffer[]> {
-    const { rows } = await this.pool.query<ShowroomRow & OfferRow & { km: number }>(
-      SQL_OFFERS_NEAR,
+    ranking: Ranking;
+    limit: number;
+  }): Promise<{ offers: NearbyOffer[]; total: number }> {
+    const { rows } = await this.pool.query<ShowroomRow & OfferRow & { km: number; total: number }>(
+      SQL_OFFERS_NEAR[query.ranking],
       [
         query.variantId,
         query.origin.latitude,
@@ -164,9 +183,11 @@ export class PostgresShowroomRepository implements ShowroomRepository {
         query.radiusKm,
         query.asOf,
         query.radiusKm / KM_PER_DEGREE_LATITUDE,
+        MONEY_OFF_KINDS,
+        query.limit,
       ],
     );
-    if (rows.length === 0) return [];
+    if (rows.length === 0) return { offers: [], total: 0 };
 
     const offers = await this.withLines(rows);
     const history = await this.history(
@@ -174,12 +195,15 @@ export class PostgresShowroomRepository implements ShowroomRepository {
       query.variantId,
       query.asOf,
     );
-    return rows.map((row, index) => ({
-      showroom: toShowroom(row),
-      distanceKm: Math.round(row.km * 10) / 10,
-      offer: offers[index] as ShowroomOffer,
-      history: history.get(row.id) ?? [],
-    }));
+    return {
+      total: rows[0]?.total ?? rows.length,
+      offers: rows.map((row, index) => ({
+        showroom: toShowroom(row),
+        distanceKm: Math.round(row.km * 10) / 10,
+        offer: offers[index] as ShowroomOffer,
+        history: history.get(row.id) ?? [],
+      })),
+    };
   }
 
   async findShowroom(showroomId: string): Promise<Showroom | null> {
@@ -361,7 +385,7 @@ export class PostgresShowroomRepository implements ShowroomRepository {
       valid_from: IsoDate;
       /** sum() of bigint is numeric, which pg returns as a string. */
       payable: string;
-    }>(SQL_HISTORY, [showroomIds, variantId, asOf]);
+    }>(SQL_HISTORY, [showroomIds, variantId, asOf, MONEY_OFF_KINDS]);
     const byShowroom = new Map<string, OfferHistoryPoint[]>();
     for (const row of rows) {
       const points = byShowroom.get(row.showroom_id) ?? [];
