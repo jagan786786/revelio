@@ -13,13 +13,16 @@ import { buildApp } from "./app.js";
 import { loadConfig } from "./config/env.js";
 import { createContainer } from "./container.js";
 import { Database } from "./shared/database/database.js";
+import { createLogger } from "./shared/logging/logger.js";
 
 const SHUTDOWN_GRACE_MS = 10_000;
 
 const config = loadConfig();
 
+const logger = createLogger(config);
+
 // Creates the Database and Clerk singletons, then every service from them.
-const app = await buildApp({ config, ...createContainer(config) });
+const app = await buildApp({ config, logger, ...createContainer(config, logger) });
 
 if (config.env === "development") {
   await app.ready();
