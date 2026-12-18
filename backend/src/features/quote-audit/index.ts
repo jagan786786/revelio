@@ -12,7 +12,8 @@ import { QuoteAuditController } from "./controllers/quote-audit.controller.js";
 import { quoteAuditRoutes } from "./routes/quote-audit.routes.js";
 import type { QuoteAuditService } from "./services/quote-audit.service.js";
 
-export type { FairPriceSource } from "./models/quote-audit.model.js";
+export { auditQuote } from "./engine/audit-engine.js";
+export type { FairPriceSource, QuoteLine } from "./models/quote-audit.model.js";
 export { QuoteAuditService } from "./services/quote-audit.service.js";
 
 export type QuoteAuditDependencies = { quoteAuditService: QuoteAuditService };

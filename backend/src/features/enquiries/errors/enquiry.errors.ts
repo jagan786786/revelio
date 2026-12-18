@@ -1,0 +1,29 @@
+/**
+ * ERRORS: what the enquiries feature can raise.
+ */
+import { DomainError } from "../../../shared/errors/problem.js";
+
+export class EnquiryShowroomNotFoundError extends DomainError {
+  readonly code = "showroom_not_found";
+  readonly status = 404;
+  constructor(showroomId: string) {
+    super(`No active showroom with id "${showroomId}".`);
+  }
+}
+
+/** The same Idempotency-Key was used before for a different enquiry. */
+export class IdempotencyKeyReusedError extends DomainError {
+  readonly code = "idempotency_key_reused";
+  readonly status = 422;
+  constructor() {
+    super("This Idempotency-Key was already used for a different enquiry. Use a new key.");
+  }
+}
+
+export class OfferNotForThisEnquiryError extends DomainError {
+  readonly code = "offer_mismatch";
+  readonly status = 422;
+  constructor() {
+    super("That offer isn't this showroom's offer for this car.");
+  }
+}

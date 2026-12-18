@@ -5,6 +5,11 @@ import type { Principal, TokenVerifier } from "./shared/auth/token-verifier.js";
 import { FairPriceService } from "./features/fair-price/services/fair-price.service.js";
 import { QuoteAuditService } from "./features/quote-audit/index.js";
 import { InMemoryFairPriceRepository } from "./features/fair-price/testing/in-memory-repository.js";
+import { EnquiryService } from "./features/enquiries/index.js";
+import { InMemoryEnquiryRepository } from "./features/enquiries/testing/in-memory-enquiry-repository.js";
+import { auditQuote, type QuoteLine } from "./features/quote-audit/index.js";
+import { ShowroomService } from "./features/showrooms/index.js";
+import { InMemoryShowroomRepository } from "./features/showrooms/testing/in-memory-showroom-repository.js";
 
 /** Accepts "admin-token" and "user-token"; everything else is an invalid session. */
 const fakeVerifier: TokenVerifier = {
@@ -20,6 +25,7 @@ const fakeVerifier: TokenVerifier = {
 
 let app: FastifyInstance;
 let repository: InMemoryFairPriceRepository;
+let showrooms: InMemoryShowroomRepository;
 
 /** 11:30 in India: well inside the day. */
 const MORNING = new Date("2026-12-11T06:00:00Z");
@@ -27,6 +33,14 @@ const MORNING = new Date("2026-12-11T06:00:00Z");
 async function start(overrides: Partial<AppDependencies> = {}, config = {}, now = MORNING) {
   const clock = () => now;
   repository = new InMemoryFairPriceRepository();
+  showrooms = new InMemoryShowroomRepository();
+  const fairPrices = new FairPriceService(repository, clock);
+  const showroomService = new ShowroomService(
+    showrooms,
+    fairPrices,
+    (charges, fair) => auditQuote(charges as QuoteLine[], fair),
+    clock,
+  );
   app = await buildApp({
     config: {
       env: "test",
@@ -38,6 +52,12 @@ async function start(overrides: Partial<AppDependencies> = {}, config = {}, now 
     },
     fairPriceService: new FairPriceService(repository, clock),
     quoteAuditService: new QuoteAuditService(new FairPriceService(repository, clock)),
+    showroomService,
+    enquiryService: new EnquiryService(
+      new InMemoryEnquiryRepository(showrooms.offers),
+      showroomService,
+      { enquiryCreated: () => Promise.resolve() },
+    ),
     verifier: fakeVerifier,
     checkDatabase: () => Promise.resolve(),
     logger: false,
@@ -515,5 +535,179 @@ describe("CSRF protection", () => {
       headers: { origin: "https://evil.example" },
     });
     expect(response.statusCode).toBe(200);
+  });
+});
+
+describe("GET /v1/showrooms", () => {
+  it("ranks nearby showrooms with prices, reasons and contacts", async () => {
+    await start();
+    const response = await app.inject({
+      url: "/v1/showrooms?variantId=thar-lx-4wd-at&pincode=500084&radiusKm=20",
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["cache-control"]).toMatch(/^public, max-age=\d+$/);
+    const body = response.json<{
+      sort: string;
+      fair: { onRoadLowPaise: number };
+      showrooms: {
+        rank: number;
+        badges: string[];
+        showroom: { id: string; contact: { phone: string } };
+        pricing: { payablePaise: number; valuePricePaise: number };
+        reasons: { tone: string; text: string }[];
+      }[];
+    }>();
+    expect(body.sort).toBe("value");
+    expect(body.showrooms.map((s) => s.showroom.id)).toEqual([
+      "value-motors",
+      "cheap-motors",
+      "near-motors",
+    ]);
+    expect(body.showrooms[0]?.badges).toContain("best_value");
+    expect(body.showrooms[0]?.showroom.contact.phone).toMatch(/^\+91/);
+    expect(body.showrooms[0]?.reasons.length).toBeGreaterThan(0);
+    expect(body.fair.onRoadLowPaise).toBeGreaterThan(0);
+  });
+
+  it("rejects a bad radius or sort", async () => {
+    await start();
+    for (const query of ["radiusKm=500", "sort=cheapest"]) {
+      const response = await app.inject({
+        url: `/v1/showrooms?variantId=thar-lx-4wd-at&pincode=500084&${query}`,
+      });
+      expect(response.statusCode).toBe(400);
+    }
+  });
+
+  it("shows one showroom with its contact and offers, or 404s", async () => {
+    await start();
+    const found = await app.inject({ url: "/v1/showrooms/near-motors" });
+    expect(found.statusCode).toBe(200);
+    expect(found.json<{ offers: unknown[] }>().offers).toHaveLength(1);
+    expect((await app.inject({ url: "/v1/showrooms/nope" })).statusCode).toBe(404);
+  });
+});
+
+describe("POST /v1/admin/showroom-offers", () => {
+  const offer = {
+    showroomId: "near-motors",
+    variantId: "thar-lx-4wd-at",
+    effectiveFrom: "2026-12-20",
+    source: "dealer_quote",
+    collectedOn: "2026-12-11",
+    charges: [{ code: "ex_showroom", amountPaise: 15_25_000_00 }],
+    benefits: [{ kind: "free_service", description: "2 free services", valuePaise: 6_000_00 }],
+  };
+  const post = (token: string | null, payload: unknown = offer) =>
+    app.inject({
+      method: "POST",
+      url: "/v1/admin/showroom-offers",
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+      payload: payload as Record<string, unknown>,
+    });
+
+  it("is for admins only", async () => {
+    await start();
+    expect((await post(null)).statusCode).toBe(401);
+    expect((await post("user-token")).statusCode).toBe(403);
+  });
+
+  it("publishes a new offer and closes the current one", async () => {
+    await start();
+    const response = await post("admin-token");
+    expect(response.statusCode).toBe(201);
+    expect(response.json()).toEqual({ id: expect.any(Number) as number, supersededId: 1 });
+    expect(showrooms.offers.find((o) => o.id === 1)?.validUntil).toBe("2026-12-20");
+  });
+
+  it("refuses an offer that doesn't start after the current one, and a quote without the ex-showroom price", async () => {
+    await start();
+    expect((await post("admin-token", { ...offer, effectiveFrom: "2026-11-01" })).statusCode).toBe(
+      409,
+    );
+    expect(
+      (await post("admin-token", { ...offer, charges: [{ code: "insurance", amountPaise: 1 }] }))
+        .statusCode,
+    ).toBe(400);
+  });
+});
+
+describe("enquiries", () => {
+  const enquiry = {
+    showroomId: "near-motors",
+    variantId: "thar-lx-4wd-at",
+    buyerName: "Sai Krishna",
+    phone: "98490 12345",
+    preferredContact: "whatsapp",
+  };
+  const send = (headers: Record<string, string>, payload: unknown = enquiry) =>
+    app.inject({
+      method: "POST",
+      url: "/v1/enquiries",
+      headers,
+      payload: payload as Record<string, unknown>,
+    });
+  const signedIn = { authorization: "Bearer user-token", "idempotency-key": "click-0001-abcd" };
+
+  it("needs a signed-in buyer and an Idempotency-Key", async () => {
+    await start();
+    expect((await send({ "idempotency-key": "click-0001-abcd" })).statusCode).toBe(401);
+    expect((await send({ authorization: "Bearer user-token" })).statusCode).toBe(400);
+  });
+
+  it("stores the enquiry and returns contact links; a retry returns the same one", async () => {
+    await start();
+    const first = await send(signedIn);
+    expect(first.statusCode).toBe(201);
+    const body = first.json<{
+      enquiry: { id: string; phone: string };
+      contactLinks: { call: string; whatsapp: string | null; email: string | null };
+    }>();
+    expect(body.enquiry.phone).toBe("+919849012345"); // normalised
+    expect(body.contactLinks.call).toBe("tel:+914023456700");
+    expect(body.contactLinks.whatsapp).toMatch(
+      /^https:\/\/wa\.me\/919849012301\?text=Hi%20Near%20Motors/,
+    );
+    expect(body.contactLinks.email).toBeNull();
+
+    const retry = await send(signedIn);
+    expect(retry.statusCode).toBe(200);
+    expect(retry.json<{ enquiry: { id: string } }>().enquiry.id).toBe(body.enquiry.id);
+
+    const reused = await send(signedIn, { ...enquiry, buyerName: "Someone Else" });
+    expect(reused.statusCode).toBe(422);
+  });
+
+  it("lists only my enquiries, privately", async () => {
+    await start();
+    await send(signedIn);
+    await send({ authorization: "Bearer admin-token", "idempotency-key": "click-0002-abcd" });
+    const mine = await app.inject({
+      url: "/v1/enquiries",
+      headers: { authorization: "Bearer user-token" },
+    });
+    expect(mine.statusCode).toBe(200);
+    expect(mine.headers["cache-control"]).toBe("private, no-store");
+    expect(mine.json<{ data: unknown[] }>().data).toHaveLength(1);
+  });
+
+  it("refuses an enquiry sent from another site's page (CSRF)", async () => {
+    await start();
+    const response = await send({ ...signedIn, origin: "https://evil.example" });
+    expect(response.statusCode).toBe(403);
+  });
+
+  it("rejects an invalid phone number", async () => {
+    await start();
+    expect((await send(signedIn, { ...enquiry, phone: "12345" })).statusCode).toBe(400);
+  });
+});
+
+describe("enquiries without sign-in configured", () => {
+  it("answers 503 auth_unavailable, not 404", async () => {
+    await start({ verifier: null });
+    const response = await app.inject({ method: "POST", url: "/v1/enquiries", payload: {} });
+    expect(response.statusCode).toBe(503);
+    expect(response.json<{ code: string }>().code).toBe("auth_unavailable");
   });
 });

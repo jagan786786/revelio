@@ -1,0 +1,41 @@
+/**
+ * FEATURE: showrooms. Where to buy a car near you, what each showroom quotes, why one is
+ * cheaper or better value than another, and how to reach it.
+ *
+ *   routes/ → controllers/ → services/ → engine/ (offer evaluator with reason rules,
+ *   ranking strategies) · repositories/ (interface + Postgres) · dto/ · models/ (types and
+ *   the FairPriceSource and LineAuditor ports) · errors/
+ *
+ * Other code imports this feature only through this file.
+ */
+import type { TokenVerifier } from "../../shared/auth/token-verifier.js";
+import { defineFeature } from "../../shared/http/feature.js";
+import type { Clock } from "../../shared/utils/time.js";
+import { ShowroomController } from "./controllers/showroom.controller.js";
+import { showroomRoutes } from "./routes/showroom.routes.js";
+import type { ShowroomUseCases } from "./services/showroom.service.js";
+
+export type {
+  FairPriceSource as ShowroomFairPriceSource,
+  LineAudit,
+  OfferCharge,
+  ShowroomContact,
+} from "./models/showroom.model.js";
+export { PostgresShowroomRepository } from "./repositories/showroom.pg-repository.js";
+export { ShowroomService, type ShowroomUseCases } from "./services/showroom.service.js";
+
+export type ShowroomDependencies = {
+  showroomService: ShowroomUseCases;
+  verifier: TokenVerifier | null;
+  clock?: Clock | undefined;
+};
+
+export const showroomFeature = defineFeature<ShowroomDependencies>({
+  name: "showrooms",
+  register: (app, deps) => {
+    showroomRoutes(app, {
+      controller: new ShowroomController(deps.showroomService, deps.clock),
+      verifier: deps.verifier,
+    });
+  },
+});
