@@ -89,6 +89,8 @@ backend/src/
 │   │   └── testing/                      fixtures + in-memory repository (tests only)
 │   ├── account/              GET /v1/me          index.ts, routes/, controllers/
 │   ├── quote-audit/          POST /v1/quote-audits   engine/ (Strategy per line kind), models/ (FairPriceSource port)
+│   ├── showrooms/            GET /v1/showrooms(/:id), admin offers   engine/ (offer evaluator + reason rules, ranking strategies)
+│   ├── enquiries/            POST/GET /v1/enquiries   notifiers/ (Observer), ShowroomDirectory port
 │   └── health/               GET /healthz, /readyz   index.ts, routes/, controllers/
 │
 └── shared/                   reusable code every feature may use (never imports a feature)
@@ -106,6 +108,8 @@ backend/src/
     ├── database/transaction.ts       withTransaction(): commit / rollback on one connection
     ├── database/                     pool settings, migrations, CLI
     ├── cache/ttl-cache.ts            in-memory cache: expiry, single flight, size cap
+    ├── logging/logger.ts             the one process logger (pino), shared by Fastify and services
+    ├── logging/              the one process logger (pino)
     ├── utils/                        money.ts (paise), time.ts (India dates, Clock)
     └── testing/database.ts           throwaway Postgres for integration tests
 ```
