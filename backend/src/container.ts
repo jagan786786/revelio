@@ -6,10 +6,13 @@
  *                           └▶ CachedFairPriceRepository (decorator, reference data)
  *                               └▶ FairPriceService ─▶ (controllers, in routes.ts)
  *                                   └▶ QuoteAuditService (via its FairPriceSource port)
+ *                                   └▶ ShowroomService (FairPriceSource + LineAuditor ports)
+ *                                       └▶ EnquiryService (ShowroomDirectory port, notifier)
  *   Clerk (singleton) ─────▶ verifier ─────────────────▶ (route guards)
  *   systemClock ───────────▶ service and controller (one clock, so "today" agrees)
  */
 import type { Config } from "./config/env.js";
+import type { AppLogger } from "./shared/logging/logger.js";
 import type { RouteDependencies } from "./routes.js";
 import { Clerk } from "./shared/auth/clerk.js";
 import { Database } from "./shared/database/database.js";
@@ -20,9 +23,15 @@ import {
   PostgresFairPriceRepository,
   type FairPriceRepository,
 } from "./features/fair-price/index.js";
-import { QuoteAuditService } from "./features/quote-audit/index.js";
+import {
+  EnquiryService,
+  LoggingEnquiryNotifier,
+  PostgresEnquiryRepository,
+} from "./features/enquiries/index.js";
+import { auditQuote, QuoteAuditService, type QuoteLine } from "./features/quote-audit/index.js";
+import { PostgresShowroomRepository, ShowroomService } from "./features/showrooms/index.js";
 
-export function createContainer(config: Config): RouteDependencies {
+export function createContainer(config: Config, logger: AppLogger): RouteDependencies {
   const database = Database.connect({
     connectionString: config.databaseUrl,
     max: config.databasePoolMax,
@@ -39,10 +48,32 @@ export function createContainer(config: Config): RouteDependencies {
 
   const fairPriceService = new FairPriceService(fairPriceRepository, clock);
 
+  // Adapters for the showrooms feature's ports: the fair-price service is its fair price, and
+  // the quote-audit engine audits each showroom's charges (codes are checked by the database
+  // constraint and the request schema, so they are quote line codes).
+  const showroomService = new ShowroomService(
+    new PostgresShowroomRepository(database.pool),
+    fairPriceService,
+    (charges, fair) => auditQuote(charges as QuoteLine[], fair),
+    clock,
+  );
+
+  // The showroom service is the enquiries' ShowroomDirectory; the notifier only logs ids.
+  const enquiryService = new EnquiryService(
+    new PostgresEnquiryRepository(database.pool),
+    showroomService,
+    new LoggingEnquiryNotifier(logger),
+    (error) => {
+      logger.warn({ err: error }, "enquiry notifier failed");
+    },
+  );
+
   return {
     fairPriceService,
     // The fair-price service is the quote audit's FairPriceSource (port → adapter).
     quoteAuditService: new QuoteAuditService(fairPriceService),
+    showroomService,
+    enquiryService,
     verifier: clerk?.verifier ?? null,
     checkDatabase: () => database.ping(),
     clock,

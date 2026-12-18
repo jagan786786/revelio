@@ -1,0 +1,49 @@
+/**
+ * DTO (out): enquiries as JSON, and the links that open a call, a WhatsApp chat or an email
+ * to the showroom with the enquiry reference filled in.
+ */
+import type { Enquiry, EnquiryReceipt, ShowroomContact } from "../models/enquiry.model.js";
+
+export function toEnquiryJson(enquiry: Enquiry) {
+  return {
+    id: enquiry.id,
+    showroomId: enquiry.showroomId,
+    variantId: enquiry.variantId,
+    offerId: enquiry.offerId,
+    buyerName: enquiry.buyerName,
+    phone: enquiry.phone,
+    preferredContact: enquiry.preferredContact,
+    message: enquiry.message,
+    status: enquiry.status,
+    createdAt: enquiry.createdAt,
+  };
+}
+
+/** Every value is encoded, so nothing in a name or message can break out of the URL. */
+export function contactLinks(contact: ShowroomContact, enquiry: Enquiry) {
+  const reference = enquiry.id.slice(0, 8).toUpperCase();
+  const text = `Hi ${contact.showroomName}, I'm interested in the ${contact.variantName}. FairQuote enquiry ${reference}.`;
+  return {
+    call: `tel:${contact.phone}`,
+    whatsapp: contact.whatsapp
+      ? `https://wa.me/${contact.whatsapp.replace(/^\+/, "")}?text=${encodeURIComponent(text)}`
+      : null,
+    email: contact.email
+      ? `mailto:${contact.email}?subject=${encodeURIComponent(`Enquiry ${reference}: ${contact.variantName}`)}&body=${encodeURIComponent(text)}`
+      : null,
+  };
+}
+
+export function toReceiptJson(receipt: EnquiryReceipt) {
+  return {
+    enquiry: toEnquiryJson(receipt.enquiry),
+    showroom: {
+      id: receipt.contact.showroomId,
+      name: receipt.contact.showroomName,
+      phone: receipt.contact.phone,
+      whatsapp: receipt.contact.whatsapp,
+      email: receipt.contact.email,
+    },
+    contactLinks: contactLinks(receipt.contact, receipt.enquiry),
+  };
+}

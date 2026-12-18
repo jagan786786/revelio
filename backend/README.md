@@ -52,15 +52,20 @@ npm run dev                 # http://localhost:8080, reloads on change
 All responses are JSON. Money is always **integer paise** in fields ending in `Paise`
 (₹15,25,000 is `152500000`), so the unit is never ambiguous and no float crosses the wire.
 
-| Method & path                       | Auth  | Purpose                                                                                                                         |
-| ----------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /v1/variants`                  | —     | Cars we can price                                                                                                               |
-| `GET /v1/fair-price`                | —     | Fair on-road breakdown                                                                                                          |
-| `GET /v1/me`                        | user  | The signed-in caller: user id, role, session                                                                                    |
-| `POST /v1/quote-audits`             | —     | A dealer quote checked line by line: fair amount, overcharge and verdict (fair / overcharged / refusable) per line, plus totals |
-| `POST /v1/admin/ex-showroom-prices` | admin | Publish a new manufacturer price from a date                                                                                    |
-| `GET /healthz`                      | —     | Liveness: the process is up                                                                                                     |
-| `GET /readyz`                       | —     | Readiness: the database answers                                                                                                 |
+| Method & path                       | Auth  | Purpose                                                                                                                                                                         |
+| ----------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/variants`                  | —     | Cars we can price                                                                                                                                                               |
+| `GET /v1/fair-price`                | —     | Fair on-road breakdown                                                                                                                                                          |
+| `GET /v1/me`                        | user  | The signed-in caller: user id, role, session                                                                                                                                    |
+| `POST /v1/quote-audits`             | —     | A dealer quote checked line by line: fair amount, overcharge and verdict (fair / overcharged / refusable) per line, plus totals                                                 |
+| `GET /v1/showrooms`                 | —     | Showrooms near a pincode for a car, ranked (`sort=value\|price\|distance\|delivery`): what you pay, value price after included extras, reasons, badges, contacts, price history |
+| `GET /v1/showrooms/:showroomId`     | —     | One showroom: address, hours, contact, current offers                                                                                                                           |
+| `POST /v1/admin/showroom-offers`    | admin | Record a showroom's quote (charges + benefits); closes its previous one                                                                                                         |
+| `POST /v1/enquiries`                | user  | Contact a showroom; needs an `Idempotency-Key` header; returns call / WhatsApp / email links                                                                                    |
+| `GET /v1/enquiries`                 | user  | My enquiries                                                                                                                                                                    |
+| `POST /v1/admin/ex-showroom-prices` | admin | Publish a new manufacturer price from a date                                                                                                                                    |
+| `GET /healthz`                      | —     | Liveness: the process is up                                                                                                                                                     |
+| `GET /readyz`                       | —     | Readiness: the database answers                                                                                                                                                 |
 
 ### `GET /v1/fair-price`
 
@@ -198,6 +203,8 @@ backend/src/
 │   │   └── testing/                      fixtures + in-memory repository (tests only)
 │   ├── account/              GET /v1/me          index.ts, routes/, controllers/
 │   ├── quote-audit/          POST /v1/quote-audits   engine/ (Strategy per line kind), models/ (FairPriceSource port)
+│   ├── showrooms/            GET /v1/showrooms(/:id), admin offers   engine/ (offer evaluator + reason rules, ranking strategies)
+│   ├── enquiries/            POST/GET /v1/enquiries   notifiers/ (Observer), ShowroomDirectory port
 │   └── health/               GET /healthz, /readyz   index.ts, routes/, controllers/
 │
 └── shared/                   reusable code every feature may use (never imports a feature)
@@ -215,6 +222,8 @@ backend/src/
     ├── database/transaction.ts       withTransaction(): commit / rollback on one connection
     ├── database/                     pool settings, migrations, CLI
     ├── cache/ttl-cache.ts            in-memory cache: expiry, single flight, size cap
+    ├── logging/logger.ts             the one process logger (pino), shared by Fastify and services
+    ├── logging/              the one process logger (pino)
     ├── utils/                        money.ts (paise), time.ts (India dates, Clock)
     └── testing/database.ts           throwaway Postgres for integration tests
 ```

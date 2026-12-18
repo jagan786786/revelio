@@ -1,0 +1,96 @@
+/**
+ * DTO (out): showrooms as JSON. Money in integer paise (fields ending in `Paise`).
+ */
+import type {
+  OfferBenefit,
+  RankedOffer,
+  Showroom,
+  ShowroomComparison,
+  ShowroomOffer,
+} from "../models/showroom.model.js";
+
+export function toShowroomJson(showroom: Showroom) {
+  return {
+    id: showroom.id,
+    name: showroom.name,
+    brand: showroom.brand,
+    address: showroom.address,
+    area: showroom.area,
+    pincode: showroom.pincode,
+    location: showroom.location,
+    openingHours: showroom.openingHours,
+    contact: showroom.contact,
+  };
+}
+
+function toBenefitJson(benefit: OfferBenefit) {
+  return {
+    kind: benefit.kind,
+    description: benefit.description,
+    valuePaise: benefit.value,
+    conditions: benefit.conditions,
+  };
+}
+
+export function toOfferJson(offer: ShowroomOffer) {
+  return {
+    id: offer.id,
+    variantId: offer.variantId,
+    validFrom: offer.validFrom,
+    validUntil: offer.validUntil,
+    waitingDays: offer.waitingDays,
+    source: offer.source,
+    collectedOn: offer.collectedOn,
+    charges: offer.charges.map((charge) => ({ code: charge.code, amountPaise: charge.amount })),
+    benefits: offer.benefits.map(toBenefitJson),
+  };
+}
+
+function toRankedJson(entry: RankedOffer, rank: number) {
+  const e = entry.evaluation;
+  return {
+    rank,
+    badges: entry.badges,
+    showroom: toShowroomJson(entry.showroom),
+    distanceKm: entry.distanceKm,
+    offer: toOfferJson(entry.offer),
+    pricing: {
+      quotedPaise: e.quoted,
+      cashDiscountPaise: e.cashDiscount,
+      payablePaise: e.payable,
+      includedValuePaise: e.includedValue,
+      valuePricePaise: e.valuePrice,
+      overchargePaise: e.overcharge,
+      refusablePaise: e.refusable,
+    },
+    conditionalSavings: e.conditionalSavings.map(toBenefitJson),
+    reasons: e.reasons,
+    complete: e.complete,
+    missingCharges: e.missingCharges,
+    confidence: e.confidence,
+    daysSinceCollected: e.daysSinceCollected,
+    history: entry.history.map((point) => ({
+      validFrom: point.validFrom,
+      payablePaise: point.payable,
+    })),
+  };
+}
+
+export function toComparisonJson(comparison: ShowroomComparison) {
+  return {
+    variantId: comparison.variantId,
+    asOf: comparison.asOf,
+    origin: comparison.origin,
+    radiusKm: comparison.radiusKm,
+    sort: comparison.ranking,
+    /** Showrooms that matched; the list holds the best `showrooms.length` of them. */
+    total: comparison.total,
+    currency: "INR",
+    fair: {
+      fixedTotalPaise: comparison.fair.fixedTotal,
+      onRoadLowPaise: comparison.fair.onRoadLow,
+      onRoadHighPaise: comparison.fair.onRoadHigh,
+    },
+    showrooms: comparison.offers.map((entry, index) => toRankedJson(entry, index + 1)),
+  };
+}

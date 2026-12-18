@@ -1,0 +1,32 @@
+/**
+ * FEATURE: enquiries. A signed-in buyer asks a showroom to get in touch about a car, and
+ * gets call / WhatsApp / email links with the reference filled in.
+ *
+ *   routes/ → controllers/ → services/ → repositories/ · dto/ · models/ (types and the
+ *   ShowroomDirectory and EnquiryNotifier ports) · notifiers/ · errors/
+ */
+import type { TokenVerifier } from "../../shared/auth/token-verifier.js";
+import { defineFeature } from "../../shared/http/feature.js";
+import { EnquiryController } from "./controllers/enquiry.controller.js";
+import { enquiryRoutes } from "./routes/enquiry.routes.js";
+import type { EnquiryService } from "./services/enquiry.service.js";
+
+export type { EnquiryNotifier, ShowroomDirectory } from "./models/enquiry.model.js";
+export { LoggingEnquiryNotifier } from "./notifiers/logging-notifier.js";
+export { PostgresEnquiryRepository } from "./repositories/enquiry.pg-repository.js";
+export { EnquiryService } from "./services/enquiry.service.js";
+
+export type EnquiryDependencies = {
+  enquiryService: EnquiryService;
+  verifier: TokenVerifier | null;
+};
+
+export const enquiryFeature = defineFeature<EnquiryDependencies>({
+  name: "enquiries",
+  register: (app, deps) => {
+    enquiryRoutes(app, {
+      controller: new EnquiryController(deps.enquiryService),
+      verifier: deps.verifier,
+    });
+  },
+});

@@ -1,0 +1,192 @@
+/**
+ * MODEL: showrooms, what they quote, and the evaluation of a quote for a buyer.
+ * Plain data, no I/O. Money is integer paise.
+ */
+import type { OwnerType, PaymentMode } from "../../../shared/domain/purchase.js";
+import type { Paise } from "../../../shared/utils/money.js";
+import type { IsoDate } from "../../../shared/utils/types.js";
+
+export type GeoPoint = { latitude: number; longitude: number };
+
+export type Showroom = {
+  id: string;
+  name: string;
+  brand: string;
+  address: string;
+  area: string;
+  pincode: string;
+  location: GeoPoint;
+  contact: { phone: string; whatsapp: string | null; email: string | null; website: string | null };
+  openingHours: string | null;
+};
+
+export const OFFER_SOURCES = ["dealer_quote", "mystery_shop", "buyer_report"] as const;
+export type OfferSource = (typeof OFFER_SOURCES)[number];
+
+export const BENEFIT_KINDS = [
+  "cash_discount",
+  "exchange_bonus",
+  "corporate_discount",
+  "accessories",
+  "extended_warranty",
+  "free_service",
+  "insurance_addon",
+  "other",
+] as const;
+export type BenefitKind = (typeof BENEFIT_KINDS)[number];
+
+/** Benefits that are money off the price; the rest are things included in it. */
+export const MONEY_OFF_KINDS: readonly BenefitKind[] = [
+  "cash_discount",
+  "exchange_bonus",
+  "corporate_discount",
+];
+
+export type OfferCharge = { code: string; amount: Paise };
+
+export type OfferBenefit = {
+  kind: BenefitKind;
+  description: string;
+  /** What the buyer would pay for it elsewhere (or the money off). */
+  value: Paise;
+  /** Who qualifies, if not everyone ("when you trade in a car"). */
+  conditions: string | null;
+};
+
+export type ShowroomOffer = {
+  id: number;
+  showroomId: string;
+  variantId: string;
+  validFrom: IsoDate;
+  validUntil: IsoDate | null;
+  waitingDays: number | null;
+  source: OfferSource;
+  collectedOn: IsoDate;
+  charges: OfferCharge[];
+  benefits: OfferBenefit[];
+};
+
+/** An earlier quote from the same showroom, for the price-over-time line. */
+export type OfferHistoryPoint = { validFrom: IsoDate; payable: Paise };
+
+/** A showroom with its offer for the car, as the comparison needs it. */
+export type NearbyOffer = {
+  showroom: Showroom;
+  distanceKm: number;
+  offer: ShowroomOffer;
+  history: OfferHistoryPoint[];
+};
+
+export type ReasonTone = "positive" | "negative" | "neutral";
+export type Reason = { tone: ReasonTone; text: string };
+
+export type Confidence = "verified" | "estimated";
+
+/** What a buyer actually faces at one showroom. */
+export type OfferEvaluation = {
+  /** Sum of every charge line on the quote. */
+  quoted: Paise;
+  /** Money off that everyone gets (conditional offers are listed, not subtracted). */
+  cashDiscount: Paise;
+  /** What you pay: quoted − cash discount. */
+  payable: Paise;
+  /** What the included extras (accessories, warranty, services) would cost elsewhere. */
+  includedValue: Paise;
+  /** Value price: payable − included value. The fair way to compare showrooms. */
+  valuePrice: Paise;
+  /** Paid above fair on fixed charges and insurance, beyond the tolerance. */
+  overcharge: Paise;
+  /** Optional add-ons on the quote that you can refuse. */
+  refusable: Paise;
+  /** Offers only some buyers get (exchange, corporate). */
+  conditionalSavings: OfferBenefit[];
+  reasons: Reason[];
+  confidence: Confidence;
+  daysSinceCollected: number;
+  /** Charges the buyer will pay that this quote leaves out (by label). Empty = complete. */
+  missingCharges: string[];
+  /** False when charges are missing: listed, but ranked after complete quotes, no badges. */
+  complete: boolean;
+};
+
+export const RANKINGS = ["value", "price", "distance", "delivery"] as const;
+export type Ranking = (typeof RANKINGS)[number];
+
+export type Badge = "best_value" | "lowest_price" | "nearest" | "fastest_delivery";
+
+export type RankedOffer = NearbyOffer & { evaluation: OfferEvaluation; badges: Badge[] };
+
+export type ComparisonRequest = {
+  variantId: string;
+  pincode: string;
+  radiusKm: number;
+  ranking: Ranking;
+  ownerType: OwnerType;
+  paymentMode: PaymentMode;
+  asOf?: IsoDate | undefined;
+};
+
+export type ShowroomComparison = {
+  variantId: string;
+  asOf: IsoDate;
+  origin: { pincode: string; location: GeoPoint };
+  radiusKm: number;
+  ranking: Ranking;
+  fair: { fixedTotal: Paise; onRoadLow: Paise; onRoadHigh: Paise };
+  offers: RankedOffer[];
+  /** How many showrooms matched; more than `offers.length` when the list was cut. */
+  total: number;
+};
+
+export type NewShowroomOffer = {
+  showroomId: string;
+  variantId: string;
+  effectiveFrom: IsoDate;
+  waitingDays: number | null;
+  source: OfferSource;
+  collectedOn: IsoDate;
+  notes: string | null;
+  charges: OfferCharge[];
+  benefits: OfferBenefit[];
+  createdBy: string;
+};
+
+export type PublishedOffer = { id: number; supersededId: number | null };
+
+/** What another feature (enquiries) needs to reach a showroom about a car. */
+export type ShowroomContact = {
+  showroomId: string;
+  showroomName: string;
+  variantName: string;
+  phone: string;
+  whatsapp: string | null;
+  email: string | null;
+};
+
+// --- PORTS: capabilities of other features, wired in container.ts ---------------------------
+
+/** The fair price (met by the fair-price service). */
+export type FairPriceForShowrooms = {
+  asOf: IsoDate;
+  /** The fixed charges every buyer pays for this car here (a quote must include them). */
+  fixedLines: { component: string; label: string }[];
+  fixedTotal: Paise;
+  onRoad: { low: Paise; high: Paise };
+  insurance: { low: Paise; high: Paise };
+};
+export interface FairPriceSource<Fair extends FairPriceForShowrooms = FairPriceForShowrooms> {
+  calculate(request: {
+    variantId: string;
+    pincode: string;
+    ownerType: OwnerType;
+    paymentMode: PaymentMode;
+    asOf?: IsoDate | undefined;
+  }): Promise<Fair>;
+}
+
+/** Line-by-line audit of a quote against a fair price (met by the quote-audit engine). */
+export type LineAudit = {
+  lines: { code: string; label: string; verdict: string; fairAmount: Paise; overcharge: Paise }[];
+  overcharge: Paise;
+};
+export type LineAuditor<Fair> = (charges: OfferCharge[], fair: Fair) => LineAudit;

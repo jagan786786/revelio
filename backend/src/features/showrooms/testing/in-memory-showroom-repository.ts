@@ -1,0 +1,224 @@
+/**
+ * A ShowroomRepository in memory, for service and HTTP tests. Same interface and the same
+ * rules as the Postgres one (distance by haversine, one open offer per showroom and car).
+ */
+import { paise, rupees } from "../../../shared/utils/money.js";
+import type { IsoDate } from "../../../shared/utils/types.js";
+import {
+  OfferVersionConflictError,
+  ShowroomNotFoundError,
+  VariantNotSoldHereError,
+} from "../errors/showroom.errors.js";
+import type {
+  GeoPoint,
+  NearbyOffer,
+  NewShowroomOffer,
+  OfferCharge,
+  PublishedOffer,
+  Showroom,
+  ShowroomContact,
+  ShowroomOffer,
+} from "../models/showroom.model.js";
+import type { ShowroomRepository } from "../repositories/showroom.repository.js";
+
+export const KONDAPUR: GeoPoint = { latitude: 17.4645, longitude: 78.364 };
+
+const base = (insurance: number, extra: Record<string, number> = {}): OfferCharge[] =>
+  Object.entries({
+    ex_showroom: 15_25_000,
+    road_tax: 2_59_250,
+    road_safety_cess: 5_000,
+    registration: 600,
+    hsrp: 1_100,
+    smart_card: 200,
+    tcs: 15_250,
+    insurance,
+    ...extra,
+  }).map(([code, amount]) => ({ code, amount: rupees(amount) }));
+
+function showroom(id: string, name: string, location: GeoPoint, whatsapp: string | null): Showroom {
+  return {
+    id,
+    name,
+    brand: "Mahindra",
+    address: `${name}, Hyderabad`,
+    area: name.split(" ")[0] ?? name,
+    pincode: "500084",
+    location,
+    contact: { phone: "+914023456700", whatsapp, email: null, website: null },
+    openingHours: "Daily 9:00–19:00",
+  };
+}
+
+/** Near: plain (0 km); cheap: cash discount (≈5 km); value: warranty (≈8 km); far: 60 km. */
+export function sampleShowrooms(): { showrooms: Showroom[]; offers: ShowroomOffer[] } {
+  const showrooms = [
+    showroom("near-motors", "Near Motors", KONDAPUR, "+919849012301"),
+    showroom("cheap-motors", "Cheap Motors", { latitude: 17.44, longitude: 78.3489 }, null),
+    showroom("value-motors", "Value Motors", { latitude: 17.4968, longitude: 78.3614 }, null),
+    showroom("far-motors", "Far Motors", { latitude: 17.0, longitude: 78.0 }, null),
+  ];
+  const offer = (id: number, showroomId: string, o: Partial<ShowroomOffer>): ShowroomOffer => ({
+    id,
+    showroomId,
+    variantId: "thar-lx-4wd-at",
+    validFrom: "2026-12-01",
+    validUntil: null,
+    waitingDays: 21,
+    source: "dealer_quote",
+    collectedOn: "2026-12-08",
+    charges: base(42_500),
+    benefits: [],
+    ...o,
+  });
+  const offers = [
+    offer(1, "near-motors", { charges: base(42_500, { handling: 10_000 }) }),
+    offer(2, "cheap-motors", {
+      waitingDays: 7,
+      charges: base(45_000),
+      benefits: [
+        {
+          kind: "cash_discount",
+          description: "Cash discount",
+          value: rupees(20_000),
+          conditions: null,
+        },
+        {
+          kind: "exchange_bonus",
+          description: "Exchange bonus",
+          value: rupees(30_000),
+          conditions: "When you trade in a car",
+        },
+      ],
+    }),
+    offer(3, "value-motors", {
+      waitingDays: null,
+      source: "buyer_report",
+      collectedOn: "2026-10-01",
+      charges: base(41_000),
+      benefits: [
+        {
+          kind: "extended_warranty",
+          description: "3-year extended warranty",
+          value: rupees(40_000),
+          conditions: null,
+        },
+      ],
+    }),
+    offer(4, "far-motors", {}),
+  ];
+  return { showrooms, offers };
+}
+
+function distanceKm(a: GeoPoint, b: GeoPoint): number {
+  const rad = (degrees: number) => (degrees * Math.PI) / 180;
+  const h =
+    Math.sin(rad(b.latitude - a.latitude) / 2) ** 2 +
+    Math.cos(rad(a.latitude)) *
+      Math.cos(rad(b.latitude)) *
+      Math.sin(rad(b.longitude - a.longitude) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+const covers = (offer: ShowroomOffer, date: IsoDate) =>
+  offer.validFrom <= date && (offer.validUntil === null || date < offer.validUntil);
+
+export class InMemoryShowroomRepository implements ShowroomRepository {
+  readonly showrooms: Showroom[];
+  readonly offers: ShowroomOffer[];
+  private nextId = 100;
+
+  constructor(
+    data = sampleShowrooms(),
+    private readonly pincodes: Record<string, GeoPoint> = { "500084": KONDAPUR },
+  ) {
+    this.showrooms = data.showrooms;
+    this.offers = data.offers;
+  }
+
+  findPincodeLocation(pincode: string): Promise<GeoPoint | null> {
+    return Promise.resolve(this.pincodes[pincode] ?? null);
+  }
+
+  findOffersNear(query: {
+    variantId: string;
+    origin: GeoPoint;
+    radiusKm: number;
+    asOf: IsoDate;
+    limit: number;
+  }): Promise<{ offers: NearbyOffer[]; total: number }> {
+    const found = this.showrooms
+      .map((showroom) => ({ showroom, km: distanceKm(query.origin, showroom.location) }))
+      .filter(({ km }) => km <= query.radiusKm)
+      .flatMap(({ showroom, km }) => {
+        const offer = this.offers.find(
+          (o) =>
+            o.showroomId === showroom.id &&
+            o.variantId === query.variantId &&
+            covers(o, query.asOf),
+        );
+        return offer
+          ? [{ showroom, distanceKm: Math.round(km * 10) / 10, offer, history: [] }]
+          : [];
+      })
+      .sort((a, b) => a.distanceKm - b.distanceKm);
+    // The service re-ranks; tests here stay well under the limit.
+    return Promise.resolve({ offers: found.slice(0, query.limit), total: found.length });
+  }
+
+  findShowroom(showroomId: string): Promise<Showroom | null> {
+    return Promise.resolve(this.showrooms.find((s) => s.id === showroomId) ?? null);
+  }
+
+  findCurrentOffers(showroomId: string, asOf: IsoDate): Promise<ShowroomOffer[]> {
+    return Promise.resolve(
+      this.offers.filter((o) => o.showroomId === showroomId && covers(o, asOf)),
+    );
+  }
+
+  findContact(showroomId: string, variantId: string): Promise<ShowroomContact | null> {
+    const showroom = this.showrooms.find((s) => s.id === showroomId);
+    if (!showroom) return Promise.resolve(null);
+    if (!variantId.startsWith("thar")) throw new VariantNotSoldHereError(showroomId, variantId);
+    return Promise.resolve({
+      showroomId,
+      showroomName: showroom.name,
+      variantName: "Mahindra Thar LX 4WD AT",
+      phone: showroom.contact.phone,
+      whatsapp: showroom.contact.whatsapp,
+      email: showroom.contact.email,
+    });
+  }
+
+  publishOffer(offer: NewShowroomOffer): Promise<PublishedOffer> {
+    if (!this.showrooms.some((s) => s.id === offer.showroomId)) {
+      return Promise.reject(new ShowroomNotFoundError(offer.showroomId));
+    }
+    const open = this.offers.find(
+      (o) =>
+        o.showroomId === offer.showroomId &&
+        o.variantId === offer.variantId &&
+        o.validUntil === null,
+    );
+    if (open && open.validFrom >= offer.effectiveFrom) {
+      return Promise.reject(
+        new OfferVersionConflictError(`The current offer starts on ${open.validFrom}.`),
+      );
+    }
+    if (open) open.validUntil = offer.effectiveFrom;
+    const id = this.nextId++;
+    this.offers.push({
+      id,
+      showroomId: offer.showroomId,
+      variantId: offer.variantId,
+      validFrom: offer.effectiveFrom,
+      validUntil: null,
+      waitingDays: offer.waitingDays,
+      source: offer.source,
+      collectedOn: offer.collectedOn,
+      charges: offer.charges.map((c) => ({ ...c, amount: paise(c.amount) })),
+      benefits: offer.benefits,
+    });
+    return Promise.resolve({ id, supersededId: open?.id ?? null });
+  }
+}

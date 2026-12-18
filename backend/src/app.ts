@@ -3,7 +3,8 @@
  * Nothing here reads the environment or opens connections, so tests build the real app
  * with fakes and call it in memory.
  */
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { type FastifyBaseLogger, type FastifyInstance } from "fastify";
+import { REDACTED_PATHS } from "./shared/logging/logger.js";
 import type { Config } from "./config/env.js";
 import { registerRoutes, type RouteDependencies } from "./routes.js";
 import { registerErrorHandling } from "./shared/plugins/error-handler.js";
@@ -14,21 +15,22 @@ export type AppDependencies = RouteDependencies & {
     Config,
     "env" | "logLevel" | "corsAllowedOrigins" | "trustedProxyHops" | "rateLimitPerMinute"
   >;
-  logger?: boolean;
+  /** false: no logging (tests). A logger: use that one (server.ts shares one process logger). */
+  logger?: boolean | FastifyBaseLogger;
 };
 
 export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> {
   const { config } = deps;
 
+  const logging =
+    deps.logger === false
+      ? { logger: false as const }
+      : typeof deps.logger === "object"
+        ? { loggerInstance: deps.logger }
+        : { logger: { level: config.logLevel, redact: REDACTED_PATHS } }; // never log credentials
+
   const app = Fastify({
-    logger:
-      deps.logger === false
-        ? false
-        : {
-            level: config.logLevel,
-            // Never write credentials to logs.
-            redact: ["req.headers.authorization", "req.headers.cookie"],
-          },
+    ...logging,
     // Only believe X-Forwarded-For for as many proxies as we actually run behind;
     // otherwise any client could pick its own IP and dodge the rate limit.
     // Hop 0 is the TCP peer, hop 1 the address it forwarded, and so on.
