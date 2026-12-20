@@ -9,6 +9,7 @@ import { buildCsp } from "./src/config/csp";
  * - no full URLs (with redirect_url or query data) leaked to other sites as the referrer,
  * - HTTPS only for a year once seen over HTTPS,
  * - no camera, microphone or location unless a page asks for them,
+ * - no embedding of our files by other sites (CORP same-origin),
  * - a Content-Security-Policy listing exactly where scripts, frames and connections may come
  *   from (src/config/csp.ts).
  */
@@ -19,6 +20,8 @@ const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+  // Other sites can't embed our pages' files (scripts, images, fonts) in theirs.
+  { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
   {
     key: "Content-Security-Policy",
     value: buildCsp({
