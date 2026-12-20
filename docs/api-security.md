@@ -1,0 +1,87 @@
+# API security
+
+Who may call what, and how the API and the app keep other sites out. Sign-in itself (Clerk,
+sessions, passwords) is in [auth.md](auth.md).
+
+## Access matrix
+
+Every route declares its access in code (`config.access`); a route without one fails at
+startup. Keep this table in step with the routes.
+
+| Endpoint                            | Access    | Permission                           | Admin network | Rate limit           |
+| ----------------------------------- | --------- | ------------------------------------ | ------------- | -------------------- |
+| `GET /healthz`, `GET /readyz`       | public    | —                                    | —             | none (load balancer) |
+| `GET /v1/variants`                  | public    | —                                    | —             | global               |
+| `GET /v1/fair-price`                | public    | —                                    | —             | global               |
+| `POST /v1/quote-audits`             | public    | —                                    | —             | 30/min               |
+| `GET /v1/showrooms`                 | public    | —                                    | —             | global               |
+| `GET /v1/showrooms/:showroomId`     | public    | —                                    | —             | global               |
+| `GET /v1/me`                        | signed in | `account:read-own`                   | —             | 60/min               |
+| `POST /v1/enquiries`                | signed in | `enquiries:create`                   | —             | 10/min               |
+| `GET /v1/enquiries`                 | signed in | `enquiries:read-own` (own rows only) | —             | global               |
+| `POST /v1/admin/ex-showroom-prices` | admin     | `prices:publish`                     | yes           | 10/min               |
+| `POST /v1/admin/showroom-offers`    | admin     | `offers:publish`                     | yes           | 10/min               |
+
+"Global" is `RATE_LIMIT_PER_MINUTE` per IP. Limits are per process (see
+[design-review.md](design-review.md)).
+
+## Roles and permissions
+
+Routes ask for a **permission**; roles are bundles of permissions
+(`backend/src/shared/auth/permissions.ts`):
+
+| Role                           | Permissions                                                  |
+| ------------------------------ | ------------------------------------------------------------ |
+| `user` (every signed-in buyer) | `account:read-own`, `enquiries:create`, `enquiries:read-own` |
+| `admin`                        | all of the above, `prices:publish`, `offers:publish`         |
+
+- A user's role is Clerk **public metadata** `{ "role": "admin" }`, which only the server or
+  the Clerk dashboard can set. Anything else, or nothing, is `user`.
+- A new role (say a dealer who may publish only their own showroom's offers) is a new line in
+  `ROLE_PERMISSIONS` plus, if needed, a new permission. No route changes.
+- "Own" permissions are enforced in the service and SQL too (`WHERE user_id = $1`).
+
+## How a request is checked
+
+```mermaid
+flowchart LR
+  R([request]) --> I{"from another site?<br/>Sec-Fetch-Site / Origin"}
+  I -- "cross-site, origin not allowed" --> X403a[403]
+  I -- ok --> L{"rate limit"}
+  L -- over --> X429[429]
+  L -- ok --> A{"route access"}
+  A -- public --> C[controller]
+  A -- permission --> N{"admin network?<br/>ADMIN_ALLOWED_CIDRS"}
+  N -- outside --> X403b[403]
+  N -- ok --> S{"valid session?"}
+  S -- no --> X401[401]
+  S -- yes --> P{"role grants<br/>permission?"}
+  P -- no --> X403c[403]
+  P -- yes --> C
+```
+
+## Keeping other sites out
+
+| Threat                                                                        | What stops it                                                                                                     | Where                                         |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Another site's page **reads** our API (fetch from evil.example)               | CORS allow-list: other origins get no `Access-Control-Allow-Origin`, so the browser hides the response            | `shared/plugins/security.ts`                  |
+| Another site's page **triggers** our API (fetch, `<img>`, `<script>`, a link) | Fetch Metadata: `Sec-Fetch-Site: cross-site` from an origin not on the list → 403 before any work                 | `isolateFromOtherSites`                       |
+| Another site **embeds** our responses or files                                | `Cross-Origin-Resource-Policy` (API: same-site; app: same-origin)                                                 | helmet, `next.config.ts`                      |
+| Another site **frames** the app or the API (clickjacking)                     | `X-Frame-Options: DENY` and CSP `frame-ancestors 'none'` on both                                                  | helmet, `src/config/csp.ts`                   |
+| Cross-site request forgery                                                    | Bearer tokens (never cookies) for the API; writes from unlisted origins → 403; writes are JSON-only (forms → 415) | `isolateFromOtherSites`, content-type parsers |
+| A stolen admin session                                                        | Admin routes only from `ADMIN_ALLOWED_CIDRS`; admin pages also checked on the server (`proxy.ts`)                 | access control, `client/src/proxy.ts`         |
+| Scripts injected into the app                                                 | React escaping, no raw-HTML sinks, CSP                                                                            | `src/config/csp.ts`                           |
+| SQL injection                                                                 | Parameterised queries; ESLint rule against `${}` / `+` in SQL                                                     | repositories, `eslint.config.js`              |
+
+Non-browser callers (servers, scripts, `curl`) send no Fetch Metadata and are judged by their
+token and the rate limits. A determined scraper can still read public prices from a server;
+the rate limits keep that slow, and nothing private is public.
+
+## Configuration
+
+| Variable                   | Purpose                                                                                      |
+| -------------------------- | -------------------------------------------------------------------------------------------- |
+| `CORS_ALLOWED_ORIGINS`     | The app's origin(s): the only sites allowed to call the API from a browser                   |
+| `ADMIN_ALLOWED_CIDRS`      | Optional office/VPN ranges for admin endpoints (validated at boot)                           |
+| `TRUSTED_PROXY_HOPS`       | How many proxies to trust for the client IP (rate limits and the admin network depend on it) |
+| `CLERK_AUTHORIZED_PARTIES` | Origins whose session tokens the API accepts                                                 |

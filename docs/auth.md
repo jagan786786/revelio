@@ -1,6 +1,8 @@
 # Authentication and security
 
-How FairQuote signs people in, keeps sessions safe, and protects the API. The identity
+How FairQuote signs people in, keeps sessions safe, and protects the API. Who may call which
+endpoint (roles, permissions, admin network) and how other sites are kept out is in
+[api-security.md](api-security.md). The identity
 provider is [Clerk](https://clerk.com) for now; the code keeps it behind small seams so it
 can be swapped (see [Changing provider](#changing-provider)).
 
