@@ -15,6 +15,7 @@ import type { Config } from "./config/env.js";
 import type { AppLogger } from "./shared/logging/logger.js";
 import type { RouteDependencies } from "./routes.js";
 import { Clerk } from "./shared/auth/clerk.js";
+import type { TokenVerifier } from "./shared/auth/token-verifier.js";
 import { Database } from "./shared/database/database.js";
 import { systemClock } from "./shared/utils/time.js";
 import {
@@ -31,7 +32,10 @@ import {
 import { auditQuote, QuoteAuditService, type QuoteLine } from "./features/quote-audit/index.js";
 import { PostgresShowroomRepository, ShowroomService } from "./features/showrooms/index.js";
 
-export function createContainer(config: Config, logger: AppLogger): RouteDependencies {
+export function createContainer(
+  config: Config,
+  logger: AppLogger,
+): RouteDependencies & { verifier: TokenVerifier | null } {
   const database = Database.connect({
     connectionString: config.databaseUrl,
     max: config.databasePoolMax,

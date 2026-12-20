@@ -1,27 +1,27 @@
 /**
  * ROUTES:
- *   GET  /v1/showrooms                   public   compare showrooms for a car near a pincode
- *   GET  /v1/showrooms/:showroomId       public   one showroom: contact, hours, current offers
- *   POST /v1/admin/showroom-offers       admin    record a showroom's new quote, 10/min
+ *   GET  /v1/showrooms                   public          compare showrooms for a car near a pincode
+ *   GET  /v1/showrooms/:showroomId       public          one showroom: contact, hours, current offers
+ *   POST /v1/admin/showroom-offers       offers:publish  (admin network) record a quote, 10/min
  */
 import type { FastifyInstance } from "fastify";
-import type { TokenVerifier } from "../../../shared/auth/token-verifier.js";
-import { requireRole } from "../../../shared/middleware/auth.js";
+import { PUBLIC } from "../../../shared/security/access-control.js";
 import type { ShowroomController } from "../controllers/showroom.controller.js";
 
 export function showroomRoutes(
   app: FastifyInstance,
-  options: { controller: ShowroomController; verifier: TokenVerifier | null },
+  options: { controller: ShowroomController },
 ): void {
-  const { controller, verifier } = options;
-  app.get("/v1/showrooms", controller.compare);
-  app.get("/v1/showrooms/:showroomId", controller.getShowroom);
-  if (verifier === null) return; // admin routes need sign-in
+  const { controller } = options;
+  app.get("/v1/showrooms", { config: { access: PUBLIC } }, controller.compare);
+  app.get("/v1/showrooms/:showroomId", { config: { access: PUBLIC } }, controller.getShowroom);
   app.post(
     "/v1/admin/showroom-offers",
     {
-      preHandler: requireRole(verifier, "admin"),
-      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+      config: {
+        access: { permission: "offers:publish", network: "admin" },
+        rateLimit: { max: 10, timeWindow: "1 minute" },
+      },
     },
     controller.publishOffer,
   );

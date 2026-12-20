@@ -1,42 +1,20 @@
 /**
- * MIDDLEWARE: route guards. Put one in a route's `preHandler`; it runs before the
- * controller and either sets `request.principal` or stops the request with 401/403.
+ * MIDDLEWARE: who is calling. The access-control plugin (shared/security/access-control.ts)
+ * authenticates routes that declare a permission; controllers read the caller here.
  */
-import type { FastifyReply, FastifyRequest } from "fastify";
-import type { Principal, Role, TokenVerifier } from "../auth/token-verifier.js";
+import type { FastifyRequest } from "fastify";
+import type { Principal, TokenVerifier } from "../auth/token-verifier.js";
 import { httpErrors } from "../errors/http-errors.js";
 
 declare module "fastify" {
   interface FastifyRequest {
-    /** The signed-in caller. Set only on routes guarded by requireUser or requireRole. */
+    /** The signed-in caller. Set by access control on routes that need a permission. */
     principal?: Principal;
   }
 }
 
-/**
- * A Fastify preHandler that lets the request through only for a signed-in caller, and puts
- * them on `request.principal`. 401 when the token is missing, invalid, expired or pending.
- */
-export function requireUser(verifier: TokenVerifier) {
-  return async function authenticate(request: FastifyRequest, _reply: FastifyReply): Promise<void> {
-    request.principal = await authenticateRequest(verifier, request);
-  };
-}
-
-/** As `requireUser`, and then 403 unless the caller has `role`. */
-export function requireRole(verifier: TokenVerifier, role: Role) {
-  return async function authorize(request: FastifyRequest, _reply: FastifyReply): Promise<void> {
-    const principal = await authenticateRequest(verifier, request);
-    if (principal.role !== role) {
-      request.log.warn({ userId: principal.userId, role }, "forbidden: missing role");
-      throw httpErrors.forbidden();
-    }
-    request.principal = principal;
-  };
-}
-
-/** The signed-in caller (or a 401), shared by every protected route. */
-async function authenticateRequest(
+/** The signed-in caller (or a 401). Used by the access-control plugin. */
+export async function authenticateRequest(
   verifier: TokenVerifier,
   request: FastifyRequest,
 ): Promise<Principal> {
@@ -60,6 +38,6 @@ function bearerToken(header: string | undefined): string | null {
 
 /** The caller on a guarded route. Throws if the route forgot its guard. */
 export function principalOf(request: FastifyRequest): Principal {
-  if (!request.principal) throw new Error("route has no requireUser/requireRole guard");
+  if (!request.principal) throw new Error("route has no permission in config.access");
   return request.principal;
 }

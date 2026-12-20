@@ -9,11 +9,20 @@ import type { Config } from "./config/env.js";
 import { registerRoutes, type RouteDependencies } from "./routes.js";
 import { registerErrorHandling } from "./shared/plugins/error-handler.js";
 import { registerSecurity, requestId } from "./shared/plugins/security.js";
+import { registerAccessControl } from "./shared/security/access-control.js";
+import type { TokenVerifier } from "./shared/auth/token-verifier.js";
 
 export type AppDependencies = RouteDependencies & {
+  /** Checks session tokens for routes that need a permission; null when Clerk isn't set up. */
+  verifier: TokenVerifier | null;
   config: Pick<
     Config,
-    "env" | "logLevel" | "corsAllowedOrigins" | "trustedProxyHops" | "rateLimitPerMinute"
+    | "env"
+    | "logLevel"
+    | "corsAllowedOrigins"
+    | "trustedProxyHops"
+    | "rateLimitPerMinute"
+    | "adminAllowedCidrs"
   >;
   /** false: no logging (tests). A logger: use that one (server.ts shares one process logger). */
   logger?: boolean | FastifyBaseLogger;
@@ -48,6 +57,8 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
 
   await registerSecurity(app, config);
   registerErrorHandling(app);
+  // Before the routes: it checks each route declares an access policy as it is added.
+  registerAccessControl(app, { verifier: deps.verifier, adminNetworks: config.adminAllowedCidrs });
   registerRoutes(app, deps);
 
   return app;

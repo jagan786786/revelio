@@ -12,7 +12,6 @@
  *
  * Other code imports this feature only through this file.
  */
-import type { TokenVerifier } from "../../shared/auth/token-verifier.js";
 import { defineFeature } from "../../shared/http/feature.js";
 import type { Clock } from "../../shared/utils/time.js";
 import { FairPriceController } from "./controllers/fair-price.controller.js";
@@ -26,7 +25,6 @@ export { FairPriceService } from "./services/fair-price.service.js";
 
 export type FairPriceDependencies = {
   fairPriceService: FairPriceService;
-  verifier: TokenVerifier | null;
   /** Must be the clock the service uses; tests pass a fixed one. */
   clock?: Clock | undefined;
 };
@@ -36,7 +34,6 @@ export const fairPriceFeature = defineFeature<FairPriceDependencies>({
   register: (app, deps) => {
     fairPriceRoutes(app, {
       controller: new FairPriceController(deps.fairPriceService, deps.clock),
-      verifier: deps.verifier,
       adminRateLimitPerMinute: 10,
     });
   },

@@ -28,24 +28,35 @@ export function requestId(request: { headers: FastifyRequest["headers"] }): stri
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /**
- * CSRF: a request that changes something must not come from another site's page.
+ * RESOURCE ISOLATION: another website can't use this API from its pages.
  *
- * The main protection is that auth is a bearer token the app attaches itself; browsers never
- * add it on their own the way they add cookies, so a forged request from another site is
- * anonymous. Two more layers make that hold even if a cookie is ever added:
- * - a write carrying an Origin header must come from an allowed origin (browsers always send
- *   Origin on cross-site POSTs; servers and curl send none, and are judged by their token);
- * - writes accept JSON only. A plain HTML form or `text/plain` beacon can be sent cross-site
- *   without a CORS preflight; JSON can't, so CORS gets the final say.
+ * Browsers label every request with where it came from (Fetch Metadata: Sec-Fetch-Site) and,
+ * for cross-site fetches, the page's Origin. Using those:
+ * - a request triggered by another site's page (fetch, <img>, <script>, a link, a form) is
+ *   refused unless that site is on the allowed origins (CORS_ALLOWED_ORIGINS);
+ * - a write carrying an Origin not on the list is refused (CSRF), even from an old browser
+ *   that sends no Fetch Metadata.
+ * Our own app (same-origin / same-site, or an allowed origin) and non-browser callers
+ * (servers, curl, health checks: no Fetch Metadata) are unaffected; they are judged by their
+ * token and the rate limits. Combined with CORS (other sites can't read responses) and CORP
+ * (other sites can't embed them), our data doesn't load inside someone else's site.
  */
-export function rejectForeignOrigin(allowedOrigins: readonly string[]) {
+export function isolateFromOtherSites(allowedOrigins: readonly string[]) {
+  const allowed = new Set(allowedOrigins);
   return (request: FastifyRequest, _reply: FastifyReply, done: HookHandlerDoneFunction) => {
     const origin = request.headers.origin;
-    const foreign =
-      !SAFE_METHODS.has(request.method) && origin !== undefined && !allowedOrigins.includes(origin);
-    done(
-      foreign ? httpErrors.forbidden("This origin may not send changes to the API.") : undefined,
-    );
+    const site = request.headers["sec-fetch-site"];
+    const fromAllowedOrigin = origin !== undefined && allowed.has(origin);
+
+    if (site === "cross-site" && !fromAllowedOrigin) {
+      done(httpErrors.forbidden("This API can't be used from another site."));
+      return;
+    }
+    if (!SAFE_METHODS.has(request.method) && origin !== undefined && !fromAllowedOrigin) {
+      done(httpErrors.forbidden("This origin may not send changes to the API."));
+      return;
+    }
+    done();
   };
 }
 
@@ -54,7 +65,7 @@ export async function registerSecurity(app: FastifyInstance, config: SecurityCon
     reply.header("x-request-id", request.id);
   });
 
-  app.addHook("onRequest", rejectForeignOrigin(config.corsAllowedOrigins));
+  app.addHook("onRequest", isolateFromOtherSites(config.corsAllowedOrigins));
   // Fastify parses JSON and text/plain by default; drop text/plain so writes are JSON-only
   // (anything else is 415 Unsupported Media Type).
   app.removeContentTypeParser("text/plain");
@@ -62,7 +73,10 @@ export async function registerSecurity(app: FastifyInstance, config: SecurityCon
   await app.register(helmet, {
     // A JSON API serves no HTML or scripts: forbid everything a browser could load from it.
     contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+    // Browsers refuse to let another site embed our responses (<img>, <script>, no-cors fetch)…
     crossOriginResourcePolicy: { policy: "same-site" },
+    // …or frame them, for any site including our own.
+    frameguard: { action: "deny" },
     hsts: config.env === "production",
   });
 
