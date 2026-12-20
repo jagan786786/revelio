@@ -48,6 +48,7 @@ async function start(overrides: Partial<AppDependencies> = {}, config = {}, now 
       corsAllowedOrigins: ["https://fairquote.in"],
       trustedProxyHops: 0,
       rateLimitPerMinute: 100,
+      adminAllowedCidrs: [],
       ...config,
     },
     fairPriceService: new FairPriceService(repository, clock),
@@ -328,10 +329,11 @@ describe("POST /v1/admin/ex-showroom-prices", () => {
     expect(response.statusCode).toBe(409);
   });
 
-  it("does not exist at all when Clerk isn't configured", async () => {
+  it("answers 503 auth_unavailable when Clerk isn't configured", async () => {
     await start({ verifier: null });
     const response = await post({ authorization: "Bearer admin-token" });
-    expect(response.statusCode).toBe(404);
+    expect(response.statusCode).toBe(503);
+    expect(response.json<{ code: string }>().code).toBe("auth_unavailable");
   });
 
   it("rejects oversized bodies before parsing them", async () => {
@@ -718,5 +720,143 @@ describe("enquiries without sign-in configured", () => {
     const response = await app.inject({ method: "POST", url: "/v1/enquiries", payload: {} });
     expect(response.statusCode).toBe(503);
     expect(response.json<{ code: string }>().code).toBe("auth_unavailable");
+  });
+});
+
+describe("role-based access, endpoint by endpoint", () => {
+  // Every protected endpoint, and the lowest role that may call it.
+  const protectedEndpoints = [
+    { method: "GET", url: "/v1/me", role: "user" },
+    { method: "GET", url: "/v1/enquiries", role: "user" },
+    { method: "POST", url: "/v1/enquiries", role: "user" },
+    { method: "POST", url: "/v1/admin/ex-showroom-prices", role: "admin" },
+    { method: "POST", url: "/v1/admin/showroom-offers", role: "admin" },
+  ] as const;
+  const call = (method: "GET" | "POST", url: string, token?: string) =>
+    app.inject({
+      method,
+      url,
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+      ...(method === "POST" ? { payload: {} } : {}),
+    });
+
+  it.each(protectedEndpoints)("$method $url needs a session (401)", async ({ method, url }) => {
+    await start();
+    expect((await call(method, url)).statusCode).toBe(401);
+    expect((await call(method, url, "forged-token")).statusCode).toBe(401);
+  });
+
+  it.each(protectedEndpoints)(
+    "$method $url: buyers allowed only on their own resources",
+    async ({ method, url, role }) => {
+      await start();
+      const asBuyer = (await call(method, url, "user-token")).statusCode;
+      if (role === "admin") expect(asBuyer).toBe(403);
+      else expect([401, 403]).not.toContain(asBuyer);
+    },
+  );
+
+  it.each(protectedEndpoints)("$method $url: admins allowed", async ({ method, url }) => {
+    await start();
+    expect([401, 403]).not.toContain((await call(method, url, "admin-token")).statusCode);
+  });
+});
+
+describe("admin endpoints limited to the admin network", () => {
+  const offer = {
+    showroomId: "near-motors",
+    variantId: "thar-lx-4wd-at",
+    effectiveFrom: "2026-12-20",
+    source: "dealer_quote",
+    collectedOn: "2026-12-11",
+    charges: [
+      { code: "ex_showroom", amountPaise: 15_25_000_00 },
+      { code: "road_tax", amountPaise: 2_59_250_00 },
+      { code: "registration", amountPaise: 600_00 },
+      { code: "insurance", amountPaise: 42_000_00 },
+    ],
+  };
+  const publish = (remoteAddress: string) =>
+    app.inject({
+      method: "POST",
+      url: "/v1/admin/showroom-offers",
+      remoteAddress,
+      headers: { authorization: "Bearer admin-token" },
+      payload: offer,
+    });
+
+  it("refuses an admin outside the allowed networks, even with a valid session", async () => {
+    await start({}, { adminAllowedCidrs: ["10.0.0.0/8", "2001:db8::/32"] });
+    const outside = await publish("203.0.113.7");
+    expect(outside.statusCode).toBe(403);
+    expect(outside.json<{ detail: string }>().detail).toMatch(/admin network/);
+  });
+
+  it("allows an admin inside them (IPv4, IPv6 and IPv4-mapped IPv6)", async () => {
+    await start({}, { adminAllowedCidrs: ["10.0.0.0/8", "2001:db8::/32"] });
+    expect((await publish("10.1.2.3")).statusCode).toBe(201);
+    await start({}, { adminAllowedCidrs: ["10.0.0.0/8", "2001:db8::/32"] });
+    expect((await publish("2001:db8::42")).statusCode).toBe(201);
+    await start({}, { adminAllowedCidrs: ["10.0.0.0/8"] });
+    expect((await publish("::ffff:10.9.9.9")).statusCode).toBe(201);
+  });
+
+  it("leaves public endpoints open to everyone", async () => {
+    await start({}, { adminAllowedCidrs: ["10.0.0.0/8"] });
+    const response = await app.inject({ url: "/v1/variants", remoteAddress: "203.0.113.7" });
+    expect(response.statusCode).toBe(200);
+  });
+});
+
+describe("other sites can't use the API from their pages", () => {
+  const variants = (headers: Record<string, string>) =>
+    app.inject({ url: "/v1/variants", headers });
+
+  it("refuses requests another site's page triggers (fetch, <img>, <script>, links)", async () => {
+    await start();
+    for (const dest of ["empty", "image", "script", "document"]) {
+      const response = await variants({ "sec-fetch-site": "cross-site", "sec-fetch-dest": dest });
+      expect(response.statusCode).toBe(403);
+    }
+    const withOrigin = await variants({
+      "sec-fetch-site": "cross-site",
+      origin: "https://evil.example",
+    });
+    expect(withOrigin.statusCode).toBe(403);
+  });
+
+  it("serves our own app, allowed origins and non-browser callers", async () => {
+    await start();
+    expect((await variants({ "sec-fetch-site": "same-origin" })).statusCode).toBe(200);
+    expect((await variants({ "sec-fetch-site": "same-site" })).statusCode).toBe(200);
+    expect(
+      (await variants({ "sec-fetch-site": "cross-site", origin: "https://fairquote.in" }))
+        .statusCode,
+    ).toBe(200);
+    expect((await variants({})).statusCode).toBe(200); // curl, servers, health checks
+  });
+
+  it("gives other origins no CORS permission to read responses", async () => {
+    await start();
+    const evil = await variants({ origin: "https://evil.example" });
+    expect(evil.headers["access-control-allow-origin"]).toBeUndefined();
+    const ours = await variants({ origin: "https://fairquote.in" });
+    expect(ours.headers["access-control-allow-origin"]).toBe("https://fairquote.in");
+    expect(ours.headers.vary).toMatch(/Origin/i);
+
+    const preflight = await app.inject({
+      method: "OPTIONS",
+      url: "/v1/enquiries",
+      headers: { origin: "https://evil.example", "access-control-request-method": "POST" },
+    });
+    expect(preflight.headers["access-control-allow-origin"]).toBeUndefined();
+  });
+
+  it("tells browsers not to embed or frame responses", async () => {
+    await start();
+    const response = await variants({});
+    expect(response.headers["cross-origin-resource-policy"]).toBe("same-site");
+    expect(response.headers["x-frame-options"]).toBe("DENY");
+    expect(response.headers["content-security-policy"]).toMatch(/frame-ancestors 'none'/);
   });
 });

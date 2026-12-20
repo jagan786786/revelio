@@ -2,6 +2,7 @@
  * Configuration comes only from environment variables, validated once at startup. A typo
  * fails the boot with a clear message instead of surfacing later as odd behaviour.
  */
+import { isIP } from "node:net";
 import { z } from "zod";
 
 const commaSeparated = z
@@ -13,6 +14,14 @@ const commaSeparated = z
       .map((item) => item.trim())
       .filter((item) => item.length > 0),
   );
+
+/** "203.0.113.0/24" or "2001:db8::/32": an address and a prefix length that fits it. */
+function isCidr(value: string): boolean {
+  const [address = "", prefix = ""] = value.split("/");
+  const family = isIP(address);
+  const bits = Number(prefix);
+  return family !== 0 && /^\d+$/.test(prefix) && bits <= (family === 4 ? 32 : 128);
+}
 
 const optionalSecret = z
   .string()
@@ -33,6 +42,12 @@ const schema = z.object({
   // How long each process keeps reference data (variants, pincodes, tax rules, insurance
   // bands) in memory. 0 turns the cache off.
   FAIR_PRICE_CACHE_TTL_SECONDS: z.coerce.number().int().min(0).max(3_600).default(60),
+
+  // Optional: admin endpoints only from these networks (comma-separated CIDRs, e.g. an
+  // office or VPN range "203.0.113.0/24,10.8.0.0/16"). Empty = from anywhere.
+  ADMIN_ALLOWED_CIDRS: commaSeparated.pipe(
+    z.array(z.string().refine(isCidr, "must be CIDR ranges like 203.0.113.0/24")),
+  ),
 
   CORS_ALLOWED_ORIGINS: commaSeparated.pipe(z.array(z.url())),
   TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
@@ -56,6 +71,8 @@ export type Config = {
   /** 0 = no cache. */
   fairPriceCacheTtlSeconds: number;
   corsAllowedOrigins: string[];
+  /** Empty = admin routes from any network. */
+  adminAllowedCidrs: string[];
   trustedProxyHops: number;
   rateLimitPerMinute: number;
   /** `null` turns the admin routes off. */
@@ -87,6 +104,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     databasePoolMax: value.DATABASE_POOL_MAX,
     fairPriceCacheTtlSeconds: value.FAIR_PRICE_CACHE_TTL_SECONDS,
     corsAllowedOrigins: value.CORS_ALLOWED_ORIGINS,
+    adminAllowedCidrs: value.ADMIN_ALLOWED_CIDRS,
     trustedProxyHops: value.TRUSTED_PROXY_HOPS,
     rateLimitPerMinute: value.RATE_LIMIT_PER_MINUTE,
     clerk: value.CLERK_SECRET_KEY

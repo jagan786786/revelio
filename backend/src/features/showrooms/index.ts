@@ -8,7 +8,6 @@
  *
  * Other code imports this feature only through this file.
  */
-import type { TokenVerifier } from "../../shared/auth/token-verifier.js";
 import { defineFeature } from "../../shared/http/feature.js";
 import type { Clock } from "../../shared/utils/time.js";
 import { ShowroomController } from "./controllers/showroom.controller.js";
@@ -26,7 +25,6 @@ export { ShowroomService, type ShowroomUseCases } from "./services/showroom.serv
 
 export type ShowroomDependencies = {
   showroomService: ShowroomUseCases;
-  verifier: TokenVerifier | null;
   clock?: Clock | undefined;
 };
 
@@ -35,7 +33,6 @@ export const showroomFeature = defineFeature<ShowroomDependencies>({
   register: (app, deps) => {
     showroomRoutes(app, {
       controller: new ShowroomController(deps.showroomService, deps.clock),
-      verifier: deps.verifier,
     });
   },
 });
