@@ -16,11 +16,19 @@ export const PERMISSIONS = [
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
-const BUYER: readonly Permission[] = ["account:read-own", "enquiries:create", "enquiries:read-own"];
+const BUYER: readonly Permission[] = Object.freeze([
+  "account:read-own",
+  "enquiries:create",
+  "enquiries:read-own",
+] as const);
 
+/**
+ * Frozen all the way down (the record AND each role's list): authorization reads it on every
+ * request, so nothing may change it at runtime.
+ */
 export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = Object.freeze({
   user: BUYER,
-  admin: [...BUYER, "prices:publish", "offers:publish"],
+  admin: Object.freeze([...BUYER, "prices:publish", "offers:publish"] as const),
 });
 
 export function can(role: Role, permission: Permission): boolean {

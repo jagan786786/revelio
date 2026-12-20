@@ -1,6 +1,6 @@
 import Fastify from "fastify";
 import { describe, expect, it } from "vitest";
-import { can, PERMISSIONS, ROLE_PERMISSIONS } from "../auth/permissions.js";
+import { can, PERMISSIONS, ROLE_PERMISSIONS, type Permission } from "../auth/permissions.js";
 import { networkList, PUBLIC, registerAccessControl } from "./access-control.js";
 
 describe("access control is secure by default", () => {
@@ -36,8 +36,14 @@ describe("roles and permissions", () => {
     for (const permission of PERMISSIONS) expect(can("admin", permission)).toBe(true);
   });
 
-  it("can't be changed at runtime", () => {
+  it("can't be changed at runtime, at any level", () => {
     expect(Object.isFrozen(ROLE_PERMISSIONS)).toBe(true);
+    for (const permissions of Object.values(ROLE_PERMISSIONS)) {
+      expect(Object.isFrozen(permissions)).toBe(true);
+    }
+    // A tampering attempt fails instead of quietly granting buyers admin rights.
+    expect(() => (ROLE_PERMISSIONS.user as Permission[]).push("prices:publish")).toThrow(TypeError);
+    expect(can("user", "prices:publish")).toBe(false);
   });
 });
 
