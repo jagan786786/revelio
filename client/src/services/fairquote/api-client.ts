@@ -115,7 +115,7 @@ async function requestJson<T>(
   }
   if (response.ok) return (await response.json()) as T;
 
-  let detail = "We couldn’t calculate this price. Please try again.";
+  let detail = "Something went wrong on our side. Please try again.";
   let code: string | undefined;
   try {
     const problem = (await response.json()) as { detail?: string; code?: string };

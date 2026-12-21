@@ -126,7 +126,7 @@ describe("createLiveApi().getFairPrice", () => {
 
     await expect(
       createLiveApi("https://api.test", fetchMock).getFairPrice(input),
-    ).rejects.toMatchObject({ message: "We couldn’t calculate this price. Please try again." });
+    ).rejects.toMatchObject({ message: "Something went wrong on our side. Please try again." });
   });
 
   it("explains a network failure", async () => {
