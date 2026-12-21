@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
+import { todayInIndia } from "@/lib/dates";
 import {
   REQUIRED_OFFER_CHARGES,
   adminShowroomsQuery,
@@ -15,13 +16,12 @@ import {
 } from "@/services/fairquote";
 import { offerSchema, type OfferValues } from "../lib/schema";
 
-const today = () => new Date().toISOString().slice(0, 10);
-
 const blankOffer = (): OfferValues => ({
   showroomId: "",
   variantId: "",
-  effectiveFrom: today(),
-  collectedOn: today(),
+  // India's date, not UTC's: before 05:30 IST the UTC date is still yesterday.
+  effectiveFrom: todayInIndia(),
+  collectedOn: todayInIndia(),
   source: "dealer_quote",
   waitingDays: "",
   notes: "",
