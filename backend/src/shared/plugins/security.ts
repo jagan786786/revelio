@@ -83,7 +83,8 @@ export async function registerSecurity(app: FastifyInstance, config: SecurityCon
   await app.register(cors, {
     origin: config.corsAllowedOrigins,
     methods: ["GET", "POST"],
-    allowedHeaders: ["Authorization", "Content-Type", "X-Request-Id"],
+    // Idempotency-Key: POST /v1/enquiries needs it, and a cross-origin app must be allowed to send it.
+    allowedHeaders: ["Authorization", "Content-Type", "Idempotency-Key", "X-Request-Id"],
     exposedHeaders: ["X-Request-Id", "Retry-After", "RateLimit-Limit", "RateLimit-Remaining"],
     credentials: false, // auth is a bearer token, never a cookie
     maxAge: 600,

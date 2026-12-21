@@ -857,6 +857,21 @@ describe("other sites can't use the API from their pages", () => {
     expect(preflight.headers["access-control-allow-origin"]).toBeUndefined();
   });
 
+  it("lets our app send an enquiry from its own origin (Idempotency-Key allowed)", async () => {
+    await start();
+    const preflight = await app.inject({
+      method: "OPTIONS",
+      url: "/v1/enquiries",
+      headers: {
+        origin: "https://fairquote.in",
+        "access-control-request-method": "POST",
+        "access-control-request-headers": "authorization,content-type,idempotency-key",
+      },
+    });
+    expect(preflight.headers["access-control-allow-origin"]).toBe("https://fairquote.in");
+    expect(String(preflight.headers["access-control-allow-headers"])).toMatch(/Idempotency-Key/i);
+  });
+
   it("tells browsers not to embed or frame responses", async () => {
     await start();
     const response = await variants({});
