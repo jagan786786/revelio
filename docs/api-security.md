@@ -20,6 +20,7 @@ startup. Keep this table in step with the routes.
 | `POST /v1/enquiries`                | signed in | `enquiries:create`                   | —             | 10/min               |
 | `GET /v1/enquiries`                 | signed in | `enquiries:read-own` (own rows only) | —             | global               |
 | `POST /v1/admin/ex-showroom-prices` | admin     | `prices:publish`                     | yes           | 10/min               |
+| `GET /v1/admin/showrooms`           | admin     | `offers:publish`                     | yes           | global               |
 | `POST /v1/admin/showroom-offers`    | admin     | `offers:publish`                     | yes           | 10/min               |
 
 "Global" is `RATE_LIMIT_PER_MINUTE` per IP. Limits are per process (see

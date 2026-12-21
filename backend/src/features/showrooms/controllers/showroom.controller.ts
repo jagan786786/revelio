@@ -56,6 +56,12 @@ export class ShowroomController {
     );
   };
 
+  /** GET /v1/admin/showrooms (offers:publish): every active showroom, for the offer form. */
+  listShowrooms = async (_request: FastifyRequest, reply: FastifyReply) => {
+    const showrooms = await this.service.listShowrooms();
+    return ok(reply, { data: showrooms.map(toShowroomJson) }, cacheControl.private);
+  };
+
   /** POST /v1/admin/showroom-offers (admin) */
   publishOffer = async (request: FastifyRequest, reply: FastifyReply) => {
     const body = parseOrThrow(newOfferBody, request.body);

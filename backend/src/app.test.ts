@@ -360,6 +360,7 @@ describe("GET /v1/me", () => {
       userId: "user_buyer",
       role: "user",
       sessionId: "sess_buyer",
+      permissions: ["account:read-own", "enquiries:create", "enquiries:read-own"],
     });
     expect(response.headers["cache-control"]).toBe("private, no-store");
   });
@@ -731,6 +732,7 @@ describe("role-based access, endpoint by endpoint", () => {
     { method: "POST", url: "/v1/enquiries", role: "user" },
     { method: "POST", url: "/v1/admin/ex-showroom-prices", role: "admin" },
     { method: "POST", url: "/v1/admin/showroom-offers", role: "admin" },
+    { method: "GET", url: "/v1/admin/showrooms", role: "admin" },
   ] as const;
   const call = (method: "GET" | "POST", url: string, token?: string) =>
     app.inject({
@@ -858,5 +860,20 @@ describe("other sites can't use the API from their pages", () => {
     expect(response.headers["cross-origin-resource-policy"]).toBe("same-site");
     expect(response.headers["x-frame-options"]).toBe("DENY");
     expect(response.headers["content-security-policy"]).toMatch(/frame-ancestors 'none'/);
+  });
+});
+
+describe("GET /v1/admin/showrooms", () => {
+  it("lists every active showroom for admins, privately", async () => {
+    await start();
+    const response = await app.inject({
+      url: "/v1/admin/showrooms",
+      headers: { authorization: "Bearer admin-token" },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(response.json<{ data: { id: string }[] }>().data.map((s) => s.id)).toContain(
+      "far-motors",
+    );
   });
 });
