@@ -23,6 +23,7 @@ export type NavItem = {
 
 export const routes = {
   adminPrices: "/admin/prices",
+  adminOffers: "/admin/offers",
   home: "/",
   quoteChecker: "/quote-checker",
   calculator: "/calculator",
@@ -49,6 +50,13 @@ export const adminNav: NavItem[] = [
     shortLabel: "Admin",
     icon: ShieldCheck,
     permission: "prices:publish",
+  },
+  {
+    href: routes.adminOffers,
+    label: "Showroom quotes",
+    shortLabel: "Quotes",
+    icon: Store,
+    permission: "offers:publish",
   },
 ];
 
