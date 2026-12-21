@@ -57,6 +57,14 @@ function purgeAll(): void {
   }
 }
 
+function readOwnerKey(local: Storage | null): string | null {
+  try {
+    return local?.getItem(OWNER_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Tell storage who is signed in (null when nobody is). Returns true when that wiped the
  * previous user's data, so callers can reset what they hold in memory too.
@@ -64,12 +72,7 @@ function purgeAll(): void {
 export function setStorageOwner(userId: string | null): boolean {
   const next = userId === null ? null : fingerprint(userId);
   const local = area("local");
-  let previous: string | null = null;
-  try {
-    previous = local?.getItem(OWNER_KEY) ?? null;
-  } catch {
-    previous = null;
-  }
+  const previous = readOwnerKey(local);
 
   const changed = previous !== next;
   if (changed) {
