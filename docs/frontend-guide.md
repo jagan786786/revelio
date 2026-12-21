@@ -38,6 +38,32 @@ Reference implementations:
 Pages that stay fully client, on purpose: dashboard (its header greets the signed-in user),
 quote checker (the header follows the current step) and settings (waits for the account).
 
+## Permissions in the UI
+
+The API decides; the UI only shows what the API will accept, so the two can't disagree.
+
+- `usePermissions()` (`features/account`) reads the permissions from `GET /v1/me`, the same
+  table the API enforces for this token. While it loads, or if the API can't answer, the list
+  is empty (fail closed). Demo mode (no API) uses the role in the session token's claims.
+- Hide or show with `<RequirePermission permission="…" fallback={…}>`, and give nav items a
+  `permission`. Never check a role in a component, and never read `publicMetadata` for access.
+- Pages under `/admin` are also refused on the server (`proxy.ts`) unless the token's role is
+  admin, so their code never reaches anyone else's browser.
+
+## Browser storage
+
+Anyone who uses this browser next can read localStorage and sessionStorage, so:
+
+- Store through `userLocalStorage` / `userSessionStorage` (`lib/user-storage.ts`) only. Keys
+  are per user (a fingerprint, never the raw id); nothing is stored before sign-in; another
+  user signing in, or signing out, wipes the previous user's keys and the query cache
+  (`StorageOwnerSync`, `useSignOut`).
+- Never store tokens (Clerk keeps the session in httpOnly cookies; API tokens stay in memory)
+  or contact details (names, phone numbers, emails). Forms keep them in memory and reset
+  after sending.
+- Private API answers (`/v1/me`, `/v1/enquiries`) are keyed by session in the query cache.
+- Only put API-provided links in an `href` after an allow-list (see `safeContactLinks`).
+
 ## Checklist for new frontend code
 
 **Structure**
@@ -52,6 +78,9 @@ quote checker (the header follows the current step) and settings (waits for the 
 - [ ] Does the first paint use server-fetched `initialData` (no loading flash)?
 - [ ] Would a user expect this state after refresh or in a shared link? Then put it in the URL.
 - [ ] Is global state really needed, or can it stay in the screen's hook?
+- [ ] Does anything go to browser storage? Only through `lib/user-storage`, and never a token or
+      contact details.
+- [ ] Is a permission-dependent control wrapped in `RequirePermission` (not a role check)?
 
 **Components**
 

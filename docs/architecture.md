@@ -194,20 +194,21 @@ flowchart LR
   comps --> ui["components/ui · shared · layout"]
 ```
 
-| Layer           | Where                                                                                      | Does                                                                                  |
-| --------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| **Routing**     | `src/app/**/page.tsx`, `layout.tsx`                                                        | URL → feature page, metadata. No logic                                                |
-| **Route guard** | `src/proxy.ts`                                                                             | Sends signed-out visitors to `/sign-in`                                               |
-| **Screen**      | `features/<f>/<f>-page.tsx`                                                                | Composes one page from its components, hooks and data                                 |
-| **Components**  | `features/<f>/components/`                                                                 | UI used only by that feature                                                          |
-| **Hooks**       | `features/<f>/hooks/`                                                                      | State and effects for that feature (`useAccount`, `useFinishAuth`, `useSignOut`)      |
-| **Logic**       | `features/<f>/lib/`                                                                        | Pure functions and Zod schemas, unit-tested                                           |
-| **Service**     | `services/fairquote/fairquote.service.ts`                                                  | What pages call: `getFairPrice`, `getShowroomComparison`… Picks live API or demo data |
-| **API client**  | `services/fairquote/api-client.ts`                                                         | HTTP to the backend: bearer token, paise → rupees, problem+json errors                |
-| **Models**      | `services/fairquote/models.ts`                                                             | Types every page works with (`FairPrice`, `Showroom`, …)                              |
-| **Demo**        | `services/fairquote/demo/`                                                                 | Demo data and the same Telangana rules as the API                                     |
-| **State**       | `providers/`                                                                               | Workspace store (localStorage), current quote check, UI store                         |
-| **Shared UI**   | `components/ui` (primitives), `components/shared` (app parts), `components/layout` (shell) | Reused across features                                                                |
+| Layer           | Where                                                                                      | Does                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| **Routing**     | `src/app/**/page.tsx`, `layout.tsx`                                                        | URL → feature page, metadata. No logic                                                      |
+| **Route guard** | `src/proxy.ts`                                                                             | Sends signed-out visitors to `/sign-in`                                                     |
+| **Screen**      | `features/<f>/<f>-page.tsx`                                                                | Composes one page from its components, hooks and data                                       |
+| **Components**  | `features/<f>/components/`                                                                 | UI used only by that feature                                                                |
+| **Hooks**       | `features/<f>/hooks/`                                                                      | State and effects for that feature (`useAccount`, `useFinishAuth`, `useSignOut`)            |
+| **Logic**       | `features/<f>/lib/`                                                                        | Pure functions and Zod schemas, unit-tested                                                 |
+| **Service**     | `services/fairquote/fairquote.service.ts`                                                  | What pages call: `getFairPrice`, `getShowroomComparison`… Picks live API or demo data       |
+| **API client**  | `services/fairquote/api-client.ts`                                                         | HTTP to the backend: bearer token, paise → rupees, problem+json errors                      |
+| **Models**      | `services/fairquote/models.ts`                                                             | Types every page works with (`FairPrice`, `Showroom`, …)                                    |
+| **Mappers**     | `services/fairquote/showroom-mappers.ts`                                                   | API JSON (paise) → models (rupees); contact links allow-listed                              |
+| **Demo**        | `services/fairquote/demo/`                                                                 | Demo data and the same Telangana rules as the API                                           |
+| **State**       | `providers/`                                                                               | Workspace store and quote check (per-user browser storage, `lib/user-storage.ts`), UI store |
+| **Shared UI**   | `components/ui` (primitives), `components/shared` (app parts), `components/layout` (shell) | Reused across features                                                                      |
 
 ### Folder
 

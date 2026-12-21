@@ -41,6 +41,17 @@ Routes ask for a **permission**; roles are bundles of permissions
 - A new role (say a dealer who may publish only their own showroom's offers) is a new line in
   `ROLE_PERMISSIONS` plus, if needed, a new permission. No route changes.
 - "Own" permissions are enforced in the service and SQL too (`WHERE user_id = $1`).
+- `GET /v1/me` returns the session's `permissions` from this same table; the app shows only
+  what they allow (see `docs/frontend-guide.md`, "Permissions in the UI"), so the UI and the
+  API cannot disagree.
+
+## In the browser
+
+- No tokens in localStorage or sessionStorage: Clerk keeps the session in httpOnly cookies and
+  the API token is fetched per request and held in memory.
+- What the app does store (price checks, the current quote) is keyed to the signed-in user and
+  wiped on sign-out or when a different user signs in (`client/src/lib/user-storage.ts`).
+- Contact details are never stored in the browser; they go to `POST /v1/enquiries` only.
 
 ## How a request is checked
 
