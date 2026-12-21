@@ -3,6 +3,8 @@
  * paise) into the same `FairPrice` the demo calculation produces, so no page changes
  * when prices go live.
  */
+import type { Permission } from "@/lib/permissions";
+import type { Role } from "@/lib/roles";
 import { sampleQuoteLines } from "./demo/demo-data";
 import type {
   CarVariant,
@@ -47,7 +49,13 @@ type Fetch = typeof fetch;
 export type TokenProvider = () => Promise<string | null>;
 
 /** The caller as the API sees them (GET /v1/me). */
-export type ApiMe = { userId: string; role: "admin" | "user"; sessionId: string | null };
+/** GET /v1/me: who the API says we are, and what this session may do. */
+export type ApiMe = {
+  userId: string;
+  role: Role;
+  sessionId: string | null;
+  permissions: Permission[];
+};
 
 /** An API error with the problem+json detail, which is written for the buyer to read. */
 export class FairQuoteApiError extends Error {

@@ -1,0 +1,24 @@
+import type { Role } from "./roles";
+
+/**
+ * What a signed-in person may do. The names match the API's (backend
+ * shared/auth/permissions.ts), and with a live API the app takes the list straight from
+ * GET /v1/me, so the screens offer exactly what the API will accept.
+ */
+export type Permission =
+  | "account:read-own"
+  | "enquiries:create"
+  | "enquiries:read-own"
+  | "prices:publish"
+  | "offers:publish";
+
+const BUYER: readonly Permission[] = ["account:read-own", "enquiries:create", "enquiries:read-own"];
+
+/**
+ * Demo mode only (no API to ask): the same table the API uses. With a live API this is never
+ * read, so it can't drift into a mismatch with what the server enforces.
+ */
+export const DEMO_ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = Object.freeze({
+  user: Object.freeze([...BUYER]),
+  admin: Object.freeze([...BUYER, "prices:publish", "offers:publish"] as Permission[]),
+});
