@@ -88,6 +88,8 @@ export type ShowroomHighlight = { label: string; tone: "positive" | "negative" |
 
 export type ShowroomConfidence = "verified" | "estimated";
 
+export type ShowroomContact = { phone: string; whatsapp: string | null; email: string | null };
+
 export type Showroom = {
   id: string;
   name: string;
@@ -98,6 +100,10 @@ export type Showroom = {
   verifiedDaysAgo?: number;
   highlights: ShowroomHighlight[];
   history: { label: string; amount: number }[];
+  /** Live API only: the quote this price comes from, quoted on an enquiry. */
+  offerId?: number;
+  /** Live API only: how to reach the showroom. */
+  contact?: ShowroomContact;
 };
 
 export type ShowroomComparison = {
@@ -114,3 +120,106 @@ export type ChargeBucketInfo = {
   description: string;
   source: string;
 };
+
+// --- Enquiries -------------------------------------------------------------------------------
+
+export const CONTACT_CHANNELS = ["call", "whatsapp", "email"] as const;
+export type ContactChannel = (typeof CONTACT_CHANNELS)[number];
+
+/** What a buyer sends a showroom. Contact details go to the API only, never to browser storage. */
+export type NewEnquiry = {
+  showroomId: string;
+  variantId: string;
+  offerId: number | null;
+  buyerName: string;
+  phone: string;
+  preferredContact: ContactChannel;
+  message: string | null;
+};
+
+export type EnquiryStatus = "new" | "sent" | "closed";
+
+export type Enquiry = {
+  id: string;
+  showroomId: string;
+  showroomName: string;
+  variantId: string;
+  variantName: string;
+  preferredContact: ContactChannel;
+  message: string | null;
+  status: EnquiryStatus;
+  createdAt: string;
+};
+
+/** Links that open a call, a WhatsApp chat or an email; null when the showroom has none. */
+export type ContactLinks = { call: string | null; whatsapp: string | null; email: string | null };
+
+export type EnquiryReceipt = {
+  enquiryId: string;
+  /** Short reference to quote to the showroom. */
+  reference: string;
+  showroomName: string;
+  links: ContactLinks;
+};
+
+// --- Admin: showroom offers ------------------------------------------------------------------
+
+export type AdminShowroom = { id: string; name: string; brand: string; area: string };
+
+export const OFFER_SOURCES = ["dealer_quote", "mystery_shop", "buyer_report"] as const;
+export type OfferSource = (typeof OFFER_SOURCES)[number];
+
+export const OFFER_CHARGE_CODES = [
+  "ex_showroom",
+  "road_tax",
+  "road_safety_cess",
+  "registration",
+  "hsrp",
+  "smart_card",
+  "tcs",
+  "hypothecation",
+  "insurance",
+  "accessories",
+  "handling",
+  "extended_warranty",
+] as const;
+export type OfferChargeCode = (typeof OFFER_CHARGE_CODES)[number];
+/** The API refuses a quote without these. */
+export const REQUIRED_OFFER_CHARGES: readonly OfferChargeCode[] = [
+  "ex_showroom",
+  "road_tax",
+  "registration",
+  "insurance",
+];
+
+export const BENEFIT_KINDS = [
+  "cash_discount",
+  "exchange_bonus",
+  "corporate_discount",
+  "accessories",
+  "extended_warranty",
+  "free_service",
+  "insurance_addon",
+  "other",
+] as const;
+export type BenefitKind = (typeof BENEFIT_KINDS)[number];
+
+/** A showroom's quote, as an admin records it (amounts in rupees). */
+export type NewShowroomOffer = {
+  showroomId: string;
+  variantId: string;
+  effectiveFrom: string;
+  collectedOn: string;
+  source: OfferSource;
+  waitingDays: number | null;
+  notes: string | null;
+  charges: { code: OfferChargeCode; amountRupees: number }[];
+  benefits: {
+    kind: BenefitKind;
+    description: string;
+    valueRupees: number;
+    conditions: string | null;
+  }[];
+};
+
+export type PublishedShowroomOffer = { id: number; supersededId: number | null };
