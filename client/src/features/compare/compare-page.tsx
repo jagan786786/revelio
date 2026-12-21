@@ -2,15 +2,23 @@
 
 import { Suspense } from "react";
 
-import type { ShowroomComparison } from "@/services/fairquote";
+import {
+  defaultVariantId,
+  demoLocation,
+  samplePincode,
+  type ShowroomComparison,
+} from "@/services/fairquote";
 import { CompareView } from "./components/compare-view";
 import { useComparePage, type ComparePageState } from "./hooks/use-compare-page";
 import { DEFAULT_RADIUS_KM } from "./hooks/use-compare-filters";
 import { summarizeShowrooms } from "./lib/summarize-showrooms";
 
 type ComparePageProps = {
-  /** The default comparison, fetched on the server so the list is in the first paint. */
-  initialData: ShowroomComparison;
+  /**
+   * The default demo comparison, rendered on the server so the list is in the first paint;
+   * null with the live API (prices depend on the buyer's pincode, so they load in the browser).
+   */
+  initialData: ShowroomComparison | null;
 };
 
 /** Container: wires the hook to the view. */
@@ -33,19 +41,22 @@ export function ComparePage({ initialData }: ComparePageProps) {
 
 const noop = () => undefined;
 
-/** The default board, for the pre-rendered HTML. */
-export function staticState(data: ShowroomComparison): ComparePageState {
+/** The default board (or the loading skeleton when there's none yet), for the pre-rendered HTML. */
+export function staticState(data: ShowroomComparison | null): ComparePageState {
   return {
     filters: {
-      variantId: data.variant.id,
-      radiusKm: data.radiusKm || DEFAULT_RADIUS_KM,
+      variantId: data?.variant.id ?? defaultVariantId,
+      radiusKm: data?.radiusKm || DEFAULT_RADIUS_KM,
       view: "list",
       setVariantId: noop,
       setRadiusKm: noop,
       setView: noop,
     },
     data,
-    summary: summarizeShowrooms(data.showrooms),
+    live: false,
+    origin: { pincode: samplePincode, label: `${samplePincode}, ${demoLocation.label}` },
+    loading: data === null,
+    summary: summarizeShowrooms(data?.showrooms ?? []),
     failed: false,
     refreshing: false,
     retry: noop,

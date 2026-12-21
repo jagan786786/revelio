@@ -3,6 +3,7 @@
 import {
   Bell,
   CarFront,
+  Inbox,
   KeyRound,
   Loader2,
   ShieldCheck,
@@ -14,6 +15,7 @@ import { useState } from "react";
 import { PageHeader } from "@/components/shared/page-header";
 import { cn } from "@/lib/utils";
 import { useAccount } from "@/features/account";
+import { MyEnquiries } from "@/features/enquiries";
 import { AccountCard } from "./components/account-card";
 import { BuyingForm } from "./components/buying-form";
 import { NotificationsPanel } from "./components/notifications-panel";
@@ -21,12 +23,13 @@ import { PrivacyPanel } from "./components/privacy-panel";
 import { ProfileForm } from "./components/profile-form";
 import { SecurityPanel } from "./components/security-panel";
 
-type TabId = "profile" | "security" | "buying" | "notifications" | "privacy";
+type TabId = "profile" | "security" | "buying" | "enquiries" | "notifications" | "privacy";
 
 const tabs: { id: TabId; label: string; icon: LucideIcon }[] = [
   { id: "profile", label: "Profile", icon: UserRound },
   { id: "security", label: "Sign-in and security", icon: KeyRound },
   { id: "buying", label: "Buying preferences", icon: CarFront },
+  { id: "enquiries", label: "My enquiries", icon: Inbox },
   { id: "notifications", label: "Notifications", icon: Bell },
   { id: "privacy", label: "Privacy and data", icon: ShieldCheck },
 ];
@@ -108,6 +111,7 @@ export function SettingsPage() {
                 onSave={(buying) => savePreferences({ buying })}
               />
             )}
+            {tab === "enquiries" && <MyEnquiries />}
             {tab === "notifications" && (
               <NotificationsPanel
                 notifications={account.preferences.notifications}

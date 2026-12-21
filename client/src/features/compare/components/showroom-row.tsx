@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronDown, MapPin } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { SourceNote } from "@/components/shared/source-note";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +22,8 @@ type ShowroomRowProps = {
   worstPrice: number;
   expanded: boolean;
   onToggle: () => void;
+  /** Shown under the price details when the showroom can be contacted (live API). */
+  contact?: ReactNode;
 };
 
 /** One line of the ranked price board, cheapest first. */
@@ -31,6 +34,7 @@ export function ShowroomRow({
   worstPrice,
   expanded,
   onToggle,
+  contact,
 }: ShowroomRowProps) {
   const difference = showroom.effectivePrice - bestPrice;
   const isBest = rank === 1;
@@ -135,6 +139,7 @@ export function ShowroomRow({
                   ))}
                 </dl>
               </div>
+              {contact && <div className="sm:col-span-2">{contact}</div>}
             </div>
           )}
         </div>

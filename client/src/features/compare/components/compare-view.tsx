@@ -22,10 +22,12 @@ import { StatGrid, StatTile } from "@/components/shared/stat-tile";
 import { SourceNote } from "@/components/shared/source-note";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
+import { ContactShowroom } from "@/features/enquiries";
 import { formatLakhs, formatRupees } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { demoLocation, samplePincode } from "@/services/fairquote";
+import { BoardSkeleton } from "./board-skeleton";
 import { CompareFilters } from "./compare-filters";
+
 import { ShowroomRow } from "./showroom-row";
 import { ShowroomMap } from "./showroom-map";
 import { DEFAULT_RADIUS_KM } from "../hooks/use-compare-filters";
@@ -36,16 +38,16 @@ import type { ComparePageState } from "../hooks/use-compare-page";
  * reports clicks back. No fetching, no URL, no storage, so it is tested with plain props.
  */
 export function CompareView({ state }: { state: ComparePageState }) {
-  const { filters, data, summary, failed, refreshing, retry, expanded, toggle, selectFromMap } =
-    state;
-  const { showrooms } = data;
+  const { filters, data, origin, summary, failed, refreshing, retry, expanded, toggle } = state;
+  const { selectFromMap } = state;
+  const showrooms = data?.showrooms ?? [];
   const { bestPrice, worstPrice, verifiedCount, nearest } = summary;
 
   return (
     <>
       <PageHeader
         title="Showrooms"
-        description={`On-road prices for the same car at dealers near ${samplePincode}, ${demoLocation.label}. Verified quotes and estimates are always labelled.`}
+        description={`On-road prices for the same car at dealers near ${origin.label}. Verified quotes and estimates are always labelled.`}
       />
       {showrooms.length > 0 && (
         <StatGrid className="mb-6">
@@ -96,7 +98,9 @@ export function CompareView({ state }: { state: ComparePageState }) {
         />
       )}
 
-      {!failed && showrooms.length === 0 && (
+      {!failed && state.loading && <BoardSkeleton />}
+
+      {!failed && data && showrooms.length === 0 && (
         <EmptyState
           icon={Store}
           title="No showrooms in this radius"
@@ -109,7 +113,7 @@ export function CompareView({ state }: { state: ComparePageState }) {
         />
       )}
 
-      {!failed && showrooms.length > 0 && (
+      {!failed && data && showrooms.length > 0 && (
         <div
           aria-busy={refreshing}
           className={cn(
@@ -135,6 +139,11 @@ export function CompareView({ state }: { state: ComparePageState }) {
                     worstPrice={worstPrice}
                     expanded={expanded === showroom.id}
                     onToggle={() => toggle(showroom.id)}
+                    contact={
+                      showroom.contact && (
+                        <ContactShowroom showroom={showroom} variant={data.variant} />
+                      )
+                    }
                   />
                 ))}
               </ol>
@@ -152,7 +161,7 @@ export function CompareView({ state }: { state: ComparePageState }) {
               icon={Info}
               tone="neutral"
               title="About these prices"
-              description={`Within ${String(filters.radiusKm)} km of ${samplePincode}`}
+              description={`Within ${String(filters.radiusKm)} km of ${origin.pincode}`}
             >
               <InfoNote icon={ShieldCheck} tone="success">
                 Verified quotes are real proformas and show their date. Estimates come from recent
@@ -171,8 +180,9 @@ export function CompareView({ state }: { state: ComparePageState }) {
       )}
 
       <InfoNote icon={CircleHelp} className="mt-8">
-        Prices are demo estimates and sample proformas. Always confirm the final itemised proforma
-        with each showroom.
+        {state.live
+          ? "Prices come from showroom quotes we collected and date-stamp. Always confirm the final itemised proforma with each showroom."
+          : "Prices are demo estimates and sample proformas. Always confirm the final itemised proforma with each showroom."}
       </InfoNote>
     </>
   );
