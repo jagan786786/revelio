@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { resetStorageOwnerForTests, setStorageOwner } from "@/lib/user-storage";
 import { calculateFairPrice } from "@/services/fairquote";
 import {
   HISTORY_LIMIT,
   resetWorkspaceCache,
   withPriceCheck,
   workspaceActions,
+  workspaceSnapshot as readWorkspace,
   type Workspace,
 } from "./workspace-store";
 
@@ -58,17 +60,31 @@ describe("withPriceCheck", () => {
 describe("workspaceActions", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    resetStorageOwnerForTests();
     resetWorkspaceCache();
   });
 
-  it("persists to localStorage so the workspace survives a reload", () => {
+  it("keeps the signed-in user's workspace across a reload", () => {
+    setStorageOwner("user_alice");
     workspaceActions.recordPriceCheck(calculateFairPrice());
     workspaceActions.markCompared();
     resetWorkspaceCache();
 
-    const stored = JSON.parse(window.localStorage.getItem("fairquote:workspace:v1") ?? "{}") as
-      Workspace | Record<string, never>;
-    expect(stored.history).toHaveLength(1);
-    expect(stored.comparedAt).toEqual(expect.any(String));
+    expect(readWorkspace().history).toHaveLength(1);
+    expect(readWorkspace().comparedAt).toEqual(expect.any(String));
+  });
+
+  it("shows the next user an empty workspace and leaves nothing of the last one in storage", () => {
+    setStorageOwner("user_alice");
+    workspaceActions.recordPriceCheck(calculateFairPrice());
+
+    setStorageOwner("user_bob");
+    expect(readWorkspace().history).toHaveLength(0);
+    expect(JSON.stringify(window.localStorage)).not.toContain("fairLow");
+  });
+
+  it("stores nothing while nobody is signed in", () => {
+    workspaceActions.recordPriceCheck(calculateFairPrice());
+    expect(window.localStorage.length).toBe(0);
   });
 });

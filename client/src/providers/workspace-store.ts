@@ -2,12 +2,13 @@
 
 import { useSyncExternalStore } from "react";
 
+import { onStorageOwnerChange, userLocalStorage } from "@/lib/user-storage";
 import type { FairPrice, FairPriceInput } from "@/services/fairquote";
 
 /**
- * The buyer's workspace: the car they're pricing and the checks they've run. It lives in
- * this browser's localStorage until accounts arrive; every read and write survives storage
- * being unavailable (private mode, blocked site data) by falling back to memory.
+ * The buyer's workspace: the car they're pricing and the checks they've run. It is kept in
+ * this browser under the signed-in user only (see lib/user-storage): another person signing
+ * in here starts empty, and sign-out wipes it. No contact details are ever part of it.
  */
 export type PriceCheckRecord = {
   id: string;
@@ -28,7 +29,7 @@ export type Workspace = {
 };
 
 export const HISTORY_LIMIT = 8;
-const STORAGE_KEY = "fairquote:workspace:v1";
+const STORAGE_NAME = "workspace";
 const EMPTY: Workspace = { selection: null, history: [], comparedAt: null };
 
 let current: Workspace | null = null;
@@ -36,7 +37,7 @@ const listeners = new Set<() => void>();
 
 function load(): Workspace {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = userLocalStorage.get(STORAGE_NAME);
     if (!raw) return EMPTY;
     const parsed = JSON.parse(raw) as Partial<Workspace>;
     return {
@@ -56,10 +57,22 @@ function getSnapshot(): Workspace {
 
 const getServerSnapshot = (): Workspace => EMPTY;
 
+function notify() {
+  listeners.forEach((listener) => listener());
+}
+
+// A different user (or nobody) now owns storage: drop what this tab holds and re-read.
+if (typeof window !== "undefined") {
+  onStorageOwnerChange(() => {
+    current = null;
+    notify();
+  });
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   const onStorage = (event: StorageEvent) => {
-    if (event.key !== STORAGE_KEY) return;
+    if (event.key === null || event.key !== userLocalStorage.keyOf(STORAGE_NAME)) return;
     current = load();
     listener();
   };
@@ -72,12 +85,8 @@ function subscribe(listener: () => void) {
 
 function update(change: (workspace: Workspace) => Workspace) {
   current = change(getSnapshot());
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
-  } catch {
-    // Storage unavailable: the workspace still lives in memory for this visit.
-  }
-  listeners.forEach((listener) => listener());
+  userLocalStorage.set(STORAGE_NAME, JSON.stringify(current));
+  notify();
 }
 
 /** Adds a check to the top of the history, replacing an earlier check of the same inputs. */
@@ -117,6 +126,9 @@ export const workspaceActions = {
 export function useWorkspace(): Workspace {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
+
+/** The current workspace outside React (tests, event handlers). */
+export const workspaceSnapshot = (): Workspace => getSnapshot();
 
 /** For tests: forget the cached snapshot so the next read goes to storage. */
 export function resetWorkspaceCache() {
