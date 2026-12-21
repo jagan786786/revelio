@@ -8,19 +8,20 @@ sessions, passwords) is in [auth.md](auth.md).
 Every route declares its access in code (`config.access`); a route without one fails at
 startup. Keep this table in step with the routes.
 
-| Endpoint                            | Access    | Permission                           | Admin network | Rate limit           |
-| ----------------------------------- | --------- | ------------------------------------ | ------------- | -------------------- |
-| `GET /healthz`, `GET /readyz`       | public    | —                                    | —             | none (load balancer) |
-| `GET /v1/variants`                  | public    | —                                    | —             | global               |
-| `GET /v1/fair-price`                | public    | —                                    | —             | global               |
-| `POST /v1/quote-audits`             | public    | —                                    | —             | 30/min               |
-| `GET /v1/showrooms`                 | public    | —                                    | —             | global               |
-| `GET /v1/showrooms/:showroomId`     | public    | —                                    | —             | global               |
-| `GET /v1/me`                        | signed in | `account:read-own`                   | —             | 60/min               |
-| `POST /v1/enquiries`                | signed in | `enquiries:create`                   | —             | 10/min               |
-| `GET /v1/enquiries`                 | signed in | `enquiries:read-own` (own rows only) | —             | global               |
-| `POST /v1/admin/ex-showroom-prices` | admin     | `prices:publish`                     | yes           | 10/min               |
-| `POST /v1/admin/showroom-offers`    | admin     | `offers:publish`                     | yes           | 10/min               |
+| Endpoint                                                    | Access    | Permission                           | Admin network | Rate limit           |
+| ----------------------------------------------------------- | --------- | ------------------------------------ | ------------- | -------------------- |
+| `GET /healthz`, `GET /readyz`                               | public    | —                                    | —             | none (load balancer) |
+| `GET /v1/variants`                                          | public    | —                                    | —             | global               |
+| `GET /v1/fair-price`                                        | public    | —                                    | —             | global               |
+| `POST /v1/quote-audits`                                     | public    | —                                    | —             | 30/min               |
+| `GET /v1/showrooms`                                         | public    | —                                    | —             | global               |
+| `GET /v1/showrooms/:showroomId`                             | public    | —                                    | —             | global               |
+| `GET /v1/me`                                                | signed in | `account:read-own`                   | —             | 60/min               |
+| `POST /v1/enquiries`                                        | signed in | `enquiries:create`                   | —             | 10/min               |
+| `GET /v1/enquiries` (own only, with showroom and car names) | signed in | `enquiries:read-own` (own rows only) | —             | global               |
+| `POST /v1/admin/ex-showroom-prices`                         | admin     | `prices:publish`                     | yes           | 10/min               |
+| `GET /v1/admin/showrooms`                                   | admin     | `offers:publish`                     | yes           | global               |
+| `POST /v1/admin/showroom-offers`                            | admin     | `offers:publish`                     | yes           | 10/min               |
 
 "Global" is `RATE_LIMIT_PER_MINUTE` per IP. Limits are per process (see
 [design-review.md](design-review.md)).
@@ -40,6 +41,17 @@ Routes ask for a **permission**; roles are bundles of permissions
 - A new role (say a dealer who may publish only their own showroom's offers) is a new line in
   `ROLE_PERMISSIONS` plus, if needed, a new permission. No route changes.
 - "Own" permissions are enforced in the service and SQL too (`WHERE user_id = $1`).
+- `GET /v1/me` returns the session's `permissions` from this same table; the app shows only
+  what they allow (see `docs/frontend-guide.md`, "Permissions in the UI"), so the UI and the
+  API cannot disagree.
+
+## In the browser
+
+- No tokens in localStorage or sessionStorage: Clerk keeps the session in httpOnly cookies and
+  the API token is fetched per request and held in memory.
+- What the app does store (price checks, the current quote) is keyed to the signed-in user and
+  wiped on sign-out or when a different user signs in (`client/src/lib/user-storage.ts`).
+- Contact details are never stored in the browser; they go to `POST /v1/enquiries` only.
 
 ## How a request is checked
 

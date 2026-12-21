@@ -2,7 +2,12 @@
  * DTO (out): enquiries as JSON, and the links that open a call, a WhatsApp chat or an email
  * to the showroom with the enquiry reference filled in.
  */
-import type { Enquiry, EnquiryReceipt, ShowroomContact } from "../models/enquiry.model.js";
+import type {
+  Enquiry,
+  EnquiryReceipt,
+  EnquirySummary,
+  ShowroomContact,
+} from "../models/enquiry.model.js";
 
 export function toEnquiryJson(enquiry: Enquiry) {
   return {
@@ -16,6 +21,15 @@ export function toEnquiryJson(enquiry: Enquiry) {
     message: enquiry.message,
     status: enquiry.status,
     createdAt: enquiry.createdAt,
+  };
+}
+
+/** GET /v1/enquiries: each enquiry with the names the list shows. */
+export function toEnquirySummaryJson(summary: EnquirySummary) {
+  return {
+    ...toEnquiryJson(summary),
+    showroomName: summary.showroomName,
+    variantName: summary.variantName,
   };
 }
 

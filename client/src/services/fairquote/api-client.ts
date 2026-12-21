@@ -3,16 +3,33 @@
  * paise) into the same `FairPrice` the demo calculation produces, so no page changes
  * when prices go live.
  */
+import type { Permission } from "@/lib/permissions";
+import type { Role } from "@/lib/roles";
 import { sampleQuoteLines } from "./demo/demo-data";
 import type {
+  AdminShowroom,
   CarVariant,
+  Enquiry,
+  EnquiryReceipt,
   FairPrice,
   FairPriceInput,
+  NewEnquiry,
   NewExShowroomPrice,
+  NewShowroomOffer,
   PriceLine,
   PublishedExShowroomPrice,
+  PublishedShowroomOffer,
   QuoteCheck,
+  ShowroomComparison,
 } from "./models";
+import {
+  toEnquiry,
+  toEnquiryReceipt,
+  toShowroomComparison,
+  type ApiEnquiry,
+  type ApiEnquiryReceipt,
+  type ApiShowroomComparison,
+} from "./showroom-mappers";
 
 type ApiVariant = {
   id: string;
@@ -47,7 +64,13 @@ type Fetch = typeof fetch;
 export type TokenProvider = () => Promise<string | null>;
 
 /** The caller as the API sees them (GET /v1/me). */
-export type ApiMe = { userId: string; role: "admin" | "user"; sessionId: string | null };
+/** GET /v1/me: who the API says we are, and what this session may do. */
+export type ApiMe = {
+  userId: string;
+  role: Role;
+  sessionId: string | null;
+  permissions: Permission[];
+};
 
 /** An API error with the problem+json detail, which is written for the buyer to read. */
 export class FairQuoteApiError extends Error {
@@ -69,11 +92,12 @@ async function requestJson<T>(
   url: string,
   getToken?: TokenProvider,
   body?: unknown,
+  extraHeaders: Record<string, string> = {},
 ): Promise<T> {
   // The session token goes with every call, so the API knows who's asking (per-user limits,
   // saved data). It's a bearer token, never a cookie, so other sites can't send it for us.
   const token = getToken ? await getToken() : null;
-  const headers: Record<string, string> = { accept: "application/json" };
+  const headers: Record<string, string> = { ...extraHeaders, accept: "application/json" };
   if (token) headers.authorization = `Bearer ${token}`;
   if (body !== undefined) headers["content-type"] = "application/json";
   let response: Response;
@@ -91,7 +115,7 @@ async function requestJson<T>(
   }
   if (response.ok) return (await response.json()) as T;
 
-  let detail = "We couldn’t calculate this price. Please try again.";
+  let detail = "Something went wrong on our side. Please try again.";
   let code: string | undefined;
   try {
     const problem = (await response.json()) as { detail?: string; code?: string };
@@ -294,6 +318,86 @@ export function createLiveApi(
         validFrom: body.validFrom,
         supersededId: body.supersededId,
       };
+    },
+
+    /** Showrooms near a pincode, best value first. Public: no sign-in needed. */
+    async compareShowrooms(
+      params: { variantId: string; pincode: string; radiusKm: number },
+      variant: CarVariant,
+    ): Promise<ShowroomComparison> {
+      const query = new URLSearchParams({
+        variantId: params.variantId,
+        pincode: params.pincode,
+        radiusKm: String(params.radiusKm),
+        sort: "value",
+      });
+      const body = await requestJson<ApiShowroomComparison>(
+        fetchImpl,
+        `${baseUrl}/v1/showrooms?${query}`,
+        getToken,
+      );
+      return toShowroomComparison(body, variant);
+    },
+
+    /**
+     * Sends an enquiry. `idempotencyKey` is made once per form, so a retry or a double click
+     * sends the same key and the API stores one enquiry.
+     */
+    async sendEnquiry(enquiry: NewEnquiry, idempotencyKey: string): Promise<EnquiryReceipt> {
+      const body = await requestJson<ApiEnquiryReceipt>(
+        fetchImpl,
+        `${baseUrl}/v1/enquiries`,
+        getToken,
+        enquiry,
+        { "idempotency-key": idempotencyKey },
+      );
+      return toEnquiryReceipt(body);
+    },
+
+    /** The signed-in buyer's own enquiries, newest first. */
+    async listMyEnquiries(): Promise<Enquiry[]> {
+      const body = await requestJson<{ data: ApiEnquiry[] }>(
+        fetchImpl,
+        `${baseUrl}/v1/enquiries`,
+        getToken,
+      );
+      return body.data.map(toEnquiry);
+    },
+
+    /** Admin (offers:publish): every active showroom. */
+    async listAdminShowrooms(): Promise<AdminShowroom[]> {
+      const body = await requestJson<{ data: AdminShowroom[] }>(
+        fetchImpl,
+        `${baseUrl}/v1/admin/showrooms`,
+        getToken,
+      );
+      return body.data.map(({ id, name, brand, area }) => ({ id, name, brand, area }));
+    },
+
+    /** Admin (offers:publish): record a showroom's quote. Rupees in, paise to the API. */
+    async publishShowroomOffer(offer: NewShowroomOffer): Promise<PublishedShowroomOffer> {
+      const paise = (rupees: number) => Math.round(rupees * 100);
+      return requestJson<PublishedShowroomOffer>(
+        fetchImpl,
+        `${baseUrl}/v1/admin/showroom-offers`,
+        getToken,
+        {
+          showroomId: offer.showroomId,
+          variantId: offer.variantId,
+          effectiveFrom: offer.effectiveFrom,
+          collectedOn: offer.collectedOn,
+          source: offer.source,
+          waitingDays: offer.waitingDays,
+          notes: offer.notes,
+          charges: offer.charges.map((c) => ({ code: c.code, amountPaise: paise(c.amountRupees) })),
+          benefits: offer.benefits.map((b) => ({
+            kind: b.kind,
+            description: b.description,
+            valuePaise: paise(b.valueRupees),
+            conditions: b.conditions,
+          })),
+        },
+      );
     },
 
     async getFairPrice(input: FairPriceInput): Promise<FairPrice> {

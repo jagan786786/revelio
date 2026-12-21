@@ -37,6 +37,7 @@ export interface ShowroomUseCases {
     asOf?: IsoDate,
   ): Promise<{ showroom: Showroom; offers: ShowroomOffer[]; asOf: IsoDate }>;
   findContact(showroomId: string, variantId: string): Promise<ShowroomContact | null>;
+  listShowrooms(): Promise<Showroom[]>;
   publishOffer(offer: NewShowroomOffer): Promise<PublishedOffer>;
 }
 
@@ -113,5 +114,9 @@ export class ShowroomService<
 
   publishOffer(offer: NewShowroomOffer): Promise<PublishedOffer> {
     return this.repository.publishOffer(offer);
+  }
+
+  listShowrooms(): Promise<Showroom[]> {
+    return this.repository.listShowrooms();
   }
 }

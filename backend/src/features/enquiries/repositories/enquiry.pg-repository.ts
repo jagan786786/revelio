@@ -7,7 +7,7 @@
  * reads the first one's row. Exactly one enquiry, both callers get it.
  */
 import type { Pool } from "pg";
-import type { Enquiry, NewEnquiry } from "../models/enquiry.model.js";
+import type { Enquiry, EnquirySummary, NewEnquiry } from "../models/enquiry.model.js";
 import type { EnquiryRepository } from "./enquiry.repository.js";
 
 type EnquiryRow = {
@@ -35,8 +35,21 @@ const SQL_INSERT = `
 
 const SQL_BY_KEY = `SELECT ${COLUMNS} FROM enquiries WHERE user_id = $1 AND idempotency_key = $2`;
 
+type EnquirySummaryRow = EnquiryRow & { showroom_name: string; variant_name: string };
+
 const SQL_FOR_USER = `
-  SELECT ${COLUMNS} FROM enquiries WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2`;
+  SELECT e.id, e.showroom_id, e.variant_id, e.offer_id, e.buyer_name, e.phone,
+         e.preferred_contact, e.message, e.status, e.created_at,
+         s.name AS showroom_name,
+         concat_ws(' ', b.name, m.name, v.name) AS variant_name
+    FROM enquiries e
+    JOIN showrooms s ON s.id = e.showroom_id
+    JOIN variants v ON v.id = e.variant_id
+    JOIN models m ON m.id = v.model_id
+    JOIN brands b ON b.id = m.brand_id
+   WHERE e.user_id = $1
+   ORDER BY e.created_at DESC
+   LIMIT $2`;
 
 const SQL_OFFER_MATCHES = `
   SELECT 1 FROM showroom_offers WHERE id = $1 AND showroom_id = $2 AND variant_id = $3`;
@@ -67,9 +80,13 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
     return { enquiry: toEnquiry(row), created: false };
   }
 
-  async listForUser(userId: string, limit: number): Promise<Enquiry[]> {
-    const { rows } = await this.pool.query<EnquiryRow>(SQL_FOR_USER, [userId, limit]);
-    return rows.map(toEnquiry);
+  async listForUser(userId: string, limit: number): Promise<EnquirySummary[]> {
+    const { rows } = await this.pool.query<EnquirySummaryRow>(SQL_FOR_USER, [userId, limit]);
+    return rows.map((row) => ({
+      ...toEnquiry(row),
+      showroomName: row.showroom_name,
+      variantName: row.variant_name,
+    }));
   }
 
   async offerMatches(offerId: number, showroomId: string, variantId: string): Promise<boolean> {

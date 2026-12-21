@@ -9,27 +9,34 @@ import {
   getApiMe,
   getQuoteTemplate,
   getShowroomComparison,
+  listAdminShowrooms,
+  listMyEnquiries,
   listVariants,
 } from "./fairquote.service";
 
 export const fairquoteKeys = {
   all: ["fairquote"] as const,
   variants: () => [...fairquoteKeys.all, "variants"] as const,
-  comparison: (params: { variantId: string; radiusKm: number }) =>
-    [...fairquoteKeys.all, "comparison", params] as const,
+  comparison: (params: ComparisonParams) => [...fairquoteKeys.all, "comparison", params] as const,
   /** Per Clerk session: a different session in the same tab never reuses this answer. */
   quoteTemplate: (variantId: string) =>
     [...fairquoteKeys.all, "quote-template", variantId] as const,
   me: (sessionId: string | null | undefined) =>
     [...fairquoteKeys.all, "me", sessionId ?? null] as const,
+  /** Per session, like `me`: one buyer's enquiries are never served to another. */
+  myEnquiries: (sessionId: string | null | undefined) =>
+    [...fairquoteKeys.all, "enquiries", sessionId ?? null] as const,
+  adminShowrooms: () => [...fairquoteKeys.all, "admin", "showrooms"] as const,
 };
+
+type ComparisonParams = { variantId: string; radiusKm: number; pincode?: string };
 
 /** Cars we can price. Changes on deploy, so keep it for the session. */
 export const variantsQuery = () =>
   queryOptions({ queryKey: fairquoteKeys.variants(), queryFn: listVariants, staleTime: Infinity });
 
 /** Showrooms near the buyer, ranked, for one car and radius. */
-export const showroomComparisonQuery = (params: { variantId: string; radiusKm: number }) =>
+export const showroomComparisonQuery = (params: ComparisonParams) =>
   queryOptions({
     queryKey: fairquoteKeys.comparison(params),
     queryFn: () => getShowroomComparison(params),
@@ -54,3 +61,15 @@ export const apiMeQuery = (sessionId: string | null | undefined) =>
     retry: false,
     staleTime: 0,
   });
+
+/** The signed-in buyer's enquiries. Private: keyed by session, re-checked on every visit. */
+export const myEnquiriesQuery = (sessionId: string | null | undefined) =>
+  queryOptions({
+    queryKey: fairquoteKeys.myEnquiries(sessionId),
+    queryFn: listMyEnquiries,
+    staleTime: 0,
+  });
+
+/** Admin: the showrooms an offer can be recorded for. */
+export const adminShowroomsQuery = () =>
+  queryOptions({ queryKey: fairquoteKeys.adminShowrooms(), queryFn: listAdminShowrooms });

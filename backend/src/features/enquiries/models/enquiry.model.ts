@@ -24,6 +24,9 @@ export type Enquiry = Omit<NewEnquiry, "userId" | "idempotencyKey"> & {
   createdAt: string;
 };
 
+/** An enquiry as the buyer's list shows it: with the showroom's and the car's names. */
+export type EnquirySummary = Enquiry & { showroomName: string; variantName: string };
+
 /** What creating returns: the enquiry, whether this call made it, and how to reach them. */
 export type EnquiryReceipt = {
   enquiry: Enquiry;

@@ -2,7 +2,7 @@
  * An EnquiryRepository in memory, with the same once-per-key rule as the Postgres one.
  */
 import { randomUUID } from "node:crypto";
-import type { Enquiry, NewEnquiry } from "../models/enquiry.model.js";
+import type { Enquiry, EnquirySummary, NewEnquiry } from "../models/enquiry.model.js";
 import type { EnquiryRepository } from "../repositories/enquiry.repository.js";
 
 export class InMemoryEnquiryRepository implements EnquiryRepository {
@@ -10,6 +10,11 @@ export class InMemoryEnquiryRepository implements EnquiryRepository {
 
   constructor(
     private readonly offers: { id: number; showroomId: string; variantId: string }[] = [],
+    /** Display names by id; an unknown id shows as itself. */
+    private readonly names: {
+      showrooms?: Record<string, string>;
+      variants?: Record<string, string>;
+    } = {},
   ) {}
 
   createOnce(input: NewEnquiry): Promise<{ enquiry: Enquiry; created: boolean }> {
@@ -27,11 +32,15 @@ export class InMemoryEnquiryRepository implements EnquiryRepository {
     return Promise.resolve({ enquiry, created: true });
   }
 
-  listForUser(userId: string, limit: number): Promise<Enquiry[]> {
+  listForUser(userId: string, limit: number): Promise<EnquirySummary[]> {
     return Promise.resolve(
       [...this.byKey.values()]
         .filter((entry) => entry.userId === userId)
-        .map((entry) => entry.enquiry)
+        .map(({ enquiry }) => ({
+          ...enquiry,
+          showroomName: this.names.showrooms?.[enquiry.showroomId] ?? enquiry.showroomId,
+          variantName: this.names.variants?.[enquiry.variantId] ?? enquiry.variantId,
+        }))
         .reverse()
         .slice(0, limit),
     );

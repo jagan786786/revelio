@@ -7,7 +7,7 @@ import { created, ok } from "../../../shared/http/reply.js";
 import { principalOf } from "../../../shared/middleware/auth.js";
 import { parseOrThrow } from "../../../shared/validation/parse.js";
 import { idempotencyHeaders, newEnquiryBody } from "../dto/enquiry.request.js";
-import { toEnquiryJson, toReceiptJson } from "../dto/enquiry.response.js";
+import { toEnquirySummaryJson, toReceiptJson } from "../dto/enquiry.response.js";
 import type { EnquiryService } from "../services/enquiry.service.js";
 
 export class EnquiryController {
@@ -31,6 +31,6 @@ export class EnquiryController {
   listMine = async (request: FastifyRequest, reply: FastifyReply) => {
     const { userId } = principalOf(request);
     const enquiries = await this.service.listMine(userId);
-    return ok(reply, { data: enquiries.map(toEnquiryJson) }, cacheControl.private);
+    return ok(reply, { data: enquiries.map(toEnquirySummaryJson) }, cacheControl.private);
   };
 }

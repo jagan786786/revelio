@@ -360,6 +360,7 @@ describe("GET /v1/me", () => {
       userId: "user_buyer",
       role: "user",
       sessionId: "sess_buyer",
+      permissions: ["account:read-own", "enquiries:create", "enquiries:read-own"],
     });
     expect(response.headers["cache-control"]).toBe("private, no-store");
   });
@@ -699,7 +700,10 @@ describe("enquiries", () => {
     });
     expect(mine.statusCode).toBe(200);
     expect(mine.headers["cache-control"]).toBe("private, no-store");
-    expect(mine.json<{ data: unknown[] }>().data).toHaveLength(1);
+    const data = mine.json<{ data: { showroomName: string; variantName: string }[] }>().data;
+    expect(data).toHaveLength(1);
+    expect(data[0]?.showroomName).toMatch(/\S/);
+    expect(data[0]?.variantName).toMatch(/\S/);
   });
 
   it("refuses an enquiry sent from another site's page (CSRF)", async () => {
@@ -731,6 +735,7 @@ describe("role-based access, endpoint by endpoint", () => {
     { method: "POST", url: "/v1/enquiries", role: "user" },
     { method: "POST", url: "/v1/admin/ex-showroom-prices", role: "admin" },
     { method: "POST", url: "/v1/admin/showroom-offers", role: "admin" },
+    { method: "GET", url: "/v1/admin/showrooms", role: "admin" },
   ] as const;
   const call = (method: "GET" | "POST", url: string, token?: string) =>
     app.inject({
@@ -852,11 +857,41 @@ describe("other sites can't use the API from their pages", () => {
     expect(preflight.headers["access-control-allow-origin"]).toBeUndefined();
   });
 
+  it("lets our app send an enquiry from its own origin (Idempotency-Key allowed)", async () => {
+    await start();
+    const preflight = await app.inject({
+      method: "OPTIONS",
+      url: "/v1/enquiries",
+      headers: {
+        origin: "https://fairquote.in",
+        "access-control-request-method": "POST",
+        "access-control-request-headers": "authorization,content-type,idempotency-key",
+      },
+    });
+    expect(preflight.headers["access-control-allow-origin"]).toBe("https://fairquote.in");
+    expect(String(preflight.headers["access-control-allow-headers"])).toMatch(/Idempotency-Key/i);
+  });
+
   it("tells browsers not to embed or frame responses", async () => {
     await start();
     const response = await variants({});
     expect(response.headers["cross-origin-resource-policy"]).toBe("same-site");
     expect(response.headers["x-frame-options"]).toBe("DENY");
     expect(response.headers["content-security-policy"]).toMatch(/frame-ancestors 'none'/);
+  });
+});
+
+describe("GET /v1/admin/showrooms", () => {
+  it("lists every active showroom for admins, privately", async () => {
+    await start();
+    const response = await app.inject({
+      url: "/v1/admin/showrooms",
+      headers: { authorization: "Bearer admin-token" },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(response.json<{ data: { id: string }[] }>().data.map((s) => s.id)).toContain(
+      "far-motors",
+    );
   });
 });

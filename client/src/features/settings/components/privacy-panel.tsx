@@ -82,7 +82,7 @@ export function PrivacyPanel({ account }: { account: Account }) {
       icon={ShieldCheck}
       tone="success"
       title="Privacy and data"
-      description="Your account is held by Clerk; your price checks stay on this device. Nothing is sent to dealers."
+      description="Your account is held by Clerk. Your price checks stay on this device, for your account only, and are wiped when you sign out. A showroom gets your number only when you contact it."
       bodyClassName="p-0 sm:p-0"
     >
       <ul className="divide-y">

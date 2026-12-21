@@ -12,7 +12,7 @@ import {
   workspaceNav,
   type NavItem,
 } from "@/config/navigation";
-import { useAccount } from "@/features/account";
+import { usePermissions } from "@/features/account";
 import { siteConfig } from "@/config/site";
 import { cn } from "@/lib/utils";
 import { setSidebarCollapsed, useSidebarCollapsed } from "@/providers/ui-store";
@@ -94,8 +94,8 @@ function NavGroup({
 export function AppSidebar() {
   const pathname = usePathname() ?? routes.home;
   const collapsed = useSidebarCollapsed();
-  const { account } = useAccount();
-  const isAdmin = account?.isAdmin ?? false;
+  const { can } = usePermissions();
+  const allowedAdminNav = adminNav.filter((item) => !item.permission || can(item.permission));
 
   return (
     <aside
@@ -130,8 +130,13 @@ export function AppSidebar() {
         className="flex flex-1 flex-col gap-6 overflow-y-auto overflow-x-hidden px-3 py-5"
       >
         <NavGroup label="Buying" items={workspaceNav} pathname={pathname} collapsed={collapsed} />
-        {isAdmin && (
-          <NavGroup label="Admin" items={adminNav} pathname={pathname} collapsed={collapsed} />
+        {allowedAdminNav.length > 0 && (
+          <NavGroup
+            label="Admin"
+            items={allowedAdminNav}
+            pathname={pathname}
+            collapsed={collapsed}
+          />
         )}
         <NavGroup label="Help" items={supportNav} pathname={pathname} collapsed={collapsed} />
       </nav>

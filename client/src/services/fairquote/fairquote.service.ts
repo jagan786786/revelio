@@ -1,7 +1,8 @@
 /**
- * SERVICE: what pages call. Picks the data source: the API client or the demo data. With the API configured (see `config.ts`), fair prices and the
- * variant list, quote templates and quote audits come from the FairQuote API; otherwise from
- * the demo data. Showroom comparisons are still demo data until the API serves them.
+ * SERVICE: what pages call. Picks the data source (Strategy): the API client or the demo
+ * data. With the API configured (see `config.ts`), fair prices, the variant list, quote
+ * templates, quote audits, showroom comparisons, enquiries and admin publishing use the
+ * FairQuote API; otherwise the demo data (enquiries and publishing need the API).
  */
 import { getToken } from "@clerk/nextjs";
 
@@ -10,7 +11,13 @@ import { createLiveApi, type ApiMe } from "./api-client";
 import { cars, defaultVariantId, showrooms } from "./demo/demo-data";
 import { calculateFairPrice, defaultFairPriceInput, findVariant } from "./demo/demo-pricing";
 import type {
+  AdminShowroom,
   CarVariant,
+  Enquiry,
+  EnquiryReceipt,
+  NewEnquiry,
+  NewShowroomOffer,
+  PublishedShowroomOffer,
   FairPrice,
   FairPriceInput,
   QuoteCheck,
@@ -36,9 +43,17 @@ export async function getFairPrice(input: FairPriceInput): Promise<FairPrice> {
   return liveApi ? liveApi.getFairPrice(input) : calculateFairPrice(input);
 }
 
+let liveVariants: Promise<CarVariant[]> | null = null;
+
 /** The cars the calculator offers: the API's catalogue when live, the demo cars otherwise. */
 export async function listVariants(): Promise<CarVariant[]> {
-  return liveApi ? liveApi.listVariants() : cars;
+  if (!liveApi) return cars;
+  // One request per tab: the catalogue changes on deploy. A failure is not remembered.
+  liveVariants ??= liveApi.listVariants().catch((error: unknown) => {
+    liveVariants = null;
+    throw error;
+  });
+  return liveVariants;
 }
 
 /**
@@ -99,14 +114,51 @@ export function rankShowrooms(variantId: string, radiusKm = 20): Showroom[] {
 export async function getShowroomComparison({
   variantId = defaultFairPriceInput.variantId,
   radiusKm = 20,
+  pincode = defaultFairPriceInput.pincode,
 }: {
   variantId?: string;
   radiusKm?: number;
+  pincode?: string;
 } = {}): Promise<ShowroomComparison> {
+  if (liveApi) {
+    const variant = (await listVariants()).find((car) => car.id === variantId);
+    if (!variant) throw new Error("We don’t price this car yet.");
+    return liveApi.compareShowrooms({ variantId, pincode, radiusKm }, variant);
+  }
   return {
     variant: findVariant(variantId),
     radiusKm,
     showrooms: rankShowrooms(variantId, radiusKm),
     sourceNote: "Showroom quotes · updated today",
   };
+}
+
+const needsApi = (what: string) => new Error(`Connect the FairQuote API to ${what}.`);
+
+/** Sends an enquiry to a showroom (signed in). Needs the live API. */
+export async function sendEnquiry(
+  enquiry: NewEnquiry,
+  idempotencyKey: string,
+): Promise<EnquiryReceipt> {
+  if (!liveApi) throw needsApi("contact showrooms");
+  return liveApi.sendEnquiry(enquiry, idempotencyKey);
+}
+
+/** The signed-in buyer's enquiries; none in the demo. */
+export async function listMyEnquiries(): Promise<Enquiry[]> {
+  return liveApi ? liveApi.listMyEnquiries() : [];
+}
+
+/** Admin: every active showroom, for the offer form. */
+export async function listAdminShowrooms(): Promise<AdminShowroom[]> {
+  if (!liveApi) throw needsApi("list showrooms");
+  return liveApi.listAdminShowrooms();
+}
+
+/** Admin: record a showroom's quote. */
+export async function publishShowroomOffer(
+  offer: NewShowroomOffer,
+): Promise<PublishedShowroomOffer> {
+  if (!liveApi) throw needsApi("publish showroom quotes");
+  return liveApi.publishShowroomOffer(offer);
 }

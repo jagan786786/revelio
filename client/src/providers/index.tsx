@@ -6,6 +6,7 @@ import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { useState, type ReactNode } from "react";
 
 import { QuoteCheckProvider } from "./quote-check-provider";
+import { StorageOwnerSync } from "./storage-owner-sync";
 
 // Toasts only ever follow a user action, so the toast UI loads after hydration instead of
 // sitting in every page's critical JavaScript.
@@ -15,7 +16,8 @@ const Toaster = dynamic(() => import("@/components/ui/sonner").then((mod) => mod
 
 /**
  * App-wide providers only (Provider pattern): the query cache (server state), URL state
- * (nuqs), the current quote check, and toasts. Feature state stays in its feature.
+ * (nuqs), the current quote check, toasts, and keeping browser storage owned by the
+ * signed-in user. Feature state stays in its feature.
  */
 export function Providers({ children }: { children: ReactNode }) {
   // One cache per browser tab, created once (not per render, not shared between users).
@@ -27,6 +29,7 @@ export function Providers({ children }: { children: ReactNode }) {
   );
   return (
     <QueryClientProvider client={queryClient}>
+      <StorageOwnerSync />
       <NuqsAdapter>
         <QuoteCheckProvider>
           {children}

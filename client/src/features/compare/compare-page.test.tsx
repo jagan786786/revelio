@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import type { ReactNode } from "react";
+import { describe, expect, it, vi } from "vitest";
 
 import { getShowroomComparison } from "@/services/fairquote";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -8,7 +9,18 @@ import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { CompareView } from "./components/compare-view";
 import { ComparePage, staticState } from "./compare-page";
 
+vi.mock("@/features/account", () => ({
+  useAccount: () => ({ isLoaded: true, account: null }),
+  RequirePermission: ({ children }: { children: ReactNode }) => children,
+}));
+
 describe("ComparePage", () => {
+  it("shows a loading skeleton, not an empty board, before live prices arrive", () => {
+    render(<CompareView state={staticState(null)} />);
+    expect(screen.getByText("Loading showroom prices…")).toBeInTheDocument();
+    expect(screen.queryByText("No showrooms in this radius")).not.toBeInTheDocument();
+  });
+
   it("renders the server-fetched list on the first render, with no loading state", async () => {
     const initialData = await getShowroomComparison();
     render(<CompareView state={staticState(initialData)} />);

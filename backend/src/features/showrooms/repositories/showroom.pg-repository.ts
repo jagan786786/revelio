@@ -115,6 +115,12 @@ const SQL_SHOWROOM = `
     FROM showrooms s JOIN brands b ON b.id = s.brand_id
    WHERE s.id = $1 AND s.is_active`;
 
+const SQL_ALL_SHOWROOMS = `
+  SELECT ${SHOWROOM_COLUMNS}
+    FROM showrooms s JOIN brands b ON b.id = s.brand_id
+   WHERE s.is_active
+   ORDER BY b.name, s.name`;
+
 const SQL_CURRENT_OFFERS = `
   SELECT ${OFFER_COLUMNS}
     FROM showroom_offers o
@@ -209,6 +215,11 @@ export class PostgresShowroomRepository implements ShowroomRepository {
   async findShowroom(showroomId: string): Promise<Showroom | null> {
     const { rows } = await this.pool.query<ShowroomRow>(SQL_SHOWROOM, [showroomId]);
     return rows[0] ? toShowroom(rows[0]) : null;
+  }
+
+  async listShowrooms(): Promise<Showroom[]> {
+    const { rows } = await this.pool.query<ShowroomRow>(SQL_ALL_SHOWROOMS);
+    return rows.map(toShowroom);
   }
 
   async findCurrentOffers(showroomId: string, asOf: IsoDate): Promise<ShowroomOffer[]> {

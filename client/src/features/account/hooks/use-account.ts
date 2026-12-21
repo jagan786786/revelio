@@ -23,11 +23,6 @@ export type Account = {
   providers: string[];
   hasPassword: boolean;
   twoFactorEnabled: boolean;
-  /**
-   * From Clerk publicMetadata (only the server can set it). Decides what the UI shows; the
-   * API checks the role again on every admin request.
-   */
-  isAdmin: boolean;
   preferences: Preferences;
 };
 
@@ -54,7 +49,6 @@ export function useAccount() {
       providers: user.externalAccounts.map((external) => external.provider),
       hasPassword: user.passwordEnabled,
       twoFactorEnabled: user.twoFactorEnabled,
-      isAdmin: user.publicMetadata.role === "admin",
       preferences: readPreferences(user.unsafeMetadata),
     };
   }, [user]);

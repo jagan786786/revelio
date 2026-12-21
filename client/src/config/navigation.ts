@@ -10,15 +10,20 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
+import type { Permission } from "@/lib/permissions";
+
 export type NavItem = {
   href: string;
   label: string;
   shortLabel: string;
   icon: LucideIcon;
+  /** Shown only to sessions holding this permission (the API checks it again). */
+  permission?: Permission;
 };
 
 export const routes = {
   adminPrices: "/admin/prices",
+  adminOffers: "/admin/offers",
   home: "/",
   quoteChecker: "/quote-checker",
   calculator: "/calculator",
@@ -39,7 +44,20 @@ export const workspaceNav: NavItem[] = [
 
 /** Shown only to admins (Clerk publicMetadata.role = "admin"). */
 export const adminNav: NavItem[] = [
-  { href: routes.adminPrices, label: "Publish prices", shortLabel: "Admin", icon: ShieldCheck },
+  {
+    href: routes.adminPrices,
+    label: "Publish prices",
+    shortLabel: "Admin",
+    icon: ShieldCheck,
+    permission: "prices:publish",
+  },
+  {
+    href: routes.adminOffers,
+    label: "Showroom quotes",
+    shortLabel: "Quotes",
+    icon: Store,
+    permission: "offers:publish",
+  },
 ];
 
 export const supportNav: NavItem[] = [

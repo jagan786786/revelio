@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { ComparePage } from "@/features/compare";
-import { getShowroomComparison } from "@/services/fairquote";
+import { getShowroomComparison, isLiveApi } from "@/services/fairquote";
 
 export const metadata: Metadata = {
   title: "Compare showrooms",
@@ -9,7 +9,8 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  // Rendered at build time, so the default comparison ships in the HTML.
-  const initialData = await getShowroomComparison();
+  // Demo: rendered at build time, so the default board ships in the HTML. Live: prices
+  // depend on the buyer's own pincode, so the browser fetches them (with a skeleton).
+  const initialData = isLiveApi() ? null : await getShowroomComparison();
   return <ComparePage initialData={initialData} />;
 }

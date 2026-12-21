@@ -173,6 +173,15 @@ describe("showrooms and enquiries on real Postgres (migrated and seeded)", () =>
     }
   });
 
+  it("lists a user's enquiries with the showroom's and car's names, and only theirs", async () => {
+    const enquiries = new PostgresEnquiryRepository(database.pool);
+    const [mine] = await enquiries.listForUser("user_race", 10);
+    expect(mine).toMatchObject({ showroomId: "deccan-auto", buyerName: "Sai" });
+    expect(mine?.showroomName).toMatch(/\S/);
+    expect(mine?.variantName).toMatch(/Thar/);
+    await expect(enquiries.listForUser("user_race' OR '1'='1", 10)).resolves.toEqual([]);
+  });
+
   it("treats SQL injection payloads as plain values", async () => {
     await expect(repository.findShowroom("x' OR '1'='1")).resolves.toBeNull();
     await expect(repository.findPincodeLocation("500084' --")).resolves.toBeNull();

@@ -11,6 +11,7 @@
  *   POST /v1/quote-audits                quote-audit check a dealer quote line by line
  *   GET  /v1/showrooms                   showrooms   compare showrooms for a car near a pincode
  *   GET  /v1/showrooms/:showroomId       showrooms   one showroom: contact, hours, offers
+ *   GET  /v1/admin/showrooms             showrooms   admin: every active showroom
  *   POST /v1/admin/showroom-offers       showrooms   admin: record a showroom's quote
  *   POST /v1/enquiries                   enquiries   contact a showroom (signed in)
  *   GET  /v1/enquiries                   enquiries   my enquiries (signed in)
