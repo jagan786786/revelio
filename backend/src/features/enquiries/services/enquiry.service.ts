@@ -14,6 +14,7 @@ import type {
   Enquiry,
   EnquiryNotifier,
   EnquiryReceipt,
+  EnquirySummary,
   NewEnquiry,
   ShowroomDirectory,
 } from "../models/enquiry.model.js";
@@ -49,7 +50,7 @@ export class EnquiryService {
     return { enquiry, created, contact };
   }
 
-  listMine(userId: string): Promise<Enquiry[]> {
+  listMine(userId: string): Promise<EnquirySummary[]> {
     return this.repository.listForUser(userId, LIST_LIMIT);
   }
 }

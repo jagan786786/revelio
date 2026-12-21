@@ -8,20 +8,20 @@ sessions, passwords) is in [auth.md](auth.md).
 Every route declares its access in code (`config.access`); a route without one fails at
 startup. Keep this table in step with the routes.
 
-| Endpoint                            | Access    | Permission                           | Admin network | Rate limit           |
-| ----------------------------------- | --------- | ------------------------------------ | ------------- | -------------------- |
-| `GET /healthz`, `GET /readyz`       | public    | —                                    | —             | none (load balancer) |
-| `GET /v1/variants`                  | public    | —                                    | —             | global               |
-| `GET /v1/fair-price`                | public    | —                                    | —             | global               |
-| `POST /v1/quote-audits`             | public    | —                                    | —             | 30/min               |
-| `GET /v1/showrooms`                 | public    | —                                    | —             | global               |
-| `GET /v1/showrooms/:showroomId`     | public    | —                                    | —             | global               |
-| `GET /v1/me`                        | signed in | `account:read-own`                   | —             | 60/min               |
-| `POST /v1/enquiries`                | signed in | `enquiries:create`                   | —             | 10/min               |
-| `GET /v1/enquiries`                 | signed in | `enquiries:read-own` (own rows only) | —             | global               |
-| `POST /v1/admin/ex-showroom-prices` | admin     | `prices:publish`                     | yes           | 10/min               |
-| `GET /v1/admin/showrooms`           | admin     | `offers:publish`                     | yes           | global               |
-| `POST /v1/admin/showroom-offers`    | admin     | `offers:publish`                     | yes           | 10/min               |
+| Endpoint                                                    | Access    | Permission                           | Admin network | Rate limit           |
+| ----------------------------------------------------------- | --------- | ------------------------------------ | ------------- | -------------------- |
+| `GET /healthz`, `GET /readyz`                               | public    | —                                    | —             | none (load balancer) |
+| `GET /v1/variants`                                          | public    | —                                    | —             | global               |
+| `GET /v1/fair-price`                                        | public    | —                                    | —             | global               |
+| `POST /v1/quote-audits`                                     | public    | —                                    | —             | 30/min               |
+| `GET /v1/showrooms`                                         | public    | —                                    | —             | global               |
+| `GET /v1/showrooms/:showroomId`                             | public    | —                                    | —             | global               |
+| `GET /v1/me`                                                | signed in | `account:read-own`                   | —             | 60/min               |
+| `POST /v1/enquiries`                                        | signed in | `enquiries:create`                   | —             | 10/min               |
+| `GET /v1/enquiries` (own only, with showroom and car names) | signed in | `enquiries:read-own` (own rows only) | —             | global               |
+| `POST /v1/admin/ex-showroom-prices`                         | admin     | `prices:publish`                     | yes           | 10/min               |
+| `GET /v1/admin/showrooms`                                   | admin     | `offers:publish`                     | yes           | global               |
+| `POST /v1/admin/showroom-offers`                            | admin     | `offers:publish`                     | yes           | 10/min               |
 
 "Global" is `RATE_LIMIT_PER_MINUTE` per IP. Limits are per process (see
 [design-review.md](design-review.md)).

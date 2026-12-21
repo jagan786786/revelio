@@ -700,7 +700,10 @@ describe("enquiries", () => {
     });
     expect(mine.statusCode).toBe(200);
     expect(mine.headers["cache-control"]).toBe("private, no-store");
-    expect(mine.json<{ data: unknown[] }>().data).toHaveLength(1);
+    const data = mine.json<{ data: { showroomName: string; variantName: string }[] }>().data;
+    expect(data).toHaveLength(1);
+    expect(data[0]?.showroomName).toMatch(/\S/);
+    expect(data[0]?.variantName).toMatch(/\S/);
   });
 
   it("refuses an enquiry sent from another site's page (CSRF)", async () => {
