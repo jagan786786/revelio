@@ -3,8 +3,8 @@
 import { useMemo } from "react";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useQuoteCheck } from "@/providers/quote-check-provider";
-import { getSampleQuote } from "@/services/fairquote";
-import { buildNegotiationPack } from "../lib/build-pack";
+import { getSampleQuote, isLiveApi } from "@/services/fairquote";
+import { buildNegotiationPack, packSourceNote } from "../lib/build-pack";
 
 /** State and handlers for <NegotiationPackPage>. The component only renders what this returns. */
 export function useNegotiationPack() {
@@ -14,5 +14,7 @@ export function useNegotiationPack() {
   const { copy } = useCopyToClipboard();
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(pack.shareText)}`;
 
-  return { usingSample, pack, copy, whatsappUrl };
+  const sourceNote = packSourceNote({ live: isLiveApi(), usingSample });
+
+  return { usingSample, pack, sourceNote, copy, whatsappUrl };
 }
