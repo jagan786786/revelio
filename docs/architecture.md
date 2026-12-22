@@ -87,10 +87,13 @@ backend/src/
 │   │   ├── models/fair-price.model.ts    types: Variant, Location, TaxRule, FairPrice, …
 │   │   ├── errors/fair-price.errors.ts   what can go wrong, with its HTTP status
 │   │   └── testing/                      fixtures + in-memory repository (tests only)
-│   ├── account/              GET /v1/me          index.ts, routes/, controllers/
+│   ├── account/              GET /v1/me, /v1/me/data (export, erase)   PERSONAL_DATA_TABLES: every user_id table
 │   ├── quote-audit/          POST /v1/quote-audits   engine/ (Strategy per line kind), models/ (FairPriceSource port)
 │   ├── showrooms/            GET /v1/showrooms(/:id), admin offers   engine/ (offer evaluator + reason rules, ranking strategies)
-│   ├── enquiries/            POST/GET /v1/enquiries   notifiers/ (Observer), ShowroomDirectory port
+│   ├── enquiries/            POST/GET /v1/enquiries, admin inbox   status STATE MACHINE, notifiers/ (Observer + Composite)
+│   ├── catalogue/            admin showrooms and cars
+│   ├── price-checks/         a buyer's saved checks (idempotent upsert)
+│   ├── notifications/        in-app notifications + settings; listens to enquiries and showrooms
 │   └── health/               GET /healthz, /readyz   index.ts, routes/, controllers/
 │
 └── shared/                   reusable code every feature may use (never imports a feature)
@@ -220,6 +223,7 @@ client/src/
 │   ├── (app)/                    signed-in shell: sidebar, top bar, mobile nav
 │   │   ├── page.tsx              → features/dashboard
 │   │   ├── calculator/ compare/ quote-checker/ negotiation-pack/ settings/ how-we-calculate/
+│   │   ├── notifications/  admin/{prices,offers,catalogue,enquiries}/
 │   └── (auth)/                   sign-in, sign-up, reset, sso-callback
 ├── features/
 │   ├── <feature>/
@@ -228,11 +232,12 @@ client/src/
 │   │   ├── hooks/
 │   │   └── lib/
 │   ├── auth/  account/  dashboard/  calculator/  compare/  quote-checker/
-│   └── negotiation-pack/  settings/  how-we-calculate/
+│   ├── negotiation-pack/  settings/  how-we-calculate/  enquiries/  notifications/
+│   └── admin-prices/  admin-offers/  admin-catalogue/  admin-enquiries/
 ├── services/fairquote/           data layer (import only from "@/services/fairquote")
-│   ├── fairquote.service.ts  api-client.ts  models.ts  config.ts  index.ts
+│   ├── fairquote.service.ts  api-client.ts (+ admin-api.ts, me-api.ts)  models.ts  config.ts  index.ts
 │   └── demo/                     demo-data.ts  demo-pricing.ts  telangana-rules.ts
-├── providers/                    stores and context
+├── providers/                    stores and context (workspace, quote check, price history)
 ├── components/                   ui/  shared/  layout/
 ├── hooks/                        generic hooks (useCountUp, useCopyToClipboard)
 ├── config/                       site, navigation, clerk

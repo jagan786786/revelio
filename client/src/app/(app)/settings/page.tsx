@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import { SettingsPage } from "@/features/settings";
 
@@ -8,5 +9,10 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <SettingsPage />;
+  // The page reads its section from the URL (?tab=…), which needs a Suspense boundary to prerender.
+  return (
+    <Suspense>
+      <SettingsPage />
+    </Suspense>
+  );
 }

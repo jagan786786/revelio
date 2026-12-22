@@ -31,3 +31,18 @@ export function buildNegotiationPack(quote: QuoteCheck) {
 
   return { fair, summary, bestShowroom, script, shareText };
 }
+
+/** The pack's footer: where its numbers come from, said honestly. */
+export function packSourceNote({
+  live,
+  usingSample,
+}: {
+  live: boolean;
+  usingSample: boolean;
+}): string {
+  if (usingSample) return "Sample quote · audit your own quote to make this pack yours.";
+  if (live) {
+    return "Fair prices from FairQuote’s Telangana price rules · confirm the current dealer proforma before booking.";
+  }
+  return "Demo estimates · confirm the current dealer proforma before booking.";
+}

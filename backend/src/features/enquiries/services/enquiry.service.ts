@@ -6,21 +6,27 @@
  * the buyer's request: the enquiry is already stored and can be forwarded again.
  */
 import {
+  EnquiryNotFoundError,
   EnquiryShowroomNotFoundError,
+  EnquiryStatusNotAllowedError,
   IdempotencyKeyReusedError,
   OfferNotForThisEnquiryError,
 } from "../errors/enquiry.errors.js";
-import type {
-  Enquiry,
-  EnquiryNotifier,
-  EnquiryReceipt,
-  EnquirySummary,
-  NewEnquiry,
-  ShowroomDirectory,
+import {
+  statusesBefore,
+  type AdminEnquiry,
+  type Enquiry,
+  type EnquiryNotifier,
+  type EnquiryReceipt,
+  type EnquiryStatus,
+  type EnquirySummary,
+  type NewEnquiry,
+  type ShowroomDirectory,
 } from "../models/enquiry.model.js";
 import type { EnquiryRepository } from "../repositories/enquiry.repository.js";
 
 const LIST_LIMIT = 50;
+const INBOX_LIMIT = 200;
 
 export class EnquiryService {
   constructor(
@@ -52,6 +58,31 @@ export class EnquiryService {
 
   listMine(userId: string): Promise<EnquirySummary[]> {
     return this.repository.listForUser(userId, LIST_LIMIT);
+  }
+
+  /** Admin inbox, newest first. */
+  listInbox(status: EnquiryStatus | null): Promise<AdminEnquiry[]> {
+    return this.repository.listAll(status, INBOX_LIMIT);
+  }
+
+  /** Admin moves an enquiry on (see NEXT_STATUSES); the buyer is told. */
+  async changeStatus(enquiryId: string, to: EnquiryStatus): Promise<AdminEnquiry> {
+    const result = await this.repository.changeStatus(enquiryId, to, statusesBefore(to));
+    if (result.outcome === "not_found") throw new EnquiryNotFoundError(enquiryId);
+    if (result.outcome === "not_allowed")
+      throw new EnquiryStatusNotAllowedError(result.current, to);
+
+    const { enquiry, userId } = result;
+    await this.notifier
+      .enquiryStatusChanged({
+        enquiryId: enquiry.id,
+        userId,
+        status: enquiry.status,
+        showroomName: enquiry.showroomName,
+        variantName: enquiry.variantName,
+      })
+      .catch(this.onNotifyError);
+    return enquiry;
   }
 }
 

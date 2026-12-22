@@ -7,12 +7,24 @@ import type { Role } from "./roles";
  */
 export type Permission =
   | "account:read-own"
+  | "account:delete-own"
   | "enquiries:create"
   | "enquiries:read-own"
+  | "price-checks:own"
+  | "notifications:own"
   | "prices:publish"
-  | "offers:publish";
+  | "offers:publish"
+  | "catalogue:manage"
+  | "enquiries:manage";
 
-const BUYER: readonly Permission[] = ["account:read-own", "enquiries:create", "enquiries:read-own"];
+const BUYER: readonly Permission[] = [
+  "account:read-own",
+  "account:delete-own",
+  "enquiries:create",
+  "enquiries:read-own",
+  "price-checks:own",
+  "notifications:own",
+];
 
 /**
  * Demo mode only (no API to ask): the same table the API uses. With a live API this is never
@@ -20,5 +32,11 @@ const BUYER: readonly Permission[] = ["account:read-own", "enquiries:create", "e
  */
 export const DEMO_ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = Object.freeze({
   user: Object.freeze([...BUYER]),
-  admin: Object.freeze([...BUYER, "prices:publish", "offers:publish"] as Permission[]),
+  admin: Object.freeze([
+    ...BUYER,
+    "prices:publish",
+    "offers:publish",
+    "catalogue:manage",
+    "enquiries:manage",
+  ] as Permission[]),
 });

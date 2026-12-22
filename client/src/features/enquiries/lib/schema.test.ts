@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { enquirySchema } from "./schema";
 
-const valid = { buyerName: "Sai", phone: "98490 12345", preferredContact: "call", message: "" };
+const valid = {
+  buyerName: "Sai",
+  phone: "98490 12345",
+  preferredContact: "call",
+  message: "",
+  consent: true,
+};
 
 describe("enquirySchema", () => {
   it.each(["98490 12345", "+91 98490-12345", "09849012345"])("accepts %s", (phone) => {
@@ -11,6 +17,10 @@ describe("enquirySchema", () => {
 
   it.each(["12345", "58490 12345", "+1 415 555 0100"])("rejects %s", (phone) => {
     expect(enquirySchema.safeParse({ ...valid, phone }).success).toBe(false);
+  });
+
+  it("needs consent to share the name and number", () => {
+    expect(enquirySchema.safeParse({ ...valid, consent: false }).success).toBe(false);
   });
 
   it("needs a name", () => {

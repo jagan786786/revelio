@@ -14,6 +14,8 @@ export const enquirySchema = z.object({
     .pipe(z.string().regex(MOBILE, "A 10-digit Indian mobile number")),
   preferredContact: z.enum(CONTACT_CHANNELS),
   message: z.string().trim().max(1000, "Keep it under 1,000 characters"),
+  /** Consent to share name and number with this showroom (DPDP); the API requires it too. */
+  consent: z.boolean().refine((value) => value, "Tick this to send your enquiry"),
 });
 
 export type EnquiryValues = z.input<typeof enquirySchema>;

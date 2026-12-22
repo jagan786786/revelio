@@ -6,15 +6,20 @@ import {
   Inbox,
   KeyRound,
   Loader2,
+  RefreshCw,
   ShieldCheck,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
-import { useState } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { useAccount } from "@/features/account";
+import { useQueryState, parseAsStringLiteral } from "nuqs";
+
+import { useAccount, type NotificationPreferences } from "@/features/account";
+import { useNotificationSettings } from "@/features/notifications";
 import { MyEnquiries } from "@/features/enquiries";
 import { AccountCard } from "./components/account-card";
 import { BuyingForm } from "./components/buying-form";
@@ -36,7 +41,11 @@ const tabs: { id: TabId; label: string; icon: LucideIcon }[] = [
 
 export function SettingsPage() {
   const { isLoaded, account, savePreferences, saveName } = useAccount();
-  const [tab, setTab] = useState<TabId>("profile");
+  // In the URL (?tab=enquiries), so notifications and links can open a section directly.
+  const [tab, setTab] = useQueryState(
+    "tab",
+    parseAsStringLiteral(tabs.map((t) => t.id)).withDefault("profile"),
+  );
 
   // proxy.ts only lets signed-in buyers reach this page; this covers Clerk still loading.
   if (!isLoaded || !account) {
@@ -113,9 +122,9 @@ export function SettingsPage() {
             )}
             {tab === "enquiries" && <MyEnquiries />}
             {tab === "notifications" && (
-              <NotificationsPanel
-                notifications={account.preferences.notifications}
-                onSave={(notifications) => savePreferences({ notifications })}
+              <NotificationsSection
+                demo={account.preferences.notifications}
+                saveDemo={(notifications) => savePreferences({ notifications })}
               />
             )}
             {tab === "privacy" && <PrivacyPanel account={account} />}
@@ -124,4 +133,36 @@ export function SettingsPage() {
       </div>
     </>
   );
+}
+
+/** Notification settings from the server (live) or Clerk preferences (demo). */
+function NotificationsSection({
+  demo,
+  saveDemo,
+}: {
+  demo: NotificationPreferences;
+  saveDemo: (notifications: NotificationPreferences) => Promise<void>;
+}) {
+  const { live, settings, failed, retry, save } = useNotificationSettings({
+    settings: { ...demo, enquiryUpdates: true },
+    save: ({ enquiryUpdates: _always, ...rest }) => saveDemo(rest),
+  });
+  if (failed) {
+    return (
+      <EmptyState
+        icon={RefreshCw}
+        title="Your notification settings didn’t load"
+        description="Check your connection and try again."
+        action={<Button onClick={retry}>Try again</Button>}
+      />
+    );
+  }
+  if (!settings) {
+    return (
+      <div className="flex min-h-24 items-center justify-center" role="status">
+        <Loader2 className="size-5 animate-spin text-primary" aria-label="Loading your settings" />
+      </div>
+    );
+  }
+  return <NotificationsPanel notifications={settings} onSave={save} live={live} />;
 }

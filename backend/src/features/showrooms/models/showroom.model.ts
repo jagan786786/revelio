@@ -190,3 +190,14 @@ export type LineAudit = {
   overcharge: Paise;
 };
 export type LineAuditor<Fair> = (charges: OfferCharge[], fair: Fair) => LineAudit;
+
+/** Told when a showroom quote is recorded (OBSERVER), e.g. to alert buyers nearby. */
+export interface OfferListener {
+  offerPublished(event: {
+    offerId: number;
+    showroomId: string;
+    variantId: string;
+  }): Promise<unknown>;
+}
+
+export const NO_OFFER_LISTENER: OfferListener = { offerPublished: () => Promise.resolve() };

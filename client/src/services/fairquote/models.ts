@@ -164,7 +164,54 @@ export type EnquiryReceipt = {
 
 // --- Admin: showroom offers ------------------------------------------------------------------
 
-export type AdminShowroom = { id: string; name: string; brand: string; area: string };
+/** A showroom as admins manage it. */
+export type AdminShowroom = {
+  id: string;
+  brand: string;
+  name: string;
+  address: string;
+  area: string;
+  pincode: string;
+  latitude: number;
+  longitude: number;
+  phone: string;
+  whatsapp: string | null;
+  email: string | null;
+  website: string | null;
+  openingHours: string | null;
+  isActive: boolean;
+};
+
+/**
+ * What an admin fills in. The id comes from the name and area when left empty; the map
+ * position from the pincode's centre when left null (needed only if the pincode has none).
+ */
+export type ShowroomInput = Omit<AdminShowroom, "id" | "latitude" | "longitude"> & {
+  id: string | null;
+  latitude: number | null;
+  longitude: number | null;
+};
+
+export const FUELS = ["petrol", "diesel", "cng", "electric", "hybrid"] as const;
+export const TRANSMISSIONS = ["manual", "automatic"] as const;
+
+/** A car to add to the catalogue; the id comes from model and name when left empty. */
+export type NewCar = {
+  id: string | null;
+  brand: string;
+  model: string;
+  name: string;
+  fuel: (typeof FUELS)[number];
+  transmission: (typeof TRANSMISSIONS)[number];
+};
+
+/** An enquiry in the admin inbox: with the buyer's contact details, shared with consent. */
+export type AdminEnquiry = Enquiry & {
+  buyerName: string;
+  phone: string;
+  consentedAt: string | null;
+  statusChangedAt: string | null;
+};
 
 export const OFFER_SOURCES = ["dealer_quote", "mystery_shop", "buyer_report"] as const;
 export type OfferSource = (typeof OFFER_SOURCES)[number];
@@ -223,3 +270,43 @@ export type NewShowroomOffer = {
 };
 
 export type PublishedShowroomOffer = { id: number; supersededId: number | null };
+
+// --- The signed-in buyer's own data ---------------------------------------------------------
+
+/** One fair-price check the buyer ran (rupees). Same inputs → same id. */
+export type SavedPriceCheck = {
+  id: string;
+  variantId: string;
+  variantName: string;
+  pincode: string;
+  ownerType: FairPriceInput["ownerType"];
+  payment: FairPriceInput["payment"];
+  fairLow: number;
+  fairHigh: number;
+  checkedAt: string;
+};
+
+export type AppNotification = {
+  id: string;
+  kind: "enquiry_update" | "new_quote";
+  title: string;
+  body: string;
+  /** An in-app path, or null. */
+  link: string | null;
+  readAt: string | null;
+  createdAt: string;
+};
+
+export type NotificationSettings = {
+  priceDrops: boolean;
+  enquiryUpdates: boolean;
+  weeklyDigest: boolean;
+  whatsappTips: boolean;
+};
+
+/** Everything the API holds about the buyer (GET /v1/me/data). */
+export type PersonalDataExport = {
+  userId: string;
+  exportedAt: string;
+  records: Record<string, unknown[]>;
+};

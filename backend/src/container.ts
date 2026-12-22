@@ -8,6 +8,8 @@
  *                                   └▶ QuoteAuditService (via its FairPriceSource port)
  *                                   └▶ ShowroomService (FairPriceSource + LineAuditor ports)
  *                                       └▶ EnquiryService (ShowroomDirectory port, notifier)
+ *   NotificationService ◀── listens to: offer published (showrooms), enquiry status (enquiries)
+ *   CatalogueService · PriceCheckService · AccountService (PersonalDataStore)
  *   Clerk (singleton) ─────▶ verifier ─────────────────▶ (route guards)
  *   systemClock ───────────▶ service and controller (one clock, so "today" agrees)
  */
@@ -24,11 +26,19 @@ import {
   PostgresFairPriceRepository,
   type FairPriceRepository,
 } from "./features/fair-price/index.js";
+import { AccountService, PostgresPersonalDataStore } from "./features/account/index.js";
+import { CatalogueService, PostgresCatalogueRepository } from "./features/catalogue/index.js";
 import {
+  CompositeEnquiryNotifier,
   EnquiryService,
   LoggingEnquiryNotifier,
   PostgresEnquiryRepository,
 } from "./features/enquiries/index.js";
+import {
+  NotificationService,
+  PostgresNotificationRepository,
+} from "./features/notifications/index.js";
+import { PostgresPriceCheckRepository, PriceCheckService } from "./features/price-checks/index.js";
 import { auditQuote, QuoteAuditService, type QuoteLine } from "./features/quote-audit/index.js";
 import { PostgresShowroomRepository, ShowroomService } from "./features/showrooms/index.js";
 
@@ -51,6 +61,9 @@ export function createContainer(
   }
 
   const fairPriceService = new FairPriceService(fairPriceRepository, clock);
+  const notificationService = new NotificationService(
+    new PostgresNotificationRepository(database.pool),
+  );
 
   // Adapters for the showrooms feature's ports: the fair-price service is its fair price, and
   // the quote-audit engine audits each showroom's charges (codes are checked by the database
@@ -60,13 +73,22 @@ export function createContainer(
     fairPriceService,
     (charges, fair) => auditQuote(charges as QuoteLine[], fair),
     clock,
+    // A recorded quote alerts buyers who priced that car nearby.
+    { offerPublished: (event) => notificationService.quotePublished(event) },
+    (error) => {
+      logger.warn({ err: error }, "new-quote notifications failed");
+    },
   );
 
-  // The showroom service is the enquiries' ShowroomDirectory; the notifier only logs ids.
+  // The showroom service is the enquiries' ShowroomDirectory. Every event is logged (ids
+  // only) and status changes become an in-app notification for the buyer.
   const enquiryService = new EnquiryService(
     new PostgresEnquiryRepository(database.pool),
     showroomService,
-    new LoggingEnquiryNotifier(logger),
+    new CompositeEnquiryNotifier(new LoggingEnquiryNotifier(logger), {
+      enquiryCreated: () => Promise.resolve(),
+      enquiryStatusChanged: (change) => notificationService.enquiryStatusChanged(change),
+    }),
     (error) => {
       logger.warn({ err: error }, "enquiry notifier failed");
     },
@@ -78,6 +100,10 @@ export function createContainer(
     quoteAuditService: new QuoteAuditService(fairPriceService),
     showroomService,
     enquiryService,
+    catalogueService: new CatalogueService(new PostgresCatalogueRepository(database.pool)),
+    priceCheckService: new PriceCheckService(new PostgresPriceCheckRepository(database.pool)),
+    notificationService,
+    accountService: new AccountService(new PostgresPersonalDataStore(database.pool), clock),
     verifier: clerk?.verifier ?? null,
     checkDatabase: () => database.ping(),
     clock,

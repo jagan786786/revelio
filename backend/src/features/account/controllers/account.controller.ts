@@ -6,10 +6,28 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { cacheControl } from "../../../shared/http/cache.js";
 import { ok } from "../../../shared/http/reply.js";
+import type { AccountService } from "../services/account.service.js";
 import { ROLE_PERMISSIONS } from "../../../shared/auth/permissions.js";
 import { principalOf } from "../../../shared/middleware/auth.js";
 
 export class AccountController {
+  constructor(private readonly service: AccountService) {}
+
+  /**
+   * GET /v1/me/data: everything we hold about the caller, as a download. Private and never
+   * stored by a cache.
+   */
+  exportData = async (request: FastifyRequest, reply: FastifyReply) => {
+    const data = await this.service.exportData(principalOf(request).userId);
+    reply.header("content-disposition", 'attachment; filename="fairquote-my-data.json"');
+    return ok(reply, data);
+  };
+
+  /** DELETE /v1/me/data: erases everything we hold about the caller (idempotent). */
+  eraseData = async (request: FastifyRequest, reply: FastifyReply) => {
+    return ok(reply, await this.service.eraseData(principalOf(request).userId));
+  };
+
   /**
    * GET /v1/me. Includes what this session may do, from the same table the API enforces, so
    * the app shows exactly the actions the API will accept (no UI/API mismatch).

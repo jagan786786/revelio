@@ -11,7 +11,7 @@ import type { NegotiationPack } from "../lib/build-pack";
 const ownerLabel = { individual: "Individual", company: "Company" } as const;
 const paymentLabel = { cash: "Cash", loan: "Loan" } as const;
 
-export function PackDocument({ pack }: { pack: NegotiationPack }) {
+export function PackDocument({ pack, sourceNote }: { pack: NegotiationPack; sourceNote: string }) {
   const { fair, summary, bestShowroom, script } = pack;
 
   return (
@@ -83,7 +83,7 @@ export function PackDocument({ pack }: { pack: NegotiationPack }) {
 
       <p className="flex items-center gap-2 border-t pt-4 text-xs text-muted-foreground">
         <ShieldCheck className="size-4 text-success" aria-hidden />
-        Demo estimates · confirm the current dealer proforma before booking.
+        {sourceNote}
       </p>
     </article>
   );

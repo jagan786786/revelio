@@ -1,18 +1,27 @@
 /**
- * FEATURE: account. GET /v1/me.
+ * FEATURE: account. Who the API says you are, a copy of your data, and erasing it.
+ *
+ *   routes/ → controllers/ → services/ → repositories/ · models/ (PersonalDataStore port)
  */
 import { defineFeature } from "../../shared/http/feature.js";
 import { AccountController } from "./controllers/account.controller.js";
 import { accountRoutes } from "./routes/account.routes.js";
+import type { AccountService } from "./services/account.service.js";
 
-/** The account feature needs nothing from the container (Clerk is checked by access control). */
-export type AccountDependencies = object;
+export {
+  AUTHORED_TABLES,
+  PERSONAL_DATA_TABLES,
+  PostgresPersonalDataStore,
+} from "./repositories/personal-data.pg-repository.js";
+export { AccountService } from "./services/account.service.js";
+
+export type AccountDependencies = { accountService: AccountService };
 
 export const accountFeature = defineFeature<AccountDependencies>({
   name: "account",
-  register: (app) => {
+  register: (app, deps) => {
     accountRoutes(app, {
-      controller: new AccountController(),
+      controller: new AccountController(deps.accountService),
       rateLimitPerMinute: 60,
     });
   },

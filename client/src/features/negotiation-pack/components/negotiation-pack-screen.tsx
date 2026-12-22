@@ -22,7 +22,7 @@ import { PackDocument } from "./pack-document";
 import { useNegotiationPack } from "../hooks/use-negotiation-pack";
 
 export function NegotiationPackScreen() {
-  const { usingSample, pack, copy, whatsappUrl } = useNegotiationPack();
+  const { usingSample, pack, sourceNote, copy, whatsappUrl } = useNegotiationPack();
   return (
     <>
       <StatGrid className="mb-6 print:hidden">
@@ -68,7 +68,7 @@ export function NegotiationPackScreen() {
               to build one for your car.
             </InfoNote>
           )}
-          <PackDocument pack={pack} />
+          <PackDocument pack={pack} sourceNote={sourceNote} />
         </div>
         <aside className="space-y-4 lg:sticky lg:top-24 print:hidden">
           <SectionCard

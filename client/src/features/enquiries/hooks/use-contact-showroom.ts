@@ -47,6 +47,7 @@ export function useContactShowroom(showroom: Showroom, variant: CarVariant) {
       phone: "",
       preferredContact: "call",
       message: "",
+      consent: false,
     },
   });
 

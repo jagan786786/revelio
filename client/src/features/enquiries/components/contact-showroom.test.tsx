@@ -67,6 +67,7 @@ describe("ContactShowroom", () => {
   it("sends the enquiry for this showroom's quote and shows how to reach them", async () => {
     renderForm();
     fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "98490 12345" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /share my name/i }));
     send();
 
     expect(await screen.findByText(/Your reference is AB12CD34/)).toBeInTheDocument();
@@ -87,6 +88,7 @@ describe("ContactShowroom", () => {
     sent.fail = true;
     renderForm();
     fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "9849012345" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /share my name/i }));
     send();
     await waitFor(() => expect(sent.calls).toHaveLength(1));
     await waitFor(() =>
@@ -96,6 +98,14 @@ describe("ContactShowroom", () => {
     await waitFor(() => expect(sent.calls).toHaveLength(2));
     expect(sent.calls[1]?.key).toBe(sent.calls[0]?.key);
     expect(sent.calls[0]?.key).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+  });
+
+  it("won't send without consent to share the number", async () => {
+    renderForm();
+    fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "9849012345" } });
+    send();
+    expect(await screen.findByText("Tick this to send your enquiry")).toBeInTheDocument();
+    expect(sent.calls).toHaveLength(0);
   });
 
   it("checks the number before sending, and never writes contact details to browser storage", async () => {

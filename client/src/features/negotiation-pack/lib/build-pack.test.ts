@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { getSampleQuote } from "@/services/fairquote";
-import { buildNegotiationPack } from "./build-pack";
+import { buildNegotiationPack, packSourceNote } from "./build-pack";
 
 describe("buildNegotiationPack", () => {
   it("adds a script line for every flagged charge with guidance", () => {
@@ -21,5 +21,13 @@ describe("buildNegotiationPack", () => {
     const pack = buildNegotiationPack(fairQuote);
     expect(pack.summary.flaggedLines).toHaveLength(0);
     expect(pack.script).toHaveLength(3);
+  });
+});
+
+describe("packSourceNote", () => {
+  it("says sample, live or demo, honestly", () => {
+    expect(packSourceNote({ live: true, usingSample: true })).toMatch(/^Sample quote/);
+    expect(packSourceNote({ live: true, usingSample: false })).toMatch(/Telangana price rules/);
+    expect(packSourceNote({ live: false, usingSample: false })).toMatch(/^Demo estimates/);
   });
 });

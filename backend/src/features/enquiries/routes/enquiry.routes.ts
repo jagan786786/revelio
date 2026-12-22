@@ -2,6 +2,8 @@
  * ROUTES:
  *   POST /v1/enquiries    enquiries:create, 10/min (Idempotency-Key required)
  *   GET  /v1/enquiries    enquiries:read-own (only the caller's own)
+ *   GET   /v1/admin/enquiries               enquiries:manage (admin network) the inbox
+ *   PATCH /v1/admin/enquiries/:enquiryId    enquiries:manage (admin network) move it on
  */
 import type { FastifyInstance } from "fastify";
 import type { EnquiryController } from "../controllers/enquiry.controller.js";
@@ -25,5 +27,12 @@ export function enquiryRoutes(
     "/v1/enquiries",
     { config: { access: { permission: "enquiries:read-own" } } },
     controller.listMine,
+  );
+  const inbox = { access: { permission: "enquiries:manage", network: "admin" } } as const;
+  app.get("/v1/admin/enquiries", { config: inbox }, controller.listInbox);
+  app.patch(
+    "/v1/admin/enquiries/:enquiryId",
+    { config: { ...inbox, rateLimit: { max: 60, timeWindow: "1 minute" } } },
+    controller.changeStatus,
   );
 }

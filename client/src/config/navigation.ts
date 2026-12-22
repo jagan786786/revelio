@@ -8,6 +8,8 @@ import {
   Store,
   type LucideIcon,
   ShieldCheck,
+  Building2,
+  Inbox,
 } from "lucide-react";
 
 import type { Permission } from "@/lib/permissions";
@@ -24,6 +26,9 @@ export type NavItem = {
 export const routes = {
   adminPrices: "/admin/prices",
   adminOffers: "/admin/offers",
+  adminCatalogue: "/admin/catalogue",
+  adminEnquiries: "/admin/enquiries",
+  notifications: "/notifications",
   home: "/",
   quoteChecker: "/quote-checker",
   calculator: "/calculator",
@@ -57,6 +62,20 @@ export const adminNav: NavItem[] = [
     shortLabel: "Quotes",
     icon: Store,
     permission: "offers:publish",
+  },
+  {
+    href: routes.adminCatalogue,
+    label: "Showrooms and cars",
+    shortLabel: "Catalogue",
+    icon: Building2,
+    permission: "catalogue:manage",
+  },
+  {
+    href: routes.adminEnquiries,
+    label: "Enquiry inbox",
+    shortLabel: "Inbox",
+    icon: Inbox,
+    permission: "enquiries:manage",
   },
 ];
 

@@ -3,6 +3,7 @@
  * to the showroom with the enquiry reference filled in.
  */
 import type {
+  AdminEnquiry,
   Enquiry,
   EnquiryReceipt,
   EnquirySummary,
@@ -21,6 +22,15 @@ export function toEnquiryJson(enquiry: Enquiry) {
     message: enquiry.message,
     status: enquiry.status,
     createdAt: enquiry.createdAt,
+  };
+}
+
+/** GET /v1/admin/enquiries: what an admin needs to pass the enquiry on, and when consent was given. */
+export function toAdminEnquiryJson(enquiry: AdminEnquiry) {
+  return {
+    ...toEnquirySummaryJson(enquiry),
+    consentedAt: enquiry.consentedAt,
+    statusChangedAt: enquiry.statusChangedAt,
   };
 }
 

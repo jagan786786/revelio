@@ -27,3 +27,20 @@ export class OfferNotForThisEnquiryError extends DomainError {
     super("That offer isn't this showroom's offer for this car.");
   }
 }
+
+export class EnquiryNotFoundError extends DomainError {
+  readonly code = "enquiry_not_found";
+  readonly status = 404;
+  constructor(enquiryId: string) {
+    super(`No enquiry with id "${enquiryId}".`);
+  }
+}
+
+/** The move isn't allowed from where the enquiry is now (maybe another admin moved it). */
+export class EnquiryStatusNotAllowedError extends DomainError {
+  readonly code = "status_not_allowed";
+  readonly status = 409;
+  constructor(current: string, to: string) {
+    super(`This enquiry is "${current}" now, so it can't be marked "${to}". Reload the inbox.`);
+  }
+}

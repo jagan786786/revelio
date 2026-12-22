@@ -16,3 +16,8 @@ export function ok(reply: FastifyReply, body: unknown, cache: string = cacheCont
 export function created(reply: FastifyReply, body: unknown) {
   return reply.status(201).header("cache-control", cacheControl.noStore).send(body);
 }
+
+/** 204: done, nothing to return (a delete). Never cached. */
+export function noContent(reply: FastifyReply) {
+  return reply.status(204).header("cache-control", cacheControl.noStore).send();
+}

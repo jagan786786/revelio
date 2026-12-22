@@ -1,10 +1,28 @@
 /**
  * MODEL: a buyer asking a showroom to get in touch about a car.
- * Holds personal data (name, phone): it is only ever returned to the buyer who sent it.
+ * Holds personal data (name, phone), shared only with consent: returned to the buyer who
+ * sent it, and to admins (enquiries:manage) who pass it to the showroom.
  */
 export const CONTACT_CHANNELS = ["call", "whatsapp", "email"] as const;
 export type ContactChannel = (typeof CONTACT_CHANNELS)[number];
-export type EnquiryStatus = "new" | "sent" | "closed";
+export const ENQUIRY_STATUSES = ["new", "sent", "closed"] as const;
+export type EnquiryStatus = (typeof ENQUIRY_STATUSES)[number];
+
+/**
+ * Where an enquiry may go next (STATE MACHINE): new → sent (passed to the showroom) →
+ * closed, or new → closed. Closed is final; nothing goes back to new.
+ */
+export const NEXT_STATUSES: Readonly<Record<EnquiryStatus, readonly EnquiryStatus[]>> =
+  Object.freeze({
+    new: Object.freeze(["sent", "closed"] as const),
+    sent: Object.freeze(["closed"] as const),
+    closed: Object.freeze([] as const),
+  });
+
+/** The statuses an enquiry may be in to move to `to`. */
+export function statusesBefore(to: EnquiryStatus): EnquiryStatus[] {
+  return ENQUIRY_STATUSES.filter((from) => NEXT_STATUSES[from].includes(to));
+}
 
 export type NewEnquiry = {
   userId: string;
@@ -26,6 +44,27 @@ export type Enquiry = Omit<NewEnquiry, "userId" | "idempotencyKey"> & {
 
 /** An enquiry as the buyer's list shows it: with the showroom's and the car's names. */
 export type EnquirySummary = Enquiry & { showroomName: string; variantName: string };
+
+/** An enquiry as the admin inbox shows it. */
+export type AdminEnquiry = EnquirySummary & {
+  consentedAt: string | null;
+  statusChangedAt: string | null;
+};
+
+/** The outcome of moving an enquiry on. */
+export type StatusChangeResult =
+  | { outcome: "changed"; enquiry: AdminEnquiry; userId: string }
+  | { outcome: "not_found" }
+  | { outcome: "not_allowed"; current: EnquiryStatus };
+
+/** Told to the buyer when an admin moves their enquiry on. */
+export type EnquiryStatusChange = {
+  enquiryId: string;
+  userId: string;
+  status: EnquiryStatus;
+  showroomName: string;
+  variantName: string;
+};
 
 /** What creating returns: the enquiry, whether this call made it, and how to reach them. */
 export type EnquiryReceipt = {
@@ -57,4 +96,5 @@ export interface ShowroomDirectory {
  */
 export interface EnquiryNotifier {
   enquiryCreated(enquiry: Enquiry, contact: ShowroomContact): Promise<void>;
+  enquiryStatusChanged(change: EnquiryStatusChange): Promise<void>;
 }

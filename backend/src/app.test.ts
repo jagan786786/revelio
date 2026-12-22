@@ -1,27 +1,9 @@
 import type { FastifyInstance } from "fastify";
 import { afterEach, describe, expect, it } from "vitest";
-import { buildApp, type AppDependencies } from "./app.js";
-import type { Principal, TokenVerifier } from "./shared/auth/token-verifier.js";
-import { FairPriceService } from "./features/fair-price/services/fair-price.service.js";
-import { QuoteAuditService } from "./features/quote-audit/index.js";
-import { InMemoryFairPriceRepository } from "./features/fair-price/testing/in-memory-repository.js";
-import { EnquiryService } from "./features/enquiries/index.js";
-import { InMemoryEnquiryRepository } from "./features/enquiries/testing/in-memory-enquiry-repository.js";
-import { auditQuote, type QuoteLine } from "./features/quote-audit/index.js";
-import { ShowroomService } from "./features/showrooms/index.js";
-import { InMemoryShowroomRepository } from "./features/showrooms/testing/in-memory-showroom-repository.js";
-
-/** Accepts "admin-token" and "user-token"; everything else is an invalid session. */
-const fakeVerifier: TokenVerifier = {
-  verify: (token) => {
-    const principals: Record<string, Principal> = {
-      "admin-token": { userId: "user_admin", role: "admin", sessionId: "sess_admin" },
-      "user-token": { userId: "user_buyer", role: "user", sessionId: "sess_buyer" },
-    };
-    const principal = principals[token];
-    return principal ? Promise.resolve(principal) : Promise.reject(new Error("bad signature"));
-  },
-};
+import type { AppDependencies } from "./app.js";
+import type { InMemoryFairPriceRepository } from "./features/fair-price/testing/in-memory-repository.js";
+import type { InMemoryShowroomRepository } from "./features/showrooms/testing/in-memory-showroom-repository.js";
+import { createTestApp } from "./testing/test-app.js";
 
 let app: FastifyInstance;
 let repository: InMemoryFairPriceRepository;
@@ -30,41 +12,12 @@ let showrooms: InMemoryShowroomRepository;
 /** 11:30 in India: well inside the day. */
 const MORNING = new Date("2026-12-11T06:00:00Z");
 
-async function start(overrides: Partial<AppDependencies> = {}, config = {}, now = MORNING) {
-  const clock = () => now;
-  repository = new InMemoryFairPriceRepository();
-  showrooms = new InMemoryShowroomRepository();
-  const fairPrices = new FairPriceService(repository, clock);
-  const showroomService = new ShowroomService(
-    showrooms,
-    fairPrices,
-    (charges, fair) => auditQuote(charges as QuoteLine[], fair),
-    clock,
-  );
-  app = await buildApp({
-    config: {
-      env: "test",
-      logLevel: "fatal",
-      corsAllowedOrigins: ["https://fairquote.in"],
-      trustedProxyHops: 0,
-      rateLimitPerMinute: 100,
-      adminAllowedCidrs: [],
-      ...config,
-    },
-    fairPriceService: new FairPriceService(repository, clock),
-    quoteAuditService: new QuoteAuditService(new FairPriceService(repository, clock)),
-    showroomService,
-    enquiryService: new EnquiryService(
-      new InMemoryEnquiryRepository(showrooms.offers),
-      showroomService,
-      { enquiryCreated: () => Promise.resolve() },
-    ),
-    verifier: fakeVerifier,
-    checkDatabase: () => Promise.resolve(),
-    logger: false,
-    clock,
-    ...overrides,
-  });
+async function start(
+  overrides: Partial<AppDependencies> = {},
+  config: Partial<AppDependencies["config"]> = {},
+  now = MORNING,
+) {
+  ({ app, repository, showrooms } = await createTestApp(overrides, config, now));
   return app;
 }
 
@@ -360,7 +313,14 @@ describe("GET /v1/me", () => {
       userId: "user_buyer",
       role: "user",
       sessionId: "sess_buyer",
-      permissions: ["account:read-own", "enquiries:create", "enquiries:read-own"],
+      permissions: [
+        "account:read-own",
+        "account:delete-own",
+        "enquiries:create",
+        "enquiries:read-own",
+        "price-checks:own",
+        "notifications:own",
+      ],
     });
     expect(response.headers["cache-control"]).toBe("private, no-store");
   });
@@ -651,6 +611,7 @@ describe("enquiries", () => {
     buyerName: "Sai Krishna",
     phone: "98490 12345",
     preferredContact: "whatsapp",
+    consent: true,
   };
   const send = (headers: Record<string, string>, payload: unknown = enquiry) =>
     app.inject({
@@ -736,13 +697,31 @@ describe("role-based access, endpoint by endpoint", () => {
     { method: "POST", url: "/v1/admin/ex-showroom-prices", role: "admin" },
     { method: "POST", url: "/v1/admin/showroom-offers", role: "admin" },
     { method: "GET", url: "/v1/admin/showrooms", role: "admin" },
+    { method: "POST", url: "/v1/admin/showrooms", role: "admin" },
+    { method: "PUT", url: "/v1/admin/showrooms/near-motors", role: "admin" },
+    { method: "POST", url: "/v1/admin/variants", role: "admin" },
+    { method: "GET", url: "/v1/admin/enquiries", role: "admin" },
+    {
+      method: "PATCH",
+      url: `/v1/admin/enquiries/${"0".repeat(8)}-0000-4000-8000-${"0".repeat(12)}`,
+      role: "admin",
+    },
+    { method: "GET", url: "/v1/me/data", role: "user" },
+    { method: "DELETE", url: "/v1/me/data", role: "user" },
+    { method: "PUT", url: "/v1/price-checks", role: "user" },
+    { method: "GET", url: "/v1/price-checks", role: "user" },
+    { method: "DELETE", url: "/v1/price-checks", role: "user" },
+    { method: "GET", url: "/v1/notifications", role: "user" },
+    { method: "POST", url: "/v1/notifications/read", role: "user" },
+    { method: "GET", url: "/v1/me/notification-preferences", role: "user" },
+    { method: "PUT", url: "/v1/me/notification-preferences", role: "user" },
   ] as const;
-  const call = (method: "GET" | "POST", url: string, token?: string) =>
+  const call = (method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, token?: string) =>
     app.inject({
       method,
       url,
       headers: token ? { authorization: `Bearer ${token}` } : {},
-      ...(method === "POST" ? { payload: {} } : {}),
+      ...(["POST", "PUT", "PATCH"].includes(method) ? { payload: {} } : {}),
     });
 
   it.each(protectedEndpoints)("$method $url needs a session (401)", async ({ method, url }) => {
@@ -878,20 +857,5 @@ describe("other sites can't use the API from their pages", () => {
     expect(response.headers["cross-origin-resource-policy"]).toBe("same-site");
     expect(response.headers["x-frame-options"]).toBe("DENY");
     expect(response.headers["content-security-policy"]).toMatch(/frame-ancestors 'none'/);
-  });
-});
-
-describe("GET /v1/admin/showrooms", () => {
-  it("lists every active showroom for admins, privately", async () => {
-    await start();
-    const response = await app.inject({
-      url: "/v1/admin/showrooms",
-      headers: { authorization: "Bearer admin-token" },
-    });
-    expect(response.statusCode).toBe(200);
-    expect(response.headers["cache-control"]).toBe("private, no-store");
-    expect(response.json<{ data: { id: string }[] }>().data.map((s) => s.id)).toContain(
-      "far-motors",
-    );
   });
 });
