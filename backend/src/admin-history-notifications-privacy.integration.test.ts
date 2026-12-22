@@ -235,6 +235,9 @@ describe("admin, history, notifications and privacy on real Postgres", () => {
       price_checks: 0,
       notifications: 0,
     });
+    // The account is marked closed, so access control refuses its remaining tokens.
+    expect(await store.isClosed("user_hist")).toBe(true);
+    expect(await store.isClosed("user_far")).toBe(false);
   });
 
   it("privacy: a closed account's enquiries keep the row but lose name, number and message", async () => {
