@@ -8,20 +8,27 @@ sessions, passwords) is in [auth.md](auth.md).
 Every route declares its access in code (`config.access`); a route without one fails at
 startup. Keep this table in step with the routes.
 
-| Endpoint                                                    | Access    | Permission                           | Admin network | Rate limit           |
-| ----------------------------------------------------------- | --------- | ------------------------------------ | ------------- | -------------------- |
-| `GET /healthz`, `GET /readyz`                               | public    | —                                    | —             | none (load balancer) |
-| `GET /v1/variants`                                          | public    | —                                    | —             | global               |
-| `GET /v1/fair-price`                                        | public    | —                                    | —             | global               |
-| `POST /v1/quote-audits`                                     | public    | —                                    | —             | 30/min               |
-| `GET /v1/showrooms`                                         | public    | —                                    | —             | global               |
-| `GET /v1/showrooms/:showroomId`                             | public    | —                                    | —             | global               |
-| `GET /v1/me`                                                | signed in | `account:read-own`                   | —             | 60/min               |
-| `POST /v1/enquiries`                                        | signed in | `enquiries:create`                   | —             | 10/min               |
-| `GET /v1/enquiries` (own only, with showroom and car names) | signed in | `enquiries:read-own` (own rows only) | —             | global               |
-| `POST /v1/admin/ex-showroom-prices`                         | admin     | `prices:publish`                     | yes           | 10/min               |
-| `GET /v1/admin/showrooms`                                   | admin     | `offers:publish`                     | yes           | global               |
-| `POST /v1/admin/showroom-offers`                            | admin     | `offers:publish`                     | yes           | 10/min               |
+| Endpoint                                                                 | Access    | Permission                           | Admin network | Rate limit           |
+| ------------------------------------------------------------------------ | --------- | ------------------------------------ | ------------- | -------------------- |
+| `GET /healthz`, `GET /readyz`                                            | public    | —                                    | —             | none (load balancer) |
+| `GET /v1/variants`                                                       | public    | —                                    | —             | global               |
+| `GET /v1/fair-price`                                                     | public    | —                                    | —             | global               |
+| `POST /v1/quote-audits`                                                  | public    | —                                    | —             | 30/min               |
+| `GET /v1/showrooms`                                                      | public    | —                                    | —             | global               |
+| `GET /v1/showrooms/:showroomId`                                          | public    | —                                    | —             | global               |
+| `GET /v1/me`                                                             | signed in | `account:read-own`                   | —             | 60/min               |
+| `GET /v1/me/data` (a copy of everything held about me)                   | signed in | `account:read-own` (own rows only)   | —             | 5/min                |
+| `DELETE /v1/me/data` (erase everything held about me)                    | signed in | `account:delete-own` (own rows only) | —             | 3/min                |
+| `POST /v1/enquiries` (consent required)                                  | signed in | `enquiries:create`                   | —             | 10/min               |
+| `GET /v1/enquiries` (own only, with showroom and car names)              | signed in | `enquiries:read-own` (own rows only) | —             | global               |
+| `PUT /v1/price-checks`, `GET`, `DELETE`                                  | signed in | `price-checks:own` (own rows only)   | —             | PUT 60/min           |
+| `GET /v1/notifications`, `POST /v1/notifications/read`                   | signed in | `notifications:own` (own rows only)  | —             | POST 60/min          |
+| `GET /v1/me/notification-preferences`, `PUT`                             | signed in | `notifications:own`                  | —             | PUT 60/min           |
+| `POST /v1/admin/ex-showroom-prices`                                      | admin     | `prices:publish`                     | yes           | 10/min               |
+| `POST /v1/admin/showroom-offers`                                         | admin     | `offers:publish`                     | yes           | 10/min               |
+| `GET /v1/admin/showrooms`, `POST`, `PUT /v1/admin/showrooms/:showroomId` | admin     | `catalogue:manage`                   | yes           | writes 30/min        |
+| `POST /v1/admin/variants`                                                | admin     | `catalogue:manage`                   | yes           | 30/min               |
+| `GET /v1/admin/enquiries`, `PATCH /v1/admin/enquiries/:enquiryId`        | admin     | `enquiries:manage`                   | yes           | PATCH 60/min         |
 
 "Global" is `RATE_LIMIT_PER_MINUTE` per IP. Limits are per process (see
 [design-review.md](design-review.md)).
@@ -31,10 +38,10 @@ startup. Keep this table in step with the routes.
 Routes ask for a **permission**; roles are bundles of permissions
 (`backend/src/shared/auth/permissions.ts`):
 
-| Role                           | Permissions                                                  |
-| ------------------------------ | ------------------------------------------------------------ |
-| `user` (every signed-in buyer) | `account:read-own`, `enquiries:create`, `enquiries:read-own` |
-| `admin`                        | all of the above, `prices:publish`, `offers:publish`         |
+| Role                           | Permissions                                                                                                                 |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `user` (every signed-in buyer) | `account:read-own`, `account:delete-own`, `enquiries:create`, `enquiries:read-own`, `price-checks:own`, `notifications:own` |
+| `admin`                        | all of the above, `prices:publish`, `offers:publish`, `catalogue:manage`, `enquiries:manage`                                |
 
 - A user's role is Clerk **public metadata** `{ "role": "admin" }`, which only the server or
   the Clerk dashboard can set. Anything else, or nothing, is `user`.
@@ -52,6 +59,18 @@ Routes ask for a **permission**; roles are bundles of permissions
 - What the app does store (price checks, the current quote) is keyed to the signed-in user and
   wiped on sign-out or when a different user signs in (`client/src/lib/user-storage.ts`).
 - Contact details are never stored in the browser; they go to `POST /v1/enquiries` only.
+
+## Personal data (DPDP)
+
+- **Consent:** `POST /v1/enquiries` needs `consent: true` (the buyer ticks a box naming the
+  showroom); the time is stored as `consented_at`, and the admin inbox won't pass on an
+  enquiry without it.
+- **Access:** `GET /v1/me/data` returns every row held about the caller.
+- **Erasure:** `DELETE /v1/me/data` deletes them in one transaction (idempotent); the app then
+  closes the Clerk account, where Clerk can ask for the password again.
+- **One list:** `PERSONAL_DATA_TABLES` (`features/account/repositories/personal-data.pg-repository.ts`)
+  names every table with a `user_id`. A Postgres test fails if a new one isn't added there.
+- Notification links are in-app paths only (database `CHECK`, and `inAppPath` in the app).
 
 ## How a request is checked
 

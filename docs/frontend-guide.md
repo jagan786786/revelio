@@ -61,7 +61,10 @@ Anyone who uses this browser next can read localStorage and sessionStorage, so:
 - Never store tokens (Clerk keeps the session in httpOnly cookies; API tokens stay in memory)
   or contact details (names, phone numbers, emails). Forms keep them in memory and reset
   after sending.
-- Private API answers (`/v1/me`, `/v1/enquiries`) are keyed by session in the query cache.
+- Private API answers (`/v1/me`, `/v1/enquiries`, `/v1/price-checks`, `/v1/notifications`) are
+  keyed by session in the query cache.
+- Price history: read and record through `usePriceHistory` / `useRecordPriceCheck`
+  (`providers/price-history.ts`): the server when live, this browser in the demo.
 - Only put API-provided links in an `href` after an allow-list (see `safeContactLinks`).
 
 ## Checklist for new frontend code
