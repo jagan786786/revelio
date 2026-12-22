@@ -62,6 +62,21 @@ export function ShowroomForm({ state }: { state: CatalogueState }) {
             label="Opening hours (optional)"
             placeholder="Mon–Sat 9:30–19:30"
           />
+          <TextField
+            control={control}
+            name="latitude"
+            label="Latitude (optional)"
+            inputMode="decimal"
+            placeholder="17.4968"
+            description="Leave both empty to use the pincode’s centre."
+          />
+          <TextField
+            control={control}
+            name="longitude"
+            label="Longitude (optional)"
+            inputMode="decimal"
+            placeholder="78.3614"
+          />
           {isNew && (
             <TextField
               control={control}

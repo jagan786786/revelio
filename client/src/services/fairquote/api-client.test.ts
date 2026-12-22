@@ -415,6 +415,8 @@ describe("admin, history, notifications and data rights", () => {
       email: null,
       website: null,
       openingHours: null,
+      latitude: null,
+      longitude: null,
       isActive: false,
     });
     expect(calls[0]).toMatchObject({

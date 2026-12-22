@@ -182,9 +182,14 @@ export type AdminShowroom = {
   isActive: boolean;
 };
 
-/** What an admin fills in; the id comes from the name and area when left empty. */
+/**
+ * What an admin fills in. The id comes from the name and area when left empty; the map
+ * position from the pincode's centre when left null (needed only if the pincode has none).
+ */
 export type ShowroomInput = Omit<AdminShowroom, "id" | "latitude" | "longitude"> & {
   id: string | null;
+  latitude: number | null;
+  longitude: number | null;
 };
 
 export const FUELS = ["petrol", "diesel", "cng", "electric", "hybrid"] as const;
