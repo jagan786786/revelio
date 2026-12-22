@@ -10,6 +10,7 @@ import { siteConfig } from "@/config/site";
 import { DataSourceBadge } from "./data-source-badge";
 import { Logo } from "./logo";
 import { UserMenu } from "./user-menu";
+import { NotificationBell } from "@/features/notifications";
 
 /** The white bar above every page: where you are on the left, context and actions on the right. */
 export function AppTopbar() {
@@ -58,6 +59,7 @@ export function AppTopbar() {
               </Link>
             </Button>
           )}
+          <NotificationBell />
           <UserMenu />
         </div>
       </div>

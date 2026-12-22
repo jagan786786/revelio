@@ -6,13 +6,18 @@ import { toast } from "sonner";
 import { SectionCard } from "@/components/shared/section-card";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import type { NotificationPreferences } from "@/features/account";
+import type { NotificationSettings } from "@/services/fairquote";
 
-const options: { key: keyof NotificationPreferences; title: string; detail: string }[] = [
+const options: { key: keyof NotificationSettings; title: string; detail: string }[] = [
   {
     key: "priceDrops",
-    title: "Price drops",
-    detail: "When a showroom near you lowers the on-road price of your car.",
+    title: "New quotes and price drops",
+    detail: "When a showroom near you records a new on-road price for a car you’ve checked.",
+  },
+  {
+    key: "enquiryUpdates",
+    title: "Enquiry updates",
+    detail: "When we pass your enquiry to a showroom, or close it.",
   },
   {
     key: "weeklyDigest",
@@ -29,11 +34,14 @@ const options: { key: keyof NotificationPreferences; title: string; detail: stri
 export function NotificationsPanel({
   notifications,
   onSave,
+  live,
 }: {
-  notifications: NotificationPreferences;
-  onSave: (notifications: NotificationPreferences) => Promise<void>;
+  notifications: NotificationSettings;
+  onSave: (notifications: NotificationSettings) => Promise<void>;
+  /** With the live API, in-app notifications are sent; email and WhatsApp aren't yet. */
+  live: boolean;
 }) {
-  const toggle = async (key: keyof NotificationPreferences, value: boolean) => {
+  const toggle = async (key: keyof NotificationSettings, value: boolean) => {
     try {
       await onSave({ ...notifications, [key]: value });
       toast.success(value ? "Turned on" : "Turned off");
@@ -48,7 +56,7 @@ export function NotificationsPanel({
       icon={Bell}
       title="Notifications"
       description="Choose what we tell you about. Changes save straight away."
-      aside={<Badge variant="muted">Coming soon</Badge>}
+      aside={live ? undefined : <Badge variant="muted">Demo</Badge>}
       bodyClassName="p-0 sm:p-0"
     >
       <ul className="divide-y">
@@ -78,8 +86,9 @@ export function NotificationsPanel({
         ))}
       </ul>
       <p className="border-t bg-muted/30 px-5 py-3 text-xs text-muted-foreground sm:px-6">
-        Your choices are saved now. Alerts start sending once live prices are available for your
-        area.
+        {live
+          ? "New quotes and enquiry updates appear under the bell at the top. The weekly email and WhatsApp tips aren’t sent yet; your choice is saved for when they are."
+          : "Your choices are saved now. Alerts start once live prices are available for your area."}
       </p>
     </SectionCard>
   );
