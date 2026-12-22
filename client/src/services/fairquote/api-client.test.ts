@@ -486,6 +486,8 @@ describe("admin, history, notifications and data rights", () => {
     const api = createLiveApi("https://api.test", fetchImpl);
     await expect(api.clearPriceChecks()).resolves.toBeUndefined();
     expect(calls[0]?.method).toBe("DELETE");
+    await api.closeMyAccount();
+    expect(calls[1]?.method).toBe("DELETE");
   });
 
   it("marks all notifications read when no ids are given", async () => {

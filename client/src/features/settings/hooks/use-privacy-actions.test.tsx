@@ -6,10 +6,10 @@ import { usePrivacyActions } from "./use-privacy-actions";
 
 const order = vi.hoisted(() => [] as string[]);
 
+const deleted = vi.hoisted(() => ({ clerkUser: false }));
 vi.mock("@clerk/nextjs", () => ({
-  useUser: () => ({ user: { delete: () => (order.push("clerk-delete"), Promise.resolve()) } }),
+  useUser: () => ({ user: { delete: () => ((deleted.clerkUser = true), Promise.resolve()) } }),
   useClerk: () => ({ signOut: () => (order.push("sign-out"), Promise.resolve()) }),
-  useReverification: (fn: () => Promise<void>) => fn,
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/providers/price-history", () => ({
@@ -23,14 +23,17 @@ vi.mock("@/lib/user-storage", async (original) => ({
   setStorageOwner: () => order.push("wipe-browser"),
 }));
 vi.mock("@/services/fairquote", () => ({
-  eraseMyData: () => (order.push("erase-server"), Promise.resolve()),
+  closeMyAccount: () => (order.push("close-at-api"), Promise.resolve()),
   exportMyData: () => Promise.resolve(null),
+  isLiveApi: () => true,
 }));
 
 describe("usePrivacyActions", () => {
-  it("deletes in a safe order: our data, then the Clerk account, then this browser", async () => {
+  it("closes the account at the API (soft delete + lock), never deleting the Clerk user", async () => {
     const { result } = renderHook(() => usePrivacyActions({} as Account));
+    expect(result.current.canClose).toBe(true);
     await act(() => result.current.deleteAccount());
-    expect(order).toEqual(["erase-server", "clerk-delete", "wipe-browser", "sign-out"]);
+    expect(order).toEqual(["close-at-api", "wipe-browser", "sign-out"]);
+    expect(deleted.clerkUser).toBe(false);
   });
 });

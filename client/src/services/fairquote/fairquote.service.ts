@@ -250,7 +250,10 @@ export async function exportMyData(): Promise<PersonalDataExport | null> {
   return liveApi ? liveApi.exportMyData() : null;
 }
 
-/** Erases everything the API holds about the buyer. Idempotent; nothing to do in the demo. */
-export async function eraseMyData(): Promise<void> {
-  if (liveApi) await liveApi.eraseMyData();
+/**
+ * Closes the buyer's account at the API: soft delete + blanked details + sign-in locked.
+ * Nothing to do in the demo (the caller then closes the account at Clerk itself).
+ */
+export async function closeMyAccount(): Promise<void> {
+  if (liveApi) await liveApi.closeMyAccount();
 }

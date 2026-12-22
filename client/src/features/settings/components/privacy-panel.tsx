@@ -34,7 +34,8 @@ function Row({
 }
 
 export function PrivacyPanel({ account }: { account: Account }) {
-  const { historyCount, busy, download, clearHistory, deleteAccount } = usePrivacyActions(account);
+  const { historyCount, busy, canClose, download, clearHistory, deleteAccount } =
+    usePrivacyActions(account);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   return (
@@ -81,11 +82,16 @@ export function PrivacyPanel({ account }: { account: Account }) {
         />
       </ul>
       <div className="border-t border-danger/20 bg-danger-soft/50 px-5 py-4 sm:px-6">
-        {confirmingDelete ? (
+        {!canClose ? (
+          <p className="text-sm text-muted-foreground">
+            Closing your account needs the FairQuote API; this app is running on demo data.
+          </p>
+        ) : confirmingDelete ? (
           <div role="alert" className="space-y-3">
             <p className="flex items-center gap-2 text-sm font-semibold text-danger">
               <TriangleAlert className="size-4" aria-hidden />
-              Delete your account, your enquiries, price checks and notifications?
+              Delete your account? You won’t be able to sign in again, and your name, number and
+              messages are removed from your enquiries.
             </p>
             <div className="flex flex-wrap gap-2">
               <Button
@@ -106,8 +112,8 @@ export function PrivacyPanel({ account }: { account: Account }) {
             <div>
               <p className="text-sm font-semibold text-danger">Delete account</p>
               <p className="mt-0.5 text-sm text-muted-foreground">
-                Removes your account, sign-in methods, enquiries, checks and notifications. This
-                can’t be undone.
+                Locks your sign-in, removes your name, number and messages, and hides your price
+                checks and notifications. This can’t be undone from the app.
               </p>
             </div>
             <Button
