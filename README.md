@@ -420,7 +420,8 @@ image, environment and migrations.
 - [x] Settings: profile, buying preferences, notifications, data export and sign-out
 - [x] Sign-up and sign-in with Clerk (email + password with email code, Google), protected pages, API session checks
 - [ ] Users table synced from Clerk webhooks; saved history and preferences on the server
-- [ ] Content-Security-Policy and per-user API rate limits
+- [x] Per-user API rate limits
+- [ ] Content-Security-Policy
 - [ ] Interactive map for showroom comparison
 - [ ] More cities and state-specific tax rules
 

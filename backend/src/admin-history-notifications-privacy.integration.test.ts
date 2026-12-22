@@ -105,7 +105,7 @@ describe("admin, history, notifications and privacy on real Postgres", () => {
     } finally {
       await second.end();
     }
-    const inbox = await new PostgresEnquiryRepository(database.pool).listAll("sent", 10);
+    const inbox = await new PostgresEnquiryRepository(database.pool).listAll("sent", null, 10);
     expect(inbox.find((e) => e.id === id)).toMatchObject({ showroomName: "Deccan Auto" });
   });
 
@@ -261,7 +261,7 @@ describe("admin, history, notifications and privacy on real Postgres", () => {
     expect(rows[0]?.deleted_at).toBeInstanceOf(Date);
     const enquiries = new PostgresEnquiryRepository(database.pool);
     expect(await enquiries.listForUser("user_closing", 10)).toEqual([]);
-    const inbox = await enquiries.listAll(null, 500);
+    const inbox = await enquiries.listAll(null, null, 500);
     expect(inbox.some((e) => e.message === "Call after 6")).toBe(false);
   });
 

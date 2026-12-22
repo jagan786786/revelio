@@ -1,0 +1,71 @@
+/**
+ * TRANSACTIONAL OUTBOX: events that must not be lost.
+ *
+ *   await withTransaction(pool, async (client) => {
+ *     await client.query("UPDATE enquiries …");
+ *     await addToOutbox(client, { kind: "enquiry.status_changed", payload: { … } });
+ *   });
+ *
+ * The event is stored in the SAME transaction as the change, so there is never one without
+ * the other. The OutboxDispatcher then delivers it, retrying until its handler succeeds.
+ * Put ids in the payload, never personal data.
+ */
+import type { Pool, PoolClient } from "pg";
+
+export type OutboxEvent = { kind: string; payload: Record<string, string | number> };
+
+export type ClaimedEvent = { id: number; kind: string; payload: unknown; attempts: number };
+
+/** What the dispatcher needs from storage. */
+export interface OutboxStore {
+  /** Takes the next due event for this worker, or null when nothing is due. */
+  claimNext(): Promise<ClaimedEvent | null>;
+  markDelivered(id: number): Promise<void>;
+  markFailed(id: number, reason: string): Promise<void>;
+}
+
+/** After this many tries an event is left for a person to look at (about 15 hours). */
+export const MAX_ATTEMPTS = 20;
+
+const SQL_ADD = `INSERT INTO outbox_events (kind, payload) VALUES ($1, $2::jsonb)`;
+
+// Claiming books the retry up front (30 s, 1 min, 2 min … at most 1 hour), so if this process
+// dies while delivering, the event simply becomes due again. SKIP LOCKED lets several
+// processes claim at once without waiting for, or ever taking, each other's event.
+const SQL_CLAIM = `
+  UPDATE outbox_events
+     SET attempts = attempts + 1,
+         next_attempt_at = now() + least(interval '30 seconds' * power(2, attempts), interval '1 hour')
+   WHERE id = (SELECT id FROM outbox_events
+                WHERE delivered_at IS NULL AND next_attempt_at <= now() AND attempts < $1
+                ORDER BY next_attempt_at, id
+                LIMIT 1
+                  FOR UPDATE SKIP LOCKED)
+  RETURNING id, kind, payload, attempts`;
+
+const SQL_DELIVERED = `
+  UPDATE outbox_events SET delivered_at = now(), last_error = NULL WHERE id = $1`;
+
+const SQL_FAILED = `UPDATE outbox_events SET last_error = left($2, 500) WHERE id = $1`;
+
+/** Records an event on the caller's transaction. */
+export async function addToOutbox(client: PoolClient, event: OutboxEvent): Promise<void> {
+  await client.query(SQL_ADD, [event.kind, JSON.stringify(event.payload)]);
+}
+
+export class PostgresOutboxStore implements OutboxStore {
+  constructor(private readonly pool: Pool) {}
+
+  async claimNext(): Promise<ClaimedEvent | null> {
+    const { rows } = await this.pool.query<ClaimedEvent>(SQL_CLAIM, [MAX_ATTEMPTS]);
+    return rows[0] ?? null;
+  }
+
+  async markDelivered(id: number): Promise<void> {
+    await this.pool.query(SQL_DELIVERED, [id]);
+  }
+
+  async markFailed(id: number, reason: string): Promise<void> {
+    await this.pool.query(SQL_FAILED, [id, reason]);
+  }
+}

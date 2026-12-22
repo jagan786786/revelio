@@ -16,6 +16,7 @@ import type {
   AppNotification,
   CarVariant,
   EnquiryStatus,
+  InboxPage,
   NewCar,
   NotificationSettings,
   PersonalDataExport,
@@ -61,7 +62,7 @@ export function forgetCachedVariants(): void {
 /** The cars the calculator offers: the API's catalogue when live, the demo cars otherwise. */
 export async function listVariants(): Promise<CarVariant[]> {
   if (!liveApi) return cars;
-  // One request per tab: the catalogue changes on deploy. A failure is not remembered.
+  // One request per page load: the catalogue rarely changes. A failure is not remembered.
   liveVariants ??= liveApi.listVariants().catch((error: unknown) => {
     liveVariants = null;
     throw error;
@@ -186,10 +187,13 @@ export async function createCar(car: NewCar): Promise<NewCar & { id: string }> {
   return liveApi.createCar(car);
 }
 
-/** Admin: the enquiry inbox. */
-export async function listInbox(status: EnquiryStatus | null): Promise<AdminEnquiry[]> {
+/** Admin: one page of the enquiry inbox; `after` is the previous page's `nextAfter`. */
+export async function listInbox(
+  status: EnquiryStatus | null,
+  after: string | null = null,
+): Promise<InboxPage> {
   if (!liveApi) throw needsApi("see enquiries");
-  return liveApi.listInbox(status);
+  return liveApi.listInbox(status, after);
 }
 
 export async function setEnquiryStatus(

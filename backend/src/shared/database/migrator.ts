@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { inTransaction, releaseClient, withTransaction } from "./transaction.js";
 
 /**
@@ -17,12 +17,20 @@ const MIGRATION_FILE = /^(\d{4})_[a-z0-9_]+\.sql$/;
 /** Any constant works; it only has to be the same for every instance of this app. */
 const MIGRATION_LOCK_ID = 727_001;
 
+// The pool's 5 s statement limit protects requests; a migration may rightly take minutes.
+// What must stay short is WAITING for a table: a waiting ALTER makes every query on that
+// table queue behind it. So: no time limit on the work, a short one on lock waits, and a
+// long one on waiting for another deploy's migrations.
+const DEPLOY_WAIT = "10min";
+const TABLE_LOCK_WAIT = "5s";
+const SQL_LOCK_TIMEOUT = "SELECT set_config('lock_timeout', $1, false)"; // for this session
+
 type Migration = { version: string; file: string; sql: string; checksum: string };
 
 /**
  * Applies pending SQL migrations in order, each in its own transaction.
  *
- * - An advisory lock makes concurrent deploys wait instead of racing.
+ * - An advisory lock makes concurrent deploys wait (up to DEPLOY_WAIT) instead of racing.
  * - Every applied file's checksum is stored. If an applied migration is edited later the run
  *   stops: migrations are append-only, so a fix goes in a new file.
  *
@@ -32,7 +40,10 @@ export async function migrate(pool: Pool, directory = MIGRATIONS_DIR): Promise<s
   const migrations = await loadMigrations(directory);
   const client = await pool.connect();
   try {
+    await client.query("SET statement_timeout = 0");
+    await client.query(SQL_LOCK_TIMEOUT, [DEPLOY_WAIT]);
     await client.query("SELECT pg_advisory_lock($1)", [MIGRATION_LOCK_ID]);
+    await client.query(SQL_LOCK_TIMEOUT, [TABLE_LOCK_WAIT]);
     await client.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         version     text PRIMARY KEY,
@@ -66,15 +77,22 @@ export async function migrate(pool: Pool, directory = MIGRATIONS_DIR): Promise<s
     }
     return newlyApplied;
   } finally {
-    // The advisory lock belongs to this connection's session. If unlocking fails, destroy
-    // the connection (which ends the session and frees the lock) instead of returning a
-    // connection that still holds it to the pool.
-    const unlocked = await client.query("SELECT pg_advisory_unlock($1)", [MIGRATION_LOCK_ID]).then(
+    // The advisory lock and the time limits belong to this connection's session. If undoing
+    // them fails, destroy the connection (which ends the session and frees the lock) instead
+    // of returning it to the pool as it is.
+    const restored = await restoreSession(client).then(
       () => true,
       () => false,
     );
-    releaseClient(client, unlocked ? undefined : new Error("could not release the migration lock"));
+    releaseClient(client, restored ? undefined : new Error("could not release the migration lock"));
   }
+}
+
+async function restoreSession(client: PoolClient): Promise<void> {
+  await client.query("SELECT pg_advisory_unlock($1)", [MIGRATION_LOCK_ID]);
+  // RESET goes back to the values the pool connected with.
+  await client.query("RESET statement_timeout");
+  await client.query("RESET lock_timeout");
 }
 
 /** Loads the demo catalogue. The seed file is idempotent. */

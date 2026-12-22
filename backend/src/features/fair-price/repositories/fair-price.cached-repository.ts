@@ -8,13 +8,16 @@
  * costs one database query (the ex-showroom price) instead of five.
  *
  * What is cached and why it is safe:
- *   variants, locations, tax rules, insurance bands. They change only through migrations
- *   and the seed (deploys), never through the API, so no request can make them stale. A
- *   deploy restarts the processes, and `ttlMs` bounds staleness for a seed run in between.
+ *   each car once found, locations, tax rules, insurance bands. They change only through
+ *   migrations and the seed (deploys), never through the API, so no request can make them
+ *   stale. A deploy restarts the processes, and `ttlMs` bounds staleness for a seed run in
+ *   between.
  *
  * What is never cached:
- *   ex-showroom prices, which admins change through the API at any time, and the publish
- *   itself. Reading them fresh keeps "publish, then price" correct on every process.
+ *   what admins change through the API at any time: the LIST of cars, "no such car" answers,
+ *   ex-showroom prices, and the publish itself. Reading them fresh keeps "add a car, then see
+ *   it" and "publish, then price" correct at once, on every process (each has its own cache,
+ *   so clearing this one would not have been enough).
  */
 import { TtlCache } from "../../../shared/cache/ttl-cache.js";
 import type {
@@ -37,7 +40,6 @@ export type CachedRepositoryOptions = {
 };
 
 export class CachedFairPriceRepository implements FairPriceRepository {
-  private readonly variantList: TtlCache<"all", Variant[]>;
   private readonly variants: TtlCache<string, Variant | null>;
   private readonly locations: TtlCache<string, Location | null>;
   private readonly rules: TtlCache<string, TaxRule[]>;
@@ -52,15 +54,15 @@ export class CachedFairPriceRepository implements FairPriceRepository {
       maxEntries: options.maxEntries ?? 5_000,
       ...(options.now ? { now: options.now } : {}),
     };
-    this.variantList = new TtlCache(cacheOptions);
-    this.variants = new TtlCache(cacheOptions);
+    this.variants = new TtlCache({ ...cacheOptions, keep: (variant) => variant !== null });
     this.locations = new TtlCache(cacheOptions);
     this.rules = new TtlCache(cacheOptions);
     this.insurance = new TtlCache(cacheOptions);
   }
 
+  /** Never cached: admins add cars through the API. */
   listActiveVariants(): Promise<Variant[]> {
-    return this.variantList.getOrLoad("all", () => this.inner.listActiveVariants());
+    return this.inner.listActiveVariants();
   }
 
   findActiveVariant(variantId: string): Promise<Variant | null> {

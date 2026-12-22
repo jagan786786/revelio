@@ -111,6 +111,8 @@ backend/src/
     ├── database/transaction.ts       withTransaction(): commit / rollback on one connection
     ├── database/                     pool settings, migrations, CLI
     ├── cache/ttl-cache.ts            in-memory cache: expiry, single flight, size cap
+    ├── outbox/outbox.ts              addToOutbox(): store an event with the change it describes
+    ├── outbox/outbox-dispatcher.ts   delivers stored events, retrying until they succeed
     ├── logging/logger.ts             the one process logger (pino), shared by Fastify and services
     ├── logging/              the one process logger (pino)
     ├── utils/                        money.ts (paise), time.ts (India dates, Clock)
@@ -135,7 +137,7 @@ the same one after that, `instance()` to read it, and `disconnect()` / `reset()`
 
 | Step | File                                                                 | What happens                                            | A bug here looks like                                                |
 | ---- | -------------------------------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------- |
-| 1    | `shared/plugins/security.ts`                                         | Request id assigned, CORS checked, rate limit counted   | 429, CORS error in the browser                                       |
+| 1    | `shared/plugins/security.ts`                                         | Request id assigned, CORS checked, IP limit counted     | 429, CORS error in the browser                                       |
 | 2    | `routes.ts` → `routes/fair-price.routes.ts`                          | URL matched to `controller.getFairPrice`                | 404 `route_not_found`                                                |
 | 3    | `controllers/fair-price.controller.ts` + `dto/fair-price.request.ts` | Query parsed: pincode is 6 digits, variant id is a slug | 400 `invalid_request` with `errors[]`                                |
 | 4    | `services/fair-price.service.ts`                                     | Loads variant + location, then price, rules, insurance  | 404 `variant_not_found`, `pincode_not_served`, `price_not_available` |

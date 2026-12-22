@@ -6,7 +6,7 @@
  *     await client.query("INSERT …");
  *   });
  *
- * COMMIT if `work` resolves, ROLLBACK if it throws, and the connection always goes back to
+ * COMMIT if `work` resolves (and `keep`, when given, accepts its result), ROLLBACK if it throws, and the connection always goes back to
  * the pool. One rule matters for a pool shared by many concurrent requests: if ROLLBACK
  * itself fails (the connection broke mid-transaction), the connection is destroyed rather
  * than returned. Returned, the next request could borrow a dead connection or one still
@@ -14,26 +14,34 @@
  */
 import type { Pool, PoolClient } from "pg";
 
+/**
+ * Whether to commit this result. For work that reports a refusal as a value ("already exists")
+ * instead of throwing: return false and everything it wrote on the way is rolled back.
+ */
+export type KeepResult<T> = (result: T) => boolean;
+
 /** Connections a failed ROLLBACK left unusable. Weak: they vanish with the client. */
 const broken = new WeakSet<PoolClient>();
 
 export async function withTransaction<T>(
   pool: Pool,
   work: (client: PoolClient) => Promise<T>,
+  keep?: KeepResult<T>,
 ): Promise<T> {
   const client = await pool.connect();
-  return runInTransaction(client, work);
+  return runInTransaction(client, work, keep);
 }
 
 /** As `withTransaction`, on a connection the caller already holds (and releases). */
 export async function inTransaction<T>(
   client: PoolClient,
   work: (client: PoolClient) => Promise<T>,
+  keep: KeepResult<T> = () => true,
 ): Promise<T> {
   try {
     await client.query("BEGIN");
     const result = await work(client);
-    await client.query("COMMIT");
+    await client.query(keep(result) ? "COMMIT" : "ROLLBACK");
     return result;
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {
@@ -47,9 +55,10 @@ export async function inTransaction<T>(
 async function runInTransaction<T>(
   client: PoolClient,
   work: (client: PoolClient) => Promise<T>,
+  keep?: KeepResult<T>,
 ): Promise<T> {
   try {
-    return await inTransaction(client, work);
+    return await inTransaction(client, work, keep);
   } finally {
     releaseClient(client);
   }

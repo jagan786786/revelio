@@ -1,7 +1,8 @@
 /**
  * REPOSITORY (Postgres): catalogue writes. Every value is a bound parameter. Each write is
  * one transaction; uniqueness is left to the database (primary key / unique constraints), so
- * two admins creating the same showroom at once get one row and one 409.
+ * two admins creating the same showroom at once get one row and one 409. A refused write is
+ * rolled back whole, so a mistyped brand or model isn't left behind by a save that failed.
  */
 import type { Pool, PoolClient } from "pg";
 import { withTransaction } from "../../../shared/database/transaction.js";
@@ -83,7 +84,7 @@ export class PostgresCatalogueRepository implements CatalogueRepository {
   }
 
   async createVariant(variant: NewVariant): Promise<boolean> {
-    return withTransaction(this.pool, async (client) => {
+    const insert = async (client: PoolClient) => {
       const brandId = await brandIdFor(client, variant.brand);
       const { rows } = await client.query(SQL_INSERT_VARIANT, [
         variant.id,
@@ -94,7 +95,8 @@ export class PostgresCatalogueRepository implements CatalogueRepository {
         variant.transmission,
       ]);
       return rows.length === 1;
-    });
+    };
+    return withTransaction(this.pool, insert, (created) => created);
   }
 
   private writeShowroom(
@@ -102,7 +104,7 @@ export class PostgresCatalogueRepository implements CatalogueRepository {
     sql: string,
     noRow: "exists" | "not_found",
   ): Promise<ShowroomWriteResult> {
-    return withTransaction(this.pool, async (client) => {
+    const write = async (client: PoolClient): Promise<ShowroomWriteResult> => {
       const located = await locate(client, showroom);
       if (!located.ok) return located;
       const brandId = await brandIdFor(client, showroom.brand);
@@ -127,7 +129,8 @@ export class PostgresCatalogueRepository implements CatalogueRepository {
         ok: true,
         showroom: { ...showroom, latitude: located.latitude, longitude: located.longitude },
       };
-    });
+    };
+    return withTransaction(this.pool, write, (result) => result.ok);
   }
 }
 

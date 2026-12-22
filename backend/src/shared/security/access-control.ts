@@ -12,12 +12,14 @@
  * - Permission routes need a valid session (401) whose role grants the permission (403).
  * - `network: "admin"` also limits the route to ADMIN_ALLOWED_CIDRS when that is set
  *   (an office or VPN range): a stolen admin session is useless from anywhere else.
+ * - On a public route a valid session is noted, not required: it only means the caller is
+ *   rate limited as themselves instead of by an IP address they share with others.
  * - Without Clerk configured, permission routes answer 503 instead of disappearing.
  */
 import { BlockList, isIP } from "node:net";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { httpErrors } from "../errors/http-errors.js";
-import { authenticateRequest } from "../middleware/auth.js";
+import { authenticateRequest, identifyCaller } from "../middleware/auth.js";
 import { can, type Permission } from "../auth/permissions.js";
 import type { TokenVerifier } from "../auth/token-verifier.js";
 
@@ -97,7 +99,11 @@ export function registerAccessControl(app: FastifyInstance, options: AccessContr
 
   app.addHook("preHandler", async (request: FastifyRequest) => {
     const access = request.routeOptions.config.access;
-    if (!access || "public" in access) return;
+    if (!access || "public" in access) {
+      const caller = options.verifier && (await identifyCaller(options.verifier, request));
+      if (caller) request.principal = caller;
+      return;
+    }
 
     if (access.network === "admin" && adminNetwork && !inNetwork(adminNetwork, request.ip)) {
       request.log.warn(

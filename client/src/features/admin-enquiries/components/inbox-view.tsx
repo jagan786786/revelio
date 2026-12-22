@@ -26,6 +26,7 @@ const when = new Intl.DateTimeFormat("en-IN", {
 /** The inbox list (view): filter tabs, and each enquiry with the buyer's consented contact. */
 export function InboxView({ state }: { state: ReturnType<typeof useInbox> }) {
   const { filter, setFilter, enquiries, loading, failed, moving, markSent, close } = state;
+  const { hasMore, loadingMore, loadMoreFailed, loadMore } = state;
 
   return (
     <SectionCard
@@ -123,6 +124,18 @@ export function InboxView({ state }: { state: ReturnType<typeof useInbox> }) {
             </li>
           ))}
         </ul>
+      )}
+      {hasMore && (
+        <div className="flex items-center gap-3 border-t px-5 py-4 sm:px-6">
+          <Button size="sm" variant="outline" disabled={loadingMore} onClick={loadMore}>
+            {loadingMore ? "Loading…" : "Load older enquiries"}
+          </Button>
+          {loadMoreFailed && (
+            <p role="alert" className="text-sm text-destructive">
+              Those didn’t load. Try again.
+            </p>
+          )}
+        </div>
       )}
     </SectionCard>
   );

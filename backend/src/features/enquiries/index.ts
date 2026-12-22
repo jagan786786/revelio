@@ -10,6 +10,8 @@ import { EnquiryController } from "./controllers/enquiry.controller.js";
 import { enquiryRoutes } from "./routes/enquiry.routes.js";
 import type { EnquiryService } from "./services/enquiry.service.js";
 
+export { statusChangedEvent } from "./dto/enquiry.request.js";
+export { ENQUIRY_STATUS_CHANGED } from "./models/enquiry.model.js";
 export type {
   Enquiry,
   EnquiryNotifier,

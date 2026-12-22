@@ -34,6 +34,19 @@ describe("withTransaction", () => {
     expect(released).toEqual([undefined]);
   });
 
+  it("rolls back a result the caller doesn't want kept, and still returns it", async () => {
+    const { pool, statements, released } = fakePool();
+    const work = async (client: PoolClient) => {
+      await client.query("INSERT 1");
+      return "refused";
+    };
+    await expect(withTransaction(pool, work, (result) => result !== "refused")).resolves.toBe(
+      "refused",
+    );
+    expect(statements).toEqual(["BEGIN", "INSERT 1", "ROLLBACK"]);
+    expect(released).toEqual([undefined]);
+  });
+
   it("rolls back, returns the connection and rethrows when the work fails", async () => {
     const { pool, statements, released } = fakePool({ failOn: "INSERT 1" });
     await expect(withTransaction(pool, (client) => client.query("INSERT 1"))).rejects.toThrow(

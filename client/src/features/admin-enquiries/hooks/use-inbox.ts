@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { toast } from "sonner";
 
@@ -24,7 +24,7 @@ export function useInbox() {
     parseAsStringLiteral(INBOX_FILTERS).withDefault("new"),
   );
   const status: EnquiryStatus | null = filter === "all" ? null : filter;
-  const inbox = useQuery({ ...adminInboxQuery(status), enabled: live });
+  const inbox = useInfiniteQuery({ ...adminInboxQuery(status), enabled: live });
 
   const move = useMutation({
     mutationFn: ({ id, to }: { id: string; to: "sent" | "closed" }) => setEnquiryStatus(id, to),
@@ -45,9 +45,14 @@ export function useInbox() {
     live,
     filter,
     setFilter: (next: InboxFilter) => void setFilter(next),
-    enquiries: inbox.data ?? [],
+    enquiries: inbox.data?.pages.flatMap((page) => page.enquiries) ?? [],
     loading: live && inbox.isPending,
-    failed: inbox.isError,
+    // A failed "load more" keeps the pages already on screen.
+    failed: inbox.isError && !inbox.data,
+    hasMore: inbox.hasNextPage,
+    loadingMore: inbox.isFetchingNextPage,
+    loadMoreFailed: inbox.isFetchNextPageError,
+    loadMore: () => void inbox.fetchNextPage(),
     moving: move.isPending ? move.variables.id : null,
     markSent: (id: string) => move.mutate({ id, to: "sent" }),
     close: (id: string) => move.mutate({ id, to: "closed" }),

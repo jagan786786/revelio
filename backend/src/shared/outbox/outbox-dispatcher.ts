@@ -1,0 +1,103 @@
+/**
+ * Delivers outbox events to their handlers, one at a time per process.
+ *
+ * - `wake()` starts delivering now, without making the caller wait. Call it after a commit.
+ * - `start()` also checks every few seconds, which is what retries failed events and picks up
+ *   any left by a process that died.
+ *
+ * AT LEAST ONCE: if a process dies between handling an event and marking it delivered, it is
+ * handled again. Handlers must be idempotent (notifications have a dedupe key).
+ */
+import type { ClaimedEvent, OutboxStore } from "./outbox.js";
+
+export type OutboxHandler = (payload: unknown) => Promise<unknown>;
+
+export type OutboxDispatcherOptions = {
+  /** Event kind → what to do with it. */
+  handlers: Readonly<Record<string, OutboxHandler>>;
+  onError?: (error: unknown, event: Pick<ClaimedEvent, "id" | "kind" | "attempts"> | null) => void;
+  pollMs?: number;
+};
+
+const DEFAULT_POLL_MS = 15_000;
+
+export class OutboxDispatcher {
+  private readonly handlers: ReadonlyMap<string, OutboxHandler>;
+  private readonly onError: NonNullable<OutboxDispatcherOptions["onError"]>;
+  private readonly pollMs: number;
+  private timer: NodeJS.Timeout | null = null;
+  private running: Promise<void> | null = null;
+  private wokenAgain = false;
+  private stopped = false;
+
+  constructor(
+    private readonly store: OutboxStore,
+    options: OutboxDispatcherOptions,
+  ) {
+    this.handlers = new Map(Object.entries(options.handlers));
+    this.onError = options.onError ?? (() => undefined);
+    this.pollMs = options.pollMs ?? DEFAULT_POLL_MS;
+  }
+
+  start(): void {
+    if (this.stopped || this.timer) return;
+    this.timer = setInterval(() => {
+      this.wake();
+    }, this.pollMs);
+    this.timer.unref();
+    this.wake();
+  }
+
+  wake(): void {
+    if (this.stopped) return;
+    this.wokenAgain = true;
+    this.running ??= this.run();
+  }
+
+  /** Resolves when nothing is being delivered. */
+  async idle(): Promise<void> {
+    while (this.running) await this.running;
+  }
+
+  /** Finishes the event in hand and takes no more. The rest stay stored for the next start. */
+  async stop(): Promise<void> {
+    this.stopped = true;
+    if (this.timer) clearInterval(this.timer);
+    await this.idle();
+  }
+
+  private async run(): Promise<void> {
+    // A wake() during the last (empty) claim sets the flag, so its event isn't left waiting.
+    while (this.wokenAgain && !this.isStopped()) {
+      this.wokenAgain = false;
+      while (!this.isStopped() && (await this.deliverNext()));
+    }
+    // Same turn as the check above: no wake() can slip in between.
+    this.running = null;
+  }
+
+  /** A method, so the compiler knows `stop()` can change it while we wait. */
+  private isStopped(): boolean {
+    return this.stopped;
+  }
+
+  /** True when an event was taken (delivered or not), so there may be more. Never throws. */
+  private async deliverNext(): Promise<boolean> {
+    let event: ClaimedEvent | null = null;
+    try {
+      event = await this.store.claimNext();
+      if (!event) return false;
+      const handler = this.handlers.get(event.kind);
+      if (!handler) throw new Error(`no handler for outbox event "${event.kind}"`);
+      await handler(event.payload);
+      await this.store.markDelivered(event.id);
+      return true;
+    } catch (error) {
+      this.onError(error, event && { id: event.id, kind: event.kind, attempts: event.attempts });
+      if (!event) return false; // storage is down: the next poll tries again
+      const reason = error instanceof Error ? error.message : String(error);
+      await this.store.markFailed(event.id, reason).catch(() => undefined);
+      return true;
+    }
+  }
+}

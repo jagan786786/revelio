@@ -55,6 +55,7 @@ with `DATABASE_POOL_MAX=5`, 4,000 `GET /v1/fair-price` requests, 50 at a time:
 | **Chain of Responsibility**                 | Fastify hooks and `preHandler` guards (`requireUser`, `requireRole`)                                        | Each step can stop the request (401, 403, 429) before the controller                                                                          |
 | **Factory**                                 | `createPool()`, `createContainer()`, `httpErrors.*`                                                         | One place creates each kind of object with the right settings                                                                                 |
 | **Plugin / Module**                         | `defineFeature()` per feature; `features` list in `routes.ts`                                               | Adding a feature never edits another                                                                                                          |
+| **Transactional outbox**                    | `shared/outbox/`: `addToOutbox()` + `OutboxDispatcher`                                                      | An event is saved with its change and retried until delivered, so a notification can't be lost                                                |
 | **Pure function**                           | `engine/pricing-engine.ts`                                                                                  | Same input, same output; tested exhaustively without a database                                                                               |
 
 ## Findings and fixes
@@ -126,10 +127,26 @@ without the cache, on fakes and on real Postgres.
 | Migrator comment pointed at the old `shared/db/` path                                                                                                                  | Updated                                                                                       |
 | The Clerk comment claimed JWKS caching "per client"                                                                                                                    | Corrected; recommends `CLERK_JWT_KEY` in production so verifying needs no network call at all |
 
+### 7. Seven problems from the second review (December 2026, fixed)
+
+| Problem                                                                                                                       | Fix                                                                                                                            |
+| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| The admin inbox returned the newest 200 enquiries and nothing said there were more, so the buyers waiting longest were hidden | Pages of 50 with `nextAfter` / `?after=`; "Load older enquiries" in the app. Keyset paging, so new arrivals never shift a page |
+| The 5 s statement limit also applied to migrations and to waiting for another deploy                                          | `migrate()` lifts it for its own session: no limit on the work, 5 s on table locks, 10 min on waiting for another deploy       |
+| A refused catalogue save (409, 404) committed the brand or model it had just created                                          | `withTransaction(pool, work, keep)`: a result `keep` turns down is rolled back                                                 |
+| A new car was missing from `/v1/variants` for up to 60 s (server cache) plus 5 min (`Cache-Control`)                          | The list and "no such car" are no longer cached; a car that was found still is                                                 |
+| Rate limits counted by IP, so buyers on one mobile network used up each other's                                               | Counted per verified user id; a separate, higher limit per IP stops floods                                                     |
+| A data export ran 7 queries at once, most of the pool                                                                         | One connection, one table after another, in a read-only snapshot                                                               |
+| A notification that failed to save was only logged                                                                            | Transactional outbox: stored with the change, retried after 30 s, 1 min, 2 min … 1 h, up to 20 times                           |
+
+Tests: `reliability.integration.test.ts`, `app.test.ts` (rate limiting), `outbox-dispatcher.test.ts`.
+
 ### Known limits (deliberate, documented)
 
 - **Rate limits are per process.** With N replicas a client gets up to N × the limit. Moving the
   store to Redis (an option of `@fastify/rate-limit`) fixes it when it matters.
+- **Undeliverable events stay stored.** After 20 failed tries (about 15 hours) an outbox event is left
+  for a person: `SELECT * FROM outbox_events WHERE delivered_at IS NULL AND attempts >= 20`.
 - **Caches are per process.** After running the seed without a deploy, each process may serve old
   reference data for up to the TTL. Prices are never cached.
 - **JWKS on cold start.** Without `CLERK_JWT_KEY`, the first requests after start fetch Clerk's keys.
@@ -164,4 +181,5 @@ Ask these before opening a PR:
 
 - [ ] Does the caller get the original error, not one from cleanup code?
 - [ ] Are failures never cached?
+- [ ] If something must happen after a commit (tell someone), is it an outbox event, and is its handler idempotent?
 - [ ] Does shutdown close what this code opened?

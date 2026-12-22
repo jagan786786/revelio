@@ -52,6 +52,7 @@ const schema = z.object({
   CORS_ALLOWED_ORIGINS: commaSeparated.pipe(z.array(z.url())),
   TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(60),
+  RATE_LIMIT_PER_IP_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(600),
 
   CLERK_SECRET_KEY: optionalSecret.pipe(
     z.string().startsWith("sk_", "must be a Clerk secret key (sk_…)").optional(),
@@ -74,7 +75,10 @@ export type Config = {
   /** Empty = admin routes from any network. */
   adminAllowedCidrs: string[];
   trustedProxyHops: number;
+  /** Per caller: a signed-in buyer wherever they are, or an IP address when not signed in. */
   rateLimitPerMinute: number;
+  /** Everyone behind one IP address together: flood protection, so set it well above that. */
+  rateLimitPerIpPerMinute: number;
   /** `null` turns the admin routes off. */
   clerk: { secretKey: string; jwtKey: string | undefined; authorizedParties: string[] } | null;
 };
@@ -107,6 +111,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     adminAllowedCidrs: value.ADMIN_ALLOWED_CIDRS,
     trustedProxyHops: value.TRUSTED_PROXY_HOPS,
     rateLimitPerMinute: value.RATE_LIMIT_PER_MINUTE,
+    rateLimitPerIpPerMinute: value.RATE_LIMIT_PER_IP_PER_MINUTE,
     clerk: value.CLERK_SECRET_KEY
       ? {
           secretKey: value.CLERK_SECRET_KEY,

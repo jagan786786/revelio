@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { AdminEnquiry } from "@/services/fairquote";
@@ -20,7 +20,7 @@ const base: AdminEnquiry = {
   statusChangedAt: null,
 };
 
-function renderInbox(enquiries: AdminEnquiry[]) {
+function renderInbox(enquiries: AdminEnquiry[], paging = { hasMore: false }) {
   const state = {
     live: true,
     filter: "new" as const,
@@ -28,6 +28,10 @@ function renderInbox(enquiries: AdminEnquiry[]) {
     enquiries,
     loading: false,
     failed: false,
+    ...paging,
+    loadingMore: false,
+    loadMoreFailed: false,
+    loadMore: vi.fn(),
     moving: null,
     markSent: vi.fn(),
     close: vi.fn(),
@@ -47,6 +51,15 @@ describe("InboxView", () => {
     expect(state.markSent).toHaveBeenCalledWith(base.id);
     fireEvent.click(screen.getByRole("tab", { name: "Closed" }));
     expect(state.setFilter).toHaveBeenCalledWith("closed");
+  });
+
+  it("offers older enquiries only while there are more", () => {
+    const state = renderInbox([base], { hasMore: true });
+    fireEvent.click(screen.getByRole("button", { name: "Load older enquiries" }));
+    expect(state.loadMore).toHaveBeenCalledOnce();
+    cleanup();
+    renderInbox([base]);
+    expect(screen.queryByRole("button", { name: "Load older enquiries" })).toBeNull();
   });
 
   it("won't pass on an enquiry with no consent on record", () => {

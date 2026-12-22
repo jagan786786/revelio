@@ -1,6 +1,6 @@
 /**
  * ROUTES:
- *   POST /v1/quote-audits    public, 30/min per IP (each audit prices a car)
+ *   POST /v1/quote-audits    public, 30/min per caller (each audit prices a car)
  */
 import type { FastifyInstance } from "fastify";
 import { PUBLIC } from "../../../shared/security/access-control.js";

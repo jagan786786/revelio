@@ -13,5 +13,7 @@ export const httpErrors = {
   forbidden: (detail = "You don't have access to this endpoint.") =>
     new ProblemError(403, "forbidden", detail),
   notFound: (code = "not_found", detail = "Not found.") => new ProblemError(404, code, detail),
+  tooManyRequests: (detail = "Too many requests. Try again in a minute.") =>
+    new ProblemError(429, "rate_limited", detail),
   serviceUnavailable: (code: string, detail: string) => new ProblemError(503, code, detail),
 } as const;

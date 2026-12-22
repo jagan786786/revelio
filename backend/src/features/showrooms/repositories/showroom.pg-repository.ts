@@ -5,6 +5,7 @@
  */
 import type { Pool, PoolClient } from "pg";
 import { withTransaction } from "../../../shared/database/transaction.js";
+import { addToOutbox } from "../../../shared/outbox/outbox.js";
 import { paise } from "../../../shared/utils/money.js";
 import type { IsoDate } from "../../../shared/utils/types.js";
 import {
@@ -14,6 +15,7 @@ import {
 } from "../errors/showroom.errors.js";
 import {
   MONEY_OFF_KINDS,
+  OFFER_PUBLISHED,
   type BenefitKind,
   type GeoPoint,
   type NearbyOffer,
@@ -21,6 +23,7 @@ import {
   type OfferBenefit,
   type OfferCharge,
   type OfferHistoryPoint,
+  type OfferPublished,
   type OfferSource,
   type PublishedOffer,
   type Showroom,
@@ -252,7 +255,8 @@ export class PostgresShowroomRepository implements ShowroomRepository {
 
   /**
    * Close the showroom's open offer for this car the day before the new one starts, then
-   * insert the new one with its charges and benefits, all in one transaction.
+   * insert the new one with its charges and benefits, and the event that announces it, all in
+   * one transaction.
    */
   private async replaceOpenOffer(
     client: PoolClient,
@@ -334,6 +338,9 @@ export class PostgresShowroomRepository implements ShowroomRepository {
         ],
       );
     }
+    const { showroomId, variantId } = offer;
+    const payload: OfferPublished = { offerId: id, showroomId, variantId };
+    await addToOutbox(client, { kind: OFFER_PUBLISHED, payload });
     return { id, supersededId: current?.id ?? null };
   }
 

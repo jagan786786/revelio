@@ -1,6 +1,6 @@
 /**
  * PLUGIN: everything every request goes through before it reaches a route: request ids,
- * security headers, CORS and the global rate limit.
+ * security headers, CORS and the rate limits.
  */
 import { randomUUID } from "node:crypto";
 import cors from "@fastify/cors";
@@ -15,7 +15,10 @@ import type {
 import type { Config } from "../../config/env.js";
 import { httpErrors } from "../errors/http-errors.js";
 
-export type SecurityConfig = Pick<Config, "env" | "corsAllowedOrigins" | "rateLimitPerMinute">;
+export type SecurityConfig = Pick<
+  Config,
+  "env" | "corsAllowedOrigins" | "rateLimitPerMinute" | "rateLimitPerIpPerMinute"
+>;
 
 const REQUEST_ID = /^[A-Za-z0-9-]{8,64}$/;
 
@@ -90,13 +93,43 @@ export async function registerSecurity(app: FastifyInstance, config: SecurityCon
     maxAge: 600,
   });
 
-  // In-memory and per instance. With more than one instance, move the store to Redis
-  // (the plugin's `redis` option) so the limit is shared.
+  await registerRateLimits(app, config);
+}
+
+/**
+ * TWO LIMITS, because many people can share one IP address (Indian mobile networks put
+ * thousands behind one), so an address is not a person:
+ *
+ * 1. Per IP, before anything else runs: high, only there to stop floods (and guessing tokens).
+ * 2. Per caller, after access control has checked their sign-in: each buyer has their own
+ *    allowance, so one can't use up another's. Someone not signed in is counted by IP. Limits
+ *    set on a route (`config.rateLimit`) are counted per caller in the same way. The id comes
+ *    from a VERIFIED token, so nobody can invent ids to get more.
+ *
+ * In-memory and per instance. With more than one instance, move the store to Redis (the
+ * plugin's `redis` option) so the limits are shared.
+ */
+async function registerRateLimits(app: FastifyInstance, config: SecurityConfig) {
   await app.register(rateLimit, {
     global: true,
     max: config.rateLimitPerMinute,
     timeWindow: "1 minute",
-    keyGenerator: (request) => request.ip,
+    hook: "preHandler",
+    keyGenerator: (request) =>
+      request.principal ? `user:${request.principal.userId}` : `ip:${request.ip}`,
     enableDraftSpec: true, // standard RateLimit-* headers
+  });
+
+  const checkAddress = app.createRateLimit({
+    max: config.rateLimitPerIpPerMinute,
+    timeWindow: "1 minute",
+    keyGenerator: (request) => request.ip,
+  });
+  app.addHook("onRequest", async (request, reply) => {
+    if (request.routeOptions.config.rateLimit === false) return; // health probes
+    const result = await checkAddress(request);
+    if (result.isAllowed || !result.isExceeded) return;
+    reply.header("retry-after", result.ttlInSeconds);
+    throw httpErrors.tooManyRequests();
   });
 }

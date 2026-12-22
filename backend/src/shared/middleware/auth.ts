@@ -8,7 +8,7 @@ import { httpErrors } from "../errors/http-errors.js";
 
 declare module "fastify" {
   interface FastifyRequest {
-    /** The signed-in caller. Set by access control on routes that need a permission. */
+    /** The signed-in caller. Set by access control; on public routes only if they are signed in. */
     principal?: Principal;
   }
 }
@@ -29,6 +29,15 @@ export async function authenticateRequest(
     request.log.info({ reason: (error as Error).message }, "rejected session token");
     throw httpErrors.unauthorized("Your session is invalid or has expired.");
   }
+}
+
+/** The caller on a route that doesn't need one: null if not signed in or the token is no good. */
+export async function identifyCaller(
+  verifier: TokenVerifier,
+  request: FastifyRequest,
+): Promise<Principal | null> {
+  const token = bearerToken(request.headers.authorization);
+  return token === null ? null : verifier.verify(token).catch(() => null);
 }
 
 function bearerToken(header: string | undefined): string | null {

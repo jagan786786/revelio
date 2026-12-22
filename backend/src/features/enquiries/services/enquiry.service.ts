@@ -20,13 +20,14 @@ import {
   type EnquiryReceipt,
   type EnquiryStatus,
   type EnquirySummary,
+  type InboxPage,
   type NewEnquiry,
   type ShowroomDirectory,
 } from "../models/enquiry.model.js";
 import type { EnquiryRepository } from "../repositories/enquiry.repository.js";
 
 const LIST_LIMIT = 50;
-const INBOX_LIMIT = 200;
+export const INBOX_PAGE_SIZE = 50;
 
 export class EnquiryService {
   constructor(
@@ -60,9 +61,13 @@ export class EnquiryService {
     return this.repository.listForUser(userId, LIST_LIMIT);
   }
 
-  /** Admin inbox, newest first. */
-  listInbox(status: EnquiryStatus | null): Promise<AdminEnquiry[]> {
-    return this.repository.listAll(status, INBOX_LIMIT);
+  /** Admin inbox, newest first, one page at a time. */
+  async listInbox(status: EnquiryStatus | null, after: string | null = null): Promise<InboxPage> {
+    // One more than a page tells us whether there is a next one, without counting them all.
+    const found = await this.repository.listAll(status, after, INBOX_PAGE_SIZE + 1);
+    const enquiries = found.slice(0, INBOX_PAGE_SIZE);
+    const hasMore = found.length > INBOX_PAGE_SIZE;
+    return { enquiries, nextAfter: hasMore ? (enquiries.at(-1)?.id ?? null) : null };
   }
 
   /** Admin moves an enquiry on (see NEXT_STATUSES); the buyer is told. */
