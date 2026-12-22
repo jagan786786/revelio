@@ -11,7 +11,7 @@
  * The rest of the app depends on `TokenVerifier`, not on Clerk, so tests use a fake and a
  * switch to another provider (Firebase, Auth0) only means writing another verifier.
  */
-import { verifyToken } from "@clerk/backend";
+import { verifyToken, type ClerkClient } from "@clerk/backend";
 
 export type Role = "admin" | "user";
 
@@ -55,5 +55,18 @@ export class ClerkTokenVerifier implements TokenVerifier {
       role: metadata?.role === "admin" ? "admin" : "user",
       sessionId: typeof claims.sid === "string" ? claims.sid : null,
     };
+  }
+}
+
+/**
+ * Locks a closed account at Clerk (the account feature's IdentityProvider). It BANS the user
+ * (no sign-in, sessions revoked) and never deletes them, so an admin can restore access from
+ * the Clerk dashboard. Lives here because this file is the API's only Clerk boundary.
+ */
+export class ClerkAccountLock {
+  constructor(private readonly client: () => ClerkClient) {}
+
+  async lockUser(userId: string): Promise<void> {
+    await this.client().users.banUser(userId);
   }
 }

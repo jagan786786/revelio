@@ -28,19 +28,21 @@ type Row = {
 
 const SQL_LIST = `
   SELECT id, kind, title, body, link, read_at, created_at
-    FROM notifications WHERE user_id = $1
+    FROM notifications WHERE user_id = $1 AND deleted_at IS NULL
    ORDER BY created_at DESC LIMIT $2`;
 
-const SQL_UNREAD = `SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND read_at IS NULL`;
+const SQL_UNREAD = `
+  SELECT count(*)::int AS n FROM notifications
+   WHERE user_id = $1 AND read_at IS NULL AND deleted_at IS NULL`;
 
 // $2 null = all of the user's notifications.
 const SQL_MARK_READ = `
   UPDATE notifications SET read_at = now()
-   WHERE user_id = $1 AND read_at IS NULL AND ($2::uuid[] IS NULL OR id = ANY($2::uuid[]))`;
+   WHERE user_id = $1 AND read_at IS NULL AND deleted_at IS NULL AND ($2::uuid[] IS NULL OR id = ANY($2::uuid[]))`;
 
 const SQL_PREFERENCES = `
   SELECT price_drops, enquiry_updates, weekly_digest, whatsapp_tips
-    FROM notification_preferences WHERE user_id = $1`;
+    FROM notification_preferences WHERE user_id = $1 AND deleted_at IS NULL`;
 
 const SQL_SAVE_PREFERENCES = `
   INSERT INTO notification_preferences
@@ -49,12 +51,13 @@ const SQL_SAVE_PREFERENCES = `
   ON CONFLICT (user_id) DO UPDATE SET
     price_drops = EXCLUDED.price_drops, enquiry_updates = EXCLUDED.enquiry_updates,
     weekly_digest = EXCLUDED.weekly_digest, whatsapp_tips = EXCLUDED.whatsapp_tips,
-    updated_at = now()`;
+    updated_at = now(), deleted_at = NULL`;
 
 const SQL_ENQUIRY_UPDATE = `
   INSERT INTO notifications (user_id, kind, title, body, link, dedupe_key)
   SELECT $1, 'enquiry_update', $2, $3, $4, $5
-   WHERE coalesce((SELECT enquiry_updates FROM notification_preferences WHERE user_id = $1), true)
+   WHERE coalesce((SELECT enquiry_updates FROM notification_preferences
+                    WHERE user_id = $1 AND deleted_at IS NULL), true)
   ON CONFLICT (user_id, dedupe_key) DO NOTHING`;
 
 // Buyers who priced this car ($2) in the last $4 days at a pincode within $3 km of the
@@ -74,8 +77,9 @@ const SQL_NEW_QUOTE = `
     JOIN variants v ON v.id = pc.variant_id
     JOIN models m ON m.id = v.model_id
     JOIN brands b ON b.id = m.brand_id
-    LEFT JOIN notification_preferences np ON np.user_id = pc.user_id
+    LEFT JOIN notification_preferences np ON np.user_id = pc.user_id AND np.deleted_at IS NULL
    WHERE pc.variant_id = $2
+     AND pc.deleted_at IS NULL
      AND pc.checked_at > now() - make_interval(days => $4)
      AND coalesce(np.price_drops, true)
      AND p.latitude IS NOT NULL

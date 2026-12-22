@@ -18,7 +18,7 @@ startup. Keep this table in step with the routes.
 | `GET /v1/showrooms/:showroomId`                                          | public    | —                                    | —             | global               |
 | `GET /v1/me`                                                             | signed in | `account:read-own`                   | —             | 60/min               |
 | `GET /v1/me/data` (a copy of everything held about me)                   | signed in | `account:read-own` (own rows only)   | —             | 5/min                |
-| `DELETE /v1/me/data` (erase everything held about me)                    | signed in | `account:delete-own` (own rows only) | —             | 3/min                |
+| `DELETE /v1/me` (close my account: soft delete + lock sign-in)           | signed in | `account:delete-own` (own rows only) | —             | 3/min                |
 | `POST /v1/enquiries` (consent required)                                  | signed in | `enquiries:create`                   | —             | 10/min               |
 | `GET /v1/enquiries` (own only, with showroom and car names)              | signed in | `enquiries:read-own` (own rows only) | —             | global               |
 | `PUT /v1/price-checks`, `GET`, `DELETE`                                  | signed in | `price-checks:own` (own rows only)   | —             | PUT 60/min           |
@@ -60,18 +60,32 @@ Routes ask for a **permission**; roles are bundles of permissions
   wiped on sign-out or when a different user signs in (`client/src/lib/user-storage.ts`).
 - Contact details are never stored in the browser; they go to `POST /v1/enquiries` only.
 
+## Soft delete only
+
+Nothing is ever removed from the database. A delete sets `deleted_at`, and every read ignores
+rows that have one (partial indexes keep this fast). `src/no-hard-delete.test.ts` fails the
+build if `DELETE FROM` or `TRUNCATE` appears in the API's code, and a Postgres test fails if a
+table with a `user_id` has no `deleted_at`. Showrooms are hidden with `is_active`; quotes and
+prices are versioned by date, never removed. (The app still wipes its own browser storage on
+sign-out: that protects a shared computer and deletes nothing on the server.)
+
 ## Personal data (DPDP)
 
 - **Consent:** `POST /v1/enquiries` needs `consent: true` (the buyer ticks a box naming the
   showroom); the time is stored as `consented_at`, and the admin inbox won't pass on an
   enquiry without it.
 - **Access:** `GET /v1/me/data` returns every row held about the caller.
-- **Erasure:** `DELETE /v1/me/data` deletes them in one transaction (idempotent); the app then
-  closes the Clerk account, where Clerk can ask for the password again.
+- **Closing an account:** `DELETE /v1/me`, in one transaction, sets `deleted_at` on every row
+  of the person, blanks their name, phone and messages, and unlinks records they entered as
+  an admin, and marks the account closed (`accounts.deleted_at`); then their Clerk sign-in is
+  locked (banned), never deleted. Idempotent. A sign-in token stays valid for up to a minute,
+  so access control refuses a closed account's tokens on every route (403 "This account is
+  closed."), except closing again.
 - **One list:** `PERSONAL_DATA_TABLES` (`features/account/repositories/personal-data.pg-repository.ts`)
   names every table with a `user_id`; `AUTHORED_TABLES` every table with a `created_by` (prices
-  and showroom quotes an admin entered). Erasure deletes the first and keeps the second but
-  sets `created_by` to `erased`; the export includes both. A Postgres test fails if a table
+  and showroom quotes an admin entered). Closing an account soft-deletes the first (and
+  blanks identifying columns) and keeps the second but sets `created_by` to `erased`; the
+  export includes both (live rows only). A Postgres test fails if a table
   with either column isn't listed.
 - Notification links are in-app paths only (database `CHECK`, and `inAppPath` in the app).
 

@@ -93,9 +93,12 @@ export function createMeApi(request: ApiRequest) {
       return request<PersonalDataExport>("/v1/me/data");
     },
 
-    /** Erases everything the API holds about the caller. Idempotent. */
-    async eraseMyData(): Promise<void> {
-      await request("/v1/me/data", undefined, { method: "DELETE" });
+    /**
+     * Closes the caller's account: the API soft-deletes their data, blanks their details and
+     * locks their sign-in. Nothing is removed. Safe to repeat.
+     */
+    async closeMyAccount(): Promise<void> {
+      await request("/v1/me", undefined, { method: "DELETE" });
     },
   };
 }

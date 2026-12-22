@@ -1,6 +1,6 @@
 "use client";
 
-import { useClerk, useReverification, useUser } from "@clerk/nextjs";
+import { useClerk } from "@clerk/nextjs";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -11,7 +11,7 @@ import { setStorageOwner } from "@/lib/user-storage";
 import { usePriceHistory } from "@/providers/price-history";
 import { useQuoteCheck } from "@/providers/quote-check-provider";
 import { useWorkspace } from "@/providers/workspace-store";
-import { eraseMyData, exportMyData } from "@/services/fairquote";
+import { closeMyAccount, exportMyData, isLiveApi } from "@/services/fairquote";
 
 function downloadJson(data: unknown, filename: string) {
   const url = URL.createObjectURL(
@@ -24,22 +24,17 @@ function downloadJson(data: unknown, filename: string) {
 
 /**
  * The buyer's data rights (DPDP): a copy of everything, clearing history, deleting the account.
- * Deleting erases what the API holds first (idempotent), then closes the Clerk account, which
- * may ask them to confirm their password; then wipes this browser and signs out.
+ *
+ * Nothing is hard-deleted. Deleting the account asks the API to close it: their rows are
+ * soft-deleted, their name, number and messages are blanked, and their sign-in is locked (not
+ * deleted). Then this browser is wiped and they are signed out.
  */
 export function usePrivacyActions(account: Account) {
-  const { user } = useUser();
   const { signOut } = useClerk();
   const workspace = useWorkspace();
   const { quoteCheck, clearQuoteCheck } = useQuoteCheck();
   const { history, clear } = usePriceHistory();
   const [busy, setBusy] = useState<"download" | "delete" | null>(null);
-
-  // If Clerk needs a fresh sign-in, it asks, then runs this again: erasing twice is harmless.
-  const closeAccount = useReverification(async () => {
-    await eraseMyData();
-    await user?.delete();
-  });
 
   const download = async () => {
     setBusy("download");
@@ -73,7 +68,7 @@ export function usePrivacyActions(account: Account) {
   const deleteAccount = async () => {
     setBusy("delete");
     try {
-      await closeAccount();
+      await closeMyAccount();
       clearQuoteCheck();
       setStorageOwner(null);
       await signOut({ redirectUrl: siteConfig.websiteUrl ?? authRoutes.signUp });
@@ -83,5 +78,13 @@ export function usePrivacyActions(account: Account) {
     }
   };
 
-  return { historyCount: history.length, busy, download, clearHistory, deleteAccount };
+  return {
+    historyCount: history.length,
+    busy,
+    /** Accounts are closed (soft delete + lock) by the API; the demo has none. */
+    canClose: isLiveApi(),
+    download,
+    clearHistory,
+    deleteAccount,
+  };
 }

@@ -6,7 +6,7 @@
  *   GET  /readyz                         health      readiness (database answers)
  *   GET  /v1/me                          account     signed-in user and permissions
  *   GET  /v1/me/data                     account     a copy of everything held about me
- *   DELETE /v1/me/data                   account     erase everything held about me
+ *   DELETE /v1/me                        account     close my account (soft delete + lock sign-in)
  *   GET  /v1/variants                    fair-price  cars we can price
  *   GET  /v1/fair-price                  fair-price  fair on-road breakdown
  *   POST /v1/admin/ex-showroom-prices    fair-price  admin: publish a price

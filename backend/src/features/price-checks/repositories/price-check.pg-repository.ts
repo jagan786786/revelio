@@ -4,6 +4,9 @@
  *
  * Saving is an upsert on the primary key (user, car, pincode, owner, payment): a retry or a
  * second tab sending the same check updates one row, never duplicates it.
+ *
+ * Soft delete: clearing sets deleted_at; nothing is removed. Reads skip cleared rows, and
+ * checking the same car again brings its row back with the new prices.
  */
 import type { Pool } from "pg";
 import type { PriceCheck, StoredPriceCheck } from "../models/price-check.model.js";
@@ -33,7 +36,8 @@ const SQL_SAVE = `
     ON CONFLICT (user_id, variant_id, pincode, owner_type, payment) DO UPDATE
       SET fair_low_paise = EXCLUDED.fair_low_paise,
           fair_high_paise = EXCLUDED.fair_high_paise,
-          checked_at = now()
+          checked_at = now(),
+          deleted_at = NULL
     RETURNING *
   )
   SELECT pc.*, ${VARIANT_NAME} FROM saved pc`;
@@ -41,11 +45,12 @@ const SQL_SAVE = `
 const SQL_LIST = `
   SELECT pc.*, ${VARIANT_NAME}
     FROM price_checks pc
-   WHERE pc.user_id = $1
+   WHERE pc.user_id = $1 AND pc.deleted_at IS NULL
    ORDER BY pc.checked_at DESC
    LIMIT $2`;
 
-const SQL_CLEAR = `DELETE FROM price_checks WHERE user_id = $1`;
+const SQL_CLEAR = `
+  UPDATE price_checks SET deleted_at = now() WHERE user_id = $1 AND deleted_at IS NULL`;
 
 const FOREIGN_KEY_VIOLATION = "23503";
 

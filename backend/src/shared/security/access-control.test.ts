@@ -6,7 +6,7 @@ import { networkList, PUBLIC, registerAccessControl } from "./access-control.js"
 describe("access control is secure by default", () => {
   it("refuses a route that declares no access policy, the moment it is added", () => {
     const app = Fastify();
-    registerAccessControl(app, { verifier: null, adminNetworks: [] });
+    registerAccessControl(app, { verifier: null, adminNetworks: [], closedAccounts: null });
     expect(() => app.get("/v1/forgot-the-guard", () => "oops")).toThrow(
       /declares no access policy/,
     );
@@ -14,7 +14,7 @@ describe("access control is secure by default", () => {
 
   it("starts when every route declares one", async () => {
     const app = Fastify();
-    registerAccessControl(app, { verifier: null, adminNetworks: [] });
+    registerAccessControl(app, { verifier: null, adminNetworks: [], closedAccounts: null });
     app.get("/v1/fine", { config: { access: PUBLIC } }, () => "ok");
     await expect(app.ready()).resolves.toBeDefined();
     await app.close();

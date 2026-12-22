@@ -1,32 +1,49 @@
 /**
  * REPOSITORY (Postgres): every table that holds personal data, in ONE place, so access and
- * erasure can't miss one. An integration test fails if a table with a `user_id` or
- * `created_by` column is added without being listed here.
+ * closing an account can't miss one. An integration test fails if a table with a `user_id`
+ * or `created_by` column is added without being listed here, or without a `deleted_at`.
  *
- * - PERSONAL_DATA_TABLES: rows that belong to the person (`user_id`); erasure deletes them.
+ * Nothing is ever removed (soft delete):
+ * - PERSONAL_DATA_TABLES: rows that belong to the person (`user_id`). Closing the account
+ *   sets `deleted_at` on each and blanks the columns that identify them (`blank`).
  * - AUTHORED_TABLES: shared reference data an admin entered (`created_by`): prices and
- *   showroom quotes every buyer relies on. Erasure keeps the record and removes the link to
- *   the person (`created_by` → 'erased'); the export lists what they entered.
+ *   showroom quotes buyers rely on. The record stays; the link to the person goes
+ *   (`created_by` → 'erased'). The export lists what they entered.
  *
- * Erasure runs in one transaction: all of it happens, or none does.
+ * Closing runs in one transaction: all of it happens, or none does. Running it again
+ * changes nothing (only live rows are touched).
  */
 import type { Pool } from "pg";
 import { withTransaction } from "../../../shared/database/transaction.js";
+import type { ClosedAccounts } from "../../../shared/security/access-control.js";
 import type { PersonalDataStore } from "../models/personal-data.model.js";
 
-/**
- * Table → the columns a person gets in their export (internal keys left out). The
- * table and column names are fixed text, never input; the user id is always a parameter.
- */
+type PersonalTable = {
+  /** Columns the person gets in their export (internal keys left out). */
+  columns: string;
+  /** Columns that identify the person, set to NULL when the account is closed. */
+  blank: readonly string[];
+};
+
+/** Table and column names are fixed text, never input; the user id is always a parameter. */
 export const PERSONAL_DATA_TABLES = Object.freeze({
-  enquiries: `id, showroom_id, variant_id, offer_id, buyer_name, phone, preferred_contact,
+  accounts: { columns: `created_at`, blank: [] },
+  enquiries: {
+    columns: `id, showroom_id, variant_id, offer_id, buyer_name, phone, preferred_contact,
               message, status, consented_at, status_changed_at, created_at`,
-  price_checks: `variant_id, pincode, owner_type, payment, fair_low_paise, fair_high_paise,
-                 checked_at`,
-  notifications: `id, kind, title, body, link, read_at, created_at`,
-  notification_preferences: `price_drops, enquiry_updates, weekly_digest, whatsapp_tips,
-                             updated_at`,
-} as const);
+    blank: ["buyer_name", "phone", "message"],
+  },
+  price_checks: {
+    columns: `variant_id, pincode, owner_type, payment, fair_low_paise, fair_high_paise,
+              checked_at`,
+    blank: [],
+  },
+  notifications: { columns: `id, kind, title, body, link, read_at, created_at`, blank: [] },
+  notification_preferences: {
+    columns: `price_drops, enquiry_updates, weekly_digest, whatsapp_tips, updated_at`,
+    blank: [],
+  },
+} as const satisfies Record<string, PersonalTable>);
 
 /** Table → the columns exported for records the person entered as an admin. */
 export const AUTHORED_TABLES = Object.freeze({
@@ -36,32 +53,55 @@ export const AUTHORED_TABLES = Object.freeze({
                     collected_on, created_at`,
 } as const);
 
-/** What `created_by` becomes once the person is erased. */
+/** What `created_by` becomes once the person's account is closed. */
 export const ERASED_AUTHOR = "erased";
 
 type Table = keyof typeof PERSONAL_DATA_TABLES;
+const TABLES = Object.keys(PERSONAL_DATA_TABLES) as Table[];
 type AuthoredTable = keyof typeof AUTHORED_TABLES;
 const AUTHORED = Object.keys(AUTHORED_TABLES) as AuthoredTable[];
 
-const SQL_EXPORT_AUTHORED: Record<AuthoredTable, string> = Object.fromEntries(
-  AUTHORED.map((t) => [t, `SELECT ${AUTHORED_TABLES[t]} FROM ${t} WHERE created_by = $1`]),
-) as Record<AuthoredTable, string>;
+const sqlFor = <T extends string>(tables: readonly T[], build: (table: T) => string) =>
+  Object.fromEntries(tables.map((table) => [table, build(table)])) as Record<T, string>;
 
-const SQL_UNLINK_AUTHORED: Record<AuthoredTable, string> = Object.fromEntries(
-  AUTHORED.map((t) => [t, `UPDATE ${t} SET created_by = $2 WHERE created_by = $1`]),
-) as Record<AuthoredTable, string>;
-const TABLES = Object.keys(PERSONAL_DATA_TABLES) as Table[];
+const SQL_EXPORT = sqlFor(
+  TABLES,
+  (t) =>
+    `SELECT ${PERSONAL_DATA_TABLES[t].columns} FROM ${t} WHERE user_id = $1 AND deleted_at IS NULL`,
+);
 
-const SQL_EXPORT: Record<Table, string> = Object.fromEntries(
-  TABLES.map((t) => [t, `SELECT ${PERSONAL_DATA_TABLES[t]} FROM ${t} WHERE user_id = $1`]),
-) as Record<Table, string>;
+// Soft delete + blank the identifying columns, live rows only (so it's idempotent).
+const SQL_SOFT_DELETE = sqlFor(TABLES, (t) => {
+  const blank: readonly string[] = PERSONAL_DATA_TABLES[t].blank;
+  const blanks = blank.map((column) => `, ${column} = NULL`).join("");
+  return `UPDATE ${t} SET deleted_at = now()${blanks} WHERE user_id = $1 AND deleted_at IS NULL`;
+});
 
-const SQL_ERASE: Record<Table, string> = Object.fromEntries(
-  TABLES.map((t) => [t, `DELETE FROM ${t} WHERE user_id = $1`]),
-) as Record<Table, string>;
+// Marks the account closed (creating its row if this is the first we've stored about it).
+const SQL_CLOSE_ACCOUNT = `
+  INSERT INTO accounts (user_id, deleted_at) VALUES ($1, now())
+  ON CONFLICT (user_id) DO UPDATE SET deleted_at = coalesce(accounts.deleted_at, now())`;
 
-export class PostgresPersonalDataStore implements PersonalDataStore {
+const SQL_IS_CLOSED = `SELECT 1 FROM accounts WHERE user_id = $1 AND deleted_at IS NOT NULL`;
+
+const SQL_EXPORT_AUTHORED = sqlFor(
+  AUTHORED,
+  (t) => `SELECT ${AUTHORED_TABLES[t]} FROM ${t} WHERE created_by = $1`,
+);
+
+const SQL_UNLINK_AUTHORED = sqlFor(
+  AUTHORED,
+  (t) => `UPDATE ${t} SET created_by = $2 WHERE created_by = $1`,
+);
+
+export class PostgresPersonalDataStore implements PersonalDataStore, ClosedAccounts {
   constructor(private readonly pool: Pool) {}
+
+  /** For access control: a closed account's sign-in tokens are refused. One PK lookup. */
+  async isClosed(userId: string): Promise<boolean> {
+    const { rowCount } = await this.pool.query(SQL_IS_CLOSED, [userId]);
+    return (rowCount ?? 0) > 0;
+  }
 
   async export(userId: string): Promise<Record<string, unknown[]>> {
     const own = TABLES.map(async (table) => {
@@ -75,21 +115,22 @@ export class PostgresPersonalDataStore implements PersonalDataStore {
     return Object.fromEntries(await Promise.all([...own, ...authored]));
   }
 
-  erase(userId: string): Promise<Record<string, number>> {
+  softDelete(userId: string): Promise<Record<string, number>> {
     return withTransaction(this.pool, async (client) => {
-      const deleted: Record<string, number> = {};
+      const changed: Record<string, number> = {};
       for (const table of TABLES) {
-        const { rowCount } = await client.query(SQL_ERASE[table], [userId]);
-        deleted[table] = rowCount ?? 0;
+        const { rowCount } = await client.query(SQL_SOFT_DELETE[table], [userId]);
+        changed[table] = rowCount ?? 0;
       }
       for (const table of AUTHORED) {
         const { rowCount } = await client.query(SQL_UNLINK_AUTHORED[table], [
           userId,
           ERASED_AUTHOR,
         ]);
-        deleted[`${table}_unlinked`] = rowCount ?? 0;
+        changed[`${table}_unlinked`] = rowCount ?? 0;
       }
-      return deleted;
+      await client.query(SQL_CLOSE_ACCOUNT, [userId]);
+      return changed;
     });
   }
 }

@@ -5,7 +5,10 @@
 import { buildApp, type AppDependencies } from "../app.js";
 import type { Principal, TokenVerifier } from "../shared/auth/token-verifier.js";
 import { AccountService } from "../features/account/index.js";
-import { InMemoryPersonalDataStore } from "../features/account/testing/in-memory-personal-data-store.js";
+import {
+  FakeIdentityProvider,
+  InMemoryPersonalDataStore,
+} from "../features/account/testing/in-memory-personal-data-store.js";
 import { CatalogueService } from "../features/catalogue/index.js";
 import { InMemoryCatalogueRepository } from "../features/catalogue/testing/in-memory-catalogue-repository.js";
 import { EnquiryService, type EnquiryNotifier } from "../features/enquiries/index.js";
@@ -46,6 +49,7 @@ export async function createTestApp(
   const notifications = new InMemoryNotificationRepository({ "thar-lx-4wd-at": ["user_buyer"] });
   const notificationService = new NotificationService(notifications);
   const personalData = new InMemoryPersonalDataStore();
+  const identity = new FakeIdentityProvider();
   const fairPrices = new FairPriceService(repository, clock);
   const showroomService = new ShowroomService(
     showrooms,
@@ -81,12 +85,13 @@ export async function createTestApp(
       new InMemoryPriceCheckRepository({ "thar-lx-4wd-at": "Mahindra Thar LX 4WD AT" }),
     ),
     notificationService,
-    accountService: new AccountService(personalData, clock),
+    accountService: new AccountService(personalData, identity, clock),
     verifier: fakeVerifier,
+    closedAccounts: personalData,
     checkDatabase: () => Promise.resolve(),
     logger: false,
     clock,
     ...overrides,
   });
-  return { app, repository, showrooms, notifications, personalData };
+  return { app, repository, showrooms, notifications, personalData, identity };
 }
