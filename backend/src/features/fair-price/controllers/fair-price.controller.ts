@@ -31,7 +31,8 @@ export class FairPriceController {
   /** GET /v1/variants */
   listVariants = async (_request: FastifyRequest, reply: FastifyReply) => {
     const variants = await this.service.listVariants();
-    return ok(reply, { data: variants.map(toVariantJson) }, cacheControl.public);
+    // Not cached by browsers or a CDN either, so a car an admin adds shows on the next visit.
+    return ok(reply, { data: variants.map(toVariantJson) }, cacheControl.noStore);
   };
 
   /** GET /v1/fair-price */

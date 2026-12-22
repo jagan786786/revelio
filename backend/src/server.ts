@@ -22,7 +22,8 @@ const config = loadConfig();
 const logger = createLogger(config);
 
 // Creates the Database and Clerk singletons, then every service from them.
-const app = await buildApp({ config, logger, ...createContainer(config, logger) });
+const { outbox, ...dependencies } = createContainer(config, logger);
+const app = await buildApp({ config, logger, ...dependencies });
 
 if (config.env === "development") {
   await app.ready();
@@ -49,6 +50,7 @@ async function shutdown(signal: string): Promise<void> {
 
   try {
     await app.close(); // stop accepting connections, finish in-flight requests
+    await outbox.stop(); // finish the event in hand; the rest are stored for the next start
     await Database.disconnect();
     process.exit(0);
   } catch (error) {
@@ -76,6 +78,7 @@ process.on("unhandledRejection", (reason) => {
 
 try {
   await app.listen({ host: config.host, port: config.port });
+  outbox.start();
 } catch (error) {
   app.log.fatal({ err: error }, "failed to start");
   await Database.disconnect();

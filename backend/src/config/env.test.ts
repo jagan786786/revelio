@@ -17,6 +17,7 @@ describe("loadConfig", () => {
       adminAllowedCidrs: [],
       trustedProxyHops: 0,
       rateLimitPerMinute: 60,
+      rateLimitPerIpPerMinute: 600,
       clerk: null,
     });
   });

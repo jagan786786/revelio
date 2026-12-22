@@ -6,6 +6,8 @@ import type {
   AdminEnquiry,
   Enquiry,
   EnquiryStatus,
+  EnquiryStatusChange,
+  EnquiryStatusChanged,
   EnquirySummary,
   NewEnquiry,
   StatusChangeResult,
@@ -52,14 +54,30 @@ export class InMemoryEnquiryRepository implements EnquiryRepository {
     );
   }
 
-  listAll(status: EnquiryStatus | null, limit: number): Promise<AdminEnquiry[]> {
+  listAll(
+    status: EnquiryStatus | null,
+    after: string | null,
+    limit: number,
+  ): Promise<AdminEnquiry[]> {
+    const newestFirst = [...this.byKey.values()].reverse();
+    const start = newestFirst.findIndex((entry) => entry.enquiry.id === after) + 1;
     return Promise.resolve(
-      [...this.byKey.values()]
+      newestFirst
+        .slice(start)
         .filter((entry) => status === null || entry.enquiry.status === status)
         .map((entry) => this.admin(entry))
-        .reverse()
         .slice(0, limit),
     );
+  }
+
+  findStatusChange({
+    enquiryId,
+    status,
+  }: EnquiryStatusChanged): Promise<EnquiryStatusChange | null> {
+    const entry = [...this.byKey.values()].find((e) => e.enquiry.id === enquiryId);
+    if (!entry) return Promise.resolve(null);
+    const { showroomName, variantName } = this.summary(entry.enquiry);
+    return Promise.resolve({ enquiryId, status, userId: entry.userId, showroomName, variantName });
   }
 
   changeStatus(

@@ -23,6 +23,13 @@ export const comparisonQuery = z.strictObject({
 export const showroomParams = z.strictObject({ showroomId: slug("showroom") });
 export const showroomQuery = z.strictObject({ asOf: isoDate.optional() });
 
+/** The stored "offer published" event, checked when it is read back. */
+export const offerPublishedEvent = z.object({
+  offerId: z.number().int().positive(),
+  showroomId: slug("showroom"),
+  variantId: slug("variant"),
+});
+
 const CHARGE_CODES = [
   "ex_showroom",
   "road_tax",

@@ -6,14 +6,19 @@
  * second INSERT waits for the first to commit, inserts nothing, and the follow-up SELECT
  * reads the first one's row. Exactly one enquiry, both callers get it.
  */
-import type { Pool } from "pg";
-import type {
-  AdminEnquiry,
-  Enquiry,
-  EnquiryStatus,
-  EnquirySummary,
-  NewEnquiry,
-  StatusChangeResult,
+import type { Pool, PoolClient } from "pg";
+import { withTransaction } from "../../../shared/database/transaction.js";
+import { addToOutbox } from "../../../shared/outbox/outbox.js";
+import {
+  ENQUIRY_STATUS_CHANGED,
+  type AdminEnquiry,
+  type Enquiry,
+  type EnquiryStatus,
+  type EnquiryStatusChange,
+  type EnquiryStatusChanged,
+  type EnquirySummary,
+  type NewEnquiry,
+  type StatusChangeResult,
 } from "../models/enquiry.model.js";
 import type { EnquiryRepository } from "./enquiry.repository.js";
 
@@ -68,11 +73,15 @@ const SQL_FOR_USER = `${SQL_SUMMARIES}
    ORDER BY e.created_at DESC
    LIMIT $2`;
 
-// $1 null = every status.
+// $1 null = every status. $2 = the last enquiry already shown (null = first page). Paging by
+// position in the list, not OFFSET: enquiries that arrive meanwhile can't shift a page and
+// hide or repeat one. Rows are never removed, so the $2 row is always there to compare with.
 const SQL_ALL = `${SQL_SUMMARIES}
    WHERE e.deleted_at IS NULL AND ($1::enquiry_status IS NULL OR e.status = $1)
-   ORDER BY e.created_at DESC
-   LIMIT $2`;
+     AND ($2::uuid IS NULL
+          OR (e.created_at, e.id) < (SELECT a.created_at, a.id FROM enquiries a WHERE a.id = $2))
+   ORDER BY e.created_at DESC, e.id DESC
+   LIMIT $3`;
 
 // One statement: a concurrent change waits for the row lock, then re-checks the status
 // against the committed value (READ COMMITTED re-evaluation), so a stale change matches nothing.
@@ -84,6 +93,9 @@ const SQL_CHANGE_STATUS = `
 const SQL_STATUS = `SELECT status FROM enquiries WHERE id = $1 AND deleted_at IS NULL`;
 
 const SQL_ONE = `${SQL_SUMMARIES} WHERE e.id = $1 AND e.deleted_at IS NULL`;
+
+const SQL_STATUS_CHANGE = `
+  SELECT x.user_id, x.showroom_name, x.variant_name FROM (${SQL_ONE}) x`;
 
 const SQL_OFFER_MATCHES = `
   SELECT 1 FROM showroom_offers WHERE id = $1 AND showroom_id = $2 AND variant_id = $3`;
@@ -119,27 +131,60 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
     return rows.map(toSummary);
   }
 
-  async listAll(status: EnquiryStatus | null, limit: number): Promise<AdminEnquiry[]> {
-    const { rows } = await this.pool.query<AdminEnquiryRow>(SQL_ALL, [status, limit]);
+  async listAll(
+    status: EnquiryStatus | null,
+    after: string | null,
+    limit: number,
+  ): Promise<AdminEnquiry[]> {
+    const { rows } = await this.pool.query<AdminEnquiryRow>(SQL_ALL, [status, after, limit]);
     return rows.map(toAdminEnquiry);
   }
 
-  async changeStatus(
+  changeStatus(
     enquiryId: string,
     to: EnquiryStatus,
     from: EnquiryStatus[],
   ): Promise<StatusChangeResult> {
-    const changed = await this.pool.query(SQL_CHANGE_STATUS, [enquiryId, to, from]);
+    return withTransaction(this.pool, (client) => this.moveOn(client, enquiryId, to, from));
+  }
+
+  private async moveOn(
+    client: PoolClient,
+    enquiryId: string,
+    to: EnquiryStatus,
+    from: EnquiryStatus[],
+  ): Promise<StatusChangeResult> {
+    const changed = await client.query(SQL_CHANGE_STATUS, [enquiryId, to, from]);
     if (changed.rowCount === 0) {
-      const { rows } = await this.pool.query<{ status: EnquiryStatus }>(SQL_STATUS, [enquiryId]);
+      const { rows } = await client.query<{ status: EnquiryStatus }>(SQL_STATUS, [enquiryId]);
       return rows[0]
         ? { outcome: "not_allowed", current: rows[0].status }
         : { outcome: "not_found" };
     }
-    const { rows } = await this.pool.query<AdminEnquiryRow>(SQL_ONE, [enquiryId]);
+    const { rows } = await client.query<AdminEnquiryRow>(SQL_ONE, [enquiryId]);
     const row = rows[0];
-    if (!row) return { outcome: "not_found" }; // deleted in between (account erasure)
+    if (!row) throw new Error("the enquiry this transaction just changed is missing");
+    const payload: EnquiryStatusChanged = { enquiryId, status: to };
+    await addToOutbox(client, { kind: ENQUIRY_STATUS_CHANGED, payload });
     return { outcome: "changed", enquiry: toAdminEnquiry(row), userId: row.user_id };
+  }
+
+  async findStatusChange({
+    enquiryId,
+    status,
+  }: EnquiryStatusChanged): Promise<EnquiryStatusChange | null> {
+    const { rows } = await this.pool.query<
+      Pick<AdminEnquiryRow, "user_id" | "showroom_name" | "variant_name">
+    >(SQL_STATUS_CHANGE, [enquiryId]);
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      enquiryId,
+      status,
+      userId: row.user_id,
+      showroomName: row.showroom_name,
+      variantName: row.variant_name,
+    };
   }
 
   async offerMatches(offerId: number, showroomId: string, variantId: string): Promise<boolean> {

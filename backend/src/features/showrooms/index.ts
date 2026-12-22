@@ -14,6 +14,8 @@ import { ShowroomController } from "./controllers/showroom.controller.js";
 import { showroomRoutes } from "./routes/showroom.routes.js";
 import type { ShowroomUseCases } from "./services/showroom.service.js";
 
+export { offerPublishedEvent } from "./dto/showroom.request.js";
+export { OFFER_PUBLISHED } from "./models/showroom.model.js";
 export type {
   FairPriceSource as ShowroomFairPriceSource,
   LineAudit,

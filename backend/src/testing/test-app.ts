@@ -69,6 +69,7 @@ export async function createTestApp(
       corsAllowedOrigins: ["https://fairquote.in"],
       trustedProxyHops: 0,
       rateLimitPerMinute: 100,
+      rateLimitPerIpPerMinute: 1_000,
       adminAllowedCidrs: [],
       ...config,
     },

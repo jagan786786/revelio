@@ -35,6 +35,25 @@ describe("TtlCache", () => {
     expect(loads).toBe(1);
   });
 
+  it("doesn't keep a value `keep` turns down, but waiting callers share its load", async () => {
+    const cache = new TtlCache<string, string | null>({
+      ttlMs: 1_000,
+      maxEntries: 10,
+      keep: (value) => value !== null,
+    });
+    const answers = [null, "added since"];
+    let loads = 0;
+    const load = () => Promise.resolve(answers[loads++] ?? null);
+
+    await expect(
+      Promise.all([cache.getOrLoad("k", load), cache.getOrLoad("k", load)]),
+    ).resolves.toEqual([null, null]);
+    expect(loads).toBe(1);
+    await expect(cache.getOrLoad("k", load)).resolves.toBe("added since");
+    await expect(cache.getOrLoad("k", load)).resolves.toBe("added since");
+    expect(loads).toBe(2);
+  });
+
   it("doesn't cache failures: the next call tries again", async () => {
     const cache = new TtlCache<string, string>({ ttlMs: 1_000, maxEntries: 10 });
     await expect(cache.getOrLoad("k", () => Promise.reject(new Error("db down")))).rejects.toThrow(

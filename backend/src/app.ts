@@ -24,6 +24,7 @@ export type AppDependencies = RouteDependencies & {
     | "corsAllowedOrigins"
     | "trustedProxyHops"
     | "rateLimitPerMinute"
+    | "rateLimitPerIpPerMinute"
     | "adminAllowedCidrs"
   >;
   /** false: no logging (tests). A logger: use that one (server.ts shares one process logger). */

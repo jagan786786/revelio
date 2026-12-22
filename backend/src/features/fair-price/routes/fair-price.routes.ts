@@ -11,7 +11,7 @@ import type { FairPriceController } from "../controllers/fair-price.controller.j
 
 export type FairPriceRouteOptions = {
   controller: FairPriceController;
-  /** Requests per minute per IP for admin writes. */
+  /** Requests per minute per admin for writes. */
   adminRateLimitPerMinute: number;
 };
 

@@ -44,11 +44,15 @@ export class EnquiryController {
     return ok(reply, { data: enquiries.map(toEnquirySummaryJson) }, cacheControl.private);
   };
 
-  /** GET /v1/admin/enquiries?status= */
+  /** GET /v1/admin/enquiries?status=&after= */
   listInbox = async (request: FastifyRequest, reply: FastifyReply) => {
-    const { status } = parseOrThrow(inboxQuery, request.query);
-    const enquiries = await this.service.listInbox(status ?? null);
-    return ok(reply, { data: enquiries.map(toAdminEnquiryJson) }, cacheControl.private);
+    const { status, after } = parseOrThrow(inboxQuery, request.query);
+    const page = await this.service.listInbox(status ?? null, after ?? null);
+    return ok(
+      reply,
+      { data: page.enquiries.map(toAdminEnquiryJson), nextAfter: page.nextAfter },
+      cacheControl.private,
+    );
   };
 
   /** PATCH /v1/admin/enquiries/:enquiryId { status } */

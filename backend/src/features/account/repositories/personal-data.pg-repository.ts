@@ -94,6 +94,9 @@ const SQL_UNLINK_AUTHORED = sqlFor(
   (t) => `UPDATE ${t} SET created_by = $2 WHERE created_by = $1`,
 );
 
+// Every table is read as it was at one moment, even if the person is using the app meanwhile.
+const SQL_SNAPSHOT = `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`;
+
 export class PostgresPersonalDataStore implements PersonalDataStore, ClosedAccounts {
   constructor(private readonly pool: Pool) {}
 
@@ -103,16 +106,23 @@ export class PostgresPersonalDataStore implements PersonalDataStore, ClosedAccou
     return (rowCount ?? 0) > 0;
   }
 
-  async export(userId: string): Promise<Record<string, unknown[]>> {
-    const own = TABLES.map(async (table) => {
-      const { rows } = await this.pool.query(SQL_EXPORT[table], [userId]);
-      return [table, rows] as const;
+  /**
+   * One table after another on ONE connection. An export is rare and can take a moment
+   * longer; reading the tables in parallel would take most of the pool from everyone else.
+   */
+  export(userId: string): Promise<Record<string, unknown[]>> {
+    return withTransaction(this.pool, async (client) => {
+      await client.query(SQL_SNAPSHOT);
+      const read = async (sql: string): Promise<unknown[]> =>
+        (await client.query<Record<string, unknown>>(sql, [userId])).rows;
+
+      const records: Record<string, unknown[]> = {};
+      for (const table of TABLES) records[table] = await read(SQL_EXPORT[table]);
+      for (const table of AUTHORED) {
+        records[`${table}_entered_by_you`] = await read(SQL_EXPORT_AUTHORED[table]);
+      }
+      return records;
     });
-    const authored = AUTHORED.map(async (table) => {
-      const { rows } = await this.pool.query(SQL_EXPORT_AUTHORED[table], [userId]);
-      return [`${table}_entered_by_you`, rows] as const;
-    });
-    return Object.fromEntries(await Promise.all([...own, ...authored]));
   }
 
   softDelete(userId: string): Promise<Record<string, number>> {

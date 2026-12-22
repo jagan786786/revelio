@@ -8,6 +8,8 @@
  * - Single flight: while a key is loading, every other caller for that key awaits the same
  *   promise, so 100 simultaneous requests for a cold key cause ONE database query, not 100.
  *   (Safe without locks: Node runs this code on one thread, so check-then-set can't race.)
+ * - `keep` (optional) decides whether a loaded value stays: return false for "not found" when
+ *   the thing may be added at any moment. Callers already waiting still share the one load.
  * - Failures are not cached: a rejected load is forgotten, and the next call tries again.
  * - Size cap: past `maxEntries`, the oldest entry is evicted, so junk keys (random pincodes)
  *   can't grow memory without bound.
@@ -16,9 +18,10 @@
  * The cache lives in one process. Each process (pod, cluster worker) has its own, so data
  * can be up to `ttlMs` stale in each; use it only for data that changes rarely.
  */
-export type TtlCacheOptions = {
+export type TtlCacheOptions<V = unknown> = {
   ttlMs: number;
   maxEntries: number;
+  keep?: (value: V) => boolean;
   /** Injected for tests. */
   now?: () => number;
 };
@@ -29,7 +32,7 @@ export class TtlCache<K, V> {
   private readonly entries = new Map<K, Entry<V>>();
   private readonly now: () => number;
 
-  constructor(private readonly options: TtlCacheOptions) {
+  constructor(private readonly options: TtlCacheOptions<V>) {
     this.now = options.now ?? Date.now;
   }
 
@@ -39,11 +42,20 @@ export class TtlCache<K, V> {
     if (hit && hit.expiresAt > now) return hit.value;
 
     const entry: Entry<V> = { value: safely(load), expiresAt: now + this.options.ttlMs };
-    entry.value = entry.value.then(deepFreeze, (error: unknown) => {
-      // Forget the failure (only if it is still this load's entry) and pass it on.
+    // Only if it is still this load's entry.
+    const forget = () => {
       if (this.entries.get(key) === entry) this.entries.delete(key);
-      throw error;
-    });
+    };
+    entry.value = entry.value.then(
+      (value) => {
+        if (this.options.keep?.(value) === false) forget();
+        return deepFreeze(value);
+      },
+      (error: unknown) => {
+        forget();
+        throw error;
+      },
+    );
 
     this.entries.delete(key); // re-insert at the end: Map order = age order
     this.entries.set(key, entry);

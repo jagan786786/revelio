@@ -191,13 +191,13 @@ export type LineAudit = {
 };
 export type LineAuditor<Fair> = (charges: OfferCharge[], fair: Fair) => LineAudit;
 
+/** Stored with every published quote and announced to buyers afterwards (outbox event). */
+export const OFFER_PUBLISHED = "showroom.offer_published";
+export type OfferPublished = { offerId: number; showroomId: string; variantId: string };
+
 /** Told when a showroom quote is recorded (OBSERVER), e.g. to alert buyers nearby. */
 export interface OfferListener {
-  offerPublished(event: {
-    offerId: number;
-    showroomId: string;
-    variantId: string;
-  }): Promise<unknown>;
+  offerPublished(event: OfferPublished): Promise<unknown>;
 }
 
 export const NO_OFFER_LISTENER: OfferListener = { offerPublished: () => Promise.resolve() };

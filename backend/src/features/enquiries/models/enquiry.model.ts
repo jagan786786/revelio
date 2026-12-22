@@ -51,6 +51,13 @@ export type AdminEnquiry = EnquirySummary & {
   statusChangedAt: string | null;
 };
 
+/** One page of the admin inbox. */
+export type InboxPage = {
+  enquiries: AdminEnquiry[];
+  /** Pass it back as `after` to get the next page; null on the last one. */
+  nextAfter: string | null;
+};
+
 /** The outcome of moving an enquiry on. */
 export type StatusChangeResult =
   | { outcome: "changed"; enquiry: AdminEnquiry; userId: string }
@@ -65,6 +72,10 @@ export type EnquiryStatusChange = {
   showroomName: string;
   variantName: string;
 };
+
+/** Stored with every status change and delivered to the buyer afterwards (outbox event). */
+export const ENQUIRY_STATUS_CHANGED = "enquiry.status_changed";
+export type EnquiryStatusChanged = { enquiryId: string; status: EnquiryStatus };
 
 /** What creating returns: the enquiry, whether this call made it, and how to reach them. */
 export type EnquiryReceipt = {

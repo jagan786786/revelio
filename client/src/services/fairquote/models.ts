@@ -205,6 +205,9 @@ export type NewCar = {
   transmission: (typeof TRANSMISSIONS)[number];
 };
 
+/** One page of the admin inbox; `nextAfter` asks for the next one (null on the last). */
+export type InboxPage = { enquiries: AdminEnquiry[]; nextAfter: string | null };
+
 /** An enquiry in the admin inbox: with the buyer's contact details, shared with consent. */
 export type AdminEnquiry = Enquiry & {
   buyerName: string;

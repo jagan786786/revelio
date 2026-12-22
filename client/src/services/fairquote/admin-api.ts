@@ -3,7 +3,14 @@
  * only; the API refuses everyone else.
  */
 import type { ApiRequest } from "./api-client";
-import type { AdminEnquiry, AdminShowroom, EnquiryStatus, NewCar, ShowroomInput } from "./models";
+import type {
+  AdminEnquiry,
+  AdminShowroom,
+  EnquiryStatus,
+  InboxPage,
+  NewCar,
+  ShowroomInput,
+} from "./models";
 import { toEnquiry, type ApiEnquiry } from "./showroom-mappers";
 
 type ApiAdminEnquiry = ApiEnquiry & {
@@ -43,11 +50,15 @@ export function createAdminApi(request: ApiRequest) {
       return request<NewCar & { id: string }>("/v1/admin/variants", car);
     },
 
-    /** enquiries:manage: the inbox, newest first. */
-    async listInbox(status: EnquiryStatus | null): Promise<AdminEnquiry[]> {
-      const query = status ? `?status=${status}` : "";
-      const body = await request<{ data: ApiAdminEnquiry[] }>(`/v1/admin/enquiries${query}`);
-      return body.data.map(toAdminEnquiry);
+    /** enquiries:manage: one page of the inbox, newest first. */
+    async listInbox(status: EnquiryStatus | null, after: string | null): Promise<InboxPage> {
+      const query = new URLSearchParams();
+      if (status) query.set("status", status);
+      if (after) query.set("after", after);
+      const body = await request<{ data: ApiAdminEnquiry[]; nextAfter: string | null }>(
+        `/v1/admin/enquiries${query.size > 0 ? `?${query}` : ""}`,
+      );
+      return { enquiries: body.data.map(toAdminEnquiry), nextAfter: body.nextAfter };
     },
 
     async setEnquiryStatus(id: string, status: "sent" | "closed"): Promise<AdminEnquiry> {

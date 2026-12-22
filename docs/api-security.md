@@ -30,7 +30,10 @@ startup. Keep this table in step with the routes.
 | `POST /v1/admin/variants`                                                | admin     | `catalogue:manage`                   | yes           | 30/min               |
 | `GET /v1/admin/enquiries`, `PATCH /v1/admin/enquiries/:enquiryId`        | admin     | `enquiries:manage`                   | yes           | PATCH 60/min         |
 
-"Global" is `RATE_LIMIT_PER_MINUTE` per IP. Limits are per process (see
+"Global" is `RATE_LIMIT_PER_MINUTE`. Every limit counts **each signed-in buyer separately**, by
+the user id in their verified token; someone not signed in is counted by IP address. On top,
+one IP address may make `RATE_LIMIT_PER_IP_PER_MINUTE` requests in total (flood protection; high,
+because mobile networks put many buyers behind one address). Limits are per process (see
 [design-review.md](design-review.md)).
 
 ## Roles and permissions
@@ -95,17 +98,19 @@ sign-out: that protects a shared computer and deletes nothing on the server.)
 flowchart LR
   R([request]) --> I{"from another site?<br/>Sec-Fetch-Site / Origin"}
   I -- "cross-site, origin not allowed" --> X403a[403]
-  I -- ok --> L{"rate limit"}
+  I -- ok --> L{"IP address over<br/>its total?"}
   L -- over --> X429[429]
   L -- ok --> A{"route access"}
-  A -- public --> C[controller]
+  A -- public --> B{"caller over<br/>their limit?"}
+  B -- over --> X429
+  B -- ok --> C[controller]
   A -- permission --> N{"admin network?<br/>ADMIN_ALLOWED_CIDRS"}
   N -- outside --> X403b[403]
   N -- ok --> S{"valid session?"}
   S -- no --> X401[401]
   S -- yes --> P{"role grants<br/>permission?"}
   P -- no --> X403c[403]
-  P -- yes --> C
+  P -- yes --> B
 ```
 
 ## Keeping other sites out
@@ -127,9 +132,11 @@ the rate limits keep that slow, and nothing private is public.
 
 ## Configuration
 
-| Variable                   | Purpose                                                                                      |
-| -------------------------- | -------------------------------------------------------------------------------------------- |
-| `CORS_ALLOWED_ORIGINS`     | The app's origin(s): the only sites allowed to call the API from a browser                   |
-| `ADMIN_ALLOWED_CIDRS`      | Optional office/VPN ranges for admin endpoints (validated at boot)                           |
-| `TRUSTED_PROXY_HOPS`       | How many proxies to trust for the client IP (rate limits and the admin network depend on it) |
-| `CLERK_AUTHORIZED_PARTIES` | Origins whose session tokens the API accepts                                                 |
+| Variable                       | Purpose                                                                                      |
+| ------------------------------ | -------------------------------------------------------------------------------------------- |
+| `CORS_ALLOWED_ORIGINS`         | The app's origin(s): the only sites allowed to call the API from a browser                   |
+| `ADMIN_ALLOWED_CIDRS`          | Optional office/VPN ranges for admin endpoints (validated at boot)                           |
+| `TRUSTED_PROXY_HOPS`           | How many proxies to trust for the client IP (rate limits and the admin network depend on it) |
+| `RATE_LIMIT_PER_MINUTE`        | Requests per minute for each signed-in buyer, or each IP address when not signed in          |
+| `RATE_LIMIT_PER_IP_PER_MINUTE` | Requests per minute from one IP address in total                                             |
+| `CLERK_AUTHORIZED_PARTIES`     | Origins whose session tokens the API accepts                                                 |

@@ -222,6 +222,7 @@ backend/src/
     ├── database/transaction.ts       withTransaction(): commit / rollback on one connection
     ├── database/                     pool settings, migrations, CLI
     ├── cache/ttl-cache.ts            in-memory cache: expiry, single flight, size cap
+    ├── outbox/                       events stored with a change, delivered with retries
     ├── logging/logger.ts             the one process logger (pino), shared by Fastify and services
     ├── logging/              the one process logger (pino)
     ├── utils/                        money.ts (paise), time.ts (India dates, Clock)
@@ -286,21 +287,21 @@ For each charge (road tax, cess, registration, HSRP, smart card, TCS, hypothecat
 
 ## Security
 
-| Concern            | What's in place                                                               |
-| ------------------ | ----------------------------------------------------------------------------- |
-| Authentication     | Clerk session tokens, verified for signature, expiry and **authorized party** |
-| Authorization      | `admin` role from Clerk `publicMetadata`, checked per route; 401 vs 403       |
-| Rate limiting      | Per client IP, 60/min public, 10/min admin; `429` + `Retry-After`             |
-| Client IP spoofing | `X-Forwarded-For` trusted only for `TRUSTED_PROXY_HOPS` proxies               |
-| Input              | Strict zod schemas: unknown fields rejected, sizes and ranges bounded         |
-| SQL injection      | Parameterised queries only                                                    |
-| Payload abuse      | 16 KB body limit; request, connection and statement timeouts                  |
-| Browser            | CSP `default-src 'none'`, nosniff, frame-ancestors none, HSTS in production   |
-| CORS               | Explicit origin allowlist; bearer tokens, no cookies                          |
-| Information leaks  | 5xx bodies are generic; details go to logs with the request id                |
-| Secrets in logs    | `Authorization` and `Cookie` headers redacted                                 |
-| Audit              | Each published price records the Clerk user id that published it              |
-| Container          | Non-root user, production dependencies only                                   |
+| Concern            | What's in place                                                                             |
+| ------------------ | ------------------------------------------------------------------------------------------- |
+| Authentication     | Clerk session tokens, verified for signature, expiry and **authorized party**               |
+| Authorization      | `admin` role from Clerk `publicMetadata`, checked per route; 401 vs 403                     |
+| Rate limiting      | Per signed-in buyer (per IP if not), 60/min; 600/min per IP in total; `429` + `Retry-After` |
+| Client IP spoofing | `X-Forwarded-For` trusted only for `TRUSTED_PROXY_HOPS` proxies                             |
+| Input              | Strict zod schemas: unknown fields rejected, sizes and ranges bounded                       |
+| SQL injection      | Parameterised queries only                                                                  |
+| Payload abuse      | 16 KB body limit; request, connection and statement timeouts                                |
+| Browser            | CSP `default-src 'none'`, nosniff, frame-ancestors none, HSTS in production                 |
+| CORS               | Explicit origin allowlist; bearer tokens, no cookies                                        |
+| Information leaks  | 5xx bodies are generic; details go to logs with the request id                              |
+| Secrets in logs    | `Authorization` and `Cookie` headers redacted                                               |
+| Audit              | Each published price records the Clerk user id that published it                            |
+| Container          | Non-root user, production dependencies only                                                 |
 
 ### Setting up Clerk for the admin route
 

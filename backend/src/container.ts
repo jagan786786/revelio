@@ -8,7 +8,9 @@
  *                                   └▶ QuoteAuditService (via its FairPriceSource port)
  *                                   └▶ ShowroomService (FairPriceSource + LineAuditor ports)
  *                                       └▶ EnquiryService (ShowroomDirectory port, notifier)
- *   NotificationService ◀── listens to: offer published (showrooms), enquiry status (enquiries)
+ *   OutboxDispatcher ─▶ NotificationService: offer published (showrooms), enquiry status
+ *                       (enquiries). Those features store the event with their change; the
+ *                       dispatcher (started in server.ts) delivers it, retrying until it works
  *   CatalogueService · PriceCheckService · AccountService (PersonalDataStore, IdentityProvider)
  *   Clerk (singleton) ─────▶ verifier ─────────────────▶ (route guards)
  *                    └────▶ Backend API ──▶ IdentityProvider (lock a closed account)
@@ -21,6 +23,8 @@ import { Clerk } from "./shared/auth/clerk.js";
 import { ClerkAccountLock, type TokenVerifier } from "./shared/auth/token-verifier.js";
 import type { ClosedAccounts } from "./shared/security/access-control.js";
 import { Database } from "./shared/database/database.js";
+import { OutboxDispatcher } from "./shared/outbox/outbox-dispatcher.js";
+import { PostgresOutboxStore } from "./shared/outbox/outbox.js";
 import { systemClock } from "./shared/utils/time.js";
 import {
   CachedFairPriceRepository,
@@ -32,9 +36,11 @@ import { AccountService, PostgresPersonalDataStore } from "./features/account/in
 import { CatalogueService, PostgresCatalogueRepository } from "./features/catalogue/index.js";
 import {
   CompositeEnquiryNotifier,
+  ENQUIRY_STATUS_CHANGED,
   EnquiryService,
   LoggingEnquiryNotifier,
   PostgresEnquiryRepository,
+  statusChangedEvent,
 } from "./features/enquiries/index.js";
 import {
   NotificationService,
@@ -42,12 +48,21 @@ import {
 } from "./features/notifications/index.js";
 import { PostgresPriceCheckRepository, PriceCheckService } from "./features/price-checks/index.js";
 import { auditQuote, QuoteAuditService, type QuoteLine } from "./features/quote-audit/index.js";
-import { PostgresShowroomRepository, ShowroomService } from "./features/showrooms/index.js";
+import {
+  OFFER_PUBLISHED,
+  offerPublishedEvent,
+  PostgresShowroomRepository,
+  ShowroomService,
+} from "./features/showrooms/index.js";
 
 export function createContainer(
   config: Config,
   logger: AppLogger,
-): RouteDependencies & { verifier: TokenVerifier | null; closedAccounts: ClosedAccounts } {
+): RouteDependencies & {
+  verifier: TokenVerifier | null;
+  closedAccounts: ClosedAccounts;
+  outbox: OutboxDispatcher;
+} {
   const database = Database.connect({
     connectionString: config.databaseUrl,
     max: config.databasePoolMax,
@@ -69,6 +84,28 @@ export function createContainer(
     new PostgresNotificationRepository(database.pool),
   );
 
+  const enquiryRepository = new PostgresEnquiryRepository(database.pool);
+
+  // Events the showrooms and enquiries features stored with their changes, turned into in-app
+  // notifications. A failure is retried, and a repeat adds nothing (dedupe key).
+  const outbox = new OutboxDispatcher(new PostgresOutboxStore(database.pool), {
+    handlers: {
+      [OFFER_PUBLISHED]: (payload) =>
+        notificationService.quotePublished(offerPublishedEvent.parse(payload)),
+      [ENQUIRY_STATUS_CHANGED]: async (payload) => {
+        const change = await enquiryRepository.findStatusChange(statusChangedEvent.parse(payload));
+        if (change) await notificationService.enquiryStatusChanged(change);
+      },
+    },
+    onError: (error, event) => {
+      logger.warn({ err: error, event }, "delivering a stored event failed; it will be retried");
+    },
+  });
+  const deliverStoredEvents = () => {
+    outbox.wake();
+    return Promise.resolve();
+  };
+
   // Adapters for the showrooms feature's ports: the fair-price service is its fair price, and
   // the quote-audit engine audits each showroom's charges (codes are checked by the database
   // constraint and the request schema, so they are quote line codes).
@@ -77,21 +114,18 @@ export function createContainer(
     fairPriceService,
     (charges, fair) => auditQuote(charges as QuoteLine[], fair),
     clock,
-    // A recorded quote alerts buyers who priced that car nearby.
-    { offerPublished: (event) => notificationService.quotePublished(event) },
-    (error) => {
-      logger.warn({ err: error }, "new-quote notifications failed");
-    },
+    // A recorded quote alerts buyers who priced that car nearby (through the outbox).
+    { offerPublished: deliverStoredEvents },
   );
 
   // The showroom service is the enquiries' ShowroomDirectory. Every event is logged (ids
-  // only) and status changes become an in-app notification for the buyer.
+  // only) and status changes become an in-app notification for the buyer (through the outbox).
   const enquiryService = new EnquiryService(
-    new PostgresEnquiryRepository(database.pool),
+    enquiryRepository,
     showroomService,
     new CompositeEnquiryNotifier(new LoggingEnquiryNotifier(logger), {
       enquiryCreated: () => Promise.resolve(),
-      enquiryStatusChanged: (change) => notificationService.enquiryStatusChanged(change),
+      enquiryStatusChanged: deliverStoredEvents,
     }),
     (error) => {
       logger.warn({ err: error }, "enquiry notifier failed");
@@ -117,6 +151,7 @@ export function createContainer(
     ),
     verifier: clerk?.verifier ?? null,
     closedAccounts: personalData,
+    outbox,
     checkDatabase: () => database.ping(),
     clock,
   };

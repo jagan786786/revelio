@@ -129,7 +129,7 @@ describe("admin inbox: moving an enquiry on", () => {
     const { enquiry } = await service.create(input);
     await service.create({ ...input, userId: "user_2", idempotencyKey: "second-key-1" });
     await service.changeStatus(enquiry.id, "sent");
-    expect(await service.listInbox(null)).toHaveLength(2);
-    expect((await service.listInbox("sent")).map((e) => e.id)).toEqual([enquiry.id]);
+    expect((await service.listInbox(null)).enquiries).toHaveLength(2);
+    expect((await service.listInbox("sent")).enquiries.map((e) => e.id)).toEqual([enquiry.id]);
   });
 });

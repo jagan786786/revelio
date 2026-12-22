@@ -27,9 +27,17 @@ export const newEnquiryBody = z.strictObject({
 /** GET /v1/admin/enquiries */
 export const inboxQuery = z.object({
   status: z.enum(ENQUIRY_STATUSES).optional(),
+  /** `nextAfter` from the previous page. */
+  after: z.uuid("must be an enquiry id").optional(),
 });
 
 export const enquiryIdParams = z.object({ enquiryId: z.uuid("must be an enquiry id") });
+
+/** The stored "status changed" event, checked when it is read back. */
+export const statusChangedEvent = z.object({
+  enquiryId: z.uuid(),
+  status: z.enum(ENQUIRY_STATUSES),
+});
 
 /** PATCH /v1/admin/enquiries/:enquiryId. Nothing goes back to "new". */
 export const statusChangeBody = z.strictObject({ status: z.enum(["sent", "closed"]) });

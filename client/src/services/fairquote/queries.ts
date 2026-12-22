@@ -3,7 +3,7 @@
  * Components call `useQuery(showroomComparisonQuery(params))`; the cache handles loading,
  * de-duplication, stale responses and retries, so no screen hand-writes that with useEffect.
  */
-import { queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
 import type { EnquiryStatus } from "./models";
 
@@ -46,7 +46,7 @@ export const fairquoteKeys = {
 
 type ComparisonParams = { variantId: string; radiusKm: number; pincode?: string };
 
-/** Cars we can price. Changes on deploy, so keep it for the session. */
+/** Cars we can price. Kept until the page is reloaded; rarely changes while someone browses. */
 export const variantsQuery = () =>
   queryOptions({ queryKey: fairquoteKeys.variants(), queryFn: listVariants, staleTime: Infinity });
 
@@ -89,8 +89,14 @@ export const myEnquiriesQuery = (sessionId: string | null | undefined) =>
 export const adminShowroomsQuery = () =>
   queryOptions({ queryKey: fairquoteKeys.adminShowrooms(), queryFn: listAdminShowrooms });
 
+/** Admin: the inbox, page by page (use with `useInfiniteQuery`). */
 export const adminInboxQuery = (status: EnquiryStatus | null) =>
-  queryOptions({ queryKey: fairquoteKeys.adminInbox(status), queryFn: () => listInbox(status) });
+  infiniteQueryOptions({
+    queryKey: fairquoteKeys.adminInbox(status),
+    queryFn: ({ pageParam }) => listInbox(status, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextAfter,
+  });
 
 export const priceChecksQuery = (sessionId: string | null | undefined) =>
   queryOptions({ queryKey: fairquoteKeys.priceChecks(sessionId), queryFn: listPriceChecks });
