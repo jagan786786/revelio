@@ -23,9 +23,9 @@ export class AccountController {
     return ok(reply, data);
   };
 
-  /** DELETE /v1/me: deletes the caller's data and their sign-in account. */
-  deleteAccount = async (request: FastifyRequest, reply: FastifyReply) => {
-    return ok(reply, await this.service.deleteAccount(principalOf(request).userId));
+  /** DELETE /v1/me/data: erases everything we hold about the caller (idempotent). */
+  eraseData = async (request: FastifyRequest, reply: FastifyReply) => {
+    return ok(reply, await this.service.eraseData(principalOf(request).userId));
   };
 
   /**

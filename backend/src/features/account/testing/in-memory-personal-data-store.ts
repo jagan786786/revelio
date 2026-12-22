@@ -1,7 +1,7 @@
 /**
- * In-memory PersonalDataStore and IdentityProvider for tests.
+ * In-memory PersonalDataStore for tests.
  */
-import type { IdentityProvider, PersonalDataStore } from "../models/personal-data.model.js";
+import type { PersonalDataStore } from "../models/personal-data.model.js";
 
 export class InMemoryPersonalDataStore implements PersonalDataStore {
   constructor(readonly tables: Record<string, { userId: string; [key: string]: unknown }[]> = {}) {}
@@ -25,16 +25,5 @@ export class InMemoryPersonalDataStore implements PersonalDataStore {
       this.tables[table] = kept;
     }
     return Promise.resolve(deleted);
-  }
-}
-
-export class FakeIdentityProvider implements IdentityProvider {
-  readonly deleted: string[] = [];
-  fail = false;
-
-  deleteUser(userId: string): Promise<void> {
-    if (this.fail) return Promise.reject(new Error("identity provider down"));
-    this.deleted.push(userId);
-    return Promise.resolve();
   }
 }

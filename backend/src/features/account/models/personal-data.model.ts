@@ -19,8 +19,3 @@ export interface PersonalDataStore {
   /** Deletes every row of this user, all or nothing. */
   erase(userId: string): Promise<Record<string, number>>;
 }
-
-/** Where the sign-in account lives (met by Clerk). Null when sign-in isn't configured. */
-export interface IdentityProvider {
-  deleteUser(userId: string): Promise<void>;
-}

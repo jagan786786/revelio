@@ -1,15 +1,13 @@
 /**
- * FEATURE: account. Who the API says you are, a copy of your data, and deleting your account.
+ * FEATURE: account. Who the API says you are, a copy of your data, and erasing it.
  *
- *   routes/ → controllers/ → services/ → repositories/ · models/ (PersonalDataStore and
- *   IdentityProvider ports) · errors/
+ *   routes/ → controllers/ → services/ → repositories/ · models/ (PersonalDataStore port)
  */
 import { defineFeature } from "../../shared/http/feature.js";
 import { AccountController } from "./controllers/account.controller.js";
 import { accountRoutes } from "./routes/account.routes.js";
 import type { AccountService } from "./services/account.service.js";
 
-export type { IdentityProvider } from "./models/personal-data.model.js";
 export {
   PERSONAL_DATA_TABLES,
   PostgresPersonalDataStore,

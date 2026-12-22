@@ -4,18 +4,14 @@
  */
 import type { FastifyInstance } from "fastify";
 import { afterEach, describe, expect, it } from "vitest";
-import type {
-  FakeIdentityProvider,
-  InMemoryPersonalDataStore,
-} from "./features/account/testing/in-memory-personal-data-store.js";
+import type { InMemoryPersonalDataStore } from "./features/account/testing/in-memory-personal-data-store.js";
 import { bearer, createTestApp } from "./testing/test-app.js";
 
 let app: FastifyInstance;
-let identity: FakeIdentityProvider;
 let personalData: InMemoryPersonalDataStore;
 
 async function start() {
-  ({ app, identity, personalData } = await createTestApp());
+  ({ app, personalData } = await createTestApp());
 }
 
 afterEach(async () => {
@@ -307,23 +303,15 @@ describe("data rights", () => {
     expect(response.body).not.toContain("+919000000000");
   });
 
-  it("deletes the account and everything with it, leaving other people's data", async () => {
+  it("erases everything held about the person, leaving other people's data; safe to repeat", async () => {
     await start();
     seed();
-    const response = await call("DELETE", "/v1/me", "user-token");
+    const response = await call("DELETE", "/v1/me/data", "user-token");
     expect(response.json()).toMatchObject({ deleted: { enquiries: 1, price_checks: 1 } });
-    expect(identity.deleted).toEqual(["user_buyer"]);
     expect(personalData.tables.enquiries).toEqual([
       { userId: "user_other", phone: "+919000000000" },
     ]);
-  });
-
-  it("erases our data even if closing the sign-in account fails (502, safe to retry)", async () => {
-    await start();
-    seed();
-    identity.fail = true;
-    const response = await call("DELETE", "/v1/me", "user-token");
-    expect(response.statusCode).toBe(502);
-    expect(personalData.tables.price_checks).toEqual([]);
+    const again = await call("DELETE", "/v1/me/data", "user-token");
+    expect(again.json()).toMatchObject({ deleted: { enquiries: 0, price_checks: 0 } });
   });
 });

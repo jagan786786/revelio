@@ -1,15 +1,13 @@
 /**
- * SERVICE: a person's rights over their data: get a copy of everything, or delete their
- * account and everything with it.
+ * SERVICE: a person's rights over their data: a copy of everything we hold, or erasing it.
  *
- * Deleting erases our data first (one transaction), then the sign-in account. If the second
- * step fails, nothing personal is left with us and the person can simply retry.
+ * Closing the sign-in account itself is done by the app through Clerk, which can ask the
+ * person to confirm their password first; the app erases our data just before (erasure is
+ * idempotent, so a retry after that confirmation is safe).
  */
 import type { Clock } from "../../../shared/utils/time.js";
-import { IdentityDeletionFailedError } from "../errors/account.errors.js";
 import type {
   ErasureReport,
-  IdentityProvider,
   PersonalDataExport,
   PersonalDataStore,
 } from "../models/personal-data.model.js";
@@ -17,9 +15,7 @@ import type {
 export class AccountService {
   constructor(
     private readonly store: PersonalDataStore,
-    private readonly identity: IdentityProvider | null,
     private readonly clock: Clock,
-    private readonly onIdentityError: (error: unknown) => void = () => undefined,
   ) {}
 
   async exportData(userId: string): Promise<PersonalDataExport> {
@@ -30,16 +26,7 @@ export class AccountService {
     };
   }
 
-  async deleteAccount(userId: string): Promise<ErasureReport> {
-    const deleted = await this.store.erase(userId);
-    if (this.identity) {
-      try {
-        await this.identity.deleteUser(userId);
-      } catch (error) {
-        this.onIdentityError(error);
-        throw new IdentityDeletionFailedError();
-      }
-    }
-    return { userId, deleted };
+  async eraseData(userId: string): Promise<ErasureReport> {
+    return { userId, deleted: await this.store.erase(userId) };
   }
 }

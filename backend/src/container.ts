@@ -9,16 +9,14 @@
  *                                   └▶ ShowroomService (FairPriceSource + LineAuditor ports)
  *                                       └▶ EnquiryService (ShowroomDirectory port, notifier)
  *   NotificationService ◀── listens to: offer published (showrooms), enquiry status (enquiries)
- *   CatalogueService · PriceCheckService · AccountService (PersonalDataStore, IdentityProvider)
+ *   CatalogueService · PriceCheckService · AccountService (PersonalDataStore)
  *   Clerk (singleton) ─────▶ verifier ─────────────────▶ (route guards)
- *                    └────▶ Backend API ──▶ IdentityProvider (delete account)
  *   systemClock ───────────▶ service and controller (one clock, so "today" agrees)
  */
 import type { Config } from "./config/env.js";
 import type { AppLogger } from "./shared/logging/logger.js";
 import type { RouteDependencies } from "./routes.js";
 import { Clerk } from "./shared/auth/clerk.js";
-import { ClerkIdentityProvider } from "./shared/auth/clerk-identity.js";
 import type { TokenVerifier } from "./shared/auth/token-verifier.js";
 import { Database } from "./shared/database/database.js";
 import { systemClock } from "./shared/utils/time.js";
@@ -105,14 +103,7 @@ export function createContainer(
     catalogueService: new CatalogueService(new PostgresCatalogueRepository(database.pool)),
     priceCheckService: new PriceCheckService(new PostgresPriceCheckRepository(database.pool)),
     notificationService,
-    accountService: new AccountService(
-      new PostgresPersonalDataStore(database.pool),
-      clerk ? new ClerkIdentityProvider(() => clerk.client) : null,
-      clock,
-      (error) => {
-        logger.error({ err: error }, "deleting the sign-in account failed");
-      },
-    ),
+    accountService: new AccountService(new PostgresPersonalDataStore(database.pool), clock),
     verifier: clerk?.verifier ?? null,
     checkDatabase: () => database.ping(),
     clock,

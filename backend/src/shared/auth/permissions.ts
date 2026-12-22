@@ -9,7 +9,7 @@ import type { Role } from "./token-verifier.js";
 
 export const PERMISSIONS = [
   "account:read-own", // GET /v1/me, GET /v1/me/data (export)
-  "account:delete-own", // DELETE /v1/me/data
+  "account:delete-own", // DELETE /v1/me/data/data
   "enquiries:create", // POST /v1/enquiries
   "enquiries:read-own", // GET /v1/enquiries
   "price-checks:own", // GET/PUT/DELETE /v1/price-checks
