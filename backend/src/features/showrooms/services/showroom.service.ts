@@ -12,17 +12,19 @@ import type { IsoDate } from "../../../shared/utils/types.js";
 import { evaluateOffer } from "../engine/offer-evaluator.js";
 import { rankOffers } from "../engine/ranking.js";
 import { PincodeNotLocatedError, ShowroomNotFoundError } from "../errors/showroom.errors.js";
-import type {
-  ComparisonRequest,
-  FairPriceForShowrooms,
-  FairPriceSource,
-  LineAuditor,
-  NewShowroomOffer,
-  PublishedOffer,
-  Showroom,
-  ShowroomComparison,
-  ShowroomContact,
-  ShowroomOffer,
+import {
+  NO_OFFER_LISTENER,
+  type ComparisonRequest,
+  type FairPriceForShowrooms,
+  type FairPriceSource,
+  type LineAuditor,
+  type NewShowroomOffer,
+  type OfferListener,
+  type PublishedOffer,
+  type Showroom,
+  type ShowroomComparison,
+  type ShowroomContact,
+  type ShowroomOffer,
 } from "../models/showroom.model.js";
 import type { ShowroomRepository } from "../repositories/showroom.repository.js";
 
@@ -37,7 +39,6 @@ export interface ShowroomUseCases {
     asOf?: IsoDate,
   ): Promise<{ showroom: Showroom; offers: ShowroomOffer[]; asOf: IsoDate }>;
   findContact(showroomId: string, variantId: string): Promise<ShowroomContact | null>;
-  listShowrooms(): Promise<Showroom[]>;
   publishOffer(offer: NewShowroomOffer): Promise<PublishedOffer>;
 }
 
@@ -52,6 +53,8 @@ export class ShowroomService<
     private readonly fairPrices: FairPriceSource<Fair>,
     private readonly auditLines: LineAuditor<Fair>,
     private readonly clock: Clock = systemClock,
+    private readonly listener: OfferListener = NO_OFFER_LISTENER,
+    private readonly onListenerError: (error: unknown) => void = () => undefined,
   ) {}
 
   async compare(request: ComparisonRequest): Promise<ShowroomComparison> {
@@ -112,11 +115,16 @@ export class ShowroomService<
     return this.repository.findContact(showroomId, variantId);
   }
 
-  publishOffer(offer: NewShowroomOffer): Promise<PublishedOffer> {
-    return this.repository.publishOffer(offer);
-  }
-
-  listShowrooms(): Promise<Showroom[]> {
-    return this.repository.listShowrooms();
+  /** Records the quote, then tells the listener; a listener failure never fails the publish. */
+  async publishOffer(offer: NewShowroomOffer): Promise<PublishedOffer> {
+    const published = await this.repository.publishOffer(offer);
+    await this.listener
+      .offerPublished({
+        offerId: published.id,
+        showroomId: offer.showroomId,
+        variantId: offer.variantId,
+      })
+      .catch(this.onListenerError);
+    return published;
   }
 }

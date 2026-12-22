@@ -5,7 +5,7 @@ import {
   IdempotencyKeyReusedError,
   OfferNotForThisEnquiryError,
 } from "../errors/enquiry.errors.js";
-import type { EnquiryNotifier, NewEnquiry } from "../models/enquiry.model.js";
+import type { EnquiryNotifier, EnquiryStatusChange, NewEnquiry } from "../models/enquiry.model.js";
 import { InMemoryEnquiryRepository } from "../testing/in-memory-enquiry-repository.js";
 import { EnquiryService } from "./enquiry.service.js";
 
@@ -24,6 +24,7 @@ const input: NewEnquiry = {
 function setup(notifier?: EnquiryNotifier) {
   const showrooms = new InMemoryShowroomRepository();
   const notified: string[] = [];
+  const changes: EnquiryStatusChange[] = [];
   const errors: unknown[] = [];
   const service = new EnquiryService(
     new InMemoryEnquiryRepository(showrooms.offers),
@@ -33,10 +34,14 @@ function setup(notifier?: EnquiryNotifier) {
         notified.push(enquiry.id);
         return Promise.resolve();
       },
+      enquiryStatusChanged: (change) => {
+        changes.push(change);
+        return Promise.resolve();
+      },
     },
     (error) => errors.push(error),
   );
-  return { service, notified, errors };
+  return { service, notified, changes, errors };
 }
 
 describe("EnquiryService.create", () => {
@@ -81,9 +86,50 @@ describe("EnquiryService.create", () => {
   it("still succeeds when the notifier fails (the enquiry is stored)", async () => {
     const { service, errors } = setup({
       enquiryCreated: () => Promise.reject(new Error("smtp down")),
+      enquiryStatusChanged: () => Promise.resolve(),
     });
     const receipt = await service.create(input);
     expect(receipt.created).toBe(true);
     expect(errors).toHaveLength(1);
+  });
+});
+
+describe("admin inbox: moving an enquiry on", () => {
+  it("goes new → sent → closed and tells the buyer each time", async () => {
+    const { service, changes } = setup();
+    const { enquiry } = await service.create(input);
+
+    expect((await service.changeStatus(enquiry.id, "sent")).status).toBe("sent");
+    expect((await service.changeStatus(enquiry.id, "closed")).status).toBe("closed");
+    expect(changes.map((c) => [c.userId, c.status])).toEqual([
+      [input.userId, "sent"],
+      [input.userId, "closed"],
+    ]);
+  });
+
+  it("refuses to move a closed enquiry (409), and says where it is now", async () => {
+    const { service } = setup();
+    const { enquiry } = await service.create(input);
+    await service.changeStatus(enquiry.id, "closed");
+    await expect(service.changeStatus(enquiry.id, "sent")).rejects.toMatchObject({
+      status: 409,
+      code: "status_not_allowed",
+    });
+  });
+
+  it("404s an unknown enquiry", async () => {
+    const { service } = setup();
+    await expect(
+      service.changeStatus("00000000-0000-4000-8000-000000000000", "sent"),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("lists every buyer's enquiries, filtered by status", async () => {
+    const { service } = setup();
+    const { enquiry } = await service.create(input);
+    await service.create({ ...input, userId: "user_2", idempotencyKey: "second-key-1" });
+    await service.changeStatus(enquiry.id, "sent");
+    expect(await service.listInbox(null)).toHaveLength(2);
+    expect((await service.listInbox("sent")).map((e) => e.id)).toEqual([enquiry.id]);
   });
 });

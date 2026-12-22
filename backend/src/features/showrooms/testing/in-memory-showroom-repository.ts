@@ -170,10 +170,6 @@ export class InMemoryShowroomRepository implements ShowroomRepository {
     return Promise.resolve(this.showrooms.find((s) => s.id === showroomId) ?? null);
   }
 
-  listShowrooms(): Promise<Showroom[]> {
-    return Promise.resolve([...this.showrooms].sort((a, b) => a.name.localeCompare(b.name)));
-  }
-
   findCurrentOffers(showroomId: string, asOf: IsoDate): Promise<ShowroomOffer[]> {
     return Promise.resolve(
       this.offers.filter((o) => o.showroomId === showroomId && covers(o, asOf)),

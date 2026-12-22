@@ -1,0 +1,47 @@
+/**
+ * ERRORS: what the catalogue feature can raise.
+ */
+import { DomainError } from "../../../shared/errors/problem.js";
+
+export class ShowroomExistsError extends DomainError {
+  readonly code = "showroom_exists";
+  readonly status = 409;
+  constructor(id: string) {
+    super(`A showroom with id "${id}" already exists.`);
+  }
+}
+
+export class CatalogueShowroomNotFoundError extends DomainError {
+  readonly code = "showroom_not_found";
+  readonly status = 404;
+  constructor(id: string) {
+    super(`No showroom with id "${id}".`);
+  }
+}
+
+export class UnknownPincodeError extends DomainError {
+  readonly code = "unknown_pincode";
+  readonly status = 422;
+  constructor(pincode: string) {
+    super(`We don't cover pincode ${pincode} yet.`);
+  }
+}
+
+/** The pincode has no known centre, so the showroom's map position must be given. */
+export class LocationRequiredError extends DomainError {
+  readonly code = "location_required";
+  readonly status = 422;
+  constructor(pincode: string) {
+    super(`Pincode ${pincode} has no map position on file; give latitude and longitude.`);
+  }
+}
+
+export class VariantExistsError extends DomainError {
+  readonly code = "variant_exists";
+  readonly status = 409;
+  constructor(id: string) {
+    super(
+      `A car with id "${id}", or the same brand, model, name, fuel and gearbox, already exists.`,
+    );
+  }
+}

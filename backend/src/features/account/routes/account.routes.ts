@@ -1,5 +1,8 @@
 /**
- * ROUTES: GET /v1/me (account:read-own).
+ * ROUTES:
+ *   GET    /v1/me         account:read-own     who the API says I am, and my permissions
+ *   GET    /v1/me/data    account:read-own     a copy of everything held about me, 5/min
+ *   DELETE /v1/me         account:delete-own   delete my account and all my data, 3/min
  */
 import type { FastifyInstance } from "fastify";
 import type { AccountController } from "../controllers/account.controller.js";
@@ -7,6 +10,7 @@ import type { AccountController } from "../controllers/account.controller.js";
 export type AccountRouteOptions = { controller: AccountController; rateLimitPerMinute: number };
 
 export function accountRoutes(app: FastifyInstance, options: AccountRouteOptions): void {
+  const { controller } = options;
   app.get(
     "/v1/me",
     {
@@ -15,6 +19,26 @@ export function accountRoutes(app: FastifyInstance, options: AccountRouteOptions
         rateLimit: { max: options.rateLimitPerMinute, timeWindow: "1 minute" },
       },
     },
-    options.controller.me,
+    controller.me,
+  );
+  app.get(
+    "/v1/me/data",
+    {
+      config: {
+        access: { permission: "account:read-own" },
+        rateLimit: { max: 5, timeWindow: "1 minute" },
+      },
+    },
+    controller.exportData,
+  );
+  app.delete(
+    "/v1/me",
+    {
+      config: {
+        access: { permission: "account:delete-own" },
+        rateLimit: { max: 3, timeWindow: "1 minute" },
+      },
+    },
+    controller.deleteAccount,
   );
 }

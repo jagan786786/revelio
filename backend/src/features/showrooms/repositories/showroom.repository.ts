@@ -28,8 +28,6 @@ export interface ShowroomRepository {
     limit: number;
   }): Promise<{ offers: NearbyOffer[]; total: number }>;
   findShowroom(showroomId: string): Promise<Showroom | null>;
-  /** Every active showroom, by brand then name (for admin tools). */
-  listShowrooms(): Promise<Showroom[]>;
   /** Every offer valid on `asOf` at one showroom, for any car. */
   findCurrentOffers(showroomId: string, asOf: IsoDate): Promise<ShowroomOffer[]>;
   /** Null when the showroom isn't active; throws VariantNotSoldHereError for another brand. */

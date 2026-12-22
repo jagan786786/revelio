@@ -8,18 +8,26 @@
 import type { Role } from "./token-verifier.js";
 
 export const PERMISSIONS = [
-  "account:read-own", // GET /v1/me
+  "account:read-own", // GET /v1/me, GET /v1/me/data (export)
+  "account:delete-own", // DELETE /v1/me/data
   "enquiries:create", // POST /v1/enquiries
   "enquiries:read-own", // GET /v1/enquiries
+  "price-checks:own", // GET/PUT/DELETE /v1/price-checks
+  "notifications:own", // /v1/notifications, /v1/me/notification-preferences
   "prices:publish", // POST /v1/admin/ex-showroom-prices
   "offers:publish", // POST /v1/admin/showroom-offers
+  "catalogue:manage", // /v1/admin/showrooms, /v1/admin/variants
+  "enquiries:manage", // /v1/admin/enquiries
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 const BUYER: readonly Permission[] = Object.freeze([
   "account:read-own",
+  "account:delete-own",
   "enquiries:create",
   "enquiries:read-own",
+  "price-checks:own",
+  "notifications:own",
 ] as const);
 
 /**
@@ -28,7 +36,13 @@ const BUYER: readonly Permission[] = Object.freeze([
  */
 export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = Object.freeze({
   user: BUYER,
-  admin: Object.freeze([...BUYER, "prices:publish", "offers:publish"] as const),
+  admin: Object.freeze([
+    ...BUYER,
+    "prices:publish",
+    "offers:publish",
+    "catalogue:manage",
+    "enquiries:manage",
+  ] as const),
 });
 
 export function can(role: Role, permission: Permission): boolean {

@@ -2,11 +2,21 @@
  * An EnquiryRepository in memory, with the same once-per-key rule as the Postgres one.
  */
 import { randomUUID } from "node:crypto";
-import type { Enquiry, EnquirySummary, NewEnquiry } from "../models/enquiry.model.js";
+import type {
+  AdminEnquiry,
+  Enquiry,
+  EnquiryStatus,
+  EnquirySummary,
+  NewEnquiry,
+  StatusChangeResult,
+} from "../models/enquiry.model.js";
 import type { EnquiryRepository } from "../repositories/enquiry.repository.js";
 
 export class InMemoryEnquiryRepository implements EnquiryRepository {
-  private readonly byKey = new Map<string, { userId: string; enquiry: Enquiry }>();
+  private readonly byKey = new Map<
+    string,
+    { userId: string; enquiry: Enquiry; consentedAt: string; statusChangedAt: string | null }
+  >();
 
   constructor(
     private readonly offers: { id: number; showroomId: string; variantId: string }[] = [],
@@ -28,7 +38,7 @@ export class InMemoryEnquiryRepository implements EnquiryRepository {
       status: "new",
       createdAt: new Date().toISOString(),
     };
-    this.byKey.set(key, { userId, enquiry });
+    this.byKey.set(key, { userId, enquiry, consentedAt: enquiry.createdAt, statusChangedAt: null });
     return Promise.resolve({ enquiry, created: true });
   }
 
@@ -36,14 +46,59 @@ export class InMemoryEnquiryRepository implements EnquiryRepository {
     return Promise.resolve(
       [...this.byKey.values()]
         .filter((entry) => entry.userId === userId)
-        .map(({ enquiry }) => ({
-          ...enquiry,
-          showroomName: this.names.showrooms?.[enquiry.showroomId] ?? enquiry.showroomId,
-          variantName: this.names.variants?.[enquiry.variantId] ?? enquiry.variantId,
-        }))
+        .map(({ enquiry }) => this.summary(enquiry))
         .reverse()
         .slice(0, limit),
     );
+  }
+
+  listAll(status: EnquiryStatus | null, limit: number): Promise<AdminEnquiry[]> {
+    return Promise.resolve(
+      [...this.byKey.values()]
+        .filter((entry) => status === null || entry.enquiry.status === status)
+        .map((entry) => this.admin(entry))
+        .reverse()
+        .slice(0, limit),
+    );
+  }
+
+  changeStatus(
+    enquiryId: string,
+    to: EnquiryStatus,
+    from: EnquiryStatus[],
+  ): Promise<StatusChangeResult> {
+    const entry = [...this.byKey.values()].find((e) => e.enquiry.id === enquiryId);
+    if (!entry) return Promise.resolve({ outcome: "not_found" });
+    if (!from.includes(entry.enquiry.status)) {
+      return Promise.resolve({ outcome: "not_allowed", current: entry.enquiry.status });
+    }
+    entry.enquiry = { ...entry.enquiry, status: to };
+    entry.statusChangedAt = new Date().toISOString();
+    return Promise.resolve({
+      outcome: "changed",
+      enquiry: this.admin(entry),
+      userId: entry.userId,
+    });
+  }
+
+  private summary(enquiry: Enquiry): EnquirySummary {
+    return {
+      ...enquiry,
+      showroomName: this.names.showrooms?.[enquiry.showroomId] ?? enquiry.showroomId,
+      variantName: this.names.variants?.[enquiry.variantId] ?? enquiry.variantId,
+    };
+  }
+
+  private admin(entry: {
+    enquiry: Enquiry;
+    consentedAt: string;
+    statusChangedAt: string | null;
+  }): AdminEnquiry {
+    return {
+      ...this.summary(entry.enquiry),
+      consentedAt: entry.consentedAt,
+      statusChangedAt: entry.statusChangedAt,
+    };
   }
 
   offerMatches(offerId: number, showroomId: string, variantId: string): Promise<boolean> {

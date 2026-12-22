@@ -10,7 +10,14 @@ import { EnquiryController } from "./controllers/enquiry.controller.js";
 import { enquiryRoutes } from "./routes/enquiry.routes.js";
 import type { EnquiryService } from "./services/enquiry.service.js";
 
-export type { EnquiryNotifier, ShowroomDirectory } from "./models/enquiry.model.js";
+export type {
+  Enquiry,
+  EnquiryNotifier,
+  EnquiryStatusChange,
+  ShowroomContact,
+  ShowroomDirectory,
+} from "./models/enquiry.model.js";
+export { CompositeEnquiryNotifier } from "./notifiers/composite-notifier.js";
 export { LoggingEnquiryNotifier } from "./notifiers/logging-notifier.js";
 export { PostgresEnquiryRepository } from "./repositories/enquiry.pg-repository.js";
 export { EnquiryService } from "./services/enquiry.service.js";

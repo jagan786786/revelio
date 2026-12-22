@@ -1,0 +1,21 @@
+/**
+ * FEATURE: catalogue. Admins add and edit showrooms and add the cars we price.
+ *
+ *   routes/ → controllers/ → services/ → repositories/ · dto/ · models/ · errors/
+ */
+import { defineFeature } from "../../shared/http/feature.js";
+import { CatalogueController } from "./controllers/catalogue.controller.js";
+import { catalogueRoutes } from "./routes/catalogue.routes.js";
+import type { CatalogueService } from "./services/catalogue.service.js";
+
+export { PostgresCatalogueRepository } from "./repositories/catalogue.pg-repository.js";
+export { CatalogueService } from "./services/catalogue.service.js";
+
+export type CatalogueDependencies = { catalogueService: CatalogueService };
+
+export const catalogueFeature = defineFeature<CatalogueDependencies>({
+  name: "catalogue",
+  register: (app, deps) => {
+    catalogueRoutes(app, { controller: new CatalogueController(deps.catalogueService) });
+  },
+});

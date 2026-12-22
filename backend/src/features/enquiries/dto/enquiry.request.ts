@@ -2,7 +2,7 @@
  * DTO (in): a valid enquiry, and the Idempotency-Key header.
  */
 import { z } from "zod";
-import { CONTACT_CHANNELS } from "../models/enquiry.model.js";
+import { CONTACT_CHANNELS, ENQUIRY_STATUSES } from "../models/enquiry.model.js";
 
 /** POST /v1/enquiries */
 export const newEnquiryBody = z.strictObject({
@@ -18,7 +18,21 @@ export const newEnquiryBody = z.strictObject({
     .pipe(z.string().regex(/^\+91[6-9][0-9]{9}$/, "must be a 10-digit Indian mobile number")),
   preferredContact: z.enum(CONTACT_CHANNELS).default("call"),
   message: z.string().trim().max(1000).nullable().default(null),
+  // The buyer agrees to share their name and number with this showroom (DPDP consent).
+  consent: z.literal(true, {
+    error: "the buyer must agree to share their name and number with the showroom",
+  }),
 });
+
+/** GET /v1/admin/enquiries */
+export const inboxQuery = z.object({
+  status: z.enum(ENQUIRY_STATUSES).optional(),
+});
+
+export const enquiryIdParams = z.object({ enquiryId: z.uuid("must be an enquiry id") });
+
+/** PATCH /v1/admin/enquiries/:enquiryId. Nothing goes back to "new". */
+export const statusChangeBody = z.strictObject({ status: z.enum(["sent", "closed"]) });
 
 /** The Idempotency-Key header (e.g. a UUID the client makes per "Send" click). */
 export const idempotencyHeaders = z.object({

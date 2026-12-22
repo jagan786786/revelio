@@ -1,0 +1,76 @@
+/**
+ * DTO (in): showroom and car records as admins send them. The same rules as the database
+ * constraints, so a bad value is a 400 with the field named, not a database error.
+ */
+import { z } from "zod";
+import { FUELS, TRANSMISSIONS } from "../models/catalogue.model.js";
+
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const blankToNull = (value: unknown) =>
+  typeof value === "string" && value.trim() === "" ? null : value;
+const optionalText = (max: number) =>
+  z.preprocess(blankToNull, z.string().trim().max(max).nullable().default(null));
+// "040 2345 6789" or "+91 98490-12345" → +91XXXXXXXXXX.
+const indianPhone = (pattern: RegExp, message: string) =>
+  z
+    .string()
+    .transform((value) => value.replace(/[\s()-]/g, ""))
+    .transform((value) => (value.startsWith("+91") ? value : `+91${value.replace(/^0/, "")}`))
+    .pipe(z.string().regex(pattern, message));
+
+export const showroomIdParams = z.object({
+  showroomId: z.string().regex(SLUG, "must be a showroom id"),
+});
+
+const showroomFields = {
+  brand: z.string().trim().min(2).max(60),
+  name: z.string().trim().min(2).max(120),
+  address: z.string().trim().min(5).max(300),
+  area: z.string().trim().min(2).max(80),
+  pincode: z.string().regex(/^[1-9][0-9]{5}$/, "must be a 6-digit pincode"),
+  latitude: z.number().min(6).max(38).nullable().default(null),
+  longitude: z.number().min(68).max(98).nullable().default(null),
+  phone: indianPhone(/^\+91[0-9]{10}$/, "must be an Indian phone number"),
+  whatsapp: z.preprocess(
+    blankToNull,
+    indianPhone(/^\+91[6-9][0-9]{9}$/, "must be an Indian mobile number")
+      .nullable()
+      .default(null),
+  ),
+  email: z.preprocess(blankToNull, z.email().max(200).nullable().default(null)),
+  website: z.preprocess(
+    blankToNull,
+    z
+      .url({ protocol: /^https$/, error: "must start with https://" })
+      .max(300)
+      .nullable()
+      .default(null),
+  ),
+  openingHours: optionalText(120),
+  isActive: z.boolean().default(true),
+};
+
+/** POST /v1/admin/showrooms (id optional: made from name and area). */
+export const newShowroomBody = z.strictObject({
+  id: z.preprocess(
+    blankToNull,
+    z.string().regex(SLUG, "lowercase-words-with-dashes").max(80).nullable().default(null),
+  ),
+  ...showroomFields,
+});
+
+/** PUT /v1/admin/showrooms/:showroomId: every editable field. */
+export const showroomBody = z.strictObject(showroomFields);
+
+/** POST /v1/admin/variants (id optional: made from model and name). */
+export const newVariantBody = z.strictObject({
+  id: z.preprocess(
+    blankToNull,
+    z.string().regex(SLUG, "lowercase-words-with-dashes").max(80).nullable().default(null),
+  ),
+  brand: z.string().trim().min(2).max(60),
+  model: z.string().trim().min(1).max(60),
+  name: z.string().trim().min(1).max(80),
+  fuel: z.enum(FUELS),
+  transmission: z.enum(TRANSMISSIONS),
+});

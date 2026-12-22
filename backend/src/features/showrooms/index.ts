@@ -18,6 +18,7 @@ export type {
   FairPriceSource as ShowroomFairPriceSource,
   LineAudit,
   OfferCharge,
+  OfferListener,
   ShowroomContact,
 } from "./models/showroom.model.js";
 export { PostgresShowroomRepository } from "./repositories/showroom.pg-repository.js";

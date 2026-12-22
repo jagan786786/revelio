@@ -22,14 +22,23 @@ describe("access control is secure by default", () => {
 });
 
 describe("roles and permissions", () => {
-  it("gives buyers only their own account and enquiries", () => {
+  it("gives buyers only their own account, enquiries, history and notifications", () => {
     expect(ROLE_PERMISSIONS.user).toEqual([
       "account:read-own",
+      "account:delete-own",
       "enquiries:create",
       "enquiries:read-own",
+      "price-checks:own",
+      "notifications:own",
     ]);
-    expect(can("user", "prices:publish")).toBe(false);
-    expect(can("user", "offers:publish")).toBe(false);
+    for (const adminOnly of [
+      "prices:publish",
+      "offers:publish",
+      "catalogue:manage",
+      "enquiries:manage",
+    ] as const) {
+      expect(can("user", adminOnly)).toBe(false);
+    }
   });
 
   it("gives admins every permission", () => {
