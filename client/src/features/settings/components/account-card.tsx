@@ -7,18 +7,18 @@ import { useSignOut } from "@/features/auth";
 import { useQuoteCheck } from "@/providers/quote-check-provider";
 import { initialsOf } from "@/features/account";
 import type { Account } from "@/features/account";
-import { useWorkspace } from "@/providers/workspace-store";
+import { usePriceHistory } from "@/providers/price-history";
 
 const memberSinceFormat = new Intl.DateTimeFormat("en-IN", { month: "short", year: "numeric" });
 
 /** Who's signed in, what they've done here, and the way out. */
 export function AccountCard({ account }: { account: Account }) {
-  const workspace = useWorkspace();
+  const { history } = usePriceHistory();
   const { quoteCheck } = useQuoteCheck();
   const signOut = useSignOut();
 
   const facts = [
-    { icon: IndianRupee, label: "Price checks", value: String(workspace.history.length) },
+    { icon: IndianRupee, label: "Price checks", value: String(history.length) },
     { icon: FileCheck2, label: "Quotes audited", value: quoteCheck ? "1" : "0" },
     {
       icon: CalendarDays,

@@ -3,24 +3,15 @@
 import { useSyncExternalStore } from "react";
 
 import { onStorageOwnerChange, userLocalStorage } from "@/lib/user-storage";
-import type { FairPrice, FairPriceInput } from "@/services/fairquote";
+import type { FairPrice, FairPriceInput, SavedPriceCheck } from "@/services/fairquote";
 
 /**
  * The buyer's workspace: the car they're pricing and the checks they've run. It is kept in
  * this browser under the signed-in user only (see lib/user-storage): another person signing
  * in here starts empty, and sign-out wipes it. No contact details are ever part of it.
  */
-export type PriceCheckRecord = {
-  id: string;
-  variantId: string;
-  variantName: string;
-  pincode: string;
-  ownerType: FairPriceInput["ownerType"];
-  payment: FairPriceInput["payment"];
-  fairLow: number;
-  fairHigh: number;
-  checkedAt: string;
-};
+/** One check; the same shape the API stores (see SavedPriceCheck). */
+export type PriceCheckRecord = SavedPriceCheck;
 
 export type Workspace = {
   selection: FairPriceInput | null;

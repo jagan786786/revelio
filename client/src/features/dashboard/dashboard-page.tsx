@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { siteConfig } from "@/config/site";
 import { useQuoteCheck } from "@/providers/quote-check-provider";
 import { useAccount } from "@/features/account";
+import { usePriceHistory } from "@/providers/price-history";
 import { useWorkspace } from "@/providers/workspace-store";
 import { defaultVariantId } from "@/services/fairquote";
 import { CurrentCarCard } from "./components/current-car-card";
@@ -17,9 +18,10 @@ import { buildJourney } from "./lib/journey";
 
 export function DashboardPage() {
   const workspace = useWorkspace();
+  const { history } = usePriceHistory();
   const { quoteCheck } = useQuoteCheck();
   const { account } = useAccount();
-  const latest = workspace.history[0];
+  const latest = history[0];
   const firstName = account?.firstName || undefined;
   const variantId = workspace.selection?.variantId ?? defaultVariantId;
 
@@ -50,7 +52,7 @@ export function DashboardPage() {
       </div>
       <TipsCarousel />
       <div className="grid gap-6 lg:grid-cols-[1.25fr_1fr] [&>*]:min-w-0">
-        <RecentChecks history={workspace.history} />
+        <RecentChecks history={history} />
         <NearbyShowrooms variantId={variantId} />
       </div>
     </div>
