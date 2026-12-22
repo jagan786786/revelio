@@ -5,12 +5,18 @@
  */
 import { queryOptions } from "@tanstack/react-query";
 
+import type { EnquiryStatus } from "./models";
+
 import {
   getApiMe,
   getQuoteTemplate,
   getShowroomComparison,
+  getNotificationSettings,
   listAdminShowrooms,
+  listInbox,
   listMyEnquiries,
+  listNotifications,
+  listPriceChecks,
   listVariants,
 } from "./fairquote.service";
 
@@ -27,6 +33,15 @@ export const fairquoteKeys = {
   myEnquiries: (sessionId: string | null | undefined) =>
     [...fairquoteKeys.all, "enquiries", sessionId ?? null] as const,
   adminShowrooms: () => [...fairquoteKeys.all, "admin", "showrooms"] as const,
+  adminInbox: (status: EnquiryStatus | null) =>
+    [...fairquoteKeys.all, "admin", "enquiries", status] as const,
+  /** The buyer's own data: keyed by session, so one person's is never served to another. */
+  priceChecks: (sessionId: string | null | undefined) =>
+    [...fairquoteKeys.all, "price-checks", sessionId ?? null] as const,
+  notifications: (sessionId: string | null | undefined) =>
+    [...fairquoteKeys.all, "notifications", sessionId ?? null] as const,
+  notificationSettings: (sessionId: string | null | undefined) =>
+    [...fairquoteKeys.all, "notification-settings", sessionId ?? null] as const,
 };
 
 type ComparisonParams = { variantId: string; radiusKm: number; pincode?: string };
@@ -73,3 +88,23 @@ export const myEnquiriesQuery = (sessionId: string | null | undefined) =>
 /** Admin: the showrooms an offer can be recorded for. */
 export const adminShowroomsQuery = () =>
   queryOptions({ queryKey: fairquoteKeys.adminShowrooms(), queryFn: listAdminShowrooms });
+
+export const adminInboxQuery = (status: EnquiryStatus | null) =>
+  queryOptions({ queryKey: fairquoteKeys.adminInbox(status), queryFn: () => listInbox(status) });
+
+export const priceChecksQuery = (sessionId: string | null | undefined) =>
+  queryOptions({ queryKey: fairquoteKeys.priceChecks(sessionId), queryFn: listPriceChecks });
+
+/** Re-checked every minute while the app is open, so the bell picks up new ones. */
+export const notificationsQuery = (sessionId: string | null | undefined) =>
+  queryOptions({
+    queryKey: fairquoteKeys.notifications(sessionId),
+    queryFn: listNotifications,
+    refetchInterval: 60_000,
+  });
+
+export const notificationSettingsQuery = (sessionId: string | null | undefined) =>
+  queryOptions({
+    queryKey: fairquoteKeys.notificationSettings(sessionId),
+    queryFn: getNotificationSettings,
+  });

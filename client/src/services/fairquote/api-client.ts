@@ -7,7 +7,6 @@ import type { Permission } from "@/lib/permissions";
 import type { Role } from "@/lib/roles";
 import { sampleQuoteLines } from "./demo/demo-data";
 import type {
-  AdminShowroom,
   CarVariant,
   Enquiry,
   EnquiryReceipt,
@@ -22,6 +21,8 @@ import type {
   QuoteCheck,
   ShowroomComparison,
 } from "./models";
+import { createAdminApi } from "./admin-api";
+import { createMeApi } from "./me-api";
 import {
   toEnquiry,
   toEnquiryReceipt,
@@ -86,25 +87,36 @@ export class FairQuoteApiError extends Error {
 
 const toRupees = (paise: number) => Math.round(paise / 100);
 
+/** A request bound to the API's base URL and the session token. */
+export type ApiRequest = <T>(path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
+
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+export type RequestOptions = {
+  /** GET without a body, POST with one, unless set. */
+  method?: HttpMethod;
+  headers?: Record<string, string>;
+};
+
 /** One request, any method: auth header, JSON body and problem+json errors in one place. */
 async function requestJson<T>(
   fetchImpl: Fetch,
   url: string,
   getToken?: TokenProvider,
   body?: unknown,
-  extraHeaders: Record<string, string> = {},
+  options: RequestOptions = {},
 ): Promise<T> {
+  const method = options.method ?? (body === undefined ? "GET" : "POST");
   // The session token goes with every call, so the API knows who's asking (per-user limits,
   // saved data). It's a bearer token, never a cookie, so other sites can't send it for us.
   const token = getToken ? await getToken() : null;
-  const headers: Record<string, string> = { ...extraHeaders, accept: "application/json" };
+  const headers: Record<string, string> = { ...options.headers, accept: "application/json" };
   if (token) headers.authorization = `Bearer ${token}`;
   if (body !== undefined) headers["content-type"] = "application/json";
   let response: Response;
   try {
     response = await fetchImpl(
       url,
-      body === undefined ? { headers } : { method: "POST", headers, body: JSON.stringify(body) },
+      body === undefined ? { method, headers } : { method, headers, body: JSON.stringify(body) },
     );
   } catch {
     throw new FairQuoteApiError(
@@ -113,6 +125,7 @@ async function requestJson<T>(
       undefined,
     );
   }
+  if (response.status === 204) return undefined as T;
   if (response.ok) return (await response.json()) as T;
 
   let detail = "Something went wrong on our side. Please try again.";
@@ -244,7 +257,14 @@ export function createLiveApi(
   fetchImpl: Fetch = (...args) => fetch(...args),
   getToken?: TokenProvider,
 ) {
+  /** Every call goes through here: one place for the base URL, token and errors. */
+  const request: ApiRequest = (path, body, options) =>
+    requestJson(fetchImpl, `${baseUrl}${path}`, getToken, body, options);
+
   return {
+    ...createAdminApi(request),
+    ...createMeApi(request),
+
     /** Who the API thinks the caller is. 401 when the session isn't accepted. */
     async getMe(): Promise<ApiMe> {
       return requestJson<ApiMe>(fetchImpl, `${baseUrl}/v1/me`, getToken);
@@ -348,8 +368,9 @@ export function createLiveApi(
         fetchImpl,
         `${baseUrl}/v1/enquiries`,
         getToken,
-        enquiry,
-        { "idempotency-key": idempotencyKey },
+        // Only sent after the buyer ticked the consent box (the form requires it).
+        { ...enquiry, consent: true },
+        { headers: { "idempotency-key": idempotencyKey } },
       );
       return toEnquiryReceipt(body);
     },
@@ -362,16 +383,6 @@ export function createLiveApi(
         getToken,
       );
       return body.data.map(toEnquiry);
-    },
-
-    /** Admin (offers:publish): every active showroom. */
-    async listAdminShowrooms(): Promise<AdminShowroom[]> {
-      const body = await requestJson<{ data: AdminShowroom[] }>(
-        fetchImpl,
-        `${baseUrl}/v1/admin/showrooms`,
-        getToken,
-      );
-      return body.data.map(({ id, name, brand, area }) => ({ id, name, brand, area }));
     },
 
     /** Admin (offers:publish): record a showroom's quote. Rupees in, paise to the API. */

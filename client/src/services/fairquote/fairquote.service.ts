@@ -11,8 +11,16 @@ import { createLiveApi, type ApiMe } from "./api-client";
 import { cars, defaultVariantId, showrooms } from "./demo/demo-data";
 import { calculateFairPrice, defaultFairPriceInput, findVariant } from "./demo/demo-pricing";
 import type {
+  AdminEnquiry,
   AdminShowroom,
+  AppNotification,
   CarVariant,
+  EnquiryStatus,
+  NewCar,
+  NotificationSettings,
+  PersonalDataExport,
+  SavedPriceCheck,
+  ShowroomInput,
   Enquiry,
   EnquiryReceipt,
   NewEnquiry,
@@ -44,6 +52,11 @@ export async function getFairPrice(input: FairPriceInput): Promise<FairPrice> {
 }
 
 let liveVariants: Promise<CarVariant[]> | null = null;
+
+/** After an admin adds a car: the next listVariants() asks the API again. */
+export function forgetCachedVariants(): void {
+  liveVariants = null;
+}
 
 /** The cars the calculator offers: the API's catalogue when live, the demo cars otherwise. */
 export async function listVariants(): Promise<CarVariant[]> {
@@ -149,10 +162,42 @@ export async function listMyEnquiries(): Promise<Enquiry[]> {
   return liveApi ? liveApi.listMyEnquiries() : [];
 }
 
-/** Admin: every active showroom, for the offer form. */
+/** Admin: every showroom (active or not). */
 export async function listAdminShowrooms(): Promise<AdminShowroom[]> {
-  if (!liveApi) throw needsApi("list showrooms");
+  if (!liveApi) throw needsApi("manage showrooms");
   return liveApi.listAdminShowrooms();
+}
+
+export async function createShowroom(showroom: ShowroomInput): Promise<AdminShowroom> {
+  if (!liveApi) throw needsApi("add showrooms");
+  return liveApi.createShowroom(showroom);
+}
+
+export async function updateShowroom(
+  id: string,
+  showroom: Omit<ShowroomInput, "id">,
+): Promise<AdminShowroom> {
+  if (!liveApi) throw needsApi("edit showrooms");
+  return liveApi.updateShowroom(id, showroom);
+}
+
+export async function createCar(car: NewCar): Promise<NewCar & { id: string }> {
+  if (!liveApi) throw needsApi("add cars");
+  return liveApi.createCar(car);
+}
+
+/** Admin: the enquiry inbox. */
+export async function listInbox(status: EnquiryStatus | null): Promise<AdminEnquiry[]> {
+  if (!liveApi) throw needsApi("see enquiries");
+  return liveApi.listInbox(status);
+}
+
+export async function setEnquiryStatus(
+  id: string,
+  status: "sent" | "closed",
+): Promise<AdminEnquiry> {
+  if (!liveApi) throw needsApi("update enquiries");
+  return liveApi.setEnquiryStatus(id, status);
 }
 
 /** Admin: record a showroom's quote. */
@@ -161,4 +206,51 @@ export async function publishShowroomOffer(
 ): Promise<PublishedShowroomOffer> {
   if (!liveApi) throw needsApi("publish showroom quotes");
   return liveApi.publishShowroomOffer(offer);
+}
+
+// --- The buyer's own data (live API only; the demo keeps history in the browser) ---------
+
+export async function listPriceChecks(): Promise<SavedPriceCheck[]> {
+  return liveApi ? liveApi.listPriceChecks() : [];
+}
+
+export async function savePriceCheck(check: SavedPriceCheck): Promise<void> {
+  if (liveApi) await liveApi.savePriceCheck(check);
+}
+
+export async function clearPriceChecks(): Promise<void> {
+  if (liveApi) await liveApi.clearPriceChecks();
+}
+
+export async function listNotifications(): Promise<{
+  notifications: AppNotification[];
+  unread: number;
+}> {
+  return liveApi ? liveApi.listNotifications() : { notifications: [], unread: 0 };
+}
+
+export async function markNotificationsRead(ids?: string[]): Promise<void> {
+  if (liveApi) await liveApi.markNotificationsRead(ids);
+}
+
+export async function getNotificationSettings(): Promise<NotificationSettings> {
+  if (!liveApi) throw needsApi("load notification settings");
+  return liveApi.getNotificationSettings();
+}
+
+export async function saveNotificationSettings(
+  settings: NotificationSettings,
+): Promise<NotificationSettings> {
+  if (!liveApi) throw needsApi("save notification settings");
+  return liveApi.saveNotificationSettings(settings);
+}
+
+/** Everything the API holds about the buyer; null in the demo (nothing is held). */
+export async function exportMyData(): Promise<PersonalDataExport | null> {
+  return liveApi ? liveApi.exportMyData() : null;
+}
+
+/** Erases everything the API holds about the buyer. Idempotent; nothing to do in the demo. */
+export async function eraseMyData(): Promise<void> {
+  if (liveApi) await liveApi.eraseMyData();
 }

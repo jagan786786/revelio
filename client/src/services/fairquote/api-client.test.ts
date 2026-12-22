@@ -399,3 +399,98 @@ describe("showrooms and enquiries", () => {
     });
   });
 });
+
+describe("admin, history, notifications and data rights", () => {
+  it("edits a showroom with PUT and moves an enquiry with PATCH", async () => {
+    const { calls, fetchImpl } = recordingFetch({ id: "metro-motors", isActive: false });
+    const api = createLiveApi("https://api.test", fetchImpl, () => Promise.resolve("admin-token"));
+    await api.updateShowroom("metro-motors", {
+      brand: "Mahindra",
+      name: "Metro Motors",
+      address: "Plot 12",
+      area: "Miyapur",
+      pincode: "500049",
+      phone: "+914023456789",
+      whatsapp: null,
+      email: null,
+      website: null,
+      openingHours: null,
+      isActive: false,
+    });
+    expect(calls[0]).toMatchObject({
+      url: "https://api.test/v1/admin/showrooms/metro-motors",
+      init: { method: "PUT" },
+    });
+
+    const patch = recordingFetch({
+      id: "e1",
+      showroomId: "s",
+      showroomName: "Metro Motors",
+      variantId: "v",
+      variantName: "Thar",
+      preferredContact: "call",
+      message: null,
+      status: "sent",
+      createdAt: "2026-12-22T10:00:00Z",
+      buyerName: "Sai",
+      phone: "+919849012345",
+      consentedAt: "2026-12-22T10:00:00Z",
+      statusChangedAt: "2026-12-22T11:00:00Z",
+    });
+    const admin = createLiveApi("https://api.test", patch.fetchImpl);
+    const moved = await admin.setEnquiryStatus("e1", "sent");
+    expect(patch.calls[0]?.init?.method).toBe("PATCH");
+    expect(JSON.parse(String(patch.calls[0]?.init?.body))).toEqual({ status: "sent" });
+    expect(moved).toMatchObject({ status: "sent", buyerName: "Sai" });
+  });
+
+  it("saves a price check in paise with PUT and reads it back in rupees", async () => {
+    const { calls, fetchImpl } = recordingFetch({
+      variantId: "thar-lx-4wd-at",
+      variantName: "Mahindra Thar LX",
+      pincode: "500084",
+      ownerType: "individual",
+      payment: "loan",
+      fairLowPaise: 18_20_000_00,
+      fairHighPaise: 18_60_000_00,
+      checkedAt: "2026-12-22T10:00:00Z",
+    });
+    const api = createLiveApi("https://api.test", fetchImpl);
+    const saved = await api.savePriceCheck({
+      id: "x",
+      variantId: "thar-lx-4wd-at",
+      variantName: "Mahindra Thar LX",
+      pincode: "500084",
+      ownerType: "individual",
+      payment: "loan",
+      fairLow: 18_20_000,
+      fairHigh: 18_60_000,
+      checkedAt: "2026-12-22T10:00:00Z",
+    });
+    expect(calls[0]?.init?.method).toBe("PUT");
+    expect(JSON.parse(String(calls[0]?.init?.body))).toMatchObject({ fairLowPaise: 18_20_000_00 });
+    expect(saved).toMatchObject({
+      id: "thar-lx-4wd-at|500084|individual|loan",
+      fairLow: 18_20_000,
+    });
+  });
+
+  it("handles 204 No Content (clearing history, erasing data)", async () => {
+    const calls: RequestInit[] = [];
+    const fetchImpl = (_url: string | URL | Request, init?: RequestInit) => {
+      calls.push(init ?? {});
+      return Promise.resolve(new Response(null, { status: 204 }));
+    };
+    const api = createLiveApi("https://api.test", fetchImpl);
+    await expect(api.clearPriceChecks()).resolves.toBeUndefined();
+    expect(calls[0]?.method).toBe("DELETE");
+  });
+
+  it("marks all notifications read when no ids are given", async () => {
+    const { calls, fetchImpl } = recordingFetch({ updated: 2 });
+    const api = createLiveApi("https://api.test", fetchImpl);
+    await api.markNotificationsRead();
+    expect(calls[0]?.url).toBe("https://api.test/v1/notifications/read");
+    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({});
+  });
+});
