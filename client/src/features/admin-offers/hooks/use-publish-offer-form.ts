@@ -82,7 +82,8 @@ export function usePublishOfferForm() {
     form,
     charges,
     benefits,
-    showrooms: showrooms.data ?? [],
+    // Quotes are recorded for open showrooms only.
+    showrooms: (showrooms.data ?? []).filter((showroom) => showroom.isActive),
     variants: variants.data ?? [],
     listsFailed: showrooms.isError || variants.isError,
     publishing: publish.isPending,

@@ -1,116 +1,14 @@
 "use client";
 
 import { Plus, Trash2 } from "lucide-react";
-import type { Control, FieldPath } from "react-hook-form";
 
+import { SelectField, TextField } from "@/components/shared/form-fields";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Form } from "@/components/ui/form";
 import { BENEFIT_KINDS, OFFER_CHARGE_CODES, OFFER_SOURCES } from "@/services/fairquote";
 import { usePublishOfferForm } from "../hooks/use-publish-offer-form";
-import { benefitLabel, chargeLabel, sourceLabel, type OfferValues } from "../lib/schema";
-
-type Option = { value: string; label: string };
-
-/** One labelled select bound to the form (keeps the view free of repeated Radix markup). */
-function SelectField({
-  control,
-  name,
-  label,
-  options,
-  placeholder,
-  className,
-}: {
-  control: Control<OfferValues>;
-  name: FieldPath<OfferValues>;
-  label: string;
-  options: Option[];
-  placeholder?: string;
-  className?: string;
-}) {
-  return (
-    <FormField
-      control={control}
-      name={name}
-      render={({ field }) => (
-        <FormItem className={className}>
-          <FormLabel>{label}</FormLabel>
-          <Select value={String(field.value)} onValueChange={field.onChange}>
-            <FormControl>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder={placeholder} />
-              </SelectTrigger>
-            </FormControl>
-            <SelectContent>
-              {options.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <FormMessage />
-        </FormItem>
-      )}
-    />
-  );
-}
-
-function TextField({
-  control,
-  name,
-  label,
-  type = "text",
-  placeholder,
-  className,
-}: {
-  control: Control<OfferValues>;
-  name: FieldPath<OfferValues>;
-  label: string;
-  type?: "text" | "date";
-  placeholder?: string;
-  className?: string;
-}) {
-  return (
-    <FormField
-      control={control}
-      name={name}
-      render={({ field }) => (
-        <FormItem className={className}>
-          <FormLabel>{label}</FormLabel>
-          <FormControl>
-            <Input
-              name={field.name}
-              ref={field.ref}
-              onBlur={field.onBlur}
-              onChange={field.onChange}
-              value={String(field.value ?? "")}
-              type={type}
-              placeholder={placeholder}
-              inputMode={placeholder && /^\d+$/.test(placeholder) ? "numeric" : undefined}
-            />
-          </FormControl>
-          <FormMessage />
-        </FormItem>
-      )}
-    />
-  );
-}
+import { benefitLabel, chargeLabel, sourceLabel } from "../lib/schema";
 
 const chargeOptions = OFFER_CHARGE_CODES.map((code) => ({ value: code, label: chargeLabel[code] }));
 const benefitOptions = BENEFIT_KINDS.map((kind) => ({ value: kind, label: benefitLabel[kind] }));
@@ -157,6 +55,7 @@ export function PublishOfferForm() {
               name="waitingDays"
               label="Waiting (days, optional)"
               placeholder="30"
+              inputMode="numeric"
             />
           </div>
 
@@ -175,6 +74,7 @@ export function PublishOfferForm() {
                   name={`charges.${index}.amountRupees`}
                   label="Amount (₹)"
                   placeholder="0"
+                  inputMode="numeric"
                 />
                 <Button
                   type="button"
@@ -214,6 +114,7 @@ export function PublishOfferForm() {
                   name={`benefits.${index}.valueRupees`}
                   label="Worth (₹)"
                   placeholder="0"
+                  inputMode="numeric"
                 />
                 <TextField
                   control={control}
