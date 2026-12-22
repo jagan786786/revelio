@@ -18,8 +18,8 @@ import type { Config } from "./config/env.js";
 import type { AppLogger } from "./shared/logging/logger.js";
 import type { RouteDependencies } from "./routes.js";
 import { Clerk } from "./shared/auth/clerk.js";
-import { ClerkIdentityProvider } from "./shared/auth/clerk-identity.js";
-import type { TokenVerifier } from "./shared/auth/token-verifier.js";
+import { ClerkAccountLock, type TokenVerifier } from "./shared/auth/token-verifier.js";
+import type { ClosedAccounts } from "./shared/security/access-control.js";
 import { Database } from "./shared/database/database.js";
 import { systemClock } from "./shared/utils/time.js";
 import {
@@ -47,7 +47,7 @@ import { PostgresShowroomRepository, ShowroomService } from "./features/showroom
 export function createContainer(
   config: Config,
   logger: AppLogger,
-): RouteDependencies & { verifier: TokenVerifier | null } {
+): RouteDependencies & { verifier: TokenVerifier | null; closedAccounts: ClosedAccounts } {
   const database = Database.connect({
     connectionString: config.databaseUrl,
     max: config.databasePoolMax,
@@ -63,6 +63,8 @@ export function createContainer(
   }
 
   const fairPriceService = new FairPriceService(fairPriceRepository, clock);
+  // Personal data, and which accounts are closed (access control refuses their tokens).
+  const personalData = new PostgresPersonalDataStore(database.pool);
   const notificationService = new NotificationService(
     new PostgresNotificationRepository(database.pool),
   );
@@ -106,14 +108,15 @@ export function createContainer(
     priceCheckService: new PriceCheckService(new PostgresPriceCheckRepository(database.pool)),
     notificationService,
     accountService: new AccountService(
-      new PostgresPersonalDataStore(database.pool),
-      clerk ? new ClerkIdentityProvider(() => clerk.client) : null,
+      personalData,
+      clerk ? new ClerkAccountLock(() => clerk.client) : null,
       clock,
       (error) => {
         logger.error({ err: error }, "locking a closed account's sign-in failed");
       },
     ),
     verifier: clerk?.verifier ?? null,
+    closedAccounts: personalData,
     checkDatabase: () => database.ping(),
     clock,
   };

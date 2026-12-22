@@ -22,7 +22,21 @@ import { can, type Permission } from "../auth/permissions.js";
 import type { TokenVerifier } from "../auth/token-verifier.js";
 
 export type Access =
-  { readonly public: true } | { readonly permission: Permission; readonly network?: "admin" };
+  | { readonly public: true }
+  | {
+      readonly permission: Permission;
+      readonly network?: "admin";
+      /** Also allowed for a closed account (only closing it again, which is idempotent). */
+      readonly allowClosedAccount?: true;
+    };
+
+/**
+ * Which accounts are closed (met by the account feature). Checked on every signed-in request,
+ * because a sign-in token issued just before closing stays valid for up to a minute.
+ */
+export interface ClosedAccounts {
+  isClosed(userId: string): Promise<boolean>;
+}
 
 /** Anyone may call it (still rate limited and isolated from other sites). */
 export const PUBLIC: Access = Object.freeze({ public: true });
@@ -37,6 +51,8 @@ export type AccessControlOptions = {
   verifier: TokenVerifier | null;
   /** CIDR ranges ("10.0.0.0/8", "2001:db8::/32") allowed to reach admin routes; empty = any. */
   adminNetworks: readonly string[];
+  /** Null skips the check (no database, e.g. some tests). */
+  closedAccounts: ClosedAccounts | null;
 };
 
 /** Parses CIDRs into a BlockList; throws on a malformed range (config is checked at boot). */
@@ -100,6 +116,13 @@ export function registerAccessControl(app: FastifyInstance, options: AccessContr
     if (!can(principal.role, access.permission)) {
       request.log.warn({ userId: principal.userId, permission: access.permission }, "forbidden");
       throw httpErrors.forbidden();
+    }
+    if (
+      !access.allowClosedAccount &&
+      options.closedAccounts &&
+      (await options.closedAccounts.isClosed(principal.userId))
+    ) {
+      throw httpErrors.forbidden("This account is closed.");
     }
     request.principal = principal;
   });

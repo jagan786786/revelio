@@ -7,6 +7,8 @@ import type { IdentityProvider, PersonalDataStore } from "../models/personal-dat
 type Row = { userId: string; deletedAt?: string | null; [key: string]: unknown };
 
 export class InMemoryPersonalDataStore implements PersonalDataStore {
+  readonly closed = new Set<string>();
+
   constructor(
     readonly tables: Record<string, Row[]> = {},
     /** Per table, the fields blanked when an account is closed. */
@@ -39,7 +41,12 @@ export class InMemoryPersonalDataStore implements PersonalDataStore {
         changed[table] += 1;
       }
     }
+    this.closed.add(userId);
     return Promise.resolve(changed);
+  }
+
+  isClosed(userId: string): Promise<boolean> {
+    return Promise.resolve(this.closed.has(userId));
   }
 }
 

@@ -323,13 +323,34 @@ describe("data rights", () => {
       deletedAt: expect.any(String) as unknown,
     });
     expect(personalData.tables.enquiries?.[1]).toMatchObject({ phone: "+919000000000" });
-    // And it no longer shows up in the person's export.
-    expect((await call("GET", "/v1/me/data", "user-token")).json()).toMatchObject({
-      records: { enquiries: [] },
-    });
+    // Hidden from the person's export (read directly: their token is now refused).
+    expect((await personalData.export("user_buyer")).enquiries).toEqual([]);
     // Safe to repeat.
     const again = await call("DELETE", "/v1/me", "user-token");
     expect(again.json()).toMatchObject({ softDeleted: { enquiries: 0, price_checks: 0 } });
+  });
+
+  it("refuses the closed account's still-valid sign-in token everywhere except closing again", async () => {
+    await start();
+    await call("PUT", "/v1/price-checks", "user-token", check);
+    await call("DELETE", "/v1/me", "user-token");
+
+    for (const [method, url, payload] of [
+      ["GET", "/v1/price-checks", undefined],
+      ["PUT", "/v1/price-checks", check],
+      ["GET", "/v1/me", undefined],
+      [
+        "PUT",
+        "/v1/me/notification-preferences",
+        { priceDrops: true, enquiryUpdates: true, weeklyDigest: false, whatsappTips: false },
+      ],
+    ] as const) {
+      const response = await call(method, url, "user-token", payload);
+      expect(response.statusCode, `${method} ${url}`).toBe(403);
+      expect(response.json<{ detail: string }>().detail).toBe("This account is closed.");
+    }
+    expect((await call("DELETE", "/v1/me", "user-token")).statusCode).toBe(200);
+    expect((await call("GET", "/v1/price-checks", "other-token")).statusCode).toBe(200);
   });
 
   it("removes the details even if locking the sign-in fails (502, safe to retry)", async () => {

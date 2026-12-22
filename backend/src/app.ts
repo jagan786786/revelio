@@ -9,12 +9,14 @@ import type { Config } from "./config/env.js";
 import { registerRoutes, type RouteDependencies } from "./routes.js";
 import { registerErrorHandling } from "./shared/plugins/error-handler.js";
 import { registerSecurity, requestId } from "./shared/plugins/security.js";
-import { registerAccessControl } from "./shared/security/access-control.js";
+import { registerAccessControl, type ClosedAccounts } from "./shared/security/access-control.js";
 import type { TokenVerifier } from "./shared/auth/token-verifier.js";
 
 export type AppDependencies = RouteDependencies & {
   /** Checks session tokens for routes that need a permission; null when Clerk isn't set up. */
   verifier: TokenVerifier | null;
+  /** Rejects sign-in tokens of closed accounts (a token stays valid for up to a minute). */
+  closedAccounts: ClosedAccounts | null;
   config: Pick<
     Config,
     | "env"
@@ -58,7 +60,11 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   await registerSecurity(app, config);
   registerErrorHandling(app);
   // Before the routes: it checks each route declares an access policy as it is added.
-  registerAccessControl(app, { verifier: deps.verifier, adminNetworks: config.adminAllowedCidrs });
+  registerAccessControl(app, {
+    verifier: deps.verifier,
+    adminNetworks: config.adminAllowedCidrs,
+    closedAccounts: deps.closedAccounts,
+  });
   registerRoutes(app, deps);
 
   return app;

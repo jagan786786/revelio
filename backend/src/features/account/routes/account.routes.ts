@@ -35,7 +35,8 @@ export function accountRoutes(app: FastifyInstance, options: AccountRouteOptions
     "/v1/me",
     {
       config: {
-        access: { permission: "account:delete-own" },
+        // A closed account may close again: a retry after the sign-in lock failed.
+        access: { permission: "account:delete-own", allowClosedAccount: true },
         rateLimit: { max: 3, timeWindow: "1 minute" },
       },
     },

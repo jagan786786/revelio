@@ -77,7 +77,10 @@ sign-out: that protects a shared computer and deletes nothing on the server.)
 - **Access:** `GET /v1/me/data` returns every row held about the caller.
 - **Closing an account:** `DELETE /v1/me`, in one transaction, sets `deleted_at` on every row
   of the person, blanks their name, phone and messages, and unlinks records they entered as
-  an admin; then their Clerk sign-in is locked (banned), never deleted. Idempotent.
+  an admin, and marks the account closed (`accounts.deleted_at`); then their Clerk sign-in is
+  locked (banned), never deleted. Idempotent. A sign-in token stays valid for up to a minute,
+  so access control refuses a closed account's tokens on every route (403 "This account is
+  closed."), except closing again.
 - **One list:** `PERSONAL_DATA_TABLES` (`features/account/repositories/personal-data.pg-repository.ts`)
   names every table with a `user_id`; `AUTHORED_TABLES` every table with a `created_by` (prices
   and showroom quotes an admin entered). Closing an account soft-deletes the first (and

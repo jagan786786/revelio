@@ -15,6 +15,7 @@
  */
 import type { Pool } from "pg";
 import { withTransaction } from "../../../shared/database/transaction.js";
+import type { ClosedAccounts } from "../../../shared/security/access-control.js";
 import type { PersonalDataStore } from "../models/personal-data.model.js";
 
 type PersonalTable = {
@@ -26,6 +27,7 @@ type PersonalTable = {
 
 /** Table and column names are fixed text, never input; the user id is always a parameter. */
 export const PERSONAL_DATA_TABLES = Object.freeze({
+  accounts: { columns: `created_at`, blank: [] },
   enquiries: {
     columns: `id, showroom_id, variant_id, offer_id, buyer_name, phone, preferred_contact,
               message, status, consented_at, status_changed_at, created_at`,
@@ -75,6 +77,13 @@ const SQL_SOFT_DELETE = sqlFor(TABLES, (t) => {
   return `UPDATE ${t} SET deleted_at = now()${blanks} WHERE user_id = $1 AND deleted_at IS NULL`;
 });
 
+// Marks the account closed (creating its row if this is the first we've stored about it).
+const SQL_CLOSE_ACCOUNT = `
+  INSERT INTO accounts (user_id, deleted_at) VALUES ($1, now())
+  ON CONFLICT (user_id) DO UPDATE SET deleted_at = coalesce(accounts.deleted_at, now())`;
+
+const SQL_IS_CLOSED = `SELECT 1 FROM accounts WHERE user_id = $1 AND deleted_at IS NOT NULL`;
+
 const SQL_EXPORT_AUTHORED = sqlFor(
   AUTHORED,
   (t) => `SELECT ${AUTHORED_TABLES[t]} FROM ${t} WHERE created_by = $1`,
@@ -85,8 +94,14 @@ const SQL_UNLINK_AUTHORED = sqlFor(
   (t) => `UPDATE ${t} SET created_by = $2 WHERE created_by = $1`,
 );
 
-export class PostgresPersonalDataStore implements PersonalDataStore {
+export class PostgresPersonalDataStore implements PersonalDataStore, ClosedAccounts {
   constructor(private readonly pool: Pool) {}
+
+  /** For access control: a closed account's sign-in tokens are refused. One PK lookup. */
+  async isClosed(userId: string): Promise<boolean> {
+    const { rowCount } = await this.pool.query(SQL_IS_CLOSED, [userId]);
+    return (rowCount ?? 0) > 0;
+  }
 
   async export(userId: string): Promise<Record<string, unknown[]>> {
     const own = TABLES.map(async (table) => {
@@ -114,6 +129,7 @@ export class PostgresPersonalDataStore implements PersonalDataStore {
         ]);
         changed[`${table}_unlinked`] = rowCount ?? 0;
       }
+      await client.query(SQL_CLOSE_ACCOUNT, [userId]);
       return changed;
     });
   }

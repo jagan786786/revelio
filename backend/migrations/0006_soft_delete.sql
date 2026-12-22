@@ -13,6 +13,14 @@ ALTER TABLE enquiries ALTER COLUMN phone DROP NOT NULL;
 ALTER TABLE enquiries ADD CONSTRAINT enquiries_contact_unless_deleted
   CHECK (deleted_at IS NOT NULL OR (buyer_name IS NOT NULL AND phone IS NOT NULL));
 
+-- One row per account we know about; deleted_at marks it closed. The API refuses a closed
+-- account's sign-in tokens (they stay valid for up to a minute after closing).
+CREATE TABLE accounts (
+  user_id     text PRIMARY KEY,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  deleted_at  timestamptz
+);
+
 -- Reads only ever look at live rows, so index those.
 DROP INDEX enquiries_user_created_idx;
 CREATE INDEX enquiries_user_created_idx ON enquiries (user_id, created_at DESC) WHERE deleted_at IS NULL;

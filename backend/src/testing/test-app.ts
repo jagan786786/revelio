@@ -87,6 +87,7 @@ export async function createTestApp(
     notificationService,
     accountService: new AccountService(personalData, identity, clock),
     verifier: fakeVerifier,
+    closedAccounts: personalData,
     checkDatabase: () => Promise.resolve(),
     logger: false,
     clock,
