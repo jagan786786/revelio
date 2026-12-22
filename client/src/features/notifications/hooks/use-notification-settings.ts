@@ -32,11 +32,22 @@ export function useNotificationSettings(demo: {
       queryClient.setQueryData(fairquoteKeys.notificationSettings(sessionId), saved),
   });
 
-  if (!live) return { live, settings: demo.settings, loading: false, save: demo.save };
+  if (!live) {
+    return {
+      live,
+      settings: demo.settings,
+      loading: false,
+      failed: false,
+      retry: () => undefined,
+      save: demo.save,
+    };
+  }
   return {
     live,
     settings: query.data ?? null,
     loading: query.isPending,
+    failed: query.isError,
+    retry: () => void query.refetch(),
     save: async (settings: NotificationSettings) => {
       await save.mutateAsync(settings);
     },

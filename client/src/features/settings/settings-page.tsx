@@ -6,12 +6,15 @@ import {
   Inbox,
   KeyRound,
   Loader2,
+  RefreshCw,
   ShieldCheck,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useQueryState, parseAsStringLiteral } from "nuqs";
 
@@ -140,10 +143,20 @@ function NotificationsSection({
   demo: NotificationPreferences;
   saveDemo: (notifications: NotificationPreferences) => Promise<void>;
 }) {
-  const { live, settings, save } = useNotificationSettings({
+  const { live, settings, failed, retry, save } = useNotificationSettings({
     settings: { ...demo, enquiryUpdates: true },
     save: ({ enquiryUpdates: _always, ...rest }) => saveDemo(rest),
   });
+  if (failed) {
+    return (
+      <EmptyState
+        icon={RefreshCw}
+        title="Your notification settings didn’t load"
+        description="Check your connection and try again."
+        action={<Button onClick={retry}>Try again</Button>}
+      />
+    );
+  }
   if (!settings) {
     return (
       <div className="flex min-h-24 items-center justify-center" role="status">
