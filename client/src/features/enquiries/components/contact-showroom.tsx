@@ -135,6 +135,32 @@ function ContactForm({ showroom, variant }: ContactShowroomProps) {
             </FormItem>
           )}
         />
+        <FormField
+          control={form.control}
+          name="consent"
+          render={({ field }) => (
+            <FormItem className="sm:col-span-2">
+              <div className="flex items-start gap-2">
+                <FormControl>
+                  <input
+                    type="checkbox"
+                    className="mt-1 size-4 accent-primary"
+                    checked={field.value}
+                    onChange={(event) => field.onChange(event.target.checked)}
+                    onBlur={field.onBlur}
+                    name={field.name}
+                    ref={field.ref}
+                  />
+                </FormControl>
+                <FormLabel className="font-normal leading-snug">
+                  Share my name and mobile number with {showroom.name} so they can contact me about
+                  this car.
+                </FormLabel>
+              </div>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
           <Button type="submit" disabled={sending}>
             {sending ? "Sending…" : `Send to ${showroom.name}`}
@@ -143,7 +169,7 @@ function ContactForm({ showroom, variant }: ContactShowroomProps) {
             Cancel
           </Button>
           <p className="text-xs text-muted-foreground">
-            Only this showroom gets your number, quoted with the price you saw.
+            Only this showroom gets your number. You can delete it any time in Settings.
           </p>
         </div>
       </form>

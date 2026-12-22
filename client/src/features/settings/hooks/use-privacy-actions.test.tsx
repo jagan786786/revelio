@@ -1,0 +1,36 @@
+import { act, renderHook } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import type { Account } from "@/features/account";
+import { usePrivacyActions } from "./use-privacy-actions";
+
+const order = vi.hoisted(() => [] as string[]);
+
+vi.mock("@clerk/nextjs", () => ({
+  useUser: () => ({ user: { delete: () => (order.push("clerk-delete"), Promise.resolve()) } }),
+  useClerk: () => ({ signOut: () => (order.push("sign-out"), Promise.resolve()) }),
+  useReverification: (fn: () => Promise<void>) => fn,
+}));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/providers/price-history", () => ({
+  usePriceHistory: () => ({ history: [], clear: vi.fn() }),
+}));
+vi.mock("@/providers/quote-check-provider", () => ({
+  useQuoteCheck: () => ({ quoteCheck: null, clearQuoteCheck: vi.fn() }),
+}));
+vi.mock("@/lib/user-storage", async (original) => ({
+  ...(await original<typeof import("@/lib/user-storage")>()),
+  setStorageOwner: () => order.push("wipe-browser"),
+}));
+vi.mock("@/services/fairquote", () => ({
+  eraseMyData: () => (order.push("erase-server"), Promise.resolve()),
+  exportMyData: () => Promise.resolve(null),
+}));
+
+describe("usePrivacyActions", () => {
+  it("deletes in a safe order: our data, then the Clerk account, then this browser", async () => {
+    const { result } = renderHook(() => usePrivacyActions({} as Account));
+    await act(() => result.current.deleteAccount());
+    expect(order).toEqual(["erase-server", "clerk-delete", "wipe-browser", "sign-out"]);
+  });
+});
