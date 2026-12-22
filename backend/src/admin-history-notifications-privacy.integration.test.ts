@@ -5,6 +5,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  AUTHORED_TABLES,
+  ERASED_AUTHOR,
   PERSONAL_DATA_TABLES,
   PostgresPersonalDataStore,
 } from "./features/account/repositories/personal-data.pg-repository.js";
@@ -168,12 +170,43 @@ describe("admin, history, notifications and privacy on real Postgres", () => {
     expect(await notifications.markRead("user_hist", null)).toBe(1);
   });
 
-  it("privacy: every table with a user_id is covered by export and erasure", async () => {
-    const { rows } = await database.pool.query<{ table_name: string }>(
-      `SELECT DISTINCT table_name FROM information_schema.columns
-        WHERE table_schema = current_schema() AND column_name = 'user_id'`,
+  it("privacy: every table with a user_id or created_by is covered by export and erasure", async () => {
+    const tablesWith = async (column: string) =>
+      (
+        await database.pool.query<{ table_name: string }>(
+          `SELECT DISTINCT table_name FROM information_schema.columns
+            WHERE table_schema = current_schema() AND column_name = $1`,
+          [column],
+        )
+      ).rows
+        .map((r) => r.table_name)
+        .sort();
+    expect(await tablesWith("user_id")).toEqual(Object.keys(PERSONAL_DATA_TABLES).sort());
+    expect(await tablesWith("created_by")).toEqual(Object.keys(AUTHORED_TABLES).sort());
+  });
+
+  it("privacy: an admin's entries are exported, and kept but unlinked on erasure", async () => {
+    await database.pool.query(
+      `UPDATE showroom_offers SET created_by = 'user_admin_x' WHERE id = (SELECT min(id) FROM showroom_offers)`,
     );
-    expect(rows.map((r) => r.table_name).sort()).toEqual(Object.keys(PERSONAL_DATA_TABLES).sort());
+    const store = new PostgresPersonalDataStore(database.pool);
+    expect((await store.export("user_admin_x")).showroom_offers_entered_by_you).toHaveLength(1);
+
+    const before = await database.pool.query("SELECT count(*)::int AS n FROM showroom_offers");
+    expect(await store.erase("user_admin_x")).toMatchObject({ showroom_offers_unlinked: 1 });
+    const after = await database.pool.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM showroom_offers",
+    );
+    expect(after.rows[0]?.n).toBe((before.rows[0] as { n: number }).n);
+    const left = await database.pool.query(
+      "SELECT 1 FROM showroom_offers WHERE created_by = 'user_admin_x'",
+    );
+    expect(left.rowCount).toBe(0);
+    const unlinked = await database.pool.query(
+      "SELECT 1 FROM showroom_offers WHERE created_by = $1",
+      [ERASED_AUTHOR],
+    );
+    expect(unlinked.rowCount).toBeGreaterThan(0);
   });
 
   it("privacy: exports and erases one person's data, all or nothing, leaving others'", async () => {

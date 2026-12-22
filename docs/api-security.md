@@ -69,7 +69,10 @@ Routes ask for a **permission**; roles are bundles of permissions
 - **Erasure:** `DELETE /v1/me/data` deletes them in one transaction (idempotent); the app then
   closes the Clerk account, where Clerk can ask for the password again.
 - **One list:** `PERSONAL_DATA_TABLES` (`features/account/repositories/personal-data.pg-repository.ts`)
-  names every table with a `user_id`. A Postgres test fails if a new one isn't added there.
+  names every table with a `user_id`; `AUTHORED_TABLES` every table with a `created_by` (prices
+  and showroom quotes an admin entered). Erasure deletes the first and keeps the second but
+  sets `created_by` to `erased`; the export includes both. A Postgres test fails if a table
+  with either column isn't listed.
 - Notification links are in-app paths only (database `CHECK`, and `inAppPath` in the app).
 
 ## How a request is checked

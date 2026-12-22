@@ -9,6 +9,7 @@ import { accountRoutes } from "./routes/account.routes.js";
 import type { AccountService } from "./services/account.service.js";
 
 export {
+  AUTHORED_TABLES,
   PERSONAL_DATA_TABLES,
   PostgresPersonalDataStore,
 } from "./repositories/personal-data.pg-repository.js";
