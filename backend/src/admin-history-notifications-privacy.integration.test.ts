@@ -170,7 +170,7 @@ describe("admin, history, notifications and privacy on real Postgres", () => {
     expect(await notifications.markRead("user_hist", null)).toBe(1);
   });
 
-  it("privacy: every table with a user_id or created_by is covered by export and erasure", async () => {
+  it("privacy: every user_id / created_by table is covered, and every user table soft-deletes", async () => {
     const tablesWith = async (column: string) =>
       (
         await database.pool.query<{ table_name: string }>(
@@ -181,8 +181,11 @@ describe("admin, history, notifications and privacy on real Postgres", () => {
       ).rows
         .map((r) => r.table_name)
         .sort();
-    expect(await tablesWith("user_id")).toEqual(Object.keys(PERSONAL_DATA_TABLES).sort());
+    const userTables = await tablesWith("user_id");
+    expect(userTables).toEqual(Object.keys(PERSONAL_DATA_TABLES).sort());
     expect(await tablesWith("created_by")).toEqual(Object.keys(AUTHORED_TABLES).sort());
+    const softDeletable = await tablesWith("deleted_at");
+    for (const table of userTables) expect(softDeletable).toContain(table);
   });
 
   it("privacy: an admin's entries are exported, and kept but unlinked on erasure", async () => {
@@ -193,7 +196,7 @@ describe("admin, history, notifications and privacy on real Postgres", () => {
     expect((await store.export("user_admin_x")).showroom_offers_entered_by_you).toHaveLength(1);
 
     const before = await database.pool.query("SELECT count(*)::int AS n FROM showroom_offers");
-    expect(await store.erase("user_admin_x")).toMatchObject({ showroom_offers_unlinked: 1 });
+    expect(await store.softDelete("user_admin_x")).toMatchObject({ showroom_offers_unlinked: 1 });
     const after = await database.pool.query<{ n: number }>(
       "SELECT count(*)::int AS n FROM showroom_offers",
     );
@@ -209,16 +212,75 @@ describe("admin, history, notifications and privacy on real Postgres", () => {
     expect(unlinked.rowCount).toBeGreaterThan(0);
   });
 
-  it("privacy: exports and erases one person's data, all or nothing, leaving others'", async () => {
+  it("privacy: closing an account soft-deletes one person's rows, all or nothing", async () => {
     const store = new PostgresPersonalDataStore(database.pool);
     const exported = await store.export("user_hist");
     expect(exported.price_checks).toHaveLength(1);
     expect(exported.notifications).toHaveLength(1);
 
-    const deleted = await store.erase("user_hist");
-    expect(deleted).toMatchObject({ price_checks: 1, notifications: 1 });
+    expect(await store.softDelete("user_hist")).toMatchObject({
+      price_checks: 1,
+      notifications: 1,
+    });
     const after = await store.export("user_hist");
     expect(Object.values(after).every((rows) => rows.length === 0)).toBe(true);
+    // Nothing removed: the rows are still there, marked deleted.
+    const kept = await database.pool.query(
+      "SELECT 1 FROM price_checks WHERE user_id = 'user_hist' AND deleted_at IS NOT NULL",
+    );
+    expect(kept.rowCount).toBe(1);
     expect((await store.export("user_far")).price_checks).toHaveLength(1);
+    // Repeating changes nothing.
+    expect(await store.softDelete("user_hist")).toMatchObject({
+      price_checks: 0,
+      notifications: 0,
+    });
+  });
+
+  it("privacy: a closed account's enquiries keep the row but lose name, number and message", async () => {
+    await database.pool.query(
+      `INSERT INTO enquiries (user_id, idempotency_key, showroom_id, variant_id, buyer_name, phone,
+                              preferred_contact, message, consented_at)
+       VALUES ('user_closing', 'closing-key-01', 'deccan-auto', 'thar-lx-4wd-at', 'Sai',
+               '+919849012345', 'call', 'Call after 6', now())`,
+    );
+    await new PostgresPersonalDataStore(database.pool).softDelete("user_closing");
+    const { rows } = await database.pool.query<{
+      buyer_name: string | null;
+      phone: string | null;
+      message: string | null;
+      deleted_at: Date | null;
+    }>(
+      "SELECT buyer_name, phone, message, deleted_at FROM enquiries WHERE user_id = 'user_closing'",
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ buyer_name: null, phone: null, message: null });
+    expect(rows[0]?.deleted_at).toBeInstanceOf(Date);
+    const enquiries = new PostgresEnquiryRepository(database.pool);
+    expect(await enquiries.listForUser("user_closing", 10)).toEqual([]);
+    const inbox = await enquiries.listAll(null, 500);
+    expect(inbox.some((e) => e.message === "Call after 6")).toBe(false);
+  });
+
+  it("price history: clearing hides rows without removing them; checking again brings one back", async () => {
+    const repo = new PostgresPriceCheckRepository(database.pool);
+    const check = {
+      variantId: "thar-lx-4wd-at",
+      pincode: "500084",
+      ownerType: "company",
+      payment: "cash",
+      fairLowPaise: 100,
+      fairHighPaise: 200,
+    } as const;
+    await repo.save("user_clear", check);
+    expect(await repo.clear("user_clear")).toBe(1);
+    expect(await repo.list("user_clear", 10)).toEqual([]);
+    const kept = await database.pool.query(
+      "SELECT 1 FROM price_checks WHERE user_id = 'user_clear'",
+    );
+    expect(kept.rowCount).toBe(1);
+    await repo.save("user_clear", { ...check, fairLowPaise: 150 });
+    const back = await repo.list("user_clear", 10);
+    expect(back.map((c) => c.fairLowPaise)).toEqual([150]);
   });
 });

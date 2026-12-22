@@ -9,14 +9,16 @@
  *                                   └▶ ShowroomService (FairPriceSource + LineAuditor ports)
  *                                       └▶ EnquiryService (ShowroomDirectory port, notifier)
  *   NotificationService ◀── listens to: offer published (showrooms), enquiry status (enquiries)
- *   CatalogueService · PriceCheckService · AccountService (PersonalDataStore)
+ *   CatalogueService · PriceCheckService · AccountService (PersonalDataStore, IdentityProvider)
  *   Clerk (singleton) ─────▶ verifier ─────────────────▶ (route guards)
+ *                    └────▶ Backend API ──▶ IdentityProvider (lock a closed account)
  *   systemClock ───────────▶ service and controller (one clock, so "today" agrees)
  */
 import type { Config } from "./config/env.js";
 import type { AppLogger } from "./shared/logging/logger.js";
 import type { RouteDependencies } from "./routes.js";
 import { Clerk } from "./shared/auth/clerk.js";
+import { ClerkIdentityProvider } from "./shared/auth/clerk-identity.js";
 import type { TokenVerifier } from "./shared/auth/token-verifier.js";
 import { Database } from "./shared/database/database.js";
 import { systemClock } from "./shared/utils/time.js";
@@ -103,7 +105,14 @@ export function createContainer(
     catalogueService: new CatalogueService(new PostgresCatalogueRepository(database.pool)),
     priceCheckService: new PriceCheckService(new PostgresPriceCheckRepository(database.pool)),
     notificationService,
-    accountService: new AccountService(new PostgresPersonalDataStore(database.pool), clock),
+    accountService: new AccountService(
+      new PostgresPersonalDataStore(database.pool),
+      clerk ? new ClerkIdentityProvider(() => clerk.client) : null,
+      clock,
+      (error) => {
+        logger.error({ err: error }, "locking a closed account's sign-in failed");
+      },
+    ),
     verifier: clerk?.verifier ?? null,
     checkDatabase: () => database.ping(),
     clock,

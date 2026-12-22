@@ -4,14 +4,18 @@
  */
 import type { FastifyInstance } from "fastify";
 import { afterEach, describe, expect, it } from "vitest";
-import type { InMemoryPersonalDataStore } from "./features/account/testing/in-memory-personal-data-store.js";
+import type {
+  FakeIdentityProvider,
+  InMemoryPersonalDataStore,
+} from "./features/account/testing/in-memory-personal-data-store.js";
 import { bearer, createTestApp } from "./testing/test-app.js";
 
 let app: FastifyInstance;
 let personalData: InMemoryPersonalDataStore;
+let identity: FakeIdentityProvider;
 
 async function start() {
-  ({ app, personalData } = await createTestApp());
+  ({ app, personalData, identity } = await createTestApp());
 }
 
 afterEach(async () => {
@@ -303,15 +307,37 @@ describe("data rights", () => {
     expect(response.body).not.toContain("+919000000000");
   });
 
-  it("erases everything held about the person, leaving other people's data; safe to repeat", async () => {
+  it("closing an account soft-deletes and blanks the person's rows, keeps others', locks sign-in", async () => {
     await start();
     seed();
-    const response = await call("DELETE", "/v1/me/data", "user-token");
-    expect(response.json()).toMatchObject({ deleted: { enquiries: 1, price_checks: 1 } });
-    expect(personalData.tables.enquiries).toEqual([
-      { userId: "user_other", phone: "+919000000000" },
-    ]);
-    const again = await call("DELETE", "/v1/me/data", "user-token");
-    expect(again.json()).toMatchObject({ deleted: { enquiries: 0, price_checks: 0 } });
+    const response = await call("DELETE", "/v1/me", "user-token");
+    expect(response.json()).toMatchObject({
+      softDeleted: { enquiries: 1, price_checks: 1 },
+      signInLocked: true,
+    });
+    expect(identity.locked).toEqual(["user_buyer"]);
+    // Nothing removed: the row is still there, marked deleted, with no phone number.
+    expect(personalData.tables.enquiries).toHaveLength(2);
+    expect(personalData.tables.enquiries?.[0]).toMatchObject({
+      phone: null,
+      deletedAt: expect.any(String) as unknown,
+    });
+    expect(personalData.tables.enquiries?.[1]).toMatchObject({ phone: "+919000000000" });
+    // And it no longer shows up in the person's export.
+    expect((await call("GET", "/v1/me/data", "user-token")).json()).toMatchObject({
+      records: { enquiries: [] },
+    });
+    // Safe to repeat.
+    const again = await call("DELETE", "/v1/me", "user-token");
+    expect(again.json()).toMatchObject({ softDeleted: { enquiries: 0, price_checks: 0 } });
+  });
+
+  it("removes the details even if locking the sign-in fails (502, safe to retry)", async () => {
+    await start();
+    seed();
+    identity.fail = true;
+    const response = await call("DELETE", "/v1/me", "user-token");
+    expect(response.statusCode).toBe(502);
+    expect(personalData.tables.enquiries?.[0]).toMatchObject({ phone: null });
   });
 });

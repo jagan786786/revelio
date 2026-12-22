@@ -62,14 +62,15 @@ const SQL_SUMMARIES = `
     JOIN models m ON m.id = v.model_id
     JOIN brands b ON b.id = m.brand_id`;
 
+// Soft delete: every read below sees live rows only (deleted_at IS NULL).
 const SQL_FOR_USER = `${SQL_SUMMARIES}
-   WHERE e.user_id = $1
+   WHERE e.user_id = $1 AND e.deleted_at IS NULL
    ORDER BY e.created_at DESC
    LIMIT $2`;
 
 // $1 null = every status.
 const SQL_ALL = `${SQL_SUMMARIES}
-   WHERE ($1::enquiry_status IS NULL OR e.status = $1)
+   WHERE e.deleted_at IS NULL AND ($1::enquiry_status IS NULL OR e.status = $1)
    ORDER BY e.created_at DESC
    LIMIT $2`;
 
@@ -77,12 +78,12 @@ const SQL_ALL = `${SQL_SUMMARIES}
 // against the committed value (READ COMMITTED re-evaluation), so a stale change matches nothing.
 const SQL_CHANGE_STATUS = `
   UPDATE enquiries SET status = $2, status_changed_at = now()
-   WHERE id = $1 AND status = ANY($3::enquiry_status[])
+   WHERE id = $1 AND status = ANY($3::enquiry_status[]) AND deleted_at IS NULL
   RETURNING id`;
 
-const SQL_STATUS = `SELECT status FROM enquiries WHERE id = $1`;
+const SQL_STATUS = `SELECT status FROM enquiries WHERE id = $1 AND deleted_at IS NULL`;
 
-const SQL_ONE = `${SQL_SUMMARIES} WHERE e.id = $1`;
+const SQL_ONE = `${SQL_SUMMARIES} WHERE e.id = $1 AND e.deleted_at IS NULL`;
 
 const SQL_OFFER_MATCHES = `
   SELECT 1 FROM showroom_offers WHERE id = $1 AND showroom_id = $2 AND variant_id = $3`;

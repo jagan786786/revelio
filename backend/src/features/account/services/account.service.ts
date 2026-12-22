@@ -1,13 +1,17 @@
 /**
- * SERVICE: a person's rights over their data: a copy of everything we hold, or erasing it.
+ * SERVICE: a person's rights over their data: a copy of everything we hold, or closing
+ * their account.
  *
- * Closing the sign-in account itself is done by the app through Clerk, which can ask the
- * person to confirm their password first; the app erases our data just before (erasure is
- * idempotent, so a retry after that confirmation is safe).
+ * Nothing is deleted (soft delete). Closing marks every row of theirs deleted and blanks the
+ * details that identify them (one transaction), then locks their sign-in at Clerk. If the
+ * lock fails, nothing identifying is left with us and retrying is safe (both steps are
+ * idempotent). An admin can restore access by unlocking the account in Clerk.
  */
 import type { Clock } from "../../../shared/utils/time.js";
+import { SignInLockFailedError } from "../errors/account.errors.js";
 import type {
-  ErasureReport,
+  AccountClosure,
+  IdentityProvider,
   PersonalDataExport,
   PersonalDataStore,
 } from "../models/personal-data.model.js";
@@ -15,7 +19,9 @@ import type {
 export class AccountService {
   constructor(
     private readonly store: PersonalDataStore,
+    private readonly identity: IdentityProvider | null,
     private readonly clock: Clock,
+    private readonly onLockError: (error: unknown) => void = () => undefined,
   ) {}
 
   async exportData(userId: string): Promise<PersonalDataExport> {
@@ -26,7 +32,15 @@ export class AccountService {
     };
   }
 
-  async eraseData(userId: string): Promise<ErasureReport> {
-    return { userId, deleted: await this.store.erase(userId) };
+  async closeAccount(userId: string): Promise<AccountClosure> {
+    const softDeleted = await this.store.softDelete(userId);
+    if (!this.identity) return { userId, softDeleted, signInLocked: false };
+    try {
+      await this.identity.lockUser(userId);
+    } catch (error) {
+      this.onLockError(error);
+      throw new SignInLockFailedError();
+    }
+    return { userId, softDeleted, signInLocked: true };
   }
 }

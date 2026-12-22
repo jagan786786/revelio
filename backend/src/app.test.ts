@@ -707,7 +707,7 @@ describe("role-based access, endpoint by endpoint", () => {
       role: "admin",
     },
     { method: "GET", url: "/v1/me/data", role: "user" },
-    { method: "DELETE", url: "/v1/me/data", role: "user" },
+    { method: "DELETE", url: "/v1/me", role: "user" },
     { method: "PUT", url: "/v1/price-checks", role: "user" },
     { method: "GET", url: "/v1/price-checks", role: "user" },
     { method: "DELETE", url: "/v1/price-checks", role: "user" },

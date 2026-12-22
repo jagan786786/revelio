@@ -23,9 +23,12 @@ export class AccountController {
     return ok(reply, data);
   };
 
-  /** DELETE /v1/me/data: erases everything we hold about the caller (idempotent). */
-  eraseData = async (request: FastifyRequest, reply: FastifyReply) => {
-    return ok(reply, await this.service.eraseData(principalOf(request).userId));
+  /**
+   * DELETE /v1/me: closes the caller's account. Soft delete: rows are kept but marked
+   * deleted, the details that identify them are blanked, and their sign-in is locked.
+   */
+  closeAccount = async (request: FastifyRequest, reply: FastifyReply) => {
+    return ok(reply, await this.service.closeAccount(principalOf(request).userId));
   };
 
   /**

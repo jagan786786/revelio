@@ -8,6 +8,6 @@ export interface PriceCheckRepository {
   save(userId: string, check: PriceCheck): Promise<StoredPriceCheck | null>;
   /** Newest first. */
   list(userId: string, limit: number): Promise<StoredPriceCheck[]>;
-  /** Deletes every check of this user; returns how many. */
+  /** Soft-deletes every live check of this user; returns how many. */
   clear(userId: string): Promise<number>;
 }
