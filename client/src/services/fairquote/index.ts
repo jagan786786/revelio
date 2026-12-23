@@ -8,10 +8,10 @@ export {
   defaultVariantId,
   demoLocation,
   samplePincode,
-  showrooms,
 } from "./demo/demo-data";
 export * from "./config";
 export { FairQuoteApiError, isUnusualAmount, type ApiMe } from "./api-client";
 export * from "./demo/telangana-rules";
+export * from "./showroom-prices";
 export * from "./queries";
 export * from "./admin-queries";

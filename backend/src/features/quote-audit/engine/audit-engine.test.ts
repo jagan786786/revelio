@@ -33,12 +33,28 @@ describe("auditQuote", () => {
     expect(audit.lines.map((line) => [line.code, line.verdict, line.overcharge])).toEqual([
       ["ex_showroom", "fair", 0],
       ["road_tax", "fair", 0],
-      ["insurance", "overcharged", 20_000_00],
+      ["insurance", "overcharged", 5_000_00],
       ["handling", "refusable", 15_000_00],
       ["hypothecation", "overcharged", 1_500_00],
     ]);
     expect(audit.lines[2]?.fairHigh).toBe(55_000_00);
-    expect(audit.overcharge).toBe(20_000_00 + 15_000_00 + 1_500_00);
+    expect(audit.overcharge).toBe(5_000_00 + 15_000_00 + 1_500_00);
     expect(audit.dealerTotal).toBe(10_00_000_00 + 1_00_400_00 + 60_000_00 + 15_000_00 + 1_500_00);
+  });
+
+  it.each([
+    [40_000_00, 0],
+    [40_500_01, 0], // above the low end, inside the range: a fair price
+    [55_000_00, 0],
+    [55_500_00, 0], // ₹500 over the high end: rounding
+    [55_500_01, 500_01],
+  ])("insurance of %i paise is %i over the range", (amount, overcharge) => {
+    const [line] = auditQuote([{ code: "insurance", amount: paise(amount) }], fair).lines;
+    expect(line).toMatchObject({
+      overcharge,
+      verdict: overcharge > 0 ? "overcharged" : "fair",
+      fairAmount: 40_000_00,
+      fairHigh: 55_000_00,
+    });
   });
 });

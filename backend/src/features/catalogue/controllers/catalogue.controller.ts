@@ -2,6 +2,7 @@
  * CONTROLLER: admin catalogue. Parses input, calls the service, shapes the reply.
  */
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { importBody } from "../../../shared/database/import-rows.js";
 import { cacheControl } from "../../../shared/http/cache.js";
 import { created, ok } from "../../../shared/http/reply.js";
 import { principalOf } from "../../../shared/middleware/auth.js";
@@ -18,6 +19,7 @@ import {
   showroomIdParams,
   variantIdParams,
 } from "../dto/catalogue.request.js";
+import type { CatalogueImporter, ImportKind } from "../repositories/catalogue-import.js";
 import type { AreaRepository } from "../repositories/area.repository.js";
 import type { CatalogueService } from "../services/catalogue.service.js";
 
@@ -25,6 +27,7 @@ export class CatalogueController {
   constructor(
     private readonly service: CatalogueService,
     private readonly areas: AreaRepository,
+    private readonly importer: CatalogueImporter,
   ) {}
 
   /** GET /v1/admin/showrooms: every showroom, active or not. */
@@ -66,6 +69,13 @@ export class CatalogueController {
     const body = parseOrThrow(carBody, request.body);
     const { userId } = principalOf(request);
     return ok(reply, await this.service.updateCar({ ...body, id: variantId }, userId));
+  };
+
+  /** POST /v1/admin/imports/{cars,showrooms,pincodes} { rows, save } */
+  importFile = (kind: ImportKind) => async (request: FastifyRequest, reply: FastifyReply) => {
+    const { rows, save } = parseOrThrow(importBody, request.body);
+    const { userId } = principalOf(request);
+    return ok(reply, await this.importer.import(kind, rows, { save, by: userId }));
   };
 
   /** GET /v1/admin/areas: states, RTOs and pincodes. */

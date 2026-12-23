@@ -43,7 +43,10 @@ describe("toShowroom", () => {
     const showroom = toShowroom(row);
     expect(showroom).toMatchObject({
       id: "metro-motors",
-      effectivePrice: 18_23_400,
+      price: 18_36_600,
+      valuePrice: 18_23_400,
+      complete: true,
+      badges: ["best_value"],
       verifiedDaysAgo: 2,
       offerId: 42,
       contact: { phone: "+914012345678", whatsapp: "+919849012345", email: null },

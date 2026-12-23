@@ -10,8 +10,11 @@
  *   POST /v1/admin/rtos                    add an RTO
  *   POST /v1/admin/pincodes                cover a new pincode
  *   PUT  /v1/admin/pincodes/:pincode       fix one
+ *   POST /v1/admin/imports/{cars,showrooms,pincodes}   check or save many from a file
  */
 import type { FastifyInstance } from "fastify";
+import { IMPORT_BODY_LIMIT } from "../../../shared/database/import-rows.js";
+import { IMPORT_KINDS } from "../repositories/catalogue-import.js";
 import type { CatalogueController } from "../controllers/catalogue.controller.js";
 
 const ADMIN = { access: { permission: "catalogue:manage", network: "admin" } } as const;
@@ -32,4 +35,11 @@ export function catalogueRoutes(
   app.post("/v1/admin/rtos", { config: WRITE }, controller.addRto);
   app.post("/v1/admin/pincodes", { config: WRITE }, controller.addPincode);
   app.put("/v1/admin/pincodes/:pincode", { config: WRITE }, controller.replacePincode);
+  for (const kind of IMPORT_KINDS) {
+    app.post(
+      `/v1/admin/imports/${kind}`,
+      { config: WRITE, bodyLimit: IMPORT_BODY_LIMIT },
+      controller.importFile(kind),
+    );
+  }
 }

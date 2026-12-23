@@ -9,9 +9,17 @@
 import type { Pool, PoolClient } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
+import { importRows, type ImportReport } from "../../../shared/database/import-rows.js";
 import { AlreadyWithdrawnError, RecordNotFoundError } from "../../../shared/domain/admin-entry.js";
 import { paise, type Paise } from "../../../shared/utils/money.js";
-import type { IsoDate } from "../models/fair-price.model.js";
+import type {
+  IsoDate,
+  NewExShowroomPrice,
+  PriceBefore,
+  PriceCheck,
+} from "../models/fair-price.model.js";
+import { priceRow } from "../dto/fair-price.request.js";
+import { publishPrice } from "./fair-price.pg-repository.js";
 
 export type PriceRecord = {
   id: number;
@@ -39,11 +47,26 @@ export type PriceCorrection = {
   by: string;
 };
 
+export type PriceImportOptions = {
+  save: boolean;
+  by: string;
+  /** `index`: the row's place in the file, from 0. */
+  checkFor: (price: NewExShowroomPrice, index: number) => PriceCheck;
+};
+
+/** As PriceCheck, also given the version being replaced. */
+export type CorrectionCheck = (before: PriceBefore, wrong: NonNullable<PriceBefore>) => void;
+
 export interface PriceRecordRepository {
   list(filter: PriceRecordFilter, after: number | null, limit: number): Promise<PriceRecord[]>;
   find(id: number): Promise<PriceRecord | null>;
   /** Replaces a wrong version with a right one on the same dates. Returns the new id. */
-  correct(id: number, correction: PriceCorrection): Promise<{ id: number; correctedId: number }>;
+  correct(
+    id: number,
+    correction: PriceCorrection,
+    check: CorrectionCheck,
+  ): Promise<{ id: number; correctedId: number }>;
+  importPrices(rows: unknown[], options: PriceImportOptions): Promise<ImportReport>;
   /** Takes a version away; the one before it covers its dates again (`reopenedId`). */
   withdraw(id: number, reason: string, by: string): Promise<{ reopenedId: number | null }>;
 }
@@ -69,6 +92,12 @@ const SQL_LIST = `${SQL_SELECT}
    LIMIT $4`;
 
 const SQL_FIND = `${SQL_SELECT} WHERE p.id = $1`;
+
+// The live version that ends the day this one begins. Read with the car locked.
+const SQL_BEFORE = `
+  SELECT amount_paise AS amount, lower(valid_during) AS valid_from FROM ex_showroom_prices
+   WHERE variant_id = $1 AND state_code = $2 AND withdrawn_at IS NULL
+     AND upper(valid_during) = $3::date`;
 
 const SQL_LOCK_VARIANT = `
   SELECT 1 FROM variants
@@ -111,6 +140,17 @@ type LockedVersion = {
 export class PostgresPriceRecordRepository implements PriceRecordRepository {
   constructor(private readonly pool: Pool) {}
 
+  importPrices(rows: unknown[], { save, by, checkFor }: PriceImportOptions): Promise<ImportReport> {
+    return importRows(this.pool, rows, {
+      schema: priceRow,
+      save,
+      write: async (client, { amountPaise, ...row }, index) => {
+        const price = { ...row, amount: paise(amountPaise), createdBy: by };
+        await publishPrice(client, price, checkFor(price, index));
+      },
+    });
+  }
+
   async list(
     filter: PriceRecordFilter,
     after: number | null,
@@ -130,9 +170,20 @@ export class PostgresPriceRecordRepository implements PriceRecordRepository {
     return rows[0] ? toRecord(rows[0]) : null;
   }
 
-  correct(id: number, correction: PriceCorrection) {
+  correct(id: number, correction: PriceCorrection, check: CorrectionCheck) {
     return withTransaction(this.pool, async (client) => {
       const wrong = await this.takeAway(client, id, correction.reason);
+      const before = await client.query<{ amount: number; valid_from: IsoDate }>(SQL_BEFORE, [
+        wrong.variant_id,
+        wrong.state_code,
+        wrong.valid_from,
+      ]);
+      check(
+        before.rows[0]
+          ? { amount: paise(before.rows[0].amount), validFrom: before.rows[0].valid_from }
+          : null,
+        { amount: paise(wrong.amount_paise), validFrom: wrong.valid_from },
+      );
       const { rows } = await client.query<{ id: number }>(SQL_INSERT_CORRECTED, [
         id,
         correction.amount,

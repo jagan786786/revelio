@@ -36,7 +36,7 @@ export function calculateFairPrice(input: Partial<FairPriceInput> = {}): FairPri
 
   const fixed = {
     "ex-showroom": exShowroom,
-    "road-tax": Math.round(exShowroom * roadTaxRate(exShowroom)),
+    "road-tax": Math.round(exShowroom * roadTaxRate(exShowroom, resolved.ownerType)),
     "road-safety-cess": rules.roadSafetyCess,
     registration: rules.registration,
     hsrp: rules.hsrp,
@@ -55,7 +55,7 @@ export function calculateFairPrice(input: Partial<FairPriceInput> = {}): FairPri
       const amount = fixed[line.id as keyof typeof fixed];
       const label =
         line.id === "road-tax"
-          ? `Road tax (${String(Math.round(roadTaxRate(exShowroom) * 100))}%)`
+          ? `Road tax (${String(Math.round(roadTaxRate(exShowroom, resolved.ownerType) * 100))}%)`
           : line.label;
       return { ...line, label, fairAmount: amount, dealerAmount: amount };
     }
@@ -63,6 +63,7 @@ export function calculateFairPrice(input: Partial<FairPriceInput> = {}): FairPri
       return {
         ...line,
         fairAmount: insuranceLow,
+        fairHigh: insuranceHigh,
         dealerAmount: Math.round(SAMPLE_DEALER_EXTRAS.insurance * scale),
       };
     }
@@ -88,8 +89,13 @@ export function calculateFairPrice(input: Partial<FairPriceInput> = {}): FairPri
 /** Tolerance below which a difference is treated as rounding, not an overcharge. */
 const OVERCHARGE_TOLERANCE = 500;
 
+/**
+ * How much of a line is above fair, by the API's own rule: anywhere in a range is fair, and only
+ * what is over its high end counts. After an audit, the server's figure is used as it is.
+ */
 export function overchargeFor(line: PriceLine): number {
-  const difference = line.dealerAmount - line.fairAmount;
+  if (line.overcharge !== undefined) return line.overcharge;
+  const difference = line.dealerAmount - (line.fairHigh ?? line.fairAmount);
   return difference > OVERCHARGE_TOLERANCE ? difference : 0;
 }
 

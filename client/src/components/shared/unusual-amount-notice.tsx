@@ -2,7 +2,7 @@ import { TriangleAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
-/** The API found an amount that looks like a typing mistake: fix it, or say it is right. */
+/** The API found something (an amount, a date) that looks like a typing mistake: fix it, or say it is right. */
 export function UnusualAmountNotice({
   message,
   pending,
@@ -19,7 +19,7 @@ export function UnusualAmountNotice({
       <div className="space-y-3">
         <p>{message}</p>
         <Button type="button" size="sm" variant="outline" disabled={pending} onClick={onConfirm}>
-          The amounts are right, save
+          It’s right, save
         </Button>
       </div>
     </div>

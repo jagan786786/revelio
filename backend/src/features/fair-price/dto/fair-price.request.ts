@@ -27,6 +27,8 @@ const sourceUrl = z
   .default(null);
 /** Set after the admin has seen the "far from the last price" warning. */
 const confirmUnusual = z.boolean().default(false);
+/** With it: the warning they said yes to. If things changed since, they are asked again. */
+const reviewedWarning = z.string().max(1_000).optional();
 
 /** GET /v1/admin/ex-showroom-prices */
 export const priceListQuery = z.object({
@@ -47,6 +49,7 @@ export const correctPriceBody = z.strictObject({
   sourceUrl,
   reason: z.string().trim().min(3).max(300),
   confirmUnusual,
+  reviewedWarning,
 });
 
 /** POST /v1/admin/ex-showroom-prices/:priceId/withdraw */
@@ -63,5 +66,12 @@ export const newExShowroomPriceBody = z.strictObject({
   source,
   sourceUrl,
   confirmUnusual,
+  reviewedWarning,
 });
+/** One row of POST /v1/admin/imports/ex-showroom-prices */
+export const priceRow = newExShowroomPriceBody.omit({
+  confirmUnusual: true,
+  reviewedWarning: true,
+});
+
 export type NewExShowroomPriceBody = z.output<typeof newExShowroomPriceBody>;

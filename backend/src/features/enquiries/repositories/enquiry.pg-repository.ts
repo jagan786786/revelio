@@ -8,6 +8,7 @@
  */
 import type { Pool, PoolClient } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
+import { withOpenAccount } from "../../../shared/database/open-account.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import { addToOutbox } from "../../../shared/outbox/outbox.js";
 import {
@@ -106,6 +107,8 @@ const SQL_CHANGE_STATUS = `
    WHERE id = $1 AND status = ANY($3::enquiry_status[]) AND deleted_at IS NULL
   RETURNING status_changed_at`;
 
+const SQL_PHONE = `SELECT phone FROM enquiries WHERE id = $1 AND deleted_at IS NULL`;
+
 const SQL_STATUS = `SELECT status FROM enquiries WHERE id = $1 AND deleted_at IS NULL`;
 
 const SQL_ONE = `${SQL_SUMMARIES} WHERE e.id = $1 AND e.deleted_at IS NULL`;
@@ -126,7 +129,7 @@ const SQL_ADD_NOTE = `
   RETURNING id, body, created_by AS by, created_at AS at`;
 
 const SQL_STATUS_CHANGE = `
-  SELECT x.user_id, x.showroom_name, x.variant_name FROM (${SQL_ONE}) x`;
+  SELECT x.user_id, x.showroom_name, x.variant_name, x.status_changed_at FROM (${SQL_ONE}) x`;
 
 const SQL_OFFER_MATCHES = `
   SELECT 1 FROM showroom_offers WHERE id = $1 AND showroom_id = $2 AND variant_id = $3`;
@@ -136,7 +139,7 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
 
   /** The enquiry and the event that alerts the team are stored together. */
   createOnce(enquiry: NewEnquiry): Promise<{ enquiry: Enquiry; created: boolean }> {
-    return withTransaction(this.pool, (client) => this.insertOnce(client, enquiry));
+    return withOpenAccount(this.pool, enquiry.userId, (client) => this.insertOnce(client, enquiry));
   }
 
   private async insertOnce(
@@ -201,6 +204,21 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
     return { enquiry, notes: notes.rows, events: events.rows };
   }
 
+  viewPhone(enquiryId: string, by: string): Promise<string | null> {
+    return withTransaction(this.pool, async (client) => {
+      const { rows } = await client.query<{ phone: string }>(SQL_PHONE, [enquiryId]);
+      const phone = rows[0]?.phone;
+      if (phone === undefined) return null;
+      await recordActivity(client, {
+        by,
+        action: "enquiry.contact_viewed",
+        entity: "enquiry",
+        entityId: enquiryId,
+      });
+      return phone;
+    });
+  }
+
   async addNote(enquiryId: string, body: string, by: string): Promise<EnquiryNote | null> {
     const { rows } = await this.pool.query<EnquiryNote>(SQL_ADD_NOTE, [enquiryId, body, by]);
     return rows[0] ?? null;
@@ -249,10 +267,11 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
     changedAt,
   }: EnquiryStatusChanged): Promise<EnquiryStatusChange | null> {
     const { rows } = await this.pool.query<
-      Pick<AdminEnquiryRow, "user_id" | "showroom_name" | "variant_name">
+      Pick<AdminEnquiryRow, "user_id" | "showroom_name" | "variant_name" | "status_changed_at">
     >(SQL_STATUS_CHANGE, [enquiryId]);
     const row = rows[0];
-    if (!row) return null;
+    // Moved on since (a retry can arrive after a later change): that change tells the buyer.
+    if (!row || (changedAt && row.status_changed_at?.toISOString() !== changedAt)) return null;
     return {
       enquiryId,
       status,

@@ -106,7 +106,11 @@ export class PostgresCatalogueRepository implements CatalogueRepository {
   }
 
   createShowroom(showroom: ShowroomRecord, by: string): Promise<ShowroomWriteResult> {
-    return this.writeShowroom(showroom, { sql: SQL_INSERT_SHOWROOM, extra: [], by });
+    return withTransaction(
+      this.pool,
+      (client) => insertShowroom(client, showroom, by),
+      (result) => result.ok,
+    );
   }
 
   replaceShowroom(
@@ -114,7 +118,12 @@ export class PostgresCatalogueRepository implements CatalogueRepository {
     version: number | null,
     by: string,
   ): Promise<ShowroomWriteResult> {
-    return this.writeShowroom(showroom, { sql: SQL_UPDATE_SHOWROOM, extra: [version], by });
+    return withTransaction(
+      this.pool,
+      (client) =>
+        writeShowroom(client, showroom, { sql: SQL_UPDATE_SHOWROOM, extra: [version], by }),
+      (result) => result.ok,
+    );
   }
 
   async listCars(asOf: string): Promise<AdminCar[]> {
@@ -150,83 +159,90 @@ export class PostgresCatalogueRepository implements CatalogueRepository {
     }
   }
 
-  async createVariant(variant: NewVariant, by: string): Promise<boolean> {
-    const insert = async (client: PoolClient) => {
-      const brandId = await brandIdFor(client, variant.brand);
-      const { rows } = await client.query(SQL_INSERT_VARIANT, [
-        variant.id,
-        brandId,
-        variant.model,
-        variant.name,
-        variant.fuel,
-        variant.transmission,
-      ]);
-      if (rows.length === 0) return false;
-      const { id, ...details } = variant;
-      await recordActivity(client, {
-        by,
-        action: "car.added",
-        entity: "car",
-        entityId: id,
-        details,
-      });
-      return true;
-    };
-    return withTransaction(this.pool, insert, (created) => created);
+  createVariant(variant: NewVariant, by: string): Promise<boolean> {
+    return withTransaction(
+      this.pool,
+      (client) => insertCar(client, variant, by),
+      (created) => created,
+    );
   }
+}
 
-  private writeShowroom(
-    showroom: ShowroomRecord,
-    { sql, extra, by }: { sql: string; extra: unknown[]; by: string },
-  ): Promise<ShowroomWriteResult> {
-    const write = async (client: PoolClient): Promise<ShowroomWriteResult> => {
-      const located = await locate(client, showroom);
-      if (!located.ok) return located;
-      const brandId = await brandIdFor(client, showroom.brand);
-      const { rows } = await client.query<{ version: number }>(sql, [
-        showroom.id,
-        brandId,
-        showroom.name,
-        showroom.address,
-        showroom.area,
-        showroom.pincode,
-        located.latitude,
-        located.longitude,
-        showroom.phone,
-        showroom.whatsapp,
-        showroom.email,
-        showroom.website,
-        showroom.openingHours,
-        showroom.isActive,
-        ...extra,
-      ]);
-      const version = rows[0]?.version;
-      const isNew = sql === SQL_INSERT_SHOWROOM;
-      if (version === undefined) {
-        if (isNew) return { ok: false, reason: "exists" };
-        const { rowCount } = await client.query(SQL_SHOWROOM_EXISTS, [showroom.id]);
-        return { ok: false, reason: rowCount ? "changed" : "not_found" };
-      }
-      const { id, name, brand, area, pincode, isActive } = showroom;
-      await recordActivity(client, {
-        by,
-        action: isNew ? "showroom.added" : "showroom.updated",
-        entity: "showroom",
-        entityId: id,
-        details: { name, brand, area, pincode, isActive },
-      });
-      return {
-        ok: true,
-        showroom: {
-          ...showroom,
-          latitude: located.latitude,
-          longitude: located.longitude,
-          version,
-        },
-      };
-    };
-    return withTransaction(this.pool, write, (result) => result.ok);
+/** False when it exists already. On the caller's transaction, so an import can use it too. */
+export async function insertCar(
+  client: PoolClient,
+  variant: NewVariant,
+  by: string,
+): Promise<boolean> {
+  const brandId = await brandIdFor(client, variant.brand);
+  const { rows } = await client.query(SQL_INSERT_VARIANT, [
+    variant.id,
+    brandId,
+    variant.model,
+    variant.name,
+    variant.fuel,
+    variant.transmission,
+  ]);
+  if (rows.length === 0) return false;
+  const { id, ...details } = variant;
+  await recordActivity(client, { by, action: "car.added", entity: "car", entityId: id, details });
+  return true;
+}
+
+export const insertShowroom = (client: PoolClient, showroom: ShowroomRecord, by: string) =>
+  writeShowroom(client, showroom, { sql: SQL_INSERT_SHOWROOM, extra: [], by });
+
+type ShowroomWrite = { sql: string; extra: unknown[]; by: string };
+
+async function writeShowroom(
+  client: PoolClient,
+  showroom: ShowroomRecord,
+  { sql, extra, by }: ShowroomWrite,
+): Promise<ShowroomWriteResult> {
+  const located = await locate(client, showroom);
+  if (!located.ok) return located;
+  const brandId = await brandIdFor(client, showroom.brand);
+  const { rows } = await client.query<{ version: number }>(sql, [
+    showroom.id,
+    brandId,
+    showroom.name,
+    showroom.address,
+    showroom.area,
+    showroom.pincode,
+    located.latitude,
+    located.longitude,
+    showroom.phone,
+    showroom.whatsapp,
+    showroom.email,
+    showroom.website,
+    showroom.openingHours,
+    showroom.isActive,
+    ...extra,
+  ]);
+  const version = rows[0]?.version;
+  const isNew = sql === SQL_INSERT_SHOWROOM;
+  if (version === undefined) {
+    if (isNew) return { ok: false, reason: "exists" };
+    const { rowCount } = await client.query(SQL_SHOWROOM_EXISTS, [showroom.id]);
+    return { ok: false, reason: rowCount ? "changed" : "not_found" };
   }
+  const { id, name, brand, area, pincode, isActive } = showroom;
+  await recordActivity(client, {
+    by,
+    action: isNew ? "showroom.added" : "showroom.updated",
+    entity: "showroom",
+    entityId: id,
+    details: { name, brand, area, pincode, isActive },
+  });
+  return {
+    ok: true,
+    showroom: {
+      ...showroom,
+      latitude: located.latitude,
+      longitude: located.longitude,
+      version,
+    },
+  };
 }
 
 /** The showroom's coordinates: as given, or the pincode's centre. */

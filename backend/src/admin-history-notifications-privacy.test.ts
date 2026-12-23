@@ -235,7 +235,7 @@ describe("new-quote notifications", () => {
     collectedOn: "2026-12-11",
     charges: [
       { code: "ex_showroom", amountPaise: 15_25_000_00 },
-      { code: "road_tax", amountPaise: 2_59_250_00 },
+      { code: "road_tax", amountPaise: 2_74_500_00 },
       { code: "registration", amountPaise: 3_500_00 },
       { code: "insurance", amountPaise: 42_000_00 },
     ],

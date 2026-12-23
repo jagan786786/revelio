@@ -24,6 +24,7 @@ import type { PriceRecordService } from "./services/price-record.service.js";
 
 export { CachedFairPriceRepository } from "./repositories/fair-price.cached-repository.js";
 export { PostgresFairPriceRepository } from "./repositories/fair-price.pg-repository.js";
+export { toFairPriceJson } from "./dto/fair-price.response.js";
 export type { FairPrice } from "./models/fair-price.model.js";
 export type { FairPriceRepository } from "./repositories/fair-price.repository.js";
 export { PostgresPriceRecordRepository } from "./repositories/price-record.repository.js";

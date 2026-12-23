@@ -7,6 +7,7 @@ import type {
   TaxRule,
   Variant,
   NewExShowroomPrice,
+  PriceCheck,
   PublishedExShowroomPrice,
 } from "../models/fair-price.model.js";
 import { PriceVersionConflictError, VariantNotFoundError } from "../errors/fair-price.errors.js";
@@ -73,7 +74,11 @@ export class InMemoryFairPriceRepository implements FairPriceRepository {
     return Promise.resolve(this.insurance);
   }
 
-  publishExShowroomPrice(input: NewExShowroomPrice): Promise<PublishedExShowroomPrice> {
+  // async, so a refusal by `check` rejects as it does in Postgres.
+  async publishExShowroomPrice(
+    input: NewExShowroomPrice,
+    check: PriceCheck,
+  ): Promise<PublishedExShowroomPrice> {
     if (!this.variants.some((variant) => variant.id === input.variantId)) {
       return Promise.reject(new VariantNotFoundError(input.variantId));
     }
@@ -88,6 +93,7 @@ export class InMemoryFairPriceRepository implements FairPriceRepository {
         new PriceVersionConflictError(`The current price already starts on ${open.validFrom}.`),
       );
     }
+    check(open ? { amount: open.amount, validFrom: open.validFrom } : null);
     if (open) open.validTo = input.effectiveFrom;
     const created = {
       ...price(this.prices.length + 1, input.variantId, input.amount),

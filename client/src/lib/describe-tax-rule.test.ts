@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { TaxRule } from "@/services/fairquote";
-import { describeCharge, describeConditions } from "./describe-rule";
+import { describeCharge, describeConditions } from "./describe-tax-rule";
 
 const rule = (conditions: Partial<TaxRule["conditions"]>): TaxRule => ({
   id: 1,
@@ -14,6 +14,8 @@ const rule = (conditions: Partial<TaxRule["conditions"]>): TaxRule => ({
   notes: null,
   replacesId: null,
   replaced: false,
+  added: false,
+  isException: false,
   conditions: {
     priceMinRupees: 0,
     priceMaxRupees: null,
@@ -31,7 +33,7 @@ describe("describing a rule", () => {
       describeConditions(
         rule({ ownerType: "individual", priceMinRupees: 1_000_000, priceMaxRupees: 2_000_000 }),
       ),
-    ).toBe("Individual buyers · ₹10 L up to ₹20 L");
+    ).toBe("First cars · ₹10 L up to ₹20 L");
     expect(describeConditions(rule({ fuels: ["electric"] }))).toBe("Electric cars");
   });
 

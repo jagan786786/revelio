@@ -20,17 +20,17 @@ describe("calculateFairPrice", () => {
 
     expect(amountsInRupees(result)).toEqual({
       ex_showroom: 15_25_000,
-      road_tax: 2_59_250, // 17% slab
+      road_tax: 2_74_500, // 18% slab
       road_safety_cess: 5_000,
       registration: 600,
       hsrp: 1_100,
       smart_card: 200,
       tcs: 15_250, // 1% above ₹10 lakh
     });
-    expect(result.fixedTotal).toBe(rupees(18_06_400));
+    expect(result.fixedTotal).toBe(rupees(18_21_650));
     // 2.49% and 2.89% of ₹15,25,000 end in 50 paise and round up.
     expect(result.insurance).toMatchObject({ low: rupees(37_973), high: rupees(44_073) });
-    expect(result.onRoad).toEqual({ low: rupees(18_44_373), high: rupees(18_50_473) });
+    expect(result.onRoad).toEqual({ low: rupees(18_59_623), high: rupees(18_65_723) });
   });
 
   it("explains each charge and keeps the rule id for auditing", () => {
@@ -38,7 +38,7 @@ describe("calculateFairPrice", () => {
 
     expect(roadTax).toMatchObject({
       label: "Road tax (lifetime)",
-      basis: "17% of ex-showroom ₹15,25,000",
+      basis: "18% of ex-showroom ₹15,25,000",
       source: "test",
     });
     expect(roadTax?.ruleId).toEqual(expect.any(Number));
@@ -46,10 +46,14 @@ describe("calculateFairPrice", () => {
 
   describe("price slabs: minimum inclusive, maximum exclusive", () => {
     it.each([
+      [4_99_999, 64_999.87, "13%"],
+      [5_00_000, 70_000, "14%"],
       [9_99_999, 1_39_999.86, "14%"],
-      [10_00_000, 1_70_000, "17%"],
-      [19_99_999, 3_39_999.83, "17%"],
-      [20_00_000, 3_60_000, "18%"],
+      [10_00_000, 1_80_000, "18%"],
+      [19_99_999, 3_59_999.82, "18%"],
+      [20_00_000, 4_00_000, "20%"],
+      [49_99_999, 9_99_999.8, "20%"],
+      [50_00_000, 10_50_000, "21%"],
     ])("₹%i ex-showroom pays the %s slab", (price, _exact, rate) => {
       const roadTax = line(
         calculateFairPrice(engineInput({ exShowroom: exShowroom(price) })),
@@ -107,7 +111,7 @@ describe("calculateFairPrice", () => {
     it("falls back to the normal slab once the waiver expires", () => {
       const result = calculateFairPrice(engineInput({ ...ev, asOf: "2027-01-01" }));
 
-      expect(line(result, "road_tax")?.amount).toBe(rupees(2_37_830)); // 17%
+      expect(line(result, "road_tax")?.amount).toBe(rupees(2_51_820)); // 18%
       expect(line(result, "registration")?.amount).toBe(rupees(600));
     });
 
@@ -122,7 +126,7 @@ describe("calculateFairPrice", () => {
       NoApplicableRuleError,
     );
     expect(() => calculateFairPrice(engineInput({ ownerType: "company" }))).toThrow(
-      "We can't price road tax for a diesel car owned by a company in Telangana yet.",
+      "We can't price road tax for a diesel car bought by a company in Telangana yet.",
     );
   });
 

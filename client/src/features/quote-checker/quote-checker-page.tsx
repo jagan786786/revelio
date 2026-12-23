@@ -1,6 +1,9 @@
 "use client";
 
+import { Suspense } from "react";
+
 import { PageHeader } from "@/components/shared/page-header";
+import { PurchaseFromLink } from "./components/purchase-from-link";
 import { QuoteResult } from "./components/quote-result";
 import { QuoteEntry } from "./components/quote-entry";
 import { useQuoteChecker } from "./hooks/use-quote-checker";
@@ -19,16 +22,23 @@ const copy = {
 } as const;
 
 export function QuoteCheckerPage() {
-  const { state, dispatch, handleConfirm, variants, confirming } = useQuoteChecker();
+  const checker = useQuoteChecker();
+  const { state, dispatch, problem, retry, handleConfirm, variants, confirming } = checker;
   return (
     <>
+      <Suspense fallback={null}>
+        <PurchaseFromLink onFound={checker.startWith} />
+      </Suspense>
       <PageHeader {...copy[state.stage]} />
       {state.stage === "entry" && (
         <QuoteEntry
           quote={state.quote}
           variants={variants}
           confirming={confirming}
-          onVariantChange={(variantId) => dispatch({ type: "variantChanged", variantId })}
+          onVariantChange={checker.changeVariant}
+          onPurchaseChange={checker.changePurchase}
+          problem={problem}
+          onRetry={retry}
           onAmountChange={(lineId, amount) => dispatch({ type: "amountChanged", lineId, amount })}
           onConfirm={handleConfirm}
         />

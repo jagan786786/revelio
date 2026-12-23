@@ -15,6 +15,7 @@ import type { StatusMove } from "./features/enquiries/models/enquiry.model.js";
 import { PostgresEnquiryRepository } from "./features/enquiries/repositories/enquiry.pg-repository.js";
 import { PostgresNotificationRepository } from "./features/notifications/repositories/notification.pg-repository.js";
 import { PostgresPriceCheckRepository } from "./features/price-checks/repositories/price-check.pg-repository.js";
+import { lockOpenAccounts } from "./shared/database/open-account.js";
 import { createPool } from "./shared/database/pool.js";
 import { createTestDatabase, type TestDatabase } from "./shared/testing/database.js";
 
@@ -285,6 +286,114 @@ describe("admin, history, notifications and privacy on real Postgres", () => {
       500,
     );
     expect(inbox.some((e) => e.message === "Call after 6")).toBe(false);
+  });
+
+  describe("closing an account while its owner's requests are still arriving", () => {
+    const check = {
+      variantId: "thar-lx-4wd-at",
+      pincode: "500084",
+      ownerType: "individual",
+      payment: "cash",
+      fairLowPaise: 100,
+      fairHighPaise: 200,
+    } as const;
+    const preferences = {
+      priceDrops: true,
+      enquiryUpdates: true,
+      weeklyDigest: false,
+      whatsappTips: false,
+    };
+    const enquiry = (userId: string) => ({
+      userId,
+      idempotencyKey: `race-key-${userId}`,
+      showroomId: "deccan-auto",
+      variantId: "thar-lx-4wd-at",
+      offerId: null,
+      buyerName: "Asha",
+      phone: "+919849012345",
+      preferredContact: "call" as const,
+      message: null,
+    });
+    const liveRows = async (userId: string) => {
+      const { rows } = await database.pool.query<{ n: number }>(
+        `SELECT ((SELECT count(*) FROM price_checks WHERE user_id = $1 AND deleted_at IS NULL)
+               + (SELECT count(*) FROM enquiries WHERE user_id = $1 AND deleted_at IS NULL)
+               + (SELECT count(*) FROM notifications WHERE user_id = $1 AND deleted_at IS NULL)
+               + (SELECT count(*) FROM notification_preferences
+                   WHERE user_id = $1 AND deleted_at IS NULL))::int AS n`,
+        [userId],
+      );
+      return rows[0]?.n;
+    };
+    const isWaiting = async (work: Promise<unknown>) =>
+      (await Promise.race([
+        work.then(
+          () => "done",
+          () => "done",
+        ),
+        new Promise((resolve) => setTimeout(resolve, 150, "waiting")),
+      ])) === "waiting";
+
+    it("a write that is first is swept up with the rest", async () => {
+      const second = createPool({ connectionString: url });
+      const writer = await second.connect();
+      try {
+        await writer.query("BEGIN");
+        expect(await lockOpenAccounts(writer, ["user_race_a"])).toEqual(["user_race_a"]);
+        await writer.query(
+          `INSERT INTO price_checks (user_id, variant_id, pincode, owner_type, payment,
+                                     fair_low_paise, fair_high_paise)
+           VALUES ('user_race_a', 'thar-lx-4wd-at', '500084', 'individual', 'cash', 1, 2)`,
+        );
+        const closing = new PostgresPersonalDataStore(database.pool).softDelete("user_race_a");
+        expect(await isWaiting(closing)).toBe(true);
+        await writer.query("COMMIT");
+        expect(await closing).toMatchObject({ price_checks: 1 });
+        expect(await liveRows("user_race_a")).toBe(0);
+      } finally {
+        writer.release();
+        await second.end();
+      }
+    });
+
+    it("a write that is second waits, then saves nothing", async () => {
+      const userId = "user_race_b";
+      await new PostgresPriceCheckRepository(database.pool).save(userId, check);
+      const second = createPool({ connectionString: url });
+      const closer = await second.connect();
+      try {
+        await closer.query("BEGIN");
+        await closer.query("UPDATE accounts SET deleted_at = now() WHERE user_id = $1", [userId]);
+        await closer.query("UPDATE price_checks SET deleted_at = now() WHERE user_id = $1", [
+          userId,
+        ]);
+        const notifications = new PostgresNotificationRepository(database.pool);
+        const writes = [
+          new PostgresPriceCheckRepository(database.pool).save(userId, check),
+          new PostgresEnquiryRepository(database.pool).createOnce(enquiry(userId)),
+          notifications.savePreferences(userId, preferences),
+          notifications.addEnquiryUpdate(userId, {
+            kind: "enquiry_update",
+            title: "Passed on",
+            body: "Your enquiry was passed on.",
+            link: null,
+            dedupeKey: "race",
+          }),
+        ];
+        const settled = Promise.allSettled(writes);
+        expect(await Promise.all(writes.map(isWaiting))).toEqual([true, true, true, true]);
+        await closer.query("COMMIT");
+        const results = await settled;
+        for (const result of results.slice(0, 3)) {
+          expect(result).toMatchObject({ status: "rejected", reason: { code: "account_closed" } });
+        }
+        expect(results[3]).toEqual({ status: "fulfilled", value: false });
+        expect(await liveRows(userId)).toBe(0);
+      } finally {
+        closer.release();
+        await second.end();
+      }
+    });
   });
 
   it("price history: clearing hides rows without removing them; checking again brings one back", async () => {

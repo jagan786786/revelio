@@ -77,3 +77,9 @@ export class RuleVersionError extends FairPriceError {
   readonly code = "rule_version_conflict";
   readonly status = 409;
 }
+
+/** Two rules would fit the same buyer, and the engine couldn't tell which one to use. */
+export class RuleOverlapError extends FairPriceError {
+  readonly code = "rule_overlap";
+  readonly status = 409;
+}

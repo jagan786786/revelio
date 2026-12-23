@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { CSV_TEMPLATE, parseCsv, quotesFromCsv } from "./csv";
+import { parseCsv } from "@/lib/csv";
+import { CSV_COLUMNS, quotesFromCsv } from "./csv";
 
 const header =
   "showroom_id,car_id,starts_on,collected_on,source,waiting_days,notes,ex_showroom,road_tax,registration,insurance,cash_discount";
@@ -22,7 +23,7 @@ describe("quotesFromCsv", () => {
     expect(result).toMatchObject({
       ok: true,
       lines: [2],
-      quotes: [
+      rows: [
         {
           showroomId: "metro-motors",
           effectiveFrom: "2026-12-24",
@@ -34,14 +35,14 @@ describe("quotesFromCsv", () => {
         },
       ],
     });
-    expect(result.ok && result.quotes[0]?.charges[0]).toEqual({
+    expect(result.ok && result.rows[0]?.charges[0]).toEqual({
       code: "ex_showroom",
       amountRupees: 1_525_000,
     });
   });
 
   it("explains what is wrong with the file", () => {
-    expect(quotesFromCsv(CSV_TEMPLATE)).toMatchObject({ ok: false });
+    expect(quotesFromCsv(`${CSV_COLUMNS.join(",")}\n`)).toMatchObject({ ok: false });
     expect(quotesFromCsv("showroom_id\nx")).toMatchObject({
       problem: "The first row is missing: car_id, starts_on, collected_on.",
     });
@@ -49,7 +50,7 @@ describe("quotesFromCsv", () => {
       problem: "These columns aren’t known: gst.",
     });
     expect(
-      quotesFromCsv(`${header}\nmetro-motors,thar,2026-12-24,2026-12-23,,,,15.2 lakh`),
+      quotesFromCsv(`${header}\nmetro-motors,thar,2026-12-24,2026-12-23,,,,15.2 lakh,,,,`),
     ).toMatchObject({ problem: "Line 2: ex_showroom “15.2 lakh” isn’t a whole number." });
   });
 });

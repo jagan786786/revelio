@@ -16,7 +16,8 @@ import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
 import { cn } from "@/lib/utils";
-import { chargeBuckets, telanganaRules, type ChargeBucket } from "@/services/fairquote";
+import { chargeBuckets, type ChargeBucket } from "@/services/fairquote";
+import { RatesInForce } from "./components/rates-in-force";
 
 const bucketStyle: Record<ChargeBucket, { icon: LucideIcon; tone: string }> = {
   fixed: { icon: ShieldCheck, tone: "bg-success-soft text-success" },
@@ -50,17 +51,17 @@ const labels: {
   },
 ];
 
-const percent = (rate: number) => `${String(Number((rate * 100).toFixed(2)))}%`;
-
 const sources = [
   { title: "Ex-showroom", detail: "Manufacturer price list." },
   {
     title: "Road tax & registration",
-    detail: `Telangana road tax by price slab (${telanganaRules.roadTaxSlabs.map((slab) => percent(slab.rate)).join(" / ")}), a ₹5,000 road safety cess, and registration, number plate and RC card fees.`,
+    detail:
+      "Telangana road tax by price slab, the road safety cess, and registration, number plate and RC card fees. Today’s rates are listed below.",
   },
   {
     title: "TCS",
-    detail: `Income-tax Act s. 206C(1F) — ${percent(telanganaRules.tcsRate)} on cars above ₹10 lakh, claimable in your return.`,
+    detail:
+      "Collected by the dealer under the Income-tax Act on cars above ₹10 lakh, and claimable in your return.",
   },
   {
     title: "Insurance",
@@ -136,6 +137,8 @@ export function HowWeCalculatePage() {
             </ul>
           </aside>
         </section>
+
+        <RatesInForce />
 
         <section className="flex flex-col items-start justify-between gap-4 rounded-xl border bg-card p-6 sm:flex-row sm:items-center">
           <div>

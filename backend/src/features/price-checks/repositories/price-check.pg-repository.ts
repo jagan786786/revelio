@@ -9,6 +9,7 @@
  * checking the same car again brings its row back with the new prices.
  */
 import type { Pool } from "pg";
+import { withOpenAccount } from "../../../shared/database/open-account.js";
 import type { PriceCheck, StoredPriceCheck } from "../models/price-check.model.js";
 import type { PriceCheckRepository } from "./price-check.repository.js";
 
@@ -59,15 +60,17 @@ export class PostgresPriceCheckRepository implements PriceCheckRepository {
 
   async save(userId: string, check: PriceCheck): Promise<StoredPriceCheck | null> {
     try {
-      const { rows } = await this.pool.query<Row>(SQL_SAVE, [
-        userId,
-        check.variantId,
-        check.pincode,
-        check.ownerType,
-        check.payment,
-        check.fairLowPaise,
-        check.fairHighPaise,
-      ]);
+      const { rows } = await withOpenAccount(this.pool, userId, (client) =>
+        client.query<Row>(SQL_SAVE, [
+          userId,
+          check.variantId,
+          check.pincode,
+          check.ownerType,
+          check.payment,
+          check.fairLowPaise,
+          check.fairHighPaise,
+        ]),
+      );
       const row = rows[0];
       if (!row) throw new Error("price check upsert returned no row");
       return toStored(row);

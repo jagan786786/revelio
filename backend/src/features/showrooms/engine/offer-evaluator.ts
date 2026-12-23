@@ -22,20 +22,26 @@ import {
 
 /** A quote older than this, or reported by a buyer, is shown as an estimate. */
 export const FRESH_FOR_DAYS = 30;
-/** Insurance within this much of the fair low end isn't worth flagging. */
-const INSURANCE_FLAG_PERCENT = 5;
 
 /**
  * Charges every buyer pays that a quote must show to be comparable: the fair price's fixed
- * lines (except hypothecation, which depends on how the buyer pays) plus insurance.
+ * lines (except hypothecation, which depends on how the buyer pays, and any that is waived, as
+ * dealers leave those out) plus insurance.
  */
+export function requiredCharges(fair: FairPriceForShowrooms): { code: string; label: string }[] {
+  return [
+    ...fair.fixedLines
+      .filter((line) => line.component !== "hypothecation" && line.amount > 0)
+      .map((line) => ({ code: line.component, label: line.label })),
+    { code: "insurance", label: "Insurance" },
+  ];
+}
+
 export function missingCharges(offer: ShowroomOffer, fair: FairPriceForShowrooms): string[] {
   const quoted = new Set(offer.charges.map((charge) => charge.code));
-  const required = [
-    ...fair.fixedLines.filter((line) => line.component !== "hypothecation"),
-    { component: "insurance", label: "Insurance" },
-  ];
-  return required.filter((line) => !quoted.has(line.component)).map((line) => line.label);
+  return requiredCharges(fair)
+    .filter((charge) => !quoted.has(charge.code))
+    .map((charge) => charge.label);
 }
 
 type Context = {
@@ -55,13 +61,13 @@ const rupees = (amount: Paise) => `₹${Math.round(amount / 100).toLocaleString(
 const chargeOf = (offer: ShowroomOffer, code: string) =>
   offer.charges.find((charge) => charge.code === code)?.amount ?? null;
 
-const insuranceMarkup: ReasonRule = ({ offer, fair }) => {
-  const insurance = chargeOf(offer, "insurance");
-  if (insurance === null || fair.insurance.low <= 0) return [];
-  const percent = Math.round(((insurance - fair.insurance.low) / fair.insurance.low) * 100);
-  if (percent > INSURANCE_FLAG_PERCENT)
-    return [{ tone: "negative", text: `Insurance +${String(percent)}%` }];
-  return [{ tone: "positive", text: "Insurance at a fair rate" }];
+/** The audit's own verdict, so this page and the quote audit can't disagree. */
+const insurance: ReasonRule = ({ audit }) => {
+  const line = audit.lines.find((candidate) => candidate.code === "insurance");
+  if (!line) return [];
+  return line.verdict === "overcharged"
+    ? [{ tone: "negative", text: `Insurance ${rupees(line.overcharge)} above the usual range` }]
+    : [{ tone: "positive", text: "Insurance at a fair rate" }];
 };
 
 const overchargedFixedLines: ReasonRule = ({ audit }) =>
@@ -130,7 +136,7 @@ const freshness: ReasonRule = ({ daysSinceCollected }) =>
 /** In display order: what costs you most first, then what you get, then the details. */
 export const reasonRules: readonly ReasonRule[] = [
   incompleteQuote,
-  insuranceMarkup,
+  insurance,
   overchargedFixedLines,
   refusableAddOns,
   noHandling,

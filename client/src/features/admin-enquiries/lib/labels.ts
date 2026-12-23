@@ -23,5 +23,6 @@ const eventLabel: Record<string, string> = {
   "enquiry.sent": "Passed to the showroom",
   "enquiry.closed": "Closed",
   "enquiry.reopened": "Reopened",
+  "enquiry.contact_viewed": "Buyer’s number viewed",
 };
 export const eventText = (action: string) => eventLabel[action] ?? action;

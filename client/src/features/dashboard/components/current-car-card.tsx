@@ -1,3 +1,4 @@
+import { ownerTypeLabel } from "@/lib/owner-type";
 import { CarFront, IndianRupee, MapPin } from "lucide-react";
 import Link from "next/link";
 
@@ -6,6 +7,7 @@ import { Stat } from "@/components/shared/stat";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
 import { formatLakhRange, formatRupees } from "@/lib/format";
+import { purchaseHref } from "@/lib/purchase-link";
 import type { PriceCheckRecord } from "@/providers/workspace-store";
 
 export function CurrentCarCard({ latest }: { latest: PriceCheckRecord | undefined }) {
@@ -44,7 +46,7 @@ export function CurrentCarCard({ latest }: { latest: PriceCheckRecord | undefine
       <h2 className="font-display mt-2 text-2xl leading-tight sm:text-3xl">{latest.variantName}</h2>
       <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
         <MapPin className="size-3.5" aria-hidden />
-        Pincode {latest.pincode} · {latest.ownerType === "company" ? "Company" : "Individual"} ·{" "}
+        Pincode {latest.pincode} · {ownerTypeLabel[latest.ownerType]} ·{" "}
         {latest.payment === "loan" ? "Loan" : "Cash"}
       </p>
       <p className="font-display mt-6 whitespace-nowrap text-[min(2.75rem,9cqi)] leading-none">
@@ -57,7 +59,7 @@ export function CurrentCarCard({ latest }: { latest: PriceCheckRecord | undefine
       </div>
       <div className="mt-6 flex flex-col gap-2 sm:flex-row">
         <Button asChild>
-          <Link href={routes.quoteChecker}>Audit a quote for this car</Link>
+          <Link href={purchaseHref(routes.quoteChecker, latest)}>Audit a quote for this car</Link>
         </Button>
         <Button asChild variant="outline">
           <Link href={routes.calculator}>Change car</Link>

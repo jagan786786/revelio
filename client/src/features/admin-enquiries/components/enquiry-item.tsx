@@ -16,6 +16,7 @@ import { daysSince, formatMoment } from "@/lib/dates";
 import { CLOSE_REASONS, type AdminEnquiry, type CloseReason } from "@/services/fairquote";
 import type { InboxState } from "../hooks/use-inbox";
 import { closeReasonLabel, statusLabel } from "../lib/labels";
+import { BuyerPhone } from "./buyer-phone";
 import { EnquiryDetail } from "./enquiry-detail";
 
 type Props = { enquiry: AdminEnquiry; state: InboxState };
@@ -52,9 +53,7 @@ export function EnquiryItem({ enquiry: e, state }: Props) {
       </div>
       <p className="flex flex-wrap items-center gap-x-3 text-sm">
         <span className="font-medium">{e.buyerName}</span>
-        <a className={linkClass} href={`tel:${e.phone}`}>
-          <Phone className="size-3.5" aria-hidden /> {e.phone}
-        </a>
+        <BuyerPhone enquiryId={e.id} masked={e.phone} />
         <span className="text-muted-foreground">prefers {e.preferredContact}</span>
       </p>
       {e.message && <p className="text-sm text-muted-foreground">“{e.message}”</p>}

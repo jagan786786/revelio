@@ -22,7 +22,7 @@ import { PackDocument } from "./pack-document";
 import { useNegotiationPack } from "../hooks/use-negotiation-pack";
 
 export function NegotiationPackScreen() {
-  const { usingSample, pack, sourceNote, copy, whatsappUrl } = useNegotiationPack();
+  const { usingSample, pack, nearby, sourceNote, copy, whatsappUrl } = useNegotiationPack();
   return (
     <>
       <StatGrid className="mb-6 print:hidden">
@@ -49,9 +49,9 @@ export function NegotiationPackScreen() {
         <StatTile
           icon={Store}
           tone="neutral"
-          label="Best nearby"
-          value={pack.bestShowroom ? formatLakhs(pack.bestShowroom.effectivePrice) : "—"}
-          hint={pack.bestShowroom?.name}
+          label="Lowest nearby"
+          value={pack.lowestNearby ? formatLakhs(pack.lowestNearby.price) : "—"}
+          hint={nearby.note}
         />
       </StatGrid>
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_300px] [&>*]:min-w-0">
@@ -66,6 +66,18 @@ export function NegotiationPackScreen() {
                 Audit your own quote
               </Link>{" "}
               to build one for your car.
+            </InfoNote>
+          )}
+          {nearby.status === "failed" && (
+            <InfoNote icon={Store} className="rounded-lg border bg-card p-3 print:hidden">
+              Nearby prices didn’t load, so the pack leaves them out.{" "}
+              <button
+                type="button"
+                onClick={nearby.retry}
+                className="font-semibold text-primary hover:underline"
+              >
+                Try again
+              </button>
             </InfoNote>
           )}
           <PackDocument pack={pack} sourceNote={sourceNote} />

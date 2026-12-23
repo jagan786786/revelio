@@ -26,7 +26,7 @@ export const KONDAPUR: GeoPoint = { latitude: 17.4645, longitude: 78.364 };
 const base = (insurance: number, extra: Record<string, number> = {}): OfferCharge[] =>
   Object.entries({
     ex_showroom: 15_25_000,
-    road_tax: 2_59_250,
+    road_tax: 2_74_500,
     road_safety_cess: 5_000,
     registration: 600,
     hsrp: 1_100,

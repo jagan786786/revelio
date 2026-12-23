@@ -39,6 +39,7 @@ import {
   PostgresRuleRepository,
   PriceRecordService,
   RuleService,
+  toFairPriceJson,
   type FairPrice,
   type FairPriceRepository,
 } from "./features/fair-price/index.js";
@@ -47,10 +48,13 @@ import { AccountService, PostgresPersonalDataStore } from "./features/account/in
 import {
   CatalogueService,
   PostgresAreaRepository,
+  PostgresCatalogueImporter,
   PostgresCatalogueRepository,
 } from "./features/catalogue/index.js";
 import { PostgresOverviewRepository } from "./features/overview/index.js";
 import {
+  blankOldEnquiries,
+  BuyerEmail,
   CompositeEnquiryNotifier,
   createdEvent,
   ENQUIRY_CREATED,
@@ -86,6 +90,8 @@ export function createContainer(
   verifier: TokenVerifier | null;
   closedAccounts: ClosedAccounts;
   outbox: OutboxDispatcher;
+  /** Blanks buyers' details in enquiries closed long ago; does nothing unless configured. */
+  blankOldEnquiries: () => Promise<number>;
 } {
   const database = Database.connect({
     connectionString: config.databaseUrl,
@@ -105,14 +111,24 @@ export function createContainer(
   // Personal data, and which accounts are closed (access control refuses their tokens).
   const personalData = new PostgresPersonalDataStore(database.pool);
   const notificationService = new NotificationService(
-    new PostgresNotificationRepository(database.pool),
+    new PostgresNotificationRepository(database.pool, config.quoteAge.hiddenAfterDays),
   );
 
   const enquiryRepository = new PostgresEnquiryRepository(database.pool);
 
-  const { enquiryAlerts } = config;
+  const sender = config.email && new ResendEmailSender(config.email);
+  const appUrl = config.email?.appUrl ?? "";
+  const alertsTo = config.email?.enquiryAlertsTo ?? [];
   const newEnquiryAlert =
-    enquiryAlerts && new NewEnquiryAlert(new ResendEmailSender(enquiryAlerts), enquiryAlerts);
+    sender && alertsTo.length > 0
+      ? new NewEnquiryAlert(sender, { recipients: alertsTo, appUrl })
+      : null;
+  const wantsUpdates = async (userId: string) =>
+    (await notificationService.getPreferences(userId)).enquiryUpdates;
+  const buyerEmail =
+    sender && clerk
+      ? new BuyerEmail(sender, new ClerkTeamDirectory(() => clerk.client), wantsUpdates, appUrl)
+      : null;
 
   // Events the showrooms and enquiries features stored with their changes, turned into in-app
   // notifications. A failure is retried, and a repeat adds nothing (dedupe key).
@@ -127,7 +143,10 @@ export function createContainer(
       },
       [ENQUIRY_STATUS_CHANGED]: async (payload) => {
         const change = await enquiryRepository.findStatusChange(statusChangedEvent.parse(payload));
-        if (change) await notificationService.enquiryStatusChanged(change);
+        if (!change) return;
+        // Both can be repeated safely: a retry after a failed email adds no second notification.
+        await notificationService.enquiryStatusChanged(change);
+        await buyerEmail?.send(change);
       },
     },
     onError: (error, event) => {
@@ -197,10 +216,11 @@ export function createContainer(
     ),
     activityRepository: new PostgresActivityRepository(database.pool),
     // The fair-price service is the quote audit's FairPriceSource (port → adapter).
-    quoteAuditService: new QuoteAuditService(fairPriceService),
+    quoteAuditService: new QuoteAuditService(fairPriceService, toFairPriceJson),
     showroomService,
     enquiryService,
     catalogueService: new CatalogueService(new PostgresCatalogueRepository(database.pool), clock),
+    catalogueImporter: new PostgresCatalogueImporter(database.pool),
     areaRepository: new PostgresAreaRepository(database.pool),
     overviewRepository: new PostgresOverviewRepository(database.pool),
     quoteAge: config.quoteAge,
@@ -217,6 +237,10 @@ export function createContainer(
     verifier: clerk?.verifier ?? null,
     closedAccounts: personalData,
     outbox,
+    blankOldEnquiries: () =>
+      config.enquiryKeepDays === null
+        ? Promise.resolve(0)
+        : blankOldEnquiries(database.pool, config.enquiryKeepDays),
     checkDatabase: () => database.ping(),
     clock,
   };

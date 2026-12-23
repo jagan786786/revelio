@@ -18,7 +18,8 @@ describe("loadConfig", () => {
       trustedProxyHops: 0,
       rateLimitPerMinute: 60,
       rateLimitPerIpPerMinute: 600,
-      enquiryAlerts: null,
+      email: null,
+      enquiryKeepDays: null,
       quoteAge: { oldAfterDays: 15, hiddenAfterDays: 45 },
       clerk: null,
     });

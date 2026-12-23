@@ -22,14 +22,14 @@ export function ShowroomMap({ showrooms, radiusKm, onSelect }: ShowroomMapProps)
         <p className="text-sm text-muted-foreground">Showroom map</p>
         <h2 className="mt-1 font-bold">Within {radiusKm} km</h2>
         <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {showrooms.map((showroom, index) => (
+          {showrooms.map((showroom) => (
             <li key={showroom.id}>
               <button
                 type="button"
                 onClick={() => onSelect(showroom.id)}
                 className={cn(
                   "w-full rounded-lg border bg-card p-3 text-left shadow-sm transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  index === 0 && "border-success/60",
+                  showroom.badges.includes("lowest_price") && "border-success/60",
                 )}
               >
                 <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground">
@@ -37,7 +37,7 @@ export function ShowroomMap({ showrooms, radiusKm, onSelect }: ShowroomMapProps)
                 </span>
                 <span className="mt-2 block truncate text-xs font-semibold">{showroom.name}</span>
                 <span className="mt-0.5 block text-xs text-muted-foreground">
-                  {showroom.distanceKm} km · {formatLakhs(showroom.effectivePrice)}
+                  {showroom.distanceKm} km · {formatLakhs(showroom.price)}
                 </span>
               </button>
             </li>

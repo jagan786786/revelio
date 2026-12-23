@@ -90,7 +90,7 @@ backend/src/
 │   ├── account/              GET /v1/me, /v1/me/data (export, erase)   PERSONAL_DATA_TABLES: every user_id table
 │   ├── quote-audit/          POST /v1/quote-audits   engine/ (Strategy per line kind), models/ (FairPriceSource port)
 │   ├── showrooms/            GET /v1/showrooms(/:id), admin quotes and import   engine/ (offer evaluator + reason rules, ranking strategies)
-│   ├── enquiries/            POST/GET /v1/enquiries, admin inbox, notes   status STATE MACHINE, notifiers/ (Observer + Composite), alerts/ (email)
+│   ├── enquiries/            POST/GET /v1/enquiries, admin inbox, notes   status STATE MACHINE, notifiers/ (Observer + Composite), alerts/ (email), data retention
 │   ├── catalogue/            admin showrooms, cars and areas (RTOs, pincodes)
 │   ├── activity/             GET /v1/admin/activity: who changed what
 │   ├── overview/             GET /v1/admin/overview: what needs attention
@@ -104,6 +104,7 @@ backend/src/
     ├── auth/token-verifier.ts        checks Clerk login tokens; reads and sets staff roles
     ├── activity/record-activity.ts   writes the activity log, in the change's own transaction
     ├── domain/admin-entry.ts         checks on what admins type (dates, unusual amounts)
+    ├── database/import-rows.ts       many rows from a file: all saved, or none
     ├── email/email-sender.ts         sends email (Resend)
     ├── middleware/auth.ts            requireUser, requireRole, principalOf
     ├── errors/problem.ts             error → problem+json
@@ -115,9 +116,10 @@ backend/src/
     ├── plugins/                      security.ts (headers, CORS, rate limit), error-handler.ts
     ├── database/database.ts          SINGLETON: the one Postgres pool (connect, instance, disconnect)
     ├── database/transaction.ts       withTransaction(): commit / rollback on one connection
+    ├── database/open-account.ts      withOpenAccount(): save a person's data unless their account is closed
     ├── database/                     pool settings, migrations, CLI
     ├── cache/ttl-cache.ts            in-memory cache: expiry, single flight, size cap
-    ├── outbox/outbox.ts              addToOutbox(): store an event with the change it describes
+    ├── outbox/outbox.ts              addToOutbox(): store an event with its change, now or for a later day
     ├── outbox/outbox-dispatcher.ts   delivers stored events, retrying until they succeed
     ├── logging/logger.ts             the one process logger (pino), shared by Fastify and services
     ├── logging/              the one process logger (pino)
@@ -239,7 +241,7 @@ client/src/
 │   │   ├── components/
 │   │   ├── hooks/
 │   │   └── lib/
-│   ├── auth/  account/  dashboard/  calculator/  compare/  quote-checker/
+│   ├── auth/  account/  purchase/ (what is being bought, showrooms near it)  dashboard/  calculator/  compare/  quote-checker/
 │   ├── negotiation-pack/  settings/  how-we-calculate/  enquiries/  notifications/
 │   └── admin-shell/ (shared by the admin pages)  admin-home/  admin-prices/  admin-offers/
 │       admin-enquiries/  admin-catalogue/  admin-areas/  admin-rules/  admin-team/  admin-activity/

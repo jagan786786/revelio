@@ -66,10 +66,16 @@ const INCLUDED = `
   (SELECT coalesce(sum(x.value_paise), 0) FROM showroom_offer_benefits x
     WHERE x.offer_id = o.id AND x.conditions IS NULL AND NOT (x.kind::text = ANY($7::text[])))`;
 
+// Has every charge a buyer will pay ($10), as the evaluator judges it.
+const COMPLETE = `
+  (SELECT count(DISTINCT c.code) FROM showroom_offer_charges c
+    WHERE c.offer_id = o.id AND c.code = ANY($10::text[])) = cardinality($10::text[])`;
+
 // A latitude band first (cheap), then the exact distance.
 const SQL_CANDIDATES = `
   SELECT ${SHOWROOM_COLUMNS}, ${OFFER_COLUMNS}, d.km,
-         ${payableSql("$7")} AS payable, ${INCLUDED} AS included, count(*) OVER () AS total
+         ${payableSql("$7")} AS payable, ${INCLUDED} AS included, count(*) OVER () AS total,
+         round(d.km::numeric, 1) AS shown_km, ${COMPLETE} AS complete
     FROM showroom_offers o
     JOIN showrooms s ON s.id = o.showroom_id AND s.is_active
     JOIN brands b ON b.id = s.brand_id
@@ -81,11 +87,15 @@ const SQL_CANDIDATES = `
      AND d.km <= $4`;
 
 // One fixed query per ranking (chosen by the validated enum, never built from input).
+// Complete quotes first, then the ranking and its ties, exactly as rankOffers() orders them:
+// otherwise the limit could cut the very quotes that belong at the top.
+const offersNear = (by: string) =>
+  `SELECT * FROM (${SQL_CANDIDATES}) c ORDER BY complete DESC, ${by} shown_km, id COLLATE "C" LIMIT $8`;
 const SQL_OFFERS_NEAR: Record<Ranking, string> = {
-  value: `SELECT * FROM (${SQL_CANDIDATES}) c ORDER BY payable - included, km, id LIMIT $8`,
-  price: `SELECT * FROM (${SQL_CANDIDATES}) c ORDER BY payable, km, id LIMIT $8`,
-  distance: `SELECT * FROM (${SQL_CANDIDATES}) c ORDER BY km, id LIMIT $8`,
-  delivery: `SELECT * FROM (${SQL_CANDIDATES}) c ORDER BY waiting_days NULLS LAST, km, id LIMIT $8`,
+  value: offersNear("payable - included,"),
+  price: offersNear("payable,"),
+  distance: offersNear(""),
+  delivery: offersNear("waiting_days NULLS LAST,"),
 };
 
 const SQL_SHOWROOM = `
@@ -148,6 +158,7 @@ export class PostgresShowroomRepository implements ShowroomRepository {
     radiusKm: number;
     asOf: IsoDate;
     ranking: Ranking;
+    required: string[];
     limit: number;
   }): Promise<{ offers: NearbyOffer[]; total: number }> {
     const { rows } = await this.pool.query<ShowroomRow & OfferRow & { km: number; total: number }>(
@@ -162,6 +173,7 @@ export class PostgresShowroomRepository implements ShowroomRepository {
         MONEY_OFF_KINDS,
         query.limit,
         this.hideQuotesAfterDays,
+        query.required,
       ],
     );
     if (rows.length === 0) return { offers: [], total: 0 };

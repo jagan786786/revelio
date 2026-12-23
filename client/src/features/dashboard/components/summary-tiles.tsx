@@ -3,7 +3,8 @@ import { IndianRupee, ListChecks, Store, Wallet } from "lucide-react";
 import { StatGrid, StatTile } from "@/components/shared/stat-tile";
 import { formatLakhRange, formatLakhs, formatRupees } from "@/lib/format";
 import type { PriceCheckRecord } from "@/providers/workspace-store";
-import { rankShowrooms, summarizeQuote, type QuoteCheck } from "@/services/fairquote";
+import type { NearbyShowrooms } from "@/features/purchase";
+import { summarizeQuote, type QuoteCheck } from "@/services/fairquote";
 
 const LAKH = 100_000;
 
@@ -11,12 +12,11 @@ type SummaryTilesProps = {
   latest: PriceCheckRecord | undefined;
   quoteCheck: QuoteCheck | null;
   budgetLakh: number | null;
-  variantId: string;
+  nearby: NearbyShowrooms;
 };
 
-/** The purchase in four numbers: fair price, budget, the audited quote and the best dealer. */
-export function SummaryTiles({ latest, quoteCheck, budgetLakh, variantId }: SummaryTilesProps) {
-  const best = rankShowrooms(variantId)[0];
+/** The purchase in four numbers: fair price, budget, the audited quote and the lowest one nearby. */
+export function SummaryTiles({ latest, quoteCheck, budgetLakh, nearby }: SummaryTilesProps) {
   const audit = quoteCheck ? summarizeQuote(quoteCheck.lines) : null;
 
   const budget = (() => {
@@ -69,9 +69,9 @@ export function SummaryTiles({ latest, quoteCheck, budgetLakh, variantId }: Summ
       <StatTile
         icon={Store}
         tone="success"
-        label="Best nearby"
-        value={best ? formatLakhs(best.effectivePrice) : "—"}
-        hint={best?.name}
+        label="Lowest nearby"
+        value={nearby.lowest ? formatLakhs(nearby.lowest.price) : "—"}
+        hint={nearby.note}
       />
     </StatGrid>
   );

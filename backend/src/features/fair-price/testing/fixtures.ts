@@ -1,5 +1,5 @@
 /**
- * Test fixtures shaped like the Telangana reference rules in migrations/0003, so unit tests
+ * Test fixtures shaped like the Telangana reference rules in migrations/0003 and 0013, so unit tests
  * exercise the same situations the real data produces.
  */
 import { basisPoints, paise, rupees } from "../../../shared/utils/money.js";
@@ -76,9 +76,11 @@ const slab = (minRupees: number, maxRupees: number | null, rateBps: number): Tax
   });
 
 export const telanganaRules: TaxRule[] = [
-  slab(0, 10_00_000, 1_400),
-  slab(10_00_000, 20_00_000, 1_700),
-  slab(20_00_000, null, 1_800),
+  slab(0, 5_00_000, 1_300),
+  slab(5_00_000, 10_00_000, 1_400),
+  slab(10_00_000, 20_00_000, 1_800),
+  slab(20_00_000, 50_00_000, 2_000),
+  slab(50_00_000, null, 2_100),
   rule({
     component: "road_tax",
     charge: { kind: "percent", rate: basisPoints(0) },

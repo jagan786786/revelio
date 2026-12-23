@@ -1,4 +1,10 @@
-import { getQuoteForVariant, type QuoteCheck } from "@/services/fairquote";
+import {
+  getQuoteForVariant,
+  type FairPriceInput,
+  type PriceLine,
+  type Purchase,
+  type QuoteCheck,
+} from "@/services/fairquote";
 
 /**
  * The quote checker as a state machine: entry (typing amounts) → result (audited), and back.
@@ -13,11 +19,21 @@ export type State =
 
 export type Action =
   | { type: "variantChanged"; variantId: string }
+  /**
+   * The purchase the buyer was looking at elsewhere, which may arrive after the page. Amounts
+   * already typed are for the car on screen, so then the car stays.
+   */
+  | { type: "purchaseCarried"; purchase: FairPriceInput }
+  /** Who buys, where or how changed: so do the fair amounts, but not the typed ones. */
+  | { type: "purchaseChanged"; purchase: Partial<Purchase> }
   | { type: "amountChanged"; lineId: string; amount: number }
   /** Live fair data for the car on screen (the API's template). */
   | { type: "templateLoaded"; quote: QuoteCheck }
-  /** Carries the audited quote (the server's fair amounts when the API is live). */
-  | { type: "confirmed"; quote: QuoteCheck }
+  /**
+   * The audited quote (the server's fair amounts when the API is live) and the quote it was
+   * asked for. If the buyer has changed anything since, it answers an old question.
+   */
+  | { type: "confirmed"; quote: QuoteCheck; submitted: QuoteCheck }
   | { type: "edit" };
 
 export const initialState: State = { stage: "entry", quote: getQuoteForVariant(), typed: {} };
@@ -27,6 +43,19 @@ export const initialState: State = { stage: "entry", quote: getQuoteForVariant()
  * the API's are snake_case ("road_tax").
  */
 export const lineKey = (lineId: string) => lineId.replace(/-/g, "_");
+
+const purchaseOf = ({ fair: { pincode, ownerType, payment } }: QuoteCheck): Purchase => ({
+  pincode,
+  ownerType,
+  payment,
+});
+
+/** Whether two quotes are for the same car, buyer, place and payment. */
+export const sameQuestion = ({ fair: a }: QuoteCheck, { fair: b }: QuoteCheck) =>
+  a.variantId === b.variantId &&
+  a.pincode === b.pincode &&
+  a.ownerType === b.ownerType &&
+  a.payment === b.payment;
 
 /** The template's lines and fair data, with the buyer's typed amounts laid over it. */
 export function mergeTyped(template: QuoteCheck, typed: Typed): QuoteCheck {
@@ -39,16 +68,42 @@ export function mergeTyped(template: QuoteCheck, typed: Typed): QuoteCheck {
   };
 }
 
+const withoutVerdict = (line: PriceLine): PriceLine => ({ ...line, overcharge: undefined });
+
 export function reducer(state: State, action: Action): State {
   switch (action.type) {
     case "variantChanged":
       // A different car has different charges, so start from that car's typical quote.
-      return { stage: "entry", quote: getQuoteForVariant(action.variantId), typed: {} };
+      return {
+        stage: "entry",
+        quote: getQuoteForVariant(action.variantId, purchaseOf(state.quote)),
+        typed: {},
+      };
+    case "purchaseCarried": {
+      if (state.stage !== "entry") return state;
+      const { variantId, ...purchase } = action.purchase;
+      const typing = Object.keys(state.typed).length > 0;
+      const quote = getQuoteForVariant(typing ? state.quote.fair.variantId : variantId, purchase);
+      return sameQuestion(quote, state.quote)
+        ? state
+        : { ...state, quote: mergeTyped(quote, state.typed) };
+    }
+    case "purchaseChanged": {
+      if (state.stage !== "entry") return state;
+      const { variantId } = state.quote.fair;
+      const quote = getQuoteForVariant(variantId, {
+        ...purchaseOf(state.quote),
+        ...action.purchase,
+      });
+      return sameQuestion(quote, state.quote)
+        ? state
+        : { ...state, quote: mergeTyped(quote, state.typed) };
+    }
     case "templateLoaded":
       // Only for the car on screen. Live fair data replaces the demo's; amounts the buyer
       // already typed stay as typed.
       if (state.stage !== "entry") return state;
-      if (action.quote.fair.variantId !== state.quote.fair.variantId) return state;
+      if (!sameQuestion(action.quote, state.quote)) return state;
       return { ...state, quote: mergeTyped(action.quote, state.typed) };
     case "amountChanged":
       if (state.stage !== "entry") return state;
@@ -63,12 +118,14 @@ export function reducer(state: State, action: Action): State {
         },
       };
     case "confirmed":
+      if (state.stage !== "entry" || state.quote !== action.submitted) return state;
       return { stage: "result", quote: action.quote };
     case "edit":
       // Every amount on the confirmed quote now counts as the buyer's own.
       return {
         stage: "entry",
-        quote: state.quote,
+        // The server's verdicts were on those amounts; from here on they can change.
+        quote: { ...state.quote, lines: state.quote.lines.map(withoutVerdict) },
         typed: Object.fromEntries(
           state.quote.lines.map((line) => [lineKey(line.id), line.dealerAmount]),
         ),

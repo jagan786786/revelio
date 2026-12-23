@@ -19,6 +19,7 @@ import type {
   IsoDate,
   Location,
   NewExShowroomPrice,
+  PriceCheck,
   PublishedExShowroomPrice,
   TaxRule,
   Variant,
@@ -59,7 +60,10 @@ export class CachedFairPriceRepository implements FairPriceRepository {
     return this.locations.getOrLoad(pincode, () => this.inner.findLocation(pincode));
   }
 
-  listTaxRules(location: Location, asOf: IsoDate): Promise<TaxRule[]> {
+  listTaxRules(
+    location: Pick<Location, "stateCode" | "rtoCode">,
+    asOf: IsoDate,
+  ): Promise<TaxRule[]> {
     return this.inner.listTaxRules(location, asOf);
   }
 
@@ -75,7 +79,10 @@ export class CachedFairPriceRepository implements FairPriceRepository {
     return this.inner.findExShowroomPrice(variantId, stateCode, asOf);
   }
 
-  publishExShowroomPrice(price: NewExShowroomPrice): Promise<PublishedExShowroomPrice> {
-    return this.inner.publishExShowroomPrice(price);
+  publishExShowroomPrice(
+    price: NewExShowroomPrice,
+    check: PriceCheck,
+  ): Promise<PublishedExShowroomPrice> {
+    return this.inner.publishExShowroomPrice(price, check);
   }
 }

@@ -10,34 +10,49 @@ const person = (userId: string, role: Role): TeamMember => ({
 });
 
 let people: TeamMember[];
-let changes: Parameters<RoleLog["roleChanged"]>[0][];
+/** What the log says, in order. */
+let log: string[];
+let refuse: boolean;
 let team: TeamService;
+
+const roleLog: RoleLog = {
+  begin: (c) => {
+    log.push(`begin ${c.by}: ${c.userId} ${c.from} > ${c.to}`);
+    return Promise.resolve();
+  },
+  finish: (userId, to) => {
+    log.push(`finish ${userId} ${to}`);
+    return Promise.resolve();
+  },
+};
 
 beforeEach(() => {
   people = [person("boss", "admin"), person("ravi", "editor"), person("buyer", "user")];
-  changes = [];
+  log = [];
+  refuse = false;
   const directory: TeamDirectory = {
     listStaff: () => Promise.resolve(people.filter((p) => p.role !== "user")),
     findByEmail: (email) => Promise.resolve(people.find((p) => p.email === email) ?? null),
     findById: (id) => Promise.resolve(people.find((p) => p.userId === id) ?? null),
     setRole: (id, role) => {
+      if (refuse) return Promise.reject(new Error("sign-in provider is down"));
+      log.push(`asked ${id} ${role}`);
       people = people.map((p) => (p.userId === id ? { ...p, role } : p));
       return Promise.resolve();
     },
   };
-  team = new TeamService(directory, {
-    roleChanged: (change) => {
-      changes.push(change);
-      return Promise.resolve();
-    },
-  });
+  team = new TeamService(directory, roleLog);
 });
 
 describe("TeamService", () => {
-  it("adds someone who has an account, and logs it", async () => {
+  it("adds someone who has an account, and logs it before and after asking", async () => {
     await team.addByEmail("buyer@fairquote.example", "support", "boss");
     expect((await team.list()).map((m) => m.userId)).toEqual(["boss", "buyer", "ravi"]);
-    expect(changes).toEqual([{ by: "boss", userId: "buyer", from: "user", to: "support" }]);
+    expect(log).toEqual([
+      "begin boss: buyer user > support",
+      "asked buyer support",
+      "finish buyer support",
+    ]);
   });
 
   it("explains an email without an account", async () => {
@@ -58,11 +73,15 @@ describe("TeamService", () => {
     await expect(team.changeRole("buyer", "admin", "boss")).rejects.toMatchObject({ status: 404 });
   });
 
-  it("logs nothing when the role stays the same, and says when sign-in is off", async () => {
+  it("starts nothing new when the role stays the same, and says when sign-in is off", async () => {
     await team.changeRole("ravi", "editor", "boss");
-    expect(changes).toEqual([]);
-    await expect(
-      new TeamService(null, { roleChanged: () => Promise.resolve() }).list(),
-    ).rejects.toMatchObject({ status: 503 });
+    expect(log).toEqual(["finish ravi editor"]);
+    await expect(new TeamService(null, roleLog).list()).rejects.toMatchObject({ status: 503 });
+  });
+
+  it("a change that couldn't be made stays in the log as asked for, never finished", async () => {
+    refuse = true;
+    await expect(team.changeRole("ravi", "admin", "boss")).rejects.toThrow("down");
+    expect(log).toEqual(["begin boss: ravi editor > admin"]);
   });
 });

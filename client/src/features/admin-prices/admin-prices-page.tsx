@@ -1,4 +1,5 @@
 import { AdminPage } from "@/features/admin-shell";
+import { ImportPrices } from "./components/import-prices";
 import { PriceHistory } from "./components/price-history";
 import { PublishPriceForm } from "./components/publish-price-form";
 
@@ -11,6 +12,7 @@ export function AdminPricesPage() {
       permission="prices:publish"
     >
       <PublishPriceForm />
+      <ImportPrices />
       <PriceHistory />
     </AdminPage>
   );

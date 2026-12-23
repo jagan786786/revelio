@@ -94,11 +94,10 @@ export class UnknownRtoError extends DomainError {
   }
 }
 
-/** A new state needs its own tax rules, which come with a release. */
 export class UnknownStateError extends DomainError {
   readonly code = "unknown_state";
   readonly status = 422;
   constructor(code: string) {
-    super(`We don't have tax rules for state ${code} yet, so its RTOs can't be added.`);
+    super(`We don't cover state ${code} yet. Add it on the Tax and insurance page first.`);
   }
 }

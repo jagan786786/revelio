@@ -1,14 +1,17 @@
-import type { Showroom } from "@/services/fairquote";
+import { highestPriced, lowestPriced, type Showroom } from "@/services/fairquote";
 
-/** The four numbers in the tiles above the board. Showrooms arrive cheapest first. */
+/** The numbers in the tiles above the board. Only complete quotes have a comparable price. */
 export function summarizeShowrooms(showrooms: readonly Showroom[]) {
-  const bestPrice = showrooms[0]?.effectivePrice ?? 0;
-  const worstPrice = showrooms.at(-1)?.effectivePrice ?? bestPrice;
   const verifiedCount = showrooms.filter((showroom) => showroom.confidence === "verified").length;
   const nearest = showrooms.reduce<Showroom | undefined>(
     (closest, showroom) =>
       !closest || showroom.distanceKm < closest.distanceKm ? showroom : closest,
     undefined,
   );
-  return { bestPrice, worstPrice, verifiedCount, nearest };
+  return {
+    lowest: lowestPriced(showrooms),
+    highest: highestPriced(showrooms),
+    verifiedCount,
+    nearest,
+  };
 }

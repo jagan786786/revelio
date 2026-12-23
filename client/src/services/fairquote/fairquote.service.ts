@@ -6,7 +6,7 @@
  */
 import { getToken } from "@clerk/nextjs";
 
-import type { CloseReason, InboxQuery } from "./admin-models";
+import type { CloseReason, Confirmation, InboxQuery, RulesInForce } from "./admin-models";
 import type { AdminToolsApi } from "./admin-tools-api";
 import { apiBaseUrl } from "./config";
 import { createLiveApi, type ApiMe } from "./api-client";
@@ -31,6 +31,7 @@ import type {
   PublishedShowroomOffer,
   FairPrice,
   FairPriceInput,
+  Purchase,
   QuoteCheck,
   Showroom,
   ShowroomComparison,
@@ -72,27 +73,36 @@ export async function listVariants(): Promise<CarVariant[]> {
   return liveVariants;
 }
 
+/** The tax rules in force today; only the live API has them. */
+export async function getRulesInForce(stateCode: string): Promise<RulesInForce> {
+  if (!liveApi) throw new Error("Connect the FairQuote API to read the rules.");
+  return liveApi.getRulesInForce(stateCode);
+}
+
 /**
  * A quote for the chosen car, pre-filled with typical Hyderabad dealer amounts. The buyer
  * replaces them with the numbers on their own dealer's paper before comparing.
  */
-export function getQuoteForVariant(variantId: string = defaultVariantId): QuoteCheck {
-  const fair = calculateFairPrice({ variantId });
+export function getQuoteForVariant(
+  variantId: string = defaultVariantId,
+  purchase: Partial<Purchase> = {},
+): QuoteCheck {
+  const fair = calculateFairPrice({ ...purchase, variantId });
   return { lines: fair.lines, fair };
 }
 
 /**
- * The starting quote for a car: with the API live, its fair price for the buyer's default
- * area, so the red-as-you-type check matches the audit; otherwise the demo quote.
+ * The starting quote for a car and purchase: the API's fair price when live, so the
+ * red-as-you-type check matches the audit; otherwise the demo quote.
  */
-export async function getQuoteTemplate(variantId: string): Promise<QuoteCheck> {
-  if (!liveApi) return getQuoteForVariant(variantId);
-  const fair = await liveApi.getFairPrice({ ...defaultFairPriceInput, variantId });
+export async function getQuoteTemplate(input: FairPriceInput): Promise<QuoteCheck> {
+  if (!liveApi) return getQuoteForVariant(input.variantId, input);
+  const fair = await liveApi.getFairPrice(input);
   return { lines: fair.lines, fair };
 }
 
 /**
- * The line-by-line audit: the server's fair amounts when the API is live. The demo quote
+ * The line-by-line audit: the server's fair price and verdicts when the API is live. The demo quote
  * already carries fair amounts from the same rules, so it is returned as it is.
  */
 export async function auditQuote(quote: QuoteCheck): Promise<QuoteCheck> {
@@ -102,7 +112,7 @@ export async function auditQuote(quote: QuoteCheck): Promise<QuoteCheck> {
 /** Admin: publish a manufacturer price. Needs the live API; there is nothing to publish to in the demo. */
 export async function publishExShowroomPrice(
   price: NewExShowroomPrice,
-  options?: { confirmUnusual?: boolean },
+  options?: Partial<Confirmation>,
 ): Promise<PublishedExShowroomPrice> {
   if (!liveApi) throw new Error("Connect the FairQuote API to publish prices.");
   return liveApi.publishExShowroomPrice(price, options);
@@ -111,41 +121,44 @@ export async function publishExShowroomPrice(
 /** The sample quote used on the home page and in the demo negotiation pack. */
 export const getSampleQuote = (): QuoteCheck => getQuoteForVariant(defaultVariantId);
 
-/** Showrooms within `radiusKm`, priced for the chosen variant, cheapest first. */
-export function rankShowrooms(variantId: string, radiusKm = 20): Showroom[] {
+/** Demo: the sample showrooms within `radiusKm`, priced for this purchase, lowest price first. */
+function demoShowrooms({ radiusKm, ...purchase }: FairPriceInput & { radiusKm: number }) {
   // Each sample showroom keeps its markup over the Thar's fair price and applies it to the
   // chosen car, scaled to the car's price, so no showroom ever lands below the fair price.
   const baseVariant = defaultFairPriceInput.variantId;
   const baseFair = calculateFairPrice({ variantId: baseVariant }).fairLow;
-  const fair = calculateFairPrice({ variantId }).fairLow;
-  const scale = findVariant(variantId).exShowroom / findVariant(baseVariant).exShowroom;
+  const fair = calculateFairPrice(purchase).fairLow;
+  const scale = findVariant(purchase.variantId).exShowroom / findVariant(baseVariant).exShowroom;
   return showrooms
     .filter((showroom) => showroom.distanceKm <= radiusKm)
     .map((showroom) => ({
       ...showroom,
-      effectivePrice: fair + Math.round(Math.max(showroom.effectivePrice - baseFair, 0) * scale),
+      price: fair + Math.round(Math.max(showroom.price - baseFair, 0) * scale),
     }))
-    .sort((left, right) => left.effectivePrice - right.effectivePrice);
+    .sort((left, right) => left.price - right.price)
+    .map((showroom, index): Showroom => ({
+      ...showroom,
+      valuePrice: showroom.price,
+      complete: true,
+      badges: index === 0 ? ["lowest_price"] : [],
+    }));
 }
 
+/** Showrooms near a pincode for one purchase, lowest price first (incomplete quotes last). */
 export async function getShowroomComparison({
-  variantId = defaultFairPriceInput.variantId,
   radiusKm = 20,
-  pincode = defaultFairPriceInput.pincode,
-}: {
-  variantId?: string;
-  radiusKm?: number;
-  pincode?: string;
-} = {}): Promise<ShowroomComparison> {
+  ...rest
+}: Partial<FairPriceInput> & { radiusKm?: number } = {}): Promise<ShowroomComparison> {
+  const purchase = { ...defaultFairPriceInput, ...rest };
   if (liveApi) {
-    const variant = (await listVariants()).find((car) => car.id === variantId);
+    const variant = (await listVariants()).find((car) => car.id === purchase.variantId);
     if (!variant) throw new Error("We don’t price this car yet.");
-    return liveApi.compareShowrooms({ variantId, pincode, radiusKm }, variant);
+    return liveApi.compareShowrooms({ ...purchase, radiusKm }, variant);
   }
   return {
-    variant: findVariant(variantId),
+    variant: findVariant(purchase.variantId),
     radiusKm,
-    showrooms: rankShowrooms(variantId, radiusKm),
+    showrooms: demoShowrooms({ ...purchase, radiusKm }),
     sourceNote: "Showroom quotes · updated today",
   };
 }

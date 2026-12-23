@@ -145,6 +145,9 @@ export class PostgresPersonalDataStore implements PersonalDataStore, ClosedAccou
 
   softDelete(userId: string): Promise<Record<string, number>> {
     return withTransaction(this.pool, async (client) => {
+      // First: from here on, writes for this person wait, and then find the account closed
+      // (see withOpenAccount). Closing it last would let one slip in behind the sweep.
+      await client.query(SQL_CLOSE_ACCOUNT, [userId]);
       const changed: Record<string, number> = {};
       for (const table of TABLES) {
         const { rowCount } = await client.query(SQL_SOFT_DELETE[table], [userId]);
@@ -160,7 +163,6 @@ export class PostgresPersonalDataStore implements PersonalDataStore, ClosedAccou
       await client.query(SQL_UNLINK_TEAM_MEMBER, [userId, ERASED_AUTHOR]);
       const notes = await client.query(SQL_BLANK_NOTES_ABOUT, [userId]);
       changed.notes_about_your_enquiries = notes.rowCount ?? 0;
-      await client.query(SQL_CLOSE_ACCOUNT, [userId]);
       return changed;
     });
   }

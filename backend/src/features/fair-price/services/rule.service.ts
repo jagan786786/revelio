@@ -4,11 +4,19 @@ import type { Paise } from "../../../shared/utils/money.js";
 import { systemClock, todayInIndia, type Clock } from "../../../shared/utils/time.js";
 import { calculateFairPrice } from "../engine/pricing-engine.js";
 import { FairPriceError, InsuranceBandMissingError } from "../errors/fair-price.errors.js";
-import type { IsoDate, RuleCharge, TaxRule, Variant } from "../models/fair-price.model.js";
+import type {
+  InsuranceBand,
+  IsoDate,
+  RuleCharge,
+  TaxRule,
+  Variant,
+} from "../models/fair-price.model.js";
 import type { FairPriceRepository } from "../repositories/fair-price.repository.js";
 import type {
   InsuranceVersion,
   NewInsuranceBand,
+  NewRule,
+  NewState,
   NewRuleVersion,
   RuleRepository,
   RuleVersion,
@@ -37,6 +45,16 @@ export class RuleService {
     const [rules, insurance] = await Promise.all([
       this.rules.listRules(today),
       this.rules.listInsurance(today),
+    ]);
+    return { rules, insurance };
+  }
+
+  /** Today's rules for a state and the country, and its insurance range: for buyers to read. */
+  async inForce(stateCode: string): Promise<{ rules: TaxRule[]; insurance: InsuranceBand | null }> {
+    const today = todayInIndia(this.clock());
+    const [rules, insurance] = await Promise.all([
+      this.prices.listTaxRules({ stateCode, rtoCode: "" }, today),
+      this.prices.findInsuranceBand(stateCode, today),
     ]);
     return { rules, insurance };
   }
@@ -90,6 +108,16 @@ export class RuleService {
   async replaceRule(id: number, version: NewRuleVersion): Promise<{ id: number }> {
     assertStartsSoonEnough(version.effectiveFrom, this.clock());
     return this.rules.replaceRule(id, version);
+  }
+
+  addRule(rule: NewRule): Promise<{ id: number }> {
+    assertStartsSoonEnough(rule.effectiveFrom, this.clock());
+    return this.rules.addRule(rule);
+  }
+
+  /** Opens a state for RTOs and rules. Buyers can be priced there once its road tax is added. */
+  addState(state: Omit<NewState, "validFrom">): Promise<{ code: string }> {
+    return this.rules.addState({ ...state, validFrom: todayInIndia(this.clock()) });
   }
 
   undoRule(id: number, by: string) {

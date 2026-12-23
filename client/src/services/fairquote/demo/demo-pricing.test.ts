@@ -5,26 +5,43 @@ import {
   getQuoteForVariant,
   getSampleQuote,
   getShowroomComparison,
-  rankShowrooms,
 } from "@/services/fairquote/fairquote.service";
 import { cars } from "./demo-data";
+import { roadTaxRate } from "./telangana-rules";
 import { calculateFairPrice, groupByBucket, overchargeFor, summarizeQuote } from "./demo-pricing";
 
 describe("calculateFairPrice", () => {
   it("matches the FairQuote API for the Thar in Kondapur on a loan", () => {
     // GET /v1/fair-price?variantId=thar-lx-4wd-at&pincode=500084&ownerType=individual&paymentMode=loan
     const price = calculateFairPrice({ variantId: "thar-lx-4wd-at", payment: "loan" });
-    expect(price.fixedTotal).toBe(1_807_900);
-    expect(price.fairLow).toBe(1_845_873);
-    expect(price.fairHigh).toBe(1_851_973);
+    expect(price.fixedTotal).toBe(1_823_150);
+    expect(price.fairLow).toBe(1_861_123);
+    expect(price.fairHigh).toBe(1_867_223);
   });
 
   it("applies the road-tax slab for the car's price", () => {
     const thar = calculateFairPrice({ variantId: "thar-lx-4wd-at" });
     expect(thar.lines.find((line) => line.id === "road-tax")).toMatchObject({
-      label: "Road tax (17%)",
-      fairAmount: 259_250,
+      label: "Road tax (18%)",
+      fairAmount: 274_500,
     });
+  });
+
+  it("charges a second car, or a company, more road tax", () => {
+    const taxFor = (ownerType: "individual_additional" | "company") =>
+      calculateFairPrice({ ownerType }).lines.find((line) => line.id === "road-tax");
+    expect(taxFor("individual_additional")).toMatchObject({
+      label: "Road tax (20%)",
+      fairAmount: 305_000,
+    });
+    expect(taxFor("company")?.fairAmount).toBe(305_000);
+  });
+
+  it("adds 2 points for a second car, and more for a company, above 50 lakh", () => {
+    expect(roadTaxRate(6_000_000)).toBe(0.21);
+    expect(roadTaxRate(6_000_000, "individual_additional")).toBe(0.23);
+    expect(roadTaxRate(6_000_000, "company")).toBe(0.25);
+    expect(roadTaxRate(4_999_999, "individual_additional")).toBe(0.22);
   });
 
   it("drops hypothecation for cash buyers", () => {
@@ -39,11 +56,11 @@ describe("calculateFairPrice", () => {
     cars.pop();
   });
 
-  it("never ranks a showroom below the fair price", () => {
+  it("never ranks a showroom below the fair price", async () => {
     for (const car of cars) {
       const fair = calculateFairPrice({ variantId: car.id });
-      for (const showroom of rankShowrooms(car.id)) {
-        expect(showroom.effectivePrice).toBeGreaterThanOrEqual(fair.fairLow);
+      for (const showroom of (await getShowroomComparison({ variantId: car.id })).showrooms) {
+        expect(showroom.price).toBeGreaterThanOrEqual(fair.fairLow);
       }
     }
   });
@@ -68,6 +85,17 @@ describe("summarizeQuote", () => {
       summary.flaggedLines.reduce((sum, line) => sum + overchargeFor(line), 0),
     );
     expect(summary.dealerTotal).toBe(lines.reduce((sum, line) => sum + line.dealerAmount, 0));
+  });
+
+  it("treats any amount in the insurance range as fair, like the API", () => {
+    const insurance = getSampleQuote().lines.find((line) => line.id === "insurance")!;
+    const over = (dealerAmount: number) => overchargeFor({ ...insurance, dealerAmount });
+    const high = insurance.fairHigh!;
+    expect(insurance.fairAmount).toBeLessThan(high);
+    expect([insurance.fairAmount + 501, high, high + 500].map(over)).toEqual([0, 0, 0]);
+    expect(over(high + 501)).toBe(501);
+    // After an audit the server's figure stands, whatever rounding to rupees would say.
+    expect(overchargeFor({ ...insurance, dealerAmount: high + 500, overcharge: 500 })).toBe(500);
   });
 
   it("ignores rounding differences under ₹500", () => {
@@ -101,14 +129,16 @@ describe("services", () => {
   it("returns showrooms within the radius, cheapest first", async () => {
     const { showrooms } = await getShowroomComparison({ radiusKm: 10 });
     expect(showrooms.every((showroom) => showroom.distanceKm <= 10)).toBe(true);
-    const prices = showrooms.map((showroom) => showroom.effectivePrice);
+    const prices = showrooms.map((showroom) => showroom.price);
     expect(prices).toEqual([...prices].sort((a, b) => a - b));
   });
 
-  it("scales showroom prices to the chosen variant", () => {
-    const thar = rankShowrooms("thar-lx-4wd-at")[0]!;
-    const nexon = rankShowrooms("nexon-creative-plus")[0]!;
-    expect(nexon.effectivePrice).toBeLessThan(thar.effectivePrice);
+  it("scales showroom prices to the chosen variant and purchase", async () => {
+    const lowest = async (purchase: object) =>
+      (await getShowroomComparison(purchase)).showrooms[0]!.price;
+    const thar = await lowest({ variantId: "thar-lx-4wd-at" });
+    expect(await lowest({ variantId: "nexon-creative-plus" })).toBeLessThan(thar);
+    expect(await lowest({ ownerType: "company" })).toBeGreaterThan(thar);
   });
 
   it("pre-fills a quote for the chosen car", () => {

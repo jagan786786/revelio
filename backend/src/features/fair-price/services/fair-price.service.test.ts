@@ -33,7 +33,7 @@ describe("FairPriceService", () => {
 
     expect(result.asOf).toBe("2026-12-12");
     expect(repository.calls).toContain("listTaxRules:2026-12-12");
-    expect(result.onRoad.low).toBe(rupees(18_44_373));
+    expect(result.onRoad.low).toBe(rupees(18_59_623));
   });
 
   it("prices on the date of the quote when one is given", async () => {

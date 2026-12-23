@@ -104,6 +104,10 @@ export class InMemoryEnquiryRepository implements EnquiryRepository {
     );
   }
 
+  viewPhone(enquiryId: string): Promise<string | null> {
+    return Promise.resolve(this.find(enquiryId)?.enquiry.phone ?? null);
+  }
+
   addNote(enquiryId: string, body: string, by: string): Promise<EnquiryNote | null> {
     const entry = this.find(enquiryId);
     if (!entry) return Promise.resolve(null);

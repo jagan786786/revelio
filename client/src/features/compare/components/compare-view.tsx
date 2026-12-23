@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
 import { ContactShowroom } from "@/features/enquiries";
 import { formatLakhs, formatRupees } from "@/lib/format";
+import { boughtAs } from "@/lib/owner-type";
 import { cn } from "@/lib/utils";
 import { BoardSkeleton } from "./board-skeleton";
 import { CompareFilters } from "./compare-filters";
@@ -41,7 +42,8 @@ export function CompareView({ state }: { state: ComparePageState }) {
   const { filters, data, origin, summary, failed, refreshing, retry, expanded, toggle } = state;
   const { selectFromMap } = state;
   const showrooms = data?.showrooms ?? [];
-  const { bestPrice, worstPrice, verifiedCount, nearest } = summary;
+  const { lowest, highest, verifiedCount, nearest } = summary;
+  const { purchase } = filters;
 
   return (
     <>
@@ -55,15 +57,15 @@ export function CompareView({ state }: { state: ComparePageState }) {
             icon={TrendingDown}
             tone="success"
             label="Lowest price"
-            value={formatLakhs(bestPrice)}
-            hint={showrooms[0]?.name}
+            value={lowest ? formatLakhs(lowest.price) : "—"}
+            hint={lowest?.name ?? "No complete quote yet"}
           />
           <StatTile
             icon={TrendingUp}
             tone="warning"
             label="Price spread"
-            value={formatRupees(worstPrice - bestPrice)}
-            hint="Cheapest to dearest"
+            value={lowest && highest ? formatRupees(highest.price - lowest.price) : "—"}
+            hint="Lowest to highest, complete quotes"
           />
           <StatTile
             icon={BadgeCheck}
@@ -81,13 +83,25 @@ export function CompareView({ state }: { state: ComparePageState }) {
         </StatGrid>
       )}
       <CompareFilters
-        variantId={filters.variantId}
+        variants={state.variants}
+        purchase={purchase}
+        fixedPlace={!state.live}
         radiusKm={filters.radiusKm}
         view={filters.view}
-        onVariantChange={filters.setVariantId}
+        onPurchaseChange={filters.setPurchase}
         onRadiusChange={filters.setRadiusKm}
         onViewChange={filters.setView}
       />
+
+      {state.live && purchase.ownerType !== "individual" && showrooms.length > 0 && (
+        <InfoNote icon={Info} className="mb-6 rounded-lg border bg-card p-3">
+          Showrooms quoted these prices for a first car. Bought {boughtAs[purchase.ownerType]}, road
+          tax is higher, so expect to pay more than shown.{" "}
+          <Link href={routes.calculator} className="font-semibold text-primary hover:underline">
+            See your fair price
+          </Link>
+        </InfoNote>
+      )}
 
       {failed && (
         <EmptyState
@@ -126,7 +140,7 @@ export function CompareView({ state }: { state: ComparePageState }) {
               id="showroom-board"
               icon={Store}
               title={`${String(showrooms.length)} ${showrooms.length === 1 ? "showroom" : "showrooms"} near you`}
-              description={`${data.variant.name} · cheapest first`}
+              description={`${data.variant.name} · lowest price first`}
               bodyClassName="p-0 sm:p-0"
             >
               <ol className="divide-y">
@@ -135,8 +149,8 @@ export function CompareView({ state }: { state: ComparePageState }) {
                     key={showroom.id}
                     rank={index + 1}
                     showroom={showroom}
-                    bestPrice={bestPrice}
-                    worstPrice={worstPrice}
+                    lowestPrice={lowest?.price ?? null}
+                    highestPrice={highest?.price ?? null}
                     expanded={expanded === showroom.id}
                     onToggle={() => toggle(showroom.id)}
                     contact={
@@ -181,7 +195,7 @@ export function CompareView({ state }: { state: ComparePageState }) {
 
       <InfoNote icon={CircleHelp} className="mt-8">
         {state.live
-          ? "Prices come from showroom quotes we collected and date-stamp. Always confirm the final itemised proforma with each showroom."
+          ? "Prices come from showroom quotes we collected and date-stamp, for a first car. Always confirm the final itemised proforma with each showroom."
           : "Prices are demo estimates and sample proformas. Always confirm the final itemised proforma with each showroom."}
       </InfoNote>
     </>

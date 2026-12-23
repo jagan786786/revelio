@@ -29,12 +29,13 @@ export async function createIntegrationApp(env: Record<string, string> = {}) {
     ...env,
   });
   const logger = createLogger(config);
-  const { outbox, ...dependencies } = createContainer(config, logger);
+  const { outbox, blankOldEnquiries, ...dependencies } = createContainer(config, logger);
   const app = await buildApp({ config, logger, ...dependencies, verifier: fakeVerifier });
 
   return {
     app,
     outbox,
+    blankOldEnquiries,
     pool: database.pool,
     url,
     /** Calls the API; the body comes back parsed, as the type the test says it is. */

@@ -15,6 +15,7 @@ import type {
   TaxRule,
   Variant,
   NewExShowroomPrice,
+  PriceCheck,
   PublishedExShowroomPrice,
 } from "../models/fair-price.model.js";
 import {
@@ -98,7 +99,10 @@ export class PostgresFairPriceRepository implements FairPriceRepository {
       : null;
   }
 
-  async listTaxRules(location: Location, asOf: IsoDate): Promise<TaxRule[]> {
+  async listTaxRules(
+    location: Pick<Location, "stateCode" | "rtoCode">,
+    asOf: IsoDate,
+  ): Promise<TaxRule[]> {
     const { rows } = await this.pool.query<TaxRuleRow>(SQL_TAX_RULES, [
       asOf,
       location.stateCode,
@@ -120,95 +124,109 @@ export class PostgresFairPriceRepository implements FairPriceRepository {
       : null;
   }
 
-  async publishExShowroomPrice(price: NewExShowroomPrice): Promise<PublishedExShowroomPrice> {
-    try {
-      return await withTransaction(this.pool, (client) => this.replaceOpenPrice(client, price));
-    } catch (error) {
-      throw translateConstraintError(error, price.stateCode);
-    }
-  }
-
-  private async replaceOpenPrice(
-    client: PoolClient,
+  publishExShowroomPrice(
     price: NewExShowroomPrice,
+    check: PriceCheck,
   ): Promise<PublishedExShowroomPrice> {
-    // Serialise publishers of the same car, across every process sharing this database.
-    // Locking only the open price row is not enough: a second publisher waiting on it wakes
-    // after the first commits, finds that row is no longer open (its WHERE is re-checked),
-    // sees no open row at all, and collides with the first one's new row. Locking the
-    // variant row first makes the second publisher start only after the first has
-    // committed, so it reads the new open price and is accepted or refused on the dates.
-    // NO KEY UPDATE conflicts with itself but not with the KEY SHARE lock that foreign keys
-    // take, so ordinary inserts referencing this variant are not blocked.
-    const variant = await client.query("SELECT 1 FROM variants WHERE id = $1 FOR NO KEY UPDATE", [
-      price.variantId,
-    ]);
-    if (variant.rowCount === 0) throw new VariantNotFoundError(price.variantId);
+    return withTransaction(this.pool, (client) => publishPrice(client, price, check));
+  }
+}
 
-    // Lock the open version too: it is the row this transaction changes.
-    const open = await client.query<{ id: number; valid_from: IsoDate }>(
-      `SELECT id, lower(valid_during) AS valid_from
+/** Publishes on the caller's transaction, so an import can save many prices or none. */
+export async function publishPrice(
+  client: PoolClient,
+  price: NewExShowroomPrice,
+  check: PriceCheck,
+): Promise<PublishedExShowroomPrice> {
+  try {
+    return await replaceOpenPrice(client, price, check);
+  } catch (error) {
+    throw translateConstraintError(error, price.stateCode);
+  }
+}
+
+async function replaceOpenPrice(
+  client: PoolClient,
+  price: NewExShowroomPrice,
+  check: PriceCheck,
+): Promise<PublishedExShowroomPrice> {
+  // Serialise publishers of the same car, across every process sharing this database.
+  // Locking only the open price row is not enough: a second publisher waiting on it wakes
+  // after the first commits, finds that row is no longer open (its WHERE is re-checked),
+  // sees no open row at all, and collides with the first one's new row. Locking the
+  // variant row first makes the second publisher start only after the first has
+  // committed, so it reads the new open price and is accepted or refused on the dates.
+  // NO KEY UPDATE conflicts with itself but not with the KEY SHARE lock that foreign keys
+  // take, so ordinary inserts referencing this variant are not blocked.
+  const variant = await client.query("SELECT 1 FROM variants WHERE id = $1 FOR NO KEY UPDATE", [
+    price.variantId,
+  ]);
+  if (variant.rowCount === 0) throw new VariantNotFoundError(price.variantId);
+
+  // Lock the open version too: it is the row this transaction changes.
+  const open = await client.query<{ id: number; amount: number; valid_from: IsoDate }>(
+    `SELECT id, amount_paise AS amount, lower(valid_during) AS valid_from
            FROM ex_showroom_prices
           WHERE variant_id = $1 AND state_code = $2 AND upper_inf(valid_during)
             AND withdrawn_at IS NULL
             FOR UPDATE`,
-      [price.variantId, price.stateCode],
+    [price.variantId, price.stateCode],
+  );
+  const current = open.rows[0];
+  if (current && current.valid_from >= price.effectiveFrom) {
+    throw new PriceVersionConflictError(
+      `The current price already starts on ${current.valid_from}. ` +
+        "A new price must start after it.",
     );
-    const current = open.rows[0];
-    if (current && current.valid_from >= price.effectiveFrom) {
-      throw new PriceVersionConflictError(
-        `The current price already starts on ${current.valid_from}. ` +
-          "A new price must start after it.",
-      );
-    }
-    if (current) {
-      await client.query(
-        `UPDATE ex_showroom_prices
+  }
+  check(current ? { amount: paise(current.amount), validFrom: current.valid_from } : null);
+  if (current) {
+    await client.query(
+      `UPDATE ex_showroom_prices
               SET valid_during = daterange(lower(valid_during), $2::date)
             WHERE id = $1`,
-        [current.id, price.effectiveFrom],
-      );
-    }
+      [current.id, price.effectiveFrom],
+    );
+  }
 
-    const inserted = await client.query<{ id: number }>(
-      `INSERT INTO ex_showroom_prices
+  const inserted = await client.query<{ id: number }>(
+    `INSERT INTO ex_showroom_prices
            (variant_id, state_code, amount_paise, valid_during, source, source_url, created_by)
          VALUES ($1, $2, $3, daterange($4::date, NULL), $5, $6, $7)
          RETURNING id`,
-      [
-        price.variantId,
-        price.stateCode,
-        price.amount,
-        price.effectiveFrom,
-        price.source,
-        price.sourceUrl,
-        price.createdBy,
-      ],
-    );
-    const id = inserted.rows[0]?.id;
-    if (id === undefined) throw new Error("INSERT … RETURNING returned no row");
-    await recordActivity(client, {
-      by: price.createdBy,
-      action: "price.published",
-      entity: "price",
-      entityId: id,
-      details: {
-        variantId: price.variantId,
-        stateCode: price.stateCode,
-        amountPaise: price.amount,
-        validFrom: price.effectiveFrom,
-      },
-    });
-
-    return {
-      id,
+    [
+      price.variantId,
+      price.stateCode,
+      price.amount,
+      price.effectiveFrom,
+      price.source,
+      price.sourceUrl,
+      price.createdBy,
+    ],
+  );
+  const id = inserted.rows[0]?.id;
+  if (id === undefined) throw new Error("INSERT … RETURNING returned no row");
+  await recordActivity(client, {
+    by: price.createdBy,
+    action: "price.published",
+    entity: "price",
+    entityId: id,
+    details: {
       variantId: price.variantId,
       stateCode: price.stateCode,
-      amount: price.amount,
+      amountPaise: price.amount,
       validFrom: price.effectiveFrom,
-      supersededId: current?.id ?? null,
-    };
-  }
+    },
+  });
+
+  return {
+    id,
+    variantId: price.variantId,
+    stateCode: price.stateCode,
+    amount: price.amount,
+    validFrom: price.effectiveFrom,
+    supersededId: current?.id ?? null,
+  };
 }
 
 /** Turns constraint violations that reflect a user mistake or a race into domain errors. */

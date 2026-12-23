@@ -19,13 +19,13 @@ export function useCorrectPriceForm(price: PriceRecord, onDone: () => void) {
     },
   });
   const save = useConfirmedSave(
-    (values: CorrectPriceValues, confirmUnusual) =>
+    (values: CorrectPriceValues, confirmation) =>
       adminTools().correctPrice(price.id, {
         amountRupees: Number(values.amountRupees),
         source: values.source,
         sourceUrl: values.sourceUrl || null,
         reason: values.reason,
-        confirmUnusual,
+        ...confirmation,
       }),
     {
       success: () => "Price corrected. Buyers see the new one now.",

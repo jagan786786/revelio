@@ -6,9 +6,11 @@
 import { defineFeature } from "../../shared/http/feature.js";
 import { CatalogueController } from "./controllers/catalogue.controller.js";
 import { catalogueRoutes } from "./routes/catalogue.routes.js";
+import type { CatalogueImporter } from "./repositories/catalogue-import.js";
 import type { AreaRepository } from "./repositories/area.repository.js";
 import type { CatalogueService } from "./services/catalogue.service.js";
 
+export { PostgresCatalogueImporter } from "./repositories/catalogue-import.js";
 export { PostgresAreaRepository } from "./repositories/area.repository.js";
 export { PostgresCatalogueRepository } from "./repositories/catalogue.pg-repository.js";
 export { CatalogueService } from "./services/catalogue.service.js";
@@ -16,13 +18,18 @@ export { CatalogueService } from "./services/catalogue.service.js";
 export type CatalogueDependencies = {
   catalogueService: CatalogueService;
   areaRepository: AreaRepository;
+  catalogueImporter: CatalogueImporter;
 };
 
 export const catalogueFeature = defineFeature<CatalogueDependencies>({
   name: "catalogue",
   register: (app, deps) => {
     catalogueRoutes(app, {
-      controller: new CatalogueController(deps.catalogueService, deps.areaRepository),
+      controller: new CatalogueController(
+        deps.catalogueService,
+        deps.areaRepository,
+        deps.catalogueImporter,
+      ),
     });
   },
 });

@@ -22,7 +22,13 @@ import type {
   ShowroomComparison,
 } from "./models";
 import { createAdminApi } from "./admin-api";
-import { createAdminToolsApi, toApiQuoteFields } from "./admin-tools-api";
+import {
+  createAdminToolsApi,
+  toApiQuoteFields,
+  toRulesInForce,
+  type ApiRulesInForce,
+} from "./admin-tools-api";
+import type { Confirmation, RulesInForce } from "./admin-models";
 import { createMeApi } from "./me-api";
 import {
   toEnquiry,
@@ -167,8 +173,9 @@ function explanationFor(component: string, basis: string): string {
 
 /** The API's audit, as JSON (money in paise). */
 type ApiQuoteAudit = {
-  lines: { code: string; fairAmountPaise: number; overchargePaise: number; verdict: string }[];
-  totals: { dealerPaise: number; fairPaise: number; overchargePaise: number };
+  lines: { code: string; overchargePaise: number }[];
+  /** The fair price the lines were checked against, whole. */
+  fairPrice: ApiFairPrice;
 };
 
 const AUDIT_CODES = new Set([
@@ -229,6 +236,7 @@ export function toFairPrice(api: ApiFairPrice, pincode: string): FairPrice {
     label: insuranceTemplate?.label ?? "Insurance",
     dealerAmount: insuranceHigh,
     fairAmount: insuranceLow,
+    fairHigh: insuranceHigh,
     bucket: "range",
     source: api.insurance.source,
     explanation:
@@ -276,6 +284,12 @@ export function createLiveApi(
       return requestJson<ApiMe>(fetchImpl, `${baseUrl}/v1/me`, getToken);
     },
 
+    /** What today's prices in a state are worked out from. */
+    async getRulesInForce(stateCode: string): Promise<RulesInForce> {
+      const url = `${baseUrl}/v1/tax-rules?stateCode=${encodeURIComponent(stateCode)}`;
+      return toRulesInForce(await requestJson<ApiRulesInForce>(fetchImpl, url, getToken));
+    },
+
     async listVariants(): Promise<CarVariant[]> {
       const body = await requestJson<{ data: ApiVariant[] }>(
         fetchImpl,
@@ -286,8 +300,9 @@ export function createLiveApi(
     },
 
     /**
-     * Sends the buyer's quote for the server's line-by-line audit and returns the same
-     * lines with the server's fair amounts. Labels and explanations stay the app's.
+     * Sends the buyer's quote for the server's line-by-line audit. Everything but the dealer's
+     * amounts comes from the answer (fair range, lines, verdicts, date), so a price that changed
+     * since the page loaded can't leave half of the old one on screen.
      */
     async auditQuote(quote: QuoteCheck): Promise<QuoteCheck> {
       const audited = quote.lines.filter((line) => toAuditCode(line.id) !== null);
@@ -306,23 +321,37 @@ export function createLiveApi(
           })),
         },
       );
-      const fairByCode = new Map(
-        body.lines.map((line) => [line.code, toRupees(line.fairAmountPaise)]),
+      const fair = toFairPrice(body.fairPrice, quote.fair.pincode);
+      const quoted = new Map(quote.lines.map((line) => [toAuditCode(line.id), line]));
+      const overcharge = new Map(
+        body.lines.map((line) => [line.code, toRupees(line.overchargePaise)]),
       );
+      const auditedLine = (line: PriceLine): PriceLine => {
+        const code = toAuditCode(line.id);
+        return {
+          ...line,
+          // Nothing quoted for a charge that is new since the page loaded.
+          dealerAmount: quoted.get(code)?.dealerAmount ?? 0,
+          overcharge: (code && overcharge.get(code)) || 0,
+        };
+      };
+      const known = new Set(fair.lines.map((line) => toAuditCode(line.id)));
       return {
-        ...quote,
-        lines: quote.lines.map((line) => {
-          const code = toAuditCode(line.id);
-          const fairAmount = code === null ? undefined : fairByCode.get(code);
-          return fairAmount === undefined ? line : { ...line, fairAmount };
-        }),
+        fair,
+        lines: [
+          ...fair.lines.map(auditedLine),
+          // Quoted, but no longer a charge on this purchase: nothing is due.
+          ...quote.lines
+            .filter((line) => line.dealerAmount > 0 && !known.has(toAuditCode(line.id)))
+            .map((line) => auditedLine({ ...line, fairAmount: 0 })),
+        ],
       };
     },
 
     /** Admin only: the API answers 403 unless the session's role is admin. */
     async publishExShowroomPrice(
       price: NewExShowroomPrice,
-      options: { confirmUnusual?: boolean } = {},
+      options: Partial<Confirmation> = {},
     ): Promise<PublishedExShowroomPrice> {
       const body = await requestJson<{
         id: number;
@@ -339,6 +368,7 @@ export function createLiveApi(
         source: price.source,
         sourceUrl: price.sourceUrl,
         confirmUnusual: options.confirmUnusual ?? false,
+        reviewedWarning: options.reviewedWarning,
       });
       return {
         id: body.id,
@@ -350,16 +380,18 @@ export function createLiveApi(
       };
     },
 
-    /** Showrooms near a pincode, best value first. Public: no sign-in needed. */
+    /** Showrooms near a pincode, lowest price first, incomplete quotes last. Public: no sign-in needed. */
     async compareShowrooms(
-      params: { variantId: string; pincode: string; radiusKm: number },
+      params: FairPriceInput & { radiusKm: number },
       variant: CarVariant,
     ): Promise<ShowroomComparison> {
       const query = new URLSearchParams({
         variantId: params.variantId,
         pincode: params.pincode,
+        ownerType: params.ownerType,
+        paymentMode: params.payment,
         radiusKm: String(params.radiusKm),
-        sort: "value",
+        sort: "price",
       });
       const body = await requestJson<ApiShowroomComparison>(
         fetchImpl,

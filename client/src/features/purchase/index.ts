@@ -1,0 +1,8 @@
+/**
+ * Public API of the purchase feature: what the buyer is buying (car, place, buyer and payment)
+ * and the showrooms near them for it. Every screen reads it from here, so they answer for the
+ * same purchase. Links carry it with `purchaseHref` (lib/purchase-link).
+ */
+export { usePurchase } from "./hooks/use-purchase";
+export { usePurchaseParams } from "./hooks/use-purchase-params";
+export { useNearbyShowrooms, type NearbyShowrooms } from "./hooks/use-nearby-showrooms";

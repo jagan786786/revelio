@@ -39,9 +39,9 @@ describe("GET /v1/fair-price", () => {
       ownerType: "individual",
       paymentMode: "cash",
       currency: "INR",
-      fixed: { totalPaise: 180_640_000 },
+      fixed: { totalPaise: 182_165_000 },
       insurance: { lowPaise: 3_797_300, highPaise: 4_407_300 },
-      onRoad: { lowPaise: 184_437_300, highPaise: 185_047_300 },
+      onRoad: { lowPaise: 185_962_300, highPaise: 186_572_300 },
       variant: { displayName: "Mahindra Thar LX 4WD AT" },
       location: { rtoCode: "TG-07", stateName: "Telangana" },
     });
@@ -448,7 +448,10 @@ describe("POST /v1/quote-audits", () => {
     const body = response.json<{
       lines: { code: string; verdict: string; fairAmountPaise: number; overchargePaise: number }[];
       totals: { overchargePaise: number };
+      fairPrice: object;
     }>();
+    // The very fair price the lines were checked against, whole: a screen never mixes two.
+    expect(body.fairPrice).toEqual(fair.json());
     expect(body.lines.map((line) => [line.code, line.verdict])).toEqual([
       ["road_tax", "overcharged"],
       ["insurance", "fair"],
@@ -601,7 +604,7 @@ describe("POST /v1/admin/showroom-offers", () => {
     collectedOn: "2026-12-11",
     charges: [
       { code: "ex_showroom", amountPaise: 15_25_000_00 },
-      { code: "road_tax", amountPaise: 2_59_250_00 },
+      { code: "road_tax", amountPaise: 2_74_500_00 },
       { code: "registration", amountPaise: 600_00 },
       { code: "insurance", amountPaise: 42_000_00 },
     ],
@@ -796,7 +799,7 @@ describe("admin endpoints limited to the admin network", () => {
     collectedOn: "2026-12-11",
     charges: [
       { code: "ex_showroom", amountPaise: 15_25_000_00 },
-      { code: "road_tax", amountPaise: 2_59_250_00 },
+      { code: "road_tax", amountPaise: 2_74_500_00 },
       { code: "registration", amountPaise: 600_00 },
       { code: "insurance", amountPaise: 42_000_00 },
     ],

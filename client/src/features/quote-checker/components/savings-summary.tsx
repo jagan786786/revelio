@@ -8,6 +8,7 @@ import { FairMark, Struck } from "@/components/shared/pen-marks";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
 import { formatLakhRange, formatLakhs } from "@/lib/format";
+import { purchaseHref } from "@/lib/purchase-link";
 import { cn } from "@/lib/utils";
 import type { FairPrice, QuoteSummary } from "@/services/fairquote";
 
@@ -82,7 +83,7 @@ export function SavingsSummary({ fair, summary, secondaryActions }: SavingsSumma
           </Link>
         </Button>
         <Button asChild variant="outline" className="w-full">
-          <Link href={routes.compare}>
+          <Link href={purchaseHref(routes.compare, fair)}>
             <Store />
             Compare nearby showrooms
           </Link>

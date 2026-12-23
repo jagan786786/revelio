@@ -28,13 +28,17 @@ const ACTION: Record<string, string> = {
   "enquiry.sent": "Passed an enquiry to its showroom",
   "enquiry.closed": "Closed an enquiry",
   "enquiry.reopened": "Reopened an enquiry",
+  "enquiry.contact_viewed": "Viewed a buyer’s number",
+  "area.state_added": "Opened a state",
   "area.rto_added": "Added an RTO",
   "area.pincode_added": "Opened a pincode",
   "area.pincode_updated": "Changed a pincode",
+  "tax_rule.added": "Added a tax rule",
   "tax_rule.replaced": "Changed a tax rule",
   "tax_rule.undone": "Undid a tax rule change",
   "insurance_band.replaced": "Changed the insurance range",
   "insurance_band.undone": "Undid an insurance range change",
+  "team_member.role_requested": "Asked to change someone’s role (not confirmed)",
   "team_member.role_changed": "Changed someone’s role",
 };
 

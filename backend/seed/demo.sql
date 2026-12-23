@@ -82,7 +82,7 @@ SELECT 'sri-venkateshwara', 'thar-lx-4wd-at', daterange(CURRENT_DATE - 18, CURRE
 WHERE NOT EXISTS (SELECT 1 FROM showroom_offers o WHERE o.showroom_id = 'sri-venkateshwara' AND o.variant_id = 'thar-lx-4wd-at' AND o.created_by <> 'seed')
   AND NOT EXISTS (SELECT 1 FROM showroom_offers o WHERE o.showroom_id = 'sri-venkateshwara' AND o.variant_id = 'thar-lx-4wd-at' AND o.valid_during && daterange(CURRENT_DATE - 18, CURRENT_DATE - 4));
 INSERT INTO showroom_offer_charges (offer_id, code, amount_paise)
-SELECT o.id, c.code, c.amount FROM showroom_offers o, (VALUES ('ex_showroom', 152500000), ('road_tax', 25925000), ('road_safety_cess', 500000), ('registration', 60000), ('hsrp', 110000), ('smart_card', 20000), ('tcs', 1525000), ('insurance', 4600000)) AS c (code, amount)
+SELECT o.id, c.code, c.amount FROM showroom_offers o, (VALUES ('ex_showroom', 152500000), ('road_tax', 27450000), ('road_safety_cess', 500000), ('registration', 60000), ('hsrp', 110000), ('smart_card', 20000), ('tcs', 1525000), ('insurance', 4600000)) AS c (code, amount)
 WHERE o.showroom_id = 'sri-venkateshwara' AND o.variant_id = 'thar-lx-4wd-at' AND lower(o.valid_during) = CURRENT_DATE - 18
 ON CONFLICT (offer_id, code) DO NOTHING;
 INSERT INTO showroom_offers (showroom_id, variant_id, valid_during, waiting_days, source, collected_on, created_by)
@@ -90,7 +90,7 @@ SELECT 'sri-venkateshwara', 'thar-lx-4wd-at', daterange(CURRENT_DATE - 4, NULL),
 WHERE NOT EXISTS (SELECT 1 FROM showroom_offers o WHERE o.showroom_id = 'sri-venkateshwara' AND o.variant_id = 'thar-lx-4wd-at' AND o.created_by <> 'seed')
   AND NOT EXISTS (SELECT 1 FROM showroom_offers o WHERE o.showroom_id = 'sri-venkateshwara' AND o.variant_id = 'thar-lx-4wd-at' AND o.valid_during && daterange(CURRENT_DATE - 4, NULL));
 INSERT INTO showroom_offer_charges (offer_id, code, amount_paise)
-SELECT o.id, c.code, c.amount FROM showroom_offers o, (VALUES ('ex_showroom', 152500000), ('road_tax', 25925000), ('road_safety_cess', 500000), ('registration', 60000), ('hsrp', 110000), ('smart_card', 20000), ('tcs', 1525000), ('insurance', 4250000)) AS c (code, amount)
+SELECT o.id, c.code, c.amount FROM showroom_offers o, (VALUES ('ex_showroom', 152500000), ('road_tax', 27450000), ('road_safety_cess', 500000), ('registration', 60000), ('hsrp', 110000), ('smart_card', 20000), ('tcs', 1525000), ('insurance', 4250000)) AS c (code, amount)
 WHERE o.showroom_id = 'sri-venkateshwara' AND o.variant_id = 'thar-lx-4wd-at' AND lower(o.valid_during) = CURRENT_DATE - 4
 ON CONFLICT (offer_id, code) DO NOTHING;
 
@@ -100,7 +100,7 @@ SELECT 'deccan-auto', 'thar-lx-4wd-at', daterange(CURRENT_DATE - 20, CURRENT_DAT
 WHERE NOT EXISTS (SELECT 1 FROM showroom_offers o WHERE o.showroom_id = 'deccan-auto' AND o.variant_id = 'thar-lx-4wd-at' AND o.created_by <> 'seed')
   AND NOT EXISTS (SELECT 1 FROM showroom_offers o WHERE o.showroom_id = 'deccan-auto' AND o.variant_id = 'thar-lx-4wd-at' AND o.valid_during && daterange(CURRENT_DATE - 20, CURRENT_DATE - 6));
 INSERT INTO showroom_offer_charges (offer_id, code, amount_paise)
-SELECT o.id, c.code, c.amount FROM showroom_offers o, (VALUES ('ex_showroom', 152500000), ('road_tax', 25925000), ('road_safety_cess', 500000), ('registration', 60000), ('hsrp', 110000), ('smart_card', 20000), ('tcs', 1525000), ('insurance', 5200000), ('accessories', 1800000), ('handling', 500000)) AS c (code, amount)
+SELECT o.id, c.code, c.amount FROM showroom_offers o, (VALUES ('ex_showroom', 152500000), ('road_tax', 27450000), ('road_safety_cess', 500000), ('registration', 60000), ('hsrp', 110000), ('smart_card', 20000), ('tcs', 1525000), ('insurance', 5200000), ('accessories', 1800000), ('handling', 500000)) AS c (code, amount)
 WHERE o.showroom_id = 'deccan-auto' AND o.variant_id = 'thar-lx-4wd-at' AND lower(o.valid_during) = CURRENT_DATE - 20
 ON CONFLICT (offer_id, code) DO NOTHING;
 INSERT INTO showroom_offers (showroom_id, variant_id, valid_during, waiting_days, source, collected_on, created_by)
@@ -108,7 +108,7 @@ SELECT 'deccan-auto', 'thar-lx-4wd-at', daterange(CURRENT_DATE - 6, NULL), 14, '
 WHERE NOT EXISTS (SELECT 1 FROM showroom_offers o WHERE o.showroom_id = 'deccan-auto' AND o.variant_id = 'thar-lx-4wd-at' AND o.created_by <> 'seed')
   AND NOT EXISTS (SELECT 1 FROM showroom_offers o WHERE o.showroom_id = 'deccan-auto' AND o.variant_id = 'thar-lx-4wd-at' AND o.valid_during && daterange(CURRENT_DATE - 6, NULL));
 INSERT INTO showroom_offer_charges (offer_id, code, amount_paise)
-SELECT o.id, c.code, c.amount FROM showroom_offers o, (VALUES ('ex_showroom', 152500000), ('road_tax', 25925000), ('road_safety_cess', 500000), ('registration', 60000), ('hsrp', 110000), ('smart_card', 20000), ('tcs', 1525000), ('insurance', 5130000), ('accessories', 1800000)) AS c (code, amount)
+SELECT o.id, c.code, c.amount FROM showroom_offers o, (VALUES ('ex_showroom', 152500000), ('road_tax', 27450000), ('road_safety_cess', 500000), ('registration', 60000), ('hsrp', 110000), ('smart_card', 20000), ('tcs', 1525000), ('insurance', 5130000), ('accessories', 1800000)) AS c (code, amount)
 WHERE o.showroom_id = 'deccan-auto' AND o.variant_id = 'thar-lx-4wd-at' AND lower(o.valid_during) = CURRENT_DATE - 6
 ON CONFLICT (offer_id, code) DO NOTHING;
 INSERT INTO showroom_offer_benefits (offer_id, kind, description, value_paise, conditions)
@@ -122,7 +122,7 @@ SELECT 'metro-motors', 'thar-lx-4wd-at', daterange(CURRENT_DATE - 40, NULL), 45,
 WHERE NOT EXISTS (SELECT 1 FROM showroom_offers o WHERE o.showroom_id = 'metro-motors' AND o.variant_id = 'thar-lx-4wd-at' AND o.created_by <> 'seed')
   AND NOT EXISTS (SELECT 1 FROM showroom_offers o WHERE o.showroom_id = 'metro-motors' AND o.variant_id = 'thar-lx-4wd-at' AND o.valid_during && daterange(CURRENT_DATE - 40, NULL));
 INSERT INTO showroom_offer_charges (offer_id, code, amount_paise)
-SELECT o.id, c.code, c.amount FROM showroom_offers o, (VALUES ('ex_showroom', 152500000), ('road_tax', 25925000), ('road_safety_cess', 500000), ('registration', 60000), ('hsrp', 110000), ('smart_card', 20000), ('tcs', 1525000), ('insurance', 4100000)) AS c (code, amount)
+SELECT o.id, c.code, c.amount FROM showroom_offers o, (VALUES ('ex_showroom', 152500000), ('road_tax', 27450000), ('road_safety_cess', 500000), ('registration', 60000), ('hsrp', 110000), ('smart_card', 20000), ('tcs', 1525000), ('insurance', 4100000)) AS c (code, amount)
 WHERE o.showroom_id = 'metro-motors' AND o.variant_id = 'thar-lx-4wd-at' AND lower(o.valid_during) = CURRENT_DATE - 40
 ON CONFLICT (offer_id, code) DO NOTHING;
 INSERT INTO showroom_offer_benefits (offer_id, kind, description, value_paise, conditions)
@@ -140,7 +140,7 @@ SELECT 'kukatpally-auto', 'thar-lx-4wd-at', daterange(CURRENT_DATE - 3, NULL), 3
 WHERE NOT EXISTS (SELECT 1 FROM showroom_offers o WHERE o.showroom_id = 'kukatpally-auto' AND o.variant_id = 'thar-lx-4wd-at' AND o.created_by <> 'seed')
   AND NOT EXISTS (SELECT 1 FROM showroom_offers o WHERE o.showroom_id = 'kukatpally-auto' AND o.variant_id = 'thar-lx-4wd-at' AND o.valid_during && daterange(CURRENT_DATE - 3, NULL));
 INSERT INTO showroom_offer_charges (offer_id, code, amount_paise)
-SELECT o.id, c.code, c.amount FROM showroom_offers o, (VALUES ('ex_showroom', 152500000), ('road_tax', 25925000), ('road_safety_cess', 500000), ('registration', 60000), ('hsrp', 110000), ('smart_card', 20000), ('tcs', 1525000), ('insurance', 4520000)) AS c (code, amount)
+SELECT o.id, c.code, c.amount FROM showroom_offers o, (VALUES ('ex_showroom', 152500000), ('road_tax', 27450000), ('road_safety_cess', 500000), ('registration', 60000), ('hsrp', 110000), ('smart_card', 20000), ('tcs', 1525000), ('insurance', 4520000)) AS c (code, amount)
 WHERE o.showroom_id = 'kukatpally-auto' AND o.variant_id = 'thar-lx-4wd-at' AND lower(o.valid_during) = CURRENT_DATE - 3
 ON CONFLICT (offer_id, code) DO NOTHING;
 INSERT INTO showroom_offer_benefits (offer_id, kind, description, value_paise, conditions)
@@ -158,7 +158,7 @@ SELECT 'city-motors', 'thar-lx-4wd-at', daterange(CURRENT_DATE - 35, NULL), 20, 
 WHERE NOT EXISTS (SELECT 1 FROM showroom_offers o WHERE o.showroom_id = 'city-motors' AND o.variant_id = 'thar-lx-4wd-at' AND o.created_by <> 'seed')
   AND NOT EXISTS (SELECT 1 FROM showroom_offers o WHERE o.showroom_id = 'city-motors' AND o.variant_id = 'thar-lx-4wd-at' AND o.valid_during && daterange(CURRENT_DATE - 35, NULL));
 INSERT INTO showroom_offer_charges (offer_id, code, amount_paise)
-SELECT o.id, c.code, c.amount FROM showroom_offers o, (VALUES ('ex_showroom', 152500000), ('road_tax', 25925000), ('road_safety_cess', 500000), ('registration', 60000), ('hsrp', 110000), ('smart_card', 20000), ('tcs', 1525000), ('insurance', 4370000), ('accessories', 1200000), ('handling', 500000)) AS c (code, amount)
+SELECT o.id, c.code, c.amount FROM showroom_offers o, (VALUES ('ex_showroom', 152500000), ('road_tax', 27450000), ('road_safety_cess', 500000), ('registration', 60000), ('hsrp', 110000), ('smart_card', 20000), ('tcs', 1525000), ('insurance', 4370000), ('accessories', 1200000), ('handling', 500000)) AS c (code, amount)
 WHERE o.showroom_id = 'city-motors' AND o.variant_id = 'thar-lx-4wd-at' AND lower(o.valid_during) = CURRENT_DATE - 35
 ON CONFLICT (offer_id, code) DO NOTHING;
 
@@ -168,7 +168,7 @@ SELECT 'lakshmi-motors', 'thar-lx-4wd-at', daterange(CURRENT_DATE - 2, NULL), 10
 WHERE NOT EXISTS (SELECT 1 FROM showroom_offers o WHERE o.showroom_id = 'lakshmi-motors' AND o.variant_id = 'thar-lx-4wd-at' AND o.created_by <> 'seed')
   AND NOT EXISTS (SELECT 1 FROM showroom_offers o WHERE o.showroom_id = 'lakshmi-motors' AND o.variant_id = 'thar-lx-4wd-at' AND o.valid_during && daterange(CURRENT_DATE - 2, NULL));
 INSERT INTO showroom_offer_charges (offer_id, code, amount_paise)
-SELECT o.id, c.code, c.amount FROM showroom_offers o, (VALUES ('ex_showroom', 152500000), ('road_tax', 25925000), ('road_safety_cess', 500000), ('registration', 60000), ('hsrp', 110000), ('smart_card', 20000), ('tcs', 1525000), ('insurance', 3990000), ('handling', 1000000)) AS c (code, amount)
+SELECT o.id, c.code, c.amount FROM showroom_offers o, (VALUES ('ex_showroom', 152500000), ('road_tax', 27450000), ('road_safety_cess', 500000), ('registration', 60000), ('hsrp', 110000), ('smart_card', 20000), ('tcs', 1525000), ('insurance', 3990000), ('handling', 1000000)) AS c (code, amount)
 WHERE o.showroom_id = 'lakshmi-motors' AND o.variant_id = 'thar-lx-4wd-at' AND lower(o.valid_during) = CURRENT_DATE - 2
 ON CONFLICT (offer_id, code) DO NOTHING;
 INSERT INTO showroom_offer_benefits (offer_id, kind, description, value_paise, conditions)

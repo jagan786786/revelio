@@ -11,7 +11,7 @@ const PINCODE = /^[1-9]\d{5}$/;
 
 export const buyingPreferencesSchema = z.object({
   pincode: z.string().regex(PINCODE).catch("500084"),
-  ownerType: z.enum(["individual", "company"]).catch("individual"),
+  ownerType: z.enum(["individual", "individual_additional", "company"]).catch("individual"),
   payment: z.enum(["cash", "loan"]).catch("loan"),
   /** On-road budget in lakh; null when not set. */
   budgetLakh: z.number().positive().max(1000).nullable().catch(null),

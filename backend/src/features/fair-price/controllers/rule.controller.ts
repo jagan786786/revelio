@@ -7,10 +7,14 @@ import { basisPoints } from "../../../shared/utils/money.js";
 import { parseOrThrow } from "../../../shared/validation/parse.js";
 import {
   idParams,
+  inForceQuery,
   newBandBody,
+  newRuleBody,
+  newStateBody,
   previewBody,
   replaceRuleBody,
   toPreviewJson,
+  toRuleInForceJson,
   toRuleJson,
 } from "../dto/rule.dto.js";
 import type { RuleService } from "../services/rule.service.js";
@@ -27,6 +31,37 @@ export class RuleController {
       highBps: high,
     }));
     return ok(reply, { rules: rules.map(toRuleJson), insurance: bands }, cacheControl.private);
+  };
+
+  /** GET /v1/tax-rules?stateCode=TG (public): what today's prices are worked out from */
+  inForce = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { stateCode } = parseOrThrow(inForceQuery, request.query);
+    const { rules, insurance } = await this.service.inForce(stateCode);
+    const band = insurance && {
+      lowBps: insurance.low,
+      highBps: insurance.high,
+      source: insurance.source,
+    };
+    return ok(
+      reply,
+      { stateCode, rules: rules.map(toRuleInForceJson), insurance: band },
+      cacheControl.noStore,
+    );
+  };
+
+  /** POST /v1/admin/tax-rules */
+  addRule = async (request: FastifyRequest, reply: FastifyReply) => {
+    const body = parseOrThrow(newRuleBody, request.body);
+    const { userId } = principalOf(request);
+    return created(reply, await this.service.addRule({ ...body, by: userId }));
+  };
+
+  /** POST /v1/admin/states */
+  addState = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { code, name, lowBps, highBps, source } = parseOrThrow(newStateBody, request.body);
+    const insurance = { low: basisPoints(lowBps), high: basisPoints(highBps), source };
+    const { userId } = principalOf(request);
+    return created(reply, await this.service.addState({ code, name, insurance, by: userId }));
   };
 
   /** POST /v1/admin/tax-rules/:id/preview: what buyers would see change */

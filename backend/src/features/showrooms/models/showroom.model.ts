@@ -169,7 +169,7 @@ export type ShowroomContact = {
 export type FairPriceForShowrooms = {
   asOf: IsoDate;
   /** The fixed charges every buyer pays for this car here (a quote must include them). */
-  fixedLines: { component: string; label: string }[];
+  fixedLines: { component: string; label: string; amount: Paise }[];
   fixedTotal: Paise;
   onRoad: { low: Paise; high: Paise };
   insurance: { low: Paise; high: Paise };

@@ -13,6 +13,7 @@ import { CatalogueService } from "../features/catalogue/index.js";
 import { InMemoryCatalogueRepository } from "../features/catalogue/testing/in-memory-catalogue-repository.js";
 import { EnquiryService, type EnquiryNotifier } from "../features/enquiries/index.js";
 import { InMemoryEnquiryRepository } from "../features/enquiries/testing/in-memory-enquiry-repository.js";
+import { toFairPriceJson } from "../features/fair-price/index.js";
 import { FairPriceService } from "../features/fair-price/services/fair-price.service.js";
 import { InMemoryFairPriceRepository } from "../features/fair-price/testing/in-memory-repository.js";
 import { NotificationService } from "../features/notifications/index.js";
@@ -96,10 +97,11 @@ export async function createTestApp(
     ruleService: needsDatabase("ruleService"),
     teamService: needsDatabase("teamService"),
     activityRepository: needsDatabase("activityRepository"),
+    catalogueImporter: needsDatabase("catalogueImporter"),
     areaRepository: needsDatabase("areaRepository"),
     overviewRepository: needsDatabase("overviewRepository"),
     quoteAge: { oldAfterDays: 15, hiddenAfterDays: 45 },
-    quoteAuditService: new QuoteAuditService(fairPrices),
+    quoteAuditService: new QuoteAuditService(fairPrices, toFairPriceJson),
     showroomService,
     enquiryService: new EnquiryService(
       new InMemoryEnquiryRepository(showrooms.offers),

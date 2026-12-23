@@ -8,37 +8,44 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatLakhs, formatRupees } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { Showroom } from "@/services/fairquote";
+import type { Showroom, ShowroomBadge } from "@/services/fairquote";
 import { ConfidenceBadge } from "@/components/shared/confidence-badge";
 
 const toneVariant = { positive: "success", negative: "warning", neutral: "muted" } as const;
 
 type ShowroomRowProps = {
   showroom: Showroom;
-  /** 1-based position in the price ranking. */
+  /** 1-based position on the board. */
   rank: number;
-  bestPrice: number;
-  /** The dearest price on the board, for the bar that shows where this one sits. */
-  worstPrice: number;
+  /** The lowest and highest complete quotes, for the bar between them; null when there are none. */
+  lowestPrice: number | null;
+  highestPrice: number | null;
   expanded: boolean;
   onToggle: () => void;
   /** Shown under the price details when the showroom can be contacted (live API). */
   contact?: ReactNode;
 };
 
-/** One line of the ranked price board, cheapest first. */
+const badgeLabel: Partial<Record<ShowroomBadge, string>> = {
+  best_value: "Best value with extras",
+  fastest_delivery: "Fastest delivery",
+};
+
+/** One line of the price board: what the buyer pays, and what the ranking says about it. */
 export function ShowroomRow({
   showroom,
   rank,
-  bestPrice,
-  worstPrice,
+  lowestPrice,
+  highestPrice,
   expanded,
   onToggle,
   contact,
 }: ShowroomRowProps) {
-  const difference = showroom.effectivePrice - bestPrice;
-  const isBest = rank === 1;
-  const spread = worstPrice - bestPrice;
+  // A quote that leaves charges out has no place between the complete ones.
+  const comparable = showroom.complete && lowestPrice !== null && highestPrice !== null;
+  const difference = comparable ? showroom.price - lowestPrice : 0;
+  const isLowest = showroom.badges.includes("lowest_price");
+  const spread = comparable ? highestPrice - lowestPrice : 0;
   // Where this price sits between the cheapest (short bar) and the dearest (full bar).
   const position = spread > 0 ? 12 + (difference / spread) * 88 : 12;
   const provenance =
@@ -51,14 +58,14 @@ export function ShowroomRow({
       id={`showroom-${showroom.id}`}
       className={cn(
         "scroll-mt-24 px-5 py-4 transition-colors duration-200 hover:bg-muted/30 sm:px-6",
-        isBest && "bg-success-soft/40 hover:bg-success-soft/60",
+        isLowest && "bg-success-soft/40 hover:bg-success-soft/60",
       )}
     >
       <div className="grid grid-cols-[2.25rem_1fr] gap-x-4 gap-y-3 sm:grid-cols-[2.5rem_1fr_auto]">
         <span
           className={cn(
             "flex size-9 items-center justify-center rounded-full text-sm font-extrabold sm:size-10",
-            isBest ? "bg-success text-success-foreground" : "bg-muted text-muted-foreground",
+            isLowest ? "bg-success text-success-foreground" : "bg-muted text-muted-foreground",
           )}
         >
           <span className="sr-only">Rank </span>
@@ -73,8 +80,20 @@ export function ShowroomRow({
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <ConfidenceBadge showroom={showroom} />
+            {showroom.badges.map(
+              (badge) =>
+                badgeLabel[badge] && (
+                  <Badge key={badge} variant="success">
+                    {badgeLabel[badge]}
+                  </Badge>
+                ),
+            )}
             {showroom.highlights.map((highlight) => (
-              <Badge key={highlight.label} variant={toneVariant[highlight.tone]}>
+              <Badge
+                key={highlight.label}
+                variant={toneVariant[highlight.tone]}
+                className="whitespace-normal text-left"
+              >
                 {highlight.label}
               </Badge>
             ))}
@@ -83,27 +102,29 @@ export function ShowroomRow({
 
         <div className="col-start-2 sm:col-start-3 sm:row-start-1 sm:text-right">
           <p className="text-2xl font-extrabold leading-none tabular-nums">
-            {formatLakhs(showroom.effectivePrice)}
+            {formatLakhs(showroom.price)}
           </p>
-          <div
-            aria-hidden
-            className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted sm:ml-auto sm:w-36"
-          >
+          {comparable && (
             <div
-              className={cn(
-                "h-full rounded-full transition-[width] duration-500",
-                isBest ? "bg-success" : "bg-warning",
-              )}
-              style={{ width: `${String(position)}%` }}
-            />
-          </div>
-          {isBest ? (
+              aria-hidden
+              className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted sm:ml-auto sm:w-36"
+            >
+              <div
+                className={cn(
+                  "h-full rounded-full transition-[width] duration-500",
+                  isLowest ? "bg-success" : "bg-warning",
+                )}
+                style={{ width: `${String(position)}%` }}
+              />
+            </div>
+          )}
+          {isLowest ? (
             <p className="mt-2 inline-block rounded-full bg-success px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-success-foreground">
-              BEST PRICE
+              LOWEST PRICE
             </p>
           ) : (
             <p className="mt-1.5 text-xs font-semibold text-warning">
-              +{formatRupees(difference)} vs #1
+              {comparable ? `+${formatRupees(difference)} vs lowest` : "Incomplete quote"}
             </p>
           )}
         </div>
@@ -122,10 +143,18 @@ export function ShowroomRow({
           {expanded && (
             <div className="mt-2 grid gap-4 rounded-lg bg-muted/60 p-4 sm:grid-cols-2">
               <div>
-                <p className="text-sm font-semibold">Effective on-road price</p>
-                <p className="mt-2 text-lg font-bold tabular-nums">
-                  {formatRupees(showroom.effectivePrice)}
+                <p className="text-sm font-semibold">
+                  {showroom.complete ? "On-road price" : "Quoted so far"}
                 </p>
+                <p className="mt-2 text-lg font-bold tabular-nums">
+                  {formatRupees(showroom.price)}
+                </p>
+                {showroom.valuePrice < showroom.price && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Worth {formatRupees(showroom.price - showroom.valuePrice)} less with the extras
+                    it includes: {formatRupees(showroom.valuePrice)}
+                  </p>
+                )}
                 <SourceNote>{provenance}</SourceNote>
               </div>
               <div>

@@ -4,15 +4,18 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { useAdminMutation } from "@/features/admin-shell";
-import { adminKeys, adminTools, rulesQuery } from "@/services/fairquote";
+import { adminKeys, adminTools, areasQuery, rulesQuery } from "@/services/fairquote";
 
 /** The rules in force now or later, which one is being changed, and undoing. */
 export function useRules() {
   const rules = useQuery(rulesQuery());
+  const areas = useQuery(areasQuery());
+  const [adding, setAdding] = useState(false);
   const [changingId, setChangingId] = useState<number | null>(null);
   const changes = [adminKeys.rules];
   const undoRule = useAdminMutation((id: number) => adminTools().undoRule(id), {
-    success: () => "Undone. The rule before it applies again.",
+    success: ({ reopenedId }) =>
+      reopenedId === null ? "Rule removed." : "Undone. The rule before it applies again.",
     changes,
   });
   const undoInsurance = useAdminMutation((id: number) => adminTools().undoInsurance(id), {
@@ -24,6 +27,9 @@ export function useRules() {
     insurance: rules.data?.insurance ?? [],
     loading: rules.isPending,
     failed: rules.isError,
+    states: areas.data?.states ?? [],
+    adding,
+    setAdding,
     changingId,
     change: setChangingId,
     undoRule: undoRule.mutate,

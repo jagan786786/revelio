@@ -1,6 +1,7 @@
 "use client";
 
-import { Banknote, Building2, CarFront, Landmark, UserRound } from "lucide-react";
+import { OwnerTypeField } from "@/components/shared/owner-type-field";
+import { Banknote, CarFront, Landmark } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -76,14 +77,9 @@ export function BuyingForm({
           onChange={(event) => setBudgetText(event.target.value)}
           hint="Optional. The dashboard shows how a car compares."
         />
-        <SegmentedControl
-          label="Buying as"
+        <OwnerTypeField
           value={draft.ownerType}
-          onValueChange={(ownerType) => setDraft({ ...draft, ownerType })}
-          options={[
-            { value: "individual", label: "Individual", icon: UserRound },
-            { value: "company", label: "Company", icon: Building2 },
-          ]}
+          onChange={(ownerType) => setDraft({ ...draft, ownerType })}
         />
         <SegmentedControl
           label="Payment"

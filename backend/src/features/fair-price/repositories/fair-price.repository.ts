@@ -5,6 +5,7 @@ import type {
   Location,
   TaxRule,
   NewExShowroomPrice,
+  PriceCheck,
   PublishedExShowroomPrice,
   Variant,
 } from "../models/fair-price.model.js";
@@ -24,12 +25,18 @@ export interface FairPriceRepository {
     asOf: IsoDate,
   ): Promise<ExShowroomPrice | null>;
   /** Rules valid on `asOf` for the country, the location's state and its RTO. */
-  listTaxRules(location: Location, asOf: IsoDate): Promise<TaxRule[]>;
+  listTaxRules(
+    location: Pick<Location, "stateCode" | "rtoCode">,
+    asOf: IsoDate,
+  ): Promise<TaxRule[]>;
   findInsuranceBand(stateCode: string, asOf: IsoDate): Promise<InsuranceBand | null>;
   /**
    * Starts a new price version on `effectiveFrom` and ends the open one the day before,
    * atomically. Throws PriceVersionConflictError if the open version starts on or after
-   * `effectiveFrom`, and VariantNotFoundError if the variant doesn't exist.
+   * `effectiveFrom`, and VariantNotFoundError if the variant doesn't exist. `check` may refuse.
    */
-  publishExShowroomPrice(price: NewExShowroomPrice): Promise<PublishedExShowroomPrice>;
+  publishExShowroomPrice(
+    price: NewExShowroomPrice,
+    check: PriceCheck,
+  ): Promise<PublishedExShowroomPrice>;
 }

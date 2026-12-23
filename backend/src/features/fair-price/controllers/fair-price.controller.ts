@@ -7,6 +7,7 @@
  * No business rules here (that is the service) and no SQL (that is the repository).
  */
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { importBody } from "../../../shared/database/import-rows.js";
 import { cacheControl, PUBLIC_CACHE_SECONDS } from "../../../shared/http/cache.js";
 import { created, ok } from "../../../shared/http/reply.js";
 import { principalOf } from "../../../shared/middleware/auth.js";
@@ -63,7 +64,7 @@ export class FairPriceController {
 
   /** POST /v1/admin/ex-showroom-prices (admin) */
   publishExShowroomPrice = async (request: FastifyRequest, reply: FastifyReply) => {
-    const { confirmUnusual, amountPaise, ...body } = parseOrThrow(
+    const { confirmUnusual, reviewedWarning, amountPaise, ...body } = parseOrThrow(
       newExShowroomPriceBody,
       request.body,
     );
@@ -71,7 +72,7 @@ export class FairPriceController {
 
     const published = await this.service.publishExShowroomPrice(
       { ...body, amount: paise(amountPaise), createdBy: userId },
-      { confirmUnusual },
+      { confirmUnusual, reviewedWarning },
     );
     request.log.info(
       { priceId: published.id, variantId: published.variantId, userId },
@@ -104,6 +105,13 @@ export class FairPriceController {
       reply,
       await this.records.correct(priceId, { ...body, amount: paise(amountPaise), by: userId }),
     );
+  };
+
+  /** POST /v1/admin/imports/ex-showroom-prices { rows, save, confirmUnusual } */
+  importPrices = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { rows, ...options } = parseOrThrow(importBody, request.body);
+    const { userId } = principalOf(request);
+    return ok(reply, await this.records.import(rows, { ...options, by: userId }));
   };
 
   /** POST /v1/admin/ex-showroom-prices/:priceId/withdraw */

@@ -102,12 +102,14 @@ export class ClerkTeamDirectory implements TeamDirectory {
 
   async listStaff(): Promise<TeamMember[]> {
     const staff: TeamMember[] = [];
-    for (let page = 0; page < CLERK_MAX_PAGES; page++) {
+    // One page more than the limit, to tell exactly full from too many.
+    for (let page = 0; page <= CLERK_MAX_PAGES; page++) {
       const { data } = await this.client().users.getUserList({
         limit: CLERK_PAGE,
         offset: page * CLERK_PAGE,
         orderBy: "+created_at",
       });
+      if (page === CLERK_MAX_PAGES && data.length > 0) break;
       staff.push(...data.map(toTeamMember).filter((member) => isStaff(member.role)));
       if (data.length < CLERK_PAGE) return staff;
     }

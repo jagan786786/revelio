@@ -3,7 +3,9 @@
 import { Suspense } from "react";
 
 import {
-  defaultVariantId,
+  cars,
+  defaultFairPriceInput,
+  isLiveApi,
   demoLocation,
   samplePincode,
   type ShowroomComparison,
@@ -45,15 +47,16 @@ const noop = () => undefined;
 export function staticState(data: ShowroomComparison | null): ComparePageState {
   return {
     filters: {
-      variantId: data?.variant.id ?? defaultVariantId,
+      purchase: { ...defaultFairPriceInput, ...(data && { variantId: data.variant.id }) },
       radiusKm: data?.radiusKm || DEFAULT_RADIUS_KM,
       view: "list",
-      setVariantId: noop,
+      setPurchase: noop,
       setRadiusKm: noop,
       setView: noop,
     },
+    variants: isLiveApi() ? [] : cars,
     data,
-    live: false,
+    live: isLiveApi(),
     origin: { pincode: samplePincode, label: `${samplePincode}, ${demoLocation.label}` },
     loading: data === null,
     summary: summarizeShowrooms(data?.showrooms ?? []),

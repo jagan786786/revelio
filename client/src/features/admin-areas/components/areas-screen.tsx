@@ -8,7 +8,9 @@ import { SectionCard } from "@/components/shared/section-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
-import { ListState } from "@/features/admin-shell";
+import { ImportFile, ListState } from "@/features/admin-shell";
+import { adminKeys, adminTools } from "@/services/fairquote";
+import { PINCODE_COLUMNS, pincodesFromCsv } from "../lib/import";
 import { useAreas, type AreasState } from "../hooks/use-areas";
 
 /** Add or fix a pincode, see them all, and add an RTO when one is missing. */
@@ -17,6 +19,15 @@ export function AreasScreen() {
   return (
     <>
       <PincodeForm state={state} />
+      <ImportFile
+        noun="pincodes"
+        columns={PINCODE_COLUMNS}
+        max={200}
+        hint="Add their RTOs first."
+        parse={pincodesFromCsv}
+        send={(rows, step) => adminTools().importRows("pincodes", rows, step)}
+        changes={[adminKeys.areas]}
+      />
       <PincodeList state={state} />
       <RtoForm state={state} />
     </>
@@ -147,7 +158,7 @@ function RtoForm({ state }: { state: AreasState }) {
     <SectionCard
       icon={Landmark}
       title="Add an RTO"
-      description={`For ${states.map((s) => `${s.name} (${s.code})`).join(", ") || "the states we have tax rules for"}. Another state needs its tax rules added first, by a developer.`}
+      description={`For ${states.map((s) => `${s.name} (${s.code})`).join(", ") || "the states we have tax rules for"}. Open another state on Tax and insurance first.`}
     >
       <Form {...form}>
         <form

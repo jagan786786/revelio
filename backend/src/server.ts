@@ -16,13 +16,14 @@ import { Database } from "./shared/database/database.js";
 import { createLogger } from "./shared/logging/logger.js";
 
 const SHUTDOWN_GRACE_MS = 10_000;
+const DAY_MS = 24 * 60 * 60 * 1_000;
 
 const config = loadConfig();
 
 const logger = createLogger(config);
 
 // Creates the Database and Clerk singletons, then every service from them.
-const { outbox, ...dependencies } = createContainer(config, logger);
+const { outbox, blankOldEnquiries, ...dependencies } = createContainer(config, logger);
 const app = await buildApp({ config, logger, ...dependencies });
 
 if (config.env === "development") {
@@ -34,6 +35,15 @@ if (config.env === "development") {
 Database.instance().pool.on("error", (error) => {
   app.log.warn({ err: error }, "idle database connection failed; it will be replaced");
 });
+
+async function applyRetention(): Promise<void> {
+  try {
+    const blanked = await blankOldEnquiries();
+    if (blanked > 0) app.log.info({ blanked }, "blanked buyers' details in old enquiries");
+  } catch (error) {
+    app.log.error({ err: error }, "blanking old enquiries failed; it runs again tomorrow");
+  }
+}
 
 let shuttingDown = false;
 async function shutdown(signal: string): Promise<void> {
@@ -79,6 +89,8 @@ process.on("unhandledRejection", (reason) => {
 try {
   await app.listen({ host: config.host, port: config.port });
   outbox.start();
+  void applyRetention();
+  setInterval(() => void applyRetention(), DAY_MS).unref();
 } catch (error) {
   app.log.fatal({ err: error }, "failed to start");
   await Database.disconnect();

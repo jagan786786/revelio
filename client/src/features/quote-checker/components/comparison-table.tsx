@@ -6,7 +6,7 @@ import { Fragment, useState } from "react";
 import { ChargeBucketBadge } from "@/components/shared/charge-bucket-badge";
 import { ChargeExplanation } from "@/components/shared/charge-explanation";
 import { FairMark, Struck } from "@/components/shared/pen-marks";
-import { formatRupees } from "@/lib/format";
+import { formatFair, formatRupees } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { chargeBuckets, groupByBucket, overchargeFor, type PriceLine } from "@/services/fairquote";
 
@@ -75,11 +75,7 @@ export function ComparisonTable({ lines }: { lines: PriceLine[] }) {
                       )}
                     </td>
                     <td className="hidden px-3 py-3 text-right font-semibold tabular-nums sm:table-cell">
-                      {over > 0 ? (
-                        <FairMark>{formatRupees(line.fairAmount)}</FairMark>
-                      ) : (
-                        formatRupees(line.fairAmount)
-                      )}
+                      {over > 0 ? <FairMark>{formatFair(line)}</FairMark> : formatFair(line)}
                     </td>
                     <td className="py-3 pl-3 text-right tabular-nums">
                       <span className="block sm:hidden">
@@ -90,7 +86,7 @@ export function ComparisonTable({ lines }: { lines: PriceLine[] }) {
                         )}
                         {over > 0 && (
                           <span className="mt-1 block text-xs">
-                            fair <FairMark>{formatRupees(line.fairAmount)}</FairMark>
+                            fair <FairMark>{formatFair(line)}</FairMark>
                           </span>
                         )}
                       </span>

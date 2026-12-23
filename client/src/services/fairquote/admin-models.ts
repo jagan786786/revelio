@@ -55,18 +55,31 @@ export type QuoteRecord = Version & {
   age: QuoteAge;
 };
 
+/** An admin's yes to an amount that looks wrong. */
+export type Confirmation = {
+  confirmUnusual: boolean;
+  /** The warning they read. If the API's has changed since, it asks again. */
+  reviewedWarning?: string;
+};
+
 export type PriceCorrection = {
   amountRupees: number;
   source: string;
   sourceUrl: string | null;
   reason: string;
-  confirmUnusual?: boolean;
-};
+} & Partial<Confirmation>;
 
 export type QuoteCorrection = Omit<
   NewShowroomOffer,
   "showroomId" | "variantId" | "effectiveFrom"
 > & { reason: string };
+
+export type ImportStep = {
+  save: boolean;
+  confirmUnusual: boolean;
+  /** By row: the warning the admin read (null = none). */
+  reviewedWarnings?: (string | null)[];
+};
 
 export type ImportReport = {
   saved: boolean;
@@ -156,7 +169,30 @@ export type TaxRule = {
   replacesId: number | null;
   /** A newer version takes over from it. */
   replaced: boolean;
+  /** Wins over the usual rules it overlaps, like a waiver. */
+  isException: boolean;
+  /** Added on this page, so it can be taken back. */
+  added: boolean;
 };
+/** A rule as buyers may read it. */
+export type RuleInForce = Omit<TaxRule, "replacesId" | "replaced" | "added" | "notes">;
+export type RulesInForce = {
+  rules: RuleInForce[];
+  insurance: { lowPercent: number; highPercent: number; source: string } | null;
+};
+export type NewTaxRule = Pick<
+  TaxRule,
+  "jurisdiction" | "component" | "conditions" | "charge" | "sourceReference" | "notes"
+> & { effectiveFrom: string; effectiveUntil: string | null; isException: boolean };
+export type NewState = {
+  code: string;
+  name: string;
+  lowPercent: number;
+  highPercent: number;
+  source: string;
+};
+/** Files with many rows; quotes have their own (see importQuotes). */
+export type ImportKind = "cars" | "showrooms" | "pincodes" | "ex-showroom-prices";
 export type InsuranceBand = {
   id: number;
   stateCode: string;

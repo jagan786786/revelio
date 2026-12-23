@@ -184,7 +184,11 @@ function keepMax<T>(items: readonly T[], score: (item: T) => number): T[] {
 }
 
 function describeBuyer(input: EngineInput): string {
-  return `a ${input.variant.fuel} car owned by ${
-    input.ownerType === "company" ? "a company" : "an individual"
-  } in ${input.location.stateName}`;
+  return `a ${input.variant.fuel} car bought ${BOUGHT_AS[input.ownerType]} in ${input.location.stateName}`;
 }
+
+const BOUGHT_AS: Record<OwnerType, string> = {
+  individual: "as a first car",
+  individual_additional: "as a second car",
+  company: "by a company",
+};

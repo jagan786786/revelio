@@ -35,3 +35,21 @@ export const insuranceSchema = z
     error: "Not below the low end",
   });
 export type InsuranceValues = z.infer<typeof insuranceSchema>;
+
+export const stateSchema = z
+  .object({
+    code: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z]{2}$/, "Two letters, like KA"),
+    name: z.string().trim().min(2, "The state’s name").max(60),
+    lowPercent: percent(20),
+    highPercent: percent(20),
+    source,
+  })
+  .refine((state) => Number(state.lowPercent) <= Number(state.highPercent), {
+    path: ["highPercent"],
+    error: "Not below the low end",
+  });
+export type StateValues = z.infer<typeof stateSchema>;

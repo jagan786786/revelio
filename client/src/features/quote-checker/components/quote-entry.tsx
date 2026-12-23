@@ -2,10 +2,13 @@
 
 import { ArrowRight, CarFront, Gauge, TriangleAlert } from "lucide-react";
 
+import { OwnerTypeField } from "@/components/shared/owner-type-field";
+import { SegmentedControl } from "@/components/shared/segmented-control";
+import { routes } from "@/config/navigation";
+import Link from "next/link";
 import { PriceSplitBar } from "@/components/shared/price-split-bar";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -14,7 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { bucketMeta } from "@/components/shared/charge-bucket-meta";
-import { formatLakhRange, formatRupees } from "@/lib/format";
+import { formatFair, formatLakhRange, formatRupees } from "@/lib/format";
 import { splitQuote } from "@/lib/price-split";
 import { cn } from "@/lib/utils";
 import {
@@ -24,11 +27,17 @@ import {
   summarizeQuote,
   type QuoteCheck,
   type CarVariant,
+  type Purchase,
 } from "@/services/fairquote";
+import { AmountInput } from "./amount-input";
 
 type QuoteEntryProps = {
   quote: QuoteCheck;
   onVariantChange: (variantId: string) => void;
+  onPurchaseChange: (purchase: Partial<Purchase>) => void;
+  /** Why the fair prices didn't load, if they didn't. */
+  problem?: string | null;
+  onRetry?: () => void;
   onAmountChange: (lineId: string, amount: number) => void;
   onConfirm: () => void;
   /** The cars to choose from (the API's catalogue when live). */
@@ -44,15 +53,17 @@ type QuoteEntryProps = {
 export function QuoteEntry({
   quote,
   onVariantChange,
+  onPurchaseChange,
+  problem = null,
+  onRetry,
   onAmountChange,
   onConfirm,
   variants,
   confirming = false,
 }: QuoteEntryProps) {
   const summary = summarizeQuote(quote.lines);
-  const groups = groupByBucket(
-    quote.lines.filter((line) => line.dealerAmount > 0 || line.bucket === "optional"),
-  );
+  // Every charge this purchase can have, ₹0 included: a waived tax may still be on the paper.
+  const groups = groupByBucket(quote.lines);
   const overpriced = summary.overcharge > 0;
 
   return (
@@ -76,6 +87,38 @@ export function QuoteEntry({
               ))}
             </SelectContent>
           </Select>
+          <div className="mt-4 grid gap-4 xl:grid-cols-[3fr_2fr]">
+            <OwnerTypeField
+              value={quote.fair.ownerType}
+              onChange={(ownerType) => onPurchaseChange({ ownerType })}
+            />
+            <SegmentedControl
+              label="Payment"
+              value={quote.fair.payment}
+              onValueChange={(payment) => onPurchaseChange({ payment })}
+              options={[
+                { value: "cash", label: "Cash" },
+                { value: "loan", label: "Loan" },
+              ]}
+            />
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">
+            For pincode {quote.fair.pincode}.{" "}
+            <Link
+              href={`${routes.settings}?tab=buying`}
+              className="text-primary underline-offset-2 hover:underline"
+            >
+              Change it in Settings
+            </Link>
+          </p>
+          {problem && (
+            <div role="alert" className="mt-4 space-y-2 rounded-lg bg-danger-soft p-3 text-sm">
+              <p>{problem}</p>
+              <Button type="button" size="sm" variant="outline" onClick={onRetry}>
+                Try again
+              </Button>
+            </div>
+          )}
         </SectionCard>
 
         {groups.map(({ bucket, lines }) => {
@@ -118,22 +161,17 @@ export function QuoteEntry({
                         >
                           {above > 0
                             ? `${formatRupees(above)} above fair`
-                            : `Fair: ${formatRupees(line.fairAmount)}`}
+                            : `Fair: ${formatFair(line)}`}
                         </span>
                       </label>
                       <div className="relative">
                         <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
                           ₹
                         </span>
-                        <Input
+                        <AmountInput
                           id={`amount-${line.id}`}
-                          type="number"
-                          inputMode="numeric"
-                          min={0}
-                          value={line.dealerAmount}
-                          onChange={(event) =>
-                            onAmountChange(line.id, Math.max(Number(event.target.value) || 0, 0))
-                          }
+                          amount={line.dealerAmount}
+                          onAmountChange={(amount) => onAmountChange(line.id, amount)}
                           className={cn(
                             "h-10 w-32 pl-7 text-right tabular-nums transition-colors sm:w-full",
                             above > 0 && "border-danger/50 bg-danger-soft/40",
