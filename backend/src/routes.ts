@@ -10,18 +10,44 @@
  *   GET  /v1/variants                    fair-price  cars we can price
  *   GET  /v1/fair-price                  fair-price  fair on-road breakdown
  *   POST /v1/admin/ex-showroom-prices    fair-price  admin: publish a price
+ *   GET  /v1/admin/ex-showroom-prices    fair-price  admin: every published price
+ *   POST /v1/admin/ex-showroom-prices/:priceId/correct   fair-price  admin: fix a wrong price
+ *   POST /v1/admin/ex-showroom-prices/:priceId/withdraw  fair-price  admin: take one away
  *   POST /v1/quote-audits                quote-audit check a dealer quote line by line
  *   GET  /v1/showrooms                   showrooms   compare showrooms for a car near a pincode
  *   GET  /v1/showrooms/:showroomId       showrooms   one showroom: contact, hours, offers
  *   GET  /v1/admin/showrooms             catalogue   admin: every showroom, active or not
  *   POST /v1/admin/showrooms             catalogue   admin: add a showroom
  *   PUT  /v1/admin/showrooms/:showroomId catalogue   admin: edit or deactivate a showroom
+ *   GET  /v1/admin/variants              catalogue   admin: every car, offered or not
  *   POST /v1/admin/variants              catalogue   admin: add a car
+ *   PUT  /v1/admin/variants/:variantId   catalogue   admin: edit or hide a car
+ *   GET  /v1/admin/areas                 catalogue   admin: states, RTOs and pincodes
+ *   POST /v1/admin/rtos                  catalogue   admin: add an RTO
+ *   POST /v1/admin/pincodes              catalogue   admin: cover a new pincode
+ *   PUT  /v1/admin/pincodes/:pincode     catalogue   admin: fix one
+ *   GET  /v1/admin/tax-rules             fair-price  admin: tax rules and insurance ranges
+ *   POST /v1/admin/tax-rules/:id/preview fair-price  admin: what a change would do
+ *   POST /v1/admin/tax-rules/:id/replace fair-price  admin: a new version from a date
+ *   POST /v1/admin/tax-rules/:id/undo    fair-price  admin: take the latest version back
+ *   POST /v1/admin/insurance-bands       fair-price  admin: a new range from a date
+ *   POST /v1/admin/insurance-bands/:id/undo  fair-price  admin: take the latest range back
+ *   GET  /v1/admin/team                  team        admin: who has which role
+ *   POST /v1/admin/team                  team        admin: give someone a role
+ *   PUT  /v1/admin/team/:userId          team        admin: change or remove it
+ *   GET  /v1/admin/overview              overview    admin: what needs attention
  *   POST /v1/admin/showroom-offers       showrooms   admin: record a showroom's quote
+ *   GET  /v1/admin/showroom-offers       showrooms   admin: every recorded quote
+ *   POST /v1/admin/showroom-offers/:offerId/correct      showrooms   admin: fix a wrong quote
+ *   POST /v1/admin/showroom-offers/:offerId/withdraw     showrooms   admin: take one away
+ *   POST /v1/admin/imports/showroom-offers  showrooms  admin: check or save many quotes
+ *   GET  /v1/admin/activity              activity    admin: who changed what
  *   POST /v1/enquiries                   enquiries   contact a showroom (signed in)
  *   GET  /v1/enquiries                   enquiries   my enquiries (signed in)
  *   GET  /v1/admin/enquiries             enquiries   admin: the inbox
- *   PATCH /v1/admin/enquiries/:enquiryId enquiries   admin: mark sent / closed
+ *   GET  /v1/admin/enquiries/:enquiryId  enquiries   admin: one with notes and history
+ *   PATCH /v1/admin/enquiries/:enquiryId enquiries   admin: mark sent / closed, reopen
+ *   POST /v1/admin/enquiries/:enquiryId/notes  enquiries  admin: add a note
  *   PUT  /v1/price-checks                price-checks save a check (idempotent)
  *   GET  /v1/price-checks                price-checks my history
  *   DELETE /v1/price-checks              price-checks clear my history
@@ -33,6 +59,7 @@
  * In development the server also logs this table at start-up (see server.ts).
  */
 import type { FastifyInstance } from "fastify";
+import { activityFeature, type ActivityDependencies } from "./features/activity/index.js";
 import { accountFeature, type AccountDependencies } from "./features/account/index.js";
 import { catalogueFeature, type CatalogueDependencies } from "./features/catalogue/index.js";
 import { fairPriceFeature, type FairPriceDependencies } from "./features/fair-price/index.js";
@@ -43,7 +70,9 @@ import {
 } from "./features/notifications/index.js";
 import { priceCheckFeature, type PriceCheckDependencies } from "./features/price-checks/index.js";
 import { enquiryFeature, type EnquiryDependencies } from "./features/enquiries/index.js";
+import { overviewFeature, type OverviewDependencies } from "./features/overview/index.js";
 import { quoteAuditFeature, type QuoteAuditDependencies } from "./features/quote-audit/index.js";
+import { teamFeature, type TeamDependencies } from "./features/team/index.js";
 import { showroomFeature, type ShowroomDependencies } from "./features/showrooms/index.js";
 
 /** Everything the features need. Built by container.ts, or by tests with fakes. */
@@ -55,7 +84,10 @@ export type RouteDependencies = HealthDependencies &
   EnquiryDependencies &
   CatalogueDependencies &
   PriceCheckDependencies &
-  NotificationDependencies;
+  NotificationDependencies &
+  ActivityDependencies &
+  OverviewDependencies &
+  TeamDependencies;
 
 /** Every feature, in the order its routes are mounted. A new feature is one line here. */
 const features = [
@@ -68,6 +100,9 @@ const features = [
   catalogueFeature,
   priceCheckFeature,
   notificationFeature,
+  activityFeature,
+  overviewFeature,
+  teamFeature,
 ];
 
 export function registerRoutes(app: FastifyInstance, deps: RouteDependencies): void {

@@ -3,34 +3,24 @@
  * A comparison is three queries whatever the number of showrooms (no N+1): the offers in
  * range, then all their charges and benefits, then their history.
  */
-import type { Pool, PoolClient } from "pg";
+import type { Pool } from "pg";
 import { withTransaction } from "../../../shared/database/transaction.js";
-import { addToOutbox } from "../../../shared/outbox/outbox.js";
 import { paise } from "../../../shared/utils/money.js";
 import type { IsoDate } from "../../../shared/utils/types.js";
-import {
-  OfferVersionConflictError,
-  ShowroomNotFoundError,
-  VariantNotSoldHereError,
-} from "../errors/showroom.errors.js";
+import { OfferVersionConflictError, VariantNotSoldHereError } from "../errors/showroom.errors.js";
 import {
   MONEY_OFF_KINDS,
-  OFFER_PUBLISHED,
-  type BenefitKind,
   type GeoPoint,
   type NearbyOffer,
   type NewShowroomOffer,
-  type OfferBenefit,
-  type OfferCharge,
   type OfferHistoryPoint,
-  type OfferPublished,
-  type OfferSource,
   type PublishedOffer,
   type Showroom,
   type ShowroomContact,
   type Ranking,
   type ShowroomOffer,
 } from "../models/showroom.model.js";
+import { OFFER_COLUMNS, publishOffer, withLines, type OfferRow } from "./offer-store.js";
 import type { ShowroomRepository } from "./showroom.repository.js";
 
 const PG_EXCLUSION_VIOLATION = "23P01";
@@ -53,25 +43,9 @@ type ShowroomRow = {
   opening_hours: string | null;
 };
 
-type OfferRow = {
-  offer_id: number;
-  showroom_id: string;
-  variant_id: string;
-  valid_from: IsoDate;
-  valid_until: IsoDate | null;
-  waiting_days: number | null;
-  source: OfferSource;
-  collected_on: IsoDate;
-};
-
 const SHOWROOM_COLUMNS = `
   s.id, s.name, b.name AS brand, s.address, s.area, s.pincode, s.latitude, s.longitude,
   s.phone, s.whatsapp, s.email, s.website, s.opening_hours`;
-
-const OFFER_COLUMNS = `
-  o.id AS offer_id, o.showroom_id, o.variant_id,
-  lower(o.valid_during) AS valid_from, upper(o.valid_during) AS valid_until,
-  o.waiting_days, o.source, o.collected_on`;
 
 // Great-circle distance in km between the showroom and ($2, $3), by the haversine formula.
 const DISTANCE_KM = `
@@ -101,7 +75,8 @@ const SQL_CANDIDATES = `
     JOIN brands b ON b.id = s.brand_id
     CROSS JOIN LATERAL (SELECT ${DISTANCE_KM} AS km) d
    WHERE o.variant_id = $1
-     AND o.valid_during @> $5::date
+     AND o.valid_during @> $5::date AND o.withdrawn_at IS NULL
+     AND $5::date - o.collected_on <= $9::int
      AND s.latitude BETWEEN $2 - $6::numeric AND $2 + $6::numeric
      AND d.km <= $4`;
 
@@ -121,16 +96,9 @@ const SQL_SHOWROOM = `
 const SQL_CURRENT_OFFERS = `
   SELECT ${OFFER_COLUMNS}
     FROM showroom_offers o
-   WHERE o.showroom_id = $1 AND o.valid_during @> $2::date
+   WHERE o.showroom_id = $1 AND o.valid_during @> $2::date AND o.withdrawn_at IS NULL
+     AND $2::date - o.collected_on <= $3::int
    ORDER BY o.variant_id`;
-
-const SQL_CHARGES = `
-  SELECT offer_id, code, amount_paise FROM showroom_offer_charges
-   WHERE offer_id = ANY($1::bigint[]) ORDER BY offer_id, code`;
-
-const SQL_BENEFITS = `
-  SELECT offer_id, kind, description, value_paise, conditions FROM showroom_offer_benefits
-   WHERE offer_id = ANY($1::bigint[]) ORDER BY offer_id, id`;
 
 // The latest few quotes per showroom up to asOf: what you'd have paid each time.
 const SQL_HISTORY = `
@@ -140,6 +108,7 @@ const SQL_HISTORY = `
            row_number() OVER (PARTITION BY o.showroom_id ORDER BY lower(o.valid_during) DESC) AS n
       FROM showroom_offers o
      WHERE o.showroom_id = ANY($1::text[]) AND o.variant_id = $2 AND lower(o.valid_during) <= $3::date
+       AND o.withdrawn_at IS NULL
   ) h
   WHERE n <= ${String(HISTORY_POINTS)}
   ORDER BY showroom_id, valid_from`;
@@ -157,7 +126,11 @@ const SQL_CONTACT = `
    WHERE s.id = $1 AND s.is_active`;
 
 export class PostgresShowroomRepository implements ShowroomRepository {
-  constructor(private readonly pool: Pool) {}
+  constructor(
+    private readonly pool: Pool,
+    /** Buyers don't see a quote collected longer ago than this: prices move on. */
+    private readonly hideQuotesAfterDays: number,
+  ) {}
 
   async findPincodeLocation(pincode: string): Promise<GeoPoint | null> {
     const { rows } = await this.pool.query<{ latitude: string | null; longitude: string | null }>(
@@ -188,11 +161,12 @@ export class PostgresShowroomRepository implements ShowroomRepository {
         query.radiusKm / KM_PER_DEGREE_LATITUDE,
         MONEY_OFF_KINDS,
         query.limit,
+        this.hideQuotesAfterDays,
       ],
     );
     if (rows.length === 0) return { offers: [], total: 0 };
 
-    const offers = await this.withLines(rows);
+    const offers = await withLines(this.pool, rows);
     const history = await this.history(
       rows.map((row) => row.id),
       query.variantId,
@@ -215,8 +189,12 @@ export class PostgresShowroomRepository implements ShowroomRepository {
   }
 
   async findCurrentOffers(showroomId: string, asOf: IsoDate): Promise<ShowroomOffer[]> {
-    const { rows } = await this.pool.query<OfferRow>(SQL_CURRENT_OFFERS, [showroomId, asOf]);
-    return this.withLines(rows);
+    const { rows } = await this.pool.query<OfferRow>(SQL_CURRENT_OFFERS, [
+      showroomId,
+      asOf,
+      this.hideQuotesAfterDays,
+    ]);
+    return withLines(this.pool, rows);
   }
 
   async findContact(showroomId: string, variantId: string): Promise<ShowroomContact | null> {
@@ -244,142 +222,13 @@ export class PostgresShowroomRepository implements ShowroomRepository {
 
   async publishOffer(offer: NewShowroomOffer): Promise<PublishedOffer> {
     try {
-      return await withTransaction(this.pool, (client) => this.replaceOpenOffer(client, offer));
+      return await withTransaction(this.pool, (client) => publishOffer(client, offer));
     } catch (error) {
       if ((error as { code?: unknown } | null)?.code === PG_EXCLUSION_VIOLATION) {
         throw new OfferVersionConflictError("Another offer was published at the same time. Retry.");
       }
       throw error;
     }
-  }
-
-  /**
-   * Close the showroom's open offer for this car the day before the new one starts, then
-   * insert the new one with its charges and benefits, and the event that announces it, all in
-   * one transaction.
-   */
-  private async replaceOpenOffer(
-    client: PoolClient,
-    offer: NewShowroomOffer,
-  ): Promise<PublishedOffer> {
-    // Serialise publishers for this showroom across processes (same reasoning as
-    // ex-showroom prices): lock the showroom row first, then read the open offer.
-    const showroom = await client.query<{ brand_id: number }>(
-      "SELECT brand_id FROM showrooms WHERE id = $1 AND is_active FOR NO KEY UPDATE",
-      [offer.showroomId],
-    );
-    const brandId = showroom.rows[0]?.brand_id;
-    if (brandId === undefined) throw new ShowroomNotFoundError(offer.showroomId);
-
-    const variant = await client.query<{ brand_id: number }>(
-      "SELECT m.brand_id FROM variants v JOIN models m ON m.id = v.model_id WHERE v.id = $1 AND v.is_active",
-      [offer.variantId],
-    );
-    if (variant.rows[0]?.brand_id !== brandId) {
-      throw new VariantNotSoldHereError(offer.showroomId, offer.variantId);
-    }
-
-    const open = await client.query<{ id: number; valid_from: IsoDate }>(
-      `SELECT id, lower(valid_during) AS valid_from FROM showroom_offers
-        WHERE showroom_id = $1 AND variant_id = $2 AND upper_inf(valid_during)
-          FOR UPDATE`,
-      [offer.showroomId, offer.variantId],
-    );
-    const current = open.rows[0];
-    if (current && current.valid_from >= offer.effectiveFrom) {
-      throw new OfferVersionConflictError(
-        `The current offer starts on ${current.valid_from}. A new offer must start after it.`,
-      );
-    }
-    if (current) {
-      await client.query(
-        "UPDATE showroom_offers SET valid_during = daterange(lower(valid_during), $2::date) WHERE id = $1",
-        [current.id, offer.effectiveFrom],
-      );
-    }
-
-    const inserted = await client.query<{ id: number }>(
-      `INSERT INTO showroom_offers
-         (showroom_id, variant_id, valid_during, waiting_days, source, collected_on, notes, created_by)
-       VALUES ($1, $2, daterange($3::date, NULL), $4, $5, $6, $7, $8)
-       RETURNING id`,
-      [
-        offer.showroomId,
-        offer.variantId,
-        offer.effectiveFrom,
-        offer.waitingDays,
-        offer.source,
-        offer.collectedOn,
-        offer.notes,
-        offer.createdBy,
-      ],
-    );
-    const id = inserted.rows[0]?.id;
-    if (id === undefined) throw new Error("INSERT … RETURNING returned no row");
-
-    // One statement per table, whatever the number of lines (arrays, not string building).
-    await client.query(
-      `INSERT INTO showroom_offer_charges (offer_id, code, amount_paise)
-       SELECT $1, code, amount FROM unnest($2::text[], $3::bigint[]) AS c (code, amount)`,
-      [id, offer.charges.map((c) => c.code), offer.charges.map((c) => c.amount)],
-    );
-    if (offer.benefits.length > 0) {
-      await client.query(
-        `INSERT INTO showroom_offer_benefits (offer_id, kind, description, value_paise, conditions)
-         SELECT $1, kind::benefit_kind, description, value, conditions
-           FROM unnest($2::text[], $3::text[], $4::bigint[], $5::text[])
-                AS b (kind, description, value, conditions)`,
-        [
-          id,
-          offer.benefits.map((b) => b.kind),
-          offer.benefits.map((b) => b.description),
-          offer.benefits.map((b) => b.value),
-          offer.benefits.map((b) => b.conditions),
-        ],
-      );
-    }
-    const { showroomId, variantId } = offer;
-    const payload: OfferPublished = { offerId: id, showroomId, variantId };
-    await addToOutbox(client, { kind: OFFER_PUBLISHED, payload });
-    return { id, supersededId: current?.id ?? null };
-  }
-
-  /** Attaches charges and benefits to offer rows: two queries for any number of offers. */
-  private async withLines(rows: OfferRow[]): Promise<ShowroomOffer[]> {
-    if (rows.length === 0) return [];
-    const ids = rows.map((row) => row.offer_id);
-    const [charges, benefits] = await Promise.all([
-      this.pool.query<{ offer_id: number; code: string; amount_paise: number }>(SQL_CHARGES, [ids]),
-      this.pool.query<{
-        offer_id: number;
-        kind: BenefitKind;
-        description: string;
-        value_paise: number;
-        conditions: string | null;
-      }>(SQL_BENEFITS, [ids]),
-    ]);
-    const chargesBy = groupBy(charges.rows, (row): OfferCharge => ({
-      code: row.code,
-      amount: paise(row.amount_paise),
-    }));
-    const benefitsBy = groupBy(benefits.rows, (row): OfferBenefit => ({
-      kind: row.kind,
-      description: row.description,
-      value: paise(row.value_paise),
-      conditions: row.conditions,
-    }));
-    return rows.map((row) => ({
-      id: row.offer_id,
-      showroomId: row.showroom_id,
-      variantId: row.variant_id,
-      validFrom: row.valid_from,
-      validUntil: row.valid_until,
-      waitingDays: row.waiting_days,
-      source: row.source,
-      collectedOn: row.collected_on,
-      charges: chargesBy.get(row.offer_id) ?? [],
-      benefits: benefitsBy.get(row.offer_id) ?? [],
-    }));
   }
 
   private async history(
@@ -401,19 +250,6 @@ export class PostgresShowroomRepository implements ShowroomRepository {
     }
     return byShowroom;
   }
-}
-
-function groupBy<Row extends { offer_id: number }, Item>(
-  rows: Row[],
-  map: (row: Row) => Item,
-): Map<number, Item[]> {
-  const groups = new Map<number, Item[]>();
-  for (const row of rows) {
-    const items = groups.get(row.offer_id) ?? [];
-    items.push(map(row));
-    groups.set(row.offer_id, items);
-  }
-  return groups;
 }
 
 function toShowroom(row: ShowroomRow): Showroom {

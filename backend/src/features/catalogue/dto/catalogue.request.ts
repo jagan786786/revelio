@@ -60,7 +60,45 @@ export const newShowroomBody = z.strictObject({
 });
 
 /** PUT /v1/admin/showrooms/:showroomId: every editable field. */
-export const showroomBody = z.strictObject(showroomFields);
+export const showroomBody = z.strictObject({
+  ...showroomFields,
+  /** The version the edit started from. Without it the save always wins. */
+  version: z.number().int().positive().nullable().default(null),
+});
+
+export const variantIdParams = z.object({
+  variantId: z.string().regex(SLUG, "must be a car id"),
+});
+
+/** PUT /v1/admin/variants/:variantId */
+export const carBody = z.strictObject({
+  name: z.string().trim().min(1).max(80),
+  fuel: z.enum(FUELS),
+  transmission: z.enum(TRANSMISSIONS),
+  isActive: z.boolean(),
+});
+
+const pincode = z.string().regex(/^[1-9][0-9]{5}$/, "must be a 6-digit pincode");
+const rtoCode = z.string().regex(/^[A-Z]{2}-[0-9]{2,3}$/, "must be an RTO code like TG-07");
+const pincodeFields = {
+  rtoCode,
+  locality: z.string().trim().min(2).max(80),
+  latitude: z.number().min(6).max(38),
+  longitude: z.number().min(68).max(98),
+};
+
+/** POST /v1/admin/pincodes */
+export const newPincodeBody = z.strictObject({ pincode, ...pincodeFields });
+/** PUT /v1/admin/pincodes/:pincode */
+export const pincodeParams = z.object({ pincode });
+export const pincodeBody = z.strictObject(pincodeFields);
+
+/** POST /v1/admin/rtos */
+export const newRtoBody = z.strictObject({
+  code: rtoCode,
+  name: z.string().trim().min(2).max(120),
+  district: z.string().trim().min(2).max(80),
+});
 
 /** POST /v1/admin/variants (id optional: made from model and name). */
 export const newVariantBody = z.strictObject({

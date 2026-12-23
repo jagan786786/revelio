@@ -5,6 +5,7 @@
  * JSON uses camelCase and carries money as integer paise in fields ending in `Paise`, so
  * the unit is never ambiguous and no float ever crosses the wire.
  */
+import type { PriceRecordWithState } from "../services/price-record.service.js";
 import type { FairPrice, Variant, PublishedExShowroomPrice } from "../models/fair-price.model.js";
 
 const DISCLAIMER =
@@ -50,6 +51,10 @@ export function toFairPriceJson(result: FairPrice) {
     onRoad: { lowPaise: result.onRoad.low, highPaise: result.onRoad.high },
     disclaimer: DISCLAIMER,
   };
+}
+
+export function toPriceRecordJson({ amount, ...record }: PriceRecordWithState) {
+  return { ...record, amountPaise: amount };
 }
 
 export function toPublishedPriceJson(published: PublishedExShowroomPrice) {

@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from "pg";
+import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import { basisPoints, paise } from "../../../shared/utils/money.js";
 import type {
@@ -27,6 +28,30 @@ import type { FairPriceRepository } from "./fair-price.repository.js";
 const PG_FOREIGN_KEY_VIOLATION = "23503";
 const PG_EXCLUSION_VIOLATION = "23P01";
 
+/** Shared with the admin's rule repository, so both read a place and a rule the same way. */
+export const SELECT_LOCATION = `
+  SELECT p.pincode, p.locality, r.code AS rto_code, r.name AS rto_name, r.district,
+         s.code AS state_code, s.name AS state_name
+    FROM pincodes p
+    JOIN rtos r ON r.code = p.rto_code
+    JOIN states s ON s.code = r.state_code`;
+
+export const SELECT_TAX_RULE = `
+  SELECT id, jurisdiction_level, jurisdiction_code, component, price_min_paise,
+         price_max_paise, fuels::text[] AS fuels, owner_type, payment_mode, formula,
+         rate_bps, amount_paise, priority, lower(valid_during) AS valid_from,
+         upper(valid_during) AS valid_to, source_reference, notes`;
+
+const SQL_LOCATION = `${SELECT_LOCATION} WHERE p.pincode = $1`;
+
+const SQL_TAX_RULES = `${SELECT_TAX_RULE}
+    FROM tax_rules
+   WHERE valid_during @> $1::date AND withdrawn_at IS NULL
+     AND ((jurisdiction_level = 'country' AND jurisdiction_code = 'IN')
+       OR (jurisdiction_level = 'state' AND jurisdiction_code = $2)
+       OR (jurisdiction_level = 'rto' AND jurisdiction_code = $3))
+   ORDER BY component, id`;
+
 /**
  * REPOSITORY (Postgres): implements FairPriceRepository. The only fair-price file with SQL.
  * Every query is parameterised ($1, $2…); user input never becomes part of SQL text.
@@ -47,26 +72,8 @@ export class PostgresFairPriceRepository implements FairPriceRepository {
   }
 
   async findLocation(pincode: string): Promise<Location | null> {
-    const { rows } = await this.pool.query<LocationRow>(
-      `SELECT p.pincode, p.locality, r.code AS rto_code, r.name AS rto_name, r.district,
-              s.code AS state_code, s.name AS state_name
-         FROM pincodes p
-         JOIN rtos r ON r.code = p.rto_code
-         JOIN states s ON s.code = r.state_code
-        WHERE p.pincode = $1`,
-      [pincode],
-    );
-    const row = rows[0];
-    if (!row) return null;
-    return {
-      pincode: row.pincode,
-      locality: row.locality,
-      rtoCode: row.rto_code,
-      rtoName: row.rto_name,
-      district: row.district,
-      stateCode: row.state_code,
-      stateName: row.state_name,
-    };
+    const { rows } = await this.pool.query<LocationRow>(SQL_LOCATION, [pincode]);
+    return rows[0] ? toLocation(rows[0]) : null;
   }
 
   async findExShowroomPrice(
@@ -81,7 +88,8 @@ export class PostgresFairPriceRepository implements FairPriceRepository {
     }>(
       `SELECT amount_paise, source, lower(valid_during) AS valid_from
          FROM ex_showroom_prices
-        WHERE variant_id = $1 AND state_code = $2 AND valid_during @> $3::date`,
+        WHERE variant_id = $1 AND state_code = $2 AND valid_during @> $3::date
+          AND withdrawn_at IS NULL`,
       [variantId, stateCode, asOf],
     );
     const row = rows[0];
@@ -91,19 +99,11 @@ export class PostgresFairPriceRepository implements FairPriceRepository {
   }
 
   async listTaxRules(location: Location, asOf: IsoDate): Promise<TaxRule[]> {
-    const { rows } = await this.pool.query<TaxRuleRow>(
-      `SELECT id, jurisdiction_level, jurisdiction_code, component, price_min_paise,
-              price_max_paise, fuels::text[] AS fuels, owner_type, payment_mode, formula,
-              rate_bps, amount_paise, priority, lower(valid_during) AS valid_from,
-              upper(valid_during) AS valid_to, source_reference, notes
-         FROM tax_rules
-        WHERE valid_during @> $1::date
-          AND ((jurisdiction_level = 'country' AND jurisdiction_code = 'IN')
-            OR (jurisdiction_level = 'state' AND jurisdiction_code = $2)
-            OR (jurisdiction_level = 'rto' AND jurisdiction_code = $3))
-        ORDER BY component, id`,
-      [asOf, location.stateCode, location.rtoCode],
-    );
+    const { rows } = await this.pool.query<TaxRuleRow>(SQL_TAX_RULES, [
+      asOf,
+      location.stateCode,
+      location.rtoCode,
+    ]);
     return rows.map(toTaxRule);
   }
 
@@ -111,7 +111,7 @@ export class PostgresFairPriceRepository implements FairPriceRepository {
     const { rows } = await this.pool.query<{ low_bps: number; high_bps: number; source: string }>(
       `SELECT low_bps, high_bps, source
          FROM insurance_bands
-        WHERE state_code = $1 AND valid_during @> $2::date`,
+        WHERE state_code = $1 AND valid_during @> $2::date AND withdrawn_at IS NULL`,
       [stateCode, asOf],
     );
     const row = rows[0];
@@ -150,6 +150,7 @@ export class PostgresFairPriceRepository implements FairPriceRepository {
       `SELECT id, lower(valid_during) AS valid_from
            FROM ex_showroom_prices
           WHERE variant_id = $1 AND state_code = $2 AND upper_inf(valid_during)
+            AND withdrawn_at IS NULL
             FOR UPDATE`,
       [price.variantId, price.stateCode],
     );
@@ -186,6 +187,18 @@ export class PostgresFairPriceRepository implements FairPriceRepository {
     );
     const id = inserted.rows[0]?.id;
     if (id === undefined) throw new Error("INSERT … RETURNING returned no row");
+    await recordActivity(client, {
+      by: price.createdBy,
+      action: "price.published",
+      entity: "price",
+      entityId: id,
+      details: {
+        variantId: price.variantId,
+        stateCode: price.stateCode,
+        amountPaise: price.amount,
+        validFrom: price.effectiveFrom,
+      },
+    });
 
     return {
       id,
@@ -224,7 +237,7 @@ type VariantRow = {
   transmission: Variant["transmission"];
 };
 
-type LocationRow = {
+export type LocationRow = {
   pincode: string;
   locality: string;
   rto_code: string;
@@ -234,7 +247,7 @@ type LocationRow = {
   state_name: string;
 };
 
-type TaxRuleRow = {
+export type TaxRuleRow = {
   id: number;
   jurisdiction_level: JurisdictionLevel;
   jurisdiction_code: string;
@@ -265,7 +278,19 @@ function toVariant(row: VariantRow): Variant {
   };
 }
 
-function toTaxRule(row: TaxRuleRow): TaxRule {
+export function toLocation(row: LocationRow): Location {
+  return {
+    pincode: row.pincode,
+    locality: row.locality,
+    rtoCode: row.rto_code,
+    rtoName: row.rto_name,
+    district: row.district,
+    stateCode: row.state_code,
+    stateName: row.state_name,
+  };
+}
+
+export function toTaxRule(row: TaxRuleRow): TaxRule {
   // The table's CHECK constraint guarantees exactly one of rate_bps / amount_paise is set.
   const charge =
     row.formula === "percent"

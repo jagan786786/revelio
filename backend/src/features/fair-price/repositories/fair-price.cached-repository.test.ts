@@ -39,7 +39,7 @@ describe("CachedFairPriceRepository", () => {
     expect(await cached.listVariants()).toEqual(await plain.listVariants());
   });
 
-  it("reads reference data once, but the ex-showroom price every time", async () => {
+  it("remembers where a pincode is, and reads what admins can change every time", async () => {
     const { repository, calls } = counting(new InMemoryFairPriceRepository());
     const service = new FairPriceService(
       new CachedFairPriceRepository(repository, { ttlMs: 60_000 }),
@@ -49,10 +49,10 @@ describe("CachedFairPriceRepository", () => {
     await service.calculate(request);
 
     expect(calls).toMatchObject({
-      findActiveVariant: 1,
       findLocation: 1,
-      listTaxRules: 1,
-      findInsuranceBand: 1,
+      findActiveVariant: 21,
+      listTaxRules: 21,
+      findInsuranceBand: 21,
       findExShowroomPrice: 21,
     });
   });
@@ -66,7 +66,7 @@ describe("CachedFairPriceRepository", () => {
     await service.publishExShowroomPrice({
       variantId: "thar-lx-4wd-at",
       stateCode: "TG",
-      amount: rupees(20_00_000),
+      amount: rupees(16_00_000),
       effectiveFrom: "2027-01-01",
       source: "test",
       sourceUrl: null,

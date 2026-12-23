@@ -158,7 +158,7 @@ describe("consent and the admin inbox", () => {
     expect(
       (await call("PATCH", `/v1/admin/enquiries/${sent.id}`, "admin-token", { status: "new" }))
         .statusCode,
-    ).toBe(400);
+    ).toBe(409); // only a closed one can be reopened
 
     const mine = (await call("GET", "/v1/notifications", "user-token")).json<{
       data: { kind: string; title: string; link: string }[];

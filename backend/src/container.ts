@@ -20,9 +20,14 @@ import type { Config } from "./config/env.js";
 import type { AppLogger } from "./shared/logging/logger.js";
 import type { RouteDependencies } from "./routes.js";
 import { Clerk } from "./shared/auth/clerk.js";
-import { ClerkAccountLock, type TokenVerifier } from "./shared/auth/token-verifier.js";
+import {
+  ClerkAccountLock,
+  ClerkTeamDirectory,
+  type TokenVerifier,
+} from "./shared/auth/token-verifier.js";
 import type { ClosedAccounts } from "./shared/security/access-control.js";
 import { Database } from "./shared/database/database.js";
+import { ResendEmailSender } from "./shared/email/email-sender.js";
 import { OutboxDispatcher } from "./shared/outbox/outbox-dispatcher.js";
 import { PostgresOutboxStore } from "./shared/outbox/outbox.js";
 import { systemClock } from "./shared/utils/time.js";
@@ -30,15 +35,29 @@ import {
   CachedFairPriceRepository,
   FairPriceService,
   PostgresFairPriceRepository,
+  PostgresPriceRecordRepository,
+  PostgresRuleRepository,
+  PriceRecordService,
+  RuleService,
+  type FairPrice,
   type FairPriceRepository,
 } from "./features/fair-price/index.js";
+import { PostgresActivityRepository } from "./features/activity/index.js";
 import { AccountService, PostgresPersonalDataStore } from "./features/account/index.js";
-import { CatalogueService, PostgresCatalogueRepository } from "./features/catalogue/index.js";
+import {
+  CatalogueService,
+  PostgresAreaRepository,
+  PostgresCatalogueRepository,
+} from "./features/catalogue/index.js";
+import { PostgresOverviewRepository } from "./features/overview/index.js";
 import {
   CompositeEnquiryNotifier,
+  createdEvent,
+  ENQUIRY_CREATED,
   ENQUIRY_STATUS_CHANGED,
   EnquiryService,
   LoggingEnquiryNotifier,
+  NewEnquiryAlert,
   PostgresEnquiryRepository,
   statusChangedEvent,
 } from "./features/enquiries/index.js";
@@ -48,11 +67,16 @@ import {
 } from "./features/notifications/index.js";
 import { PostgresPriceCheckRepository, PriceCheckService } from "./features/price-checks/index.js";
 import { auditQuote, QuoteAuditService, type QuoteLine } from "./features/quote-audit/index.js";
+import { ActivityRoleLog, TeamService } from "./features/team/index.js";
 import {
   OFFER_PUBLISHED,
+  OfferEntryCheck,
   offerPublishedEvent,
+  OfferRecordService,
+  PostgresOfferRecordRepository,
   PostgresShowroomRepository,
   ShowroomService,
+  type LineAuditor,
 } from "./features/showrooms/index.js";
 
 export function createContainer(
@@ -86,12 +110,21 @@ export function createContainer(
 
   const enquiryRepository = new PostgresEnquiryRepository(database.pool);
 
+  const { enquiryAlerts } = config;
+  const newEnquiryAlert =
+    enquiryAlerts && new NewEnquiryAlert(new ResendEmailSender(enquiryAlerts), enquiryAlerts);
+
   // Events the showrooms and enquiries features stored with their changes, turned into in-app
   // notifications. A failure is retried, and a repeat adds nothing (dedupe key).
   const outbox = new OutboxDispatcher(new PostgresOutboxStore(database.pool), {
     handlers: {
       [OFFER_PUBLISHED]: (payload) =>
         notificationService.quotePublished(offerPublishedEvent.parse(payload)),
+      [ENQUIRY_CREATED]: async (payload) => {
+        if (!newEnquiryAlert) return;
+        const enquiry = await enquiryRepository.findForAdmin(createdEvent.parse(payload).enquiryId);
+        if (enquiry) await newEnquiryAlert.send(enquiry);
+      },
       [ENQUIRY_STATUS_CHANGED]: async (payload) => {
         const change = await enquiryRepository.findStatusChange(statusChangedEvent.parse(payload));
         if (change) await notificationService.enquiryStatusChanged(change);
@@ -109,10 +142,16 @@ export function createContainer(
   // Adapters for the showrooms feature's ports: the fair-price service is its fair price, and
   // the quote-audit engine audits each showroom's charges (codes are checked by the database
   // constraint and the request schema, so they are quote line codes).
+  const showroomRepository = new PostgresShowroomRepository(
+    database.pool,
+    config.quoteAge.hiddenAfterDays,
+  );
+  const auditLines: LineAuditor<FairPrice> = (charges, fair) =>
+    auditQuote(charges as QuoteLine[], fair);
   const showroomService = new ShowroomService(
-    new PostgresShowroomRepository(database.pool),
+    showroomRepository,
     fairPriceService,
-    (charges, fair) => auditQuote(charges as QuoteLine[], fair),
+    auditLines,
     clock,
     // A recorded quote alerts buyers who priced that car nearby (through the outbox).
     { offerPublished: deliverStoredEvents },
@@ -124,7 +163,7 @@ export function createContainer(
     enquiryRepository,
     showroomService,
     new CompositeEnquiryNotifier(new LoggingEnquiryNotifier(logger), {
-      enquiryCreated: () => Promise.resolve(),
+      enquiryCreated: deliverStoredEvents,
       enquiryStatusChanged: deliverStoredEvents,
     }),
     (error) => {
@@ -134,11 +173,37 @@ export function createContainer(
 
   return {
     fairPriceService,
+    priceRecordService: new PriceRecordService(
+      new PostgresPriceRecordRepository(database.pool),
+      clock,
+    ),
+    offerRecordService: new OfferRecordService(
+      new PostgresOfferRecordRepository(database.pool),
+      new OfferEntryCheck(showroomRepository, fairPriceService, auditLines, clock),
+      config.quoteAge,
+      clock,
+      () => {
+        outbox.wake();
+      },
+    ),
+    ruleService: new RuleService(
+      new PostgresRuleRepository(database.pool),
+      fairPriceRepository,
+      clock,
+    ),
+    teamService: new TeamService(
+      clerk ? new ClerkTeamDirectory(() => clerk.client) : null,
+      new ActivityRoleLog(database.pool),
+    ),
+    activityRepository: new PostgresActivityRepository(database.pool),
     // The fair-price service is the quote audit's FairPriceSource (port → adapter).
     quoteAuditService: new QuoteAuditService(fairPriceService),
     showroomService,
     enquiryService,
-    catalogueService: new CatalogueService(new PostgresCatalogueRepository(database.pool)),
+    catalogueService: new CatalogueService(new PostgresCatalogueRepository(database.pool), clock),
+    areaRepository: new PostgresAreaRepository(database.pool),
+    overviewRepository: new PostgresOverviewRepository(database.pool),
+    quoteAge: config.quoteAge,
     priceCheckService: new PriceCheckService(new PostgresPriceCheckRepository(database.pool)),
     notificationService,
     accountService: new AccountService(

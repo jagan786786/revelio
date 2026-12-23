@@ -5,19 +5,29 @@ import { randomUUID } from "node:crypto";
 import type {
   AdminEnquiry,
   Enquiry,
-  EnquiryStatus,
+  EnquiryDetail,
+  EnquiryNote,
   EnquiryStatusChange,
   EnquiryStatusChanged,
   EnquirySummary,
+  InboxFilter,
   NewEnquiry,
   StatusChangeResult,
+  StatusMove,
 } from "../models/enquiry.model.js";
 import type { EnquiryRepository } from "../repositories/enquiry.repository.js";
 
 export class InMemoryEnquiryRepository implements EnquiryRepository {
   private readonly byKey = new Map<
     string,
-    { userId: string; enquiry: Enquiry; consentedAt: string; statusChangedAt: string | null }
+    {
+      userId: string;
+      enquiry: Enquiry;
+      consentedAt: string;
+      statusChangedAt: string | null;
+      closeReason: StatusMove["closeReason"];
+      notes: EnquiryNote[];
+    }
   >();
 
   constructor(
@@ -40,7 +50,14 @@ export class InMemoryEnquiryRepository implements EnquiryRepository {
       status: "new",
       createdAt: new Date().toISOString(),
     };
-    this.byKey.set(key, { userId, enquiry, consentedAt: enquiry.createdAt, statusChangedAt: null });
+    this.byKey.set(key, {
+      userId,
+      enquiry,
+      consentedAt: enquiry.createdAt,
+      statusChangedAt: null,
+      closeReason: null,
+      notes: [],
+    });
     return Promise.resolve({ enquiry, created: true });
   }
 
@@ -55,7 +72,7 @@ export class InMemoryEnquiryRepository implements EnquiryRepository {
   }
 
   listAll(
-    status: EnquiryStatus | null,
+    { status, search, showroomId }: InboxFilter,
     after: string | null,
     limit: number,
   ): Promise<AdminEnquiry[]> {
@@ -64,17 +81,46 @@ export class InMemoryEnquiryRepository implements EnquiryRepository {
     return Promise.resolve(
       newestFirst
         .slice(start)
-        .filter((entry) => status === null || entry.enquiry.status === status)
+        .filter(
+          ({ enquiry }) =>
+            (status === null || enquiry.status === status) &&
+            (showroomId === null || enquiry.showroomId === showroomId) &&
+            (search === null || enquiry.buyerName.toLowerCase().includes(search.toLowerCase())),
+        )
         .map((entry) => this.admin(entry))
         .slice(0, limit),
     );
+  }
+
+  findForAdmin(enquiryId: string): Promise<AdminEnquiry | null> {
+    const entry = this.find(enquiryId);
+    return Promise.resolve(entry ? this.admin(entry) : null);
+  }
+
+  findDetail(enquiryId: string): Promise<EnquiryDetail | null> {
+    const entry = this.find(enquiryId);
+    return Promise.resolve(
+      entry ? { enquiry: this.admin(entry), notes: entry.notes, events: [] } : null,
+    );
+  }
+
+  addNote(enquiryId: string, body: string, by: string): Promise<EnquiryNote | null> {
+    const entry = this.find(enquiryId);
+    if (!entry) return Promise.resolve(null);
+    const note = { id: entry.notes.length + 1, body, by, at: new Date() };
+    entry.notes.push(note);
+    return Promise.resolve(note);
+  }
+
+  private find(enquiryId: string) {
+    return [...this.byKey.values()].find((entry) => entry.enquiry.id === enquiryId);
   }
 
   findStatusChange({
     enquiryId,
     status,
   }: EnquiryStatusChanged): Promise<EnquiryStatusChange | null> {
-    const entry = [...this.byKey.values()].find((e) => e.enquiry.id === enquiryId);
+    const entry = this.find(enquiryId);
     if (!entry) return Promise.resolve(null);
     const { showroomName, variantName } = this.summary(entry.enquiry);
     return Promise.resolve({ enquiryId, status, userId: entry.userId, showroomName, variantName });
@@ -82,16 +128,16 @@ export class InMemoryEnquiryRepository implements EnquiryRepository {
 
   changeStatus(
     enquiryId: string,
-    to: EnquiryStatus,
-    from: EnquiryStatus[],
+    { to, from, closeReason }: StatusMove,
   ): Promise<StatusChangeResult> {
-    const entry = [...this.byKey.values()].find((e) => e.enquiry.id === enquiryId);
+    const entry = this.find(enquiryId);
     if (!entry) return Promise.resolve({ outcome: "not_found" });
     if (!from.includes(entry.enquiry.status)) {
       return Promise.resolve({ outcome: "not_allowed", current: entry.enquiry.status });
     }
     entry.enquiry = { ...entry.enquiry, status: to };
     entry.statusChangedAt = new Date().toISOString();
+    entry.closeReason = closeReason;
     return Promise.resolve({
       outcome: "changed",
       enquiry: this.admin(entry),
@@ -111,11 +157,14 @@ export class InMemoryEnquiryRepository implements EnquiryRepository {
     enquiry: Enquiry;
     consentedAt: string;
     statusChangedAt: string | null;
+    closeReason: StatusMove["closeReason"];
   }): AdminEnquiry {
     return {
       ...this.summary(entry.enquiry),
       consentedAt: entry.consentedAt,
       statusChangedAt: entry.statusChangedAt,
+      closeReason: entry.closeReason,
+      showroomContact: { phone: "+914023456700", whatsapp: null, email: null },
     };
   }
 

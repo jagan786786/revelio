@@ -3,6 +3,10 @@
  *   GET  /v1/showrooms                   public          compare showrooms for a car near a pincode
  *   GET  /v1/showrooms/:showroomId       public          one showroom: contact, hours, current offers
  *   POST /v1/admin/showroom-offers       offers:publish  (admin network) record a quote, 10/min
+ *   GET  /v1/admin/showroom-offers       offers:publish  (admin network) every quote
+ *   POST /v1/admin/showroom-offers/:offerId/correct    offers:publish (admin network)
+ *   POST /v1/admin/showroom-offers/:offerId/withdraw   offers:publish (admin network)
+ *   POST /v1/admin/imports/showroom-offers             offers:publish (admin network) many at once
  */
 import type { FastifyInstance } from "fastify";
 import { PUBLIC } from "../../../shared/security/access-control.js";
@@ -15,14 +19,18 @@ export function showroomRoutes(
   const { controller } = options;
   app.get("/v1/showrooms", { config: { access: PUBLIC } }, controller.compare);
   app.get("/v1/showrooms/:showroomId", { config: { access: PUBLIC } }, controller.getShowroom);
+
+  const access = { permission: "offers:publish", network: "admin" } as const;
+  const write = { access, rateLimit: { max: 10, timeWindow: "1 minute" } };
+  const offers = "/v1/admin/showroom-offers";
+  app.get(offers, { config: { access } }, controller.listOffers);
+  app.post(offers, { config: write }, controller.publishOffer);
+  app.post(`${offers}/:offerId/correct`, { config: write }, controller.correctOffer);
+  // 100 quotes with every line are about 150 KB; other requests stay at the app's small limit.
   app.post(
-    "/v1/admin/showroom-offers",
-    {
-      config: {
-        access: { permission: "offers:publish", network: "admin" },
-        rateLimit: { max: 10, timeWindow: "1 minute" },
-      },
-    },
-    controller.publishOffer,
+    "/v1/admin/imports/showroom-offers",
+    { config: write, bodyLimit: 512 * 1024 },
+    controller.importOffers,
   );
+  app.post(`${offers}/:offerId/withdraw`, { config: write }, controller.withdrawOffer);
 }

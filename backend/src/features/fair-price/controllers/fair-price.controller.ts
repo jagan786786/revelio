@@ -15,15 +15,25 @@ import { secondsLeftInIndiaDay, systemClock, type Clock } from "../../../shared/
 import { parseOrThrow } from "../../../shared/validation/parse.js";
 import {
   toFairPriceJson,
+  toPriceRecordJson,
   toPublishedPriceJson,
   toVariantJson,
 } from "../dto/fair-price.response.js";
-import { fairPriceQuery, newExShowroomPriceBody } from "../dto/fair-price.request.js";
+import {
+  correctPriceBody,
+  fairPriceQuery,
+  newExShowroomPriceBody,
+  priceIdParams,
+  priceListQuery,
+  withdrawBody,
+} from "../dto/fair-price.request.js";
+import type { PriceRecordService } from "../services/price-record.service.js";
 import type { FairPriceService } from "../services/fair-price.service.js";
 
 export class FairPriceController {
   constructor(
     private readonly service: FairPriceService,
+    private readonly records: PriceRecordService,
     /** Decides how long a "today" price may be cached. Must match the service's clock. */
     private readonly clock: Clock = systemClock,
   ) {}
@@ -53,19 +63,53 @@ export class FairPriceController {
 
   /** POST /v1/admin/ex-showroom-prices (admin) */
   publishExShowroomPrice = async (request: FastifyRequest, reply: FastifyReply) => {
-    const body = parseOrThrow(newExShowroomPriceBody, request.body);
+    const { confirmUnusual, amountPaise, ...body } = parseOrThrow(
+      newExShowroomPriceBody,
+      request.body,
+    );
     const { userId } = principalOf(request);
 
-    const published = await this.service.publishExShowroomPrice({
-      ...body,
-      amount: paise(body.amountPaise),
-      createdBy: userId,
-    });
+    const published = await this.service.publishExShowroomPrice(
+      { ...body, amount: paise(amountPaise), createdBy: userId },
+      { confirmUnusual },
+    );
     request.log.info(
       { priceId: published.id, variantId: published.variantId, userId },
       "published ex-showroom price",
     );
 
     return created(reply, toPublishedPriceJson(published));
+  };
+
+  /** GET /v1/admin/ex-showroom-prices: every version, newest first */
+  listPrices = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { variantId, stateCode, after } = parseOrThrow(priceListQuery, request.query);
+    const page = await this.records.list(
+      { variantId: variantId ?? null, stateCode: stateCode ?? null },
+      after ?? null,
+    );
+    return ok(
+      reply,
+      { data: page.items.map(toPriceRecordJson), nextAfter: page.nextAfter },
+      cacheControl.private,
+    );
+  };
+
+  /** POST /v1/admin/ex-showroom-prices/:priceId/correct */
+  correctPrice = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { priceId } = parseOrThrow(priceIdParams, request.params);
+    const { amountPaise, ...body } = parseOrThrow(correctPriceBody, request.body);
+    const { userId } = principalOf(request);
+    return created(
+      reply,
+      await this.records.correct(priceId, { ...body, amount: paise(amountPaise), by: userId }),
+    );
+  };
+
+  /** POST /v1/admin/ex-showroom-prices/:priceId/withdraw */
+  withdrawPrice = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { priceId } = parseOrThrow(priceIdParams, request.params);
+    const { reason } = parseOrThrow(withdrawBody, request.body);
+    return ok(reply, await this.records.withdraw(priceId, reason, principalOf(request).userId));
   };
 }

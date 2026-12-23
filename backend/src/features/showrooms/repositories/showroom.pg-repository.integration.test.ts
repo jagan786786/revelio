@@ -22,7 +22,7 @@ describe("showrooms and enquiries on real Postgres (migrated and seeded)", () =>
 
   beforeAll(async () => {
     database = await createTestDatabase();
-    repository = new PostgresShowroomRepository(database.pool);
+    repository = new PostgresShowroomRepository(database.pool, 3_650);
     url = (database.pool as unknown as { options: { connectionString: string } }).options
       .connectionString;
   });
@@ -89,7 +89,10 @@ describe("showrooms and enquiries on real Postgres (migrated and seeded)", () =>
   });
 
   it("publishes offers from two processes in order, never as a spurious race", async () => {
-    const other = new PostgresShowroomRepository(createPool({ connectionString: url, max: 2 }));
+    const other = new PostgresShowroomRepository(
+      createPool({ connectionString: url, max: 2 }),
+      3_650,
+    );
     const offer = (effectiveFrom: string) => ({
       showroomId: "lakshmi-motors",
       variantId: "thar-lx-4wd-at",

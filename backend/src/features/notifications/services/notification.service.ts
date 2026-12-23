@@ -13,7 +13,7 @@ import type { NotificationRepository } from "../repositories/notification.reposi
 const LIST_LIMIT = 50;
 
 /** What the buyer reads for each enquiry status an admin can set. */
-function enquiryMessage(update: EnquiryStatusUpdate): { title: string; body: string } | null {
+function enquiryMessage(update: EnquiryStatusUpdate): { title: string; body: string } {
   switch (update.status) {
     case "sent":
       return {
@@ -25,8 +25,11 @@ function enquiryMessage(update: EnquiryStatusUpdate): { title: string; body: str
         title: `Enquiry closed: ${update.showroomName}`,
         body: `Your enquiry about the ${update.variantName} is closed. You can contact another showroom from the Showrooms page.`,
       };
-    case "new":
-      return null;
+    case "new": // an enquiry starts as "new" silently; a change TO new is a reopening
+      return {
+        title: `Enquiry open again: ${update.showroomName}`,
+        body: `We reopened your enquiry about the ${update.variantName}. We'll tell you when it reaches ${update.showroomName}.`,
+      };
   }
 }
 
@@ -55,13 +58,13 @@ export class NotificationService {
 
   /** Event: an admin moved the buyer's enquiry on. */
   async enquiryStatusChanged(update: EnquiryStatusUpdate): Promise<void> {
-    const message = enquiryMessage(update);
-    if (!message) return;
     await this.repository.addEnquiryUpdate(update.userId, {
       kind: "enquiry_update",
-      ...message,
+      ...enquiryMessage(update),
       link: "/settings?tab=enquiries",
-      dedupeKey: `enquiry:${update.enquiryId}:${update.status}`,
+      dedupeKey: ["enquiry", update.enquiryId, update.status, update.changedAt]
+        .filter(Boolean)
+        .join(":"),
     });
   }
 

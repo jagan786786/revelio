@@ -2,7 +2,7 @@
  * DTO (in): a valid enquiry, and the Idempotency-Key header.
  */
 import { z } from "zod";
-import { CONTACT_CHANNELS, ENQUIRY_STATUSES } from "../models/enquiry.model.js";
+import { CLOSE_REASONS, CONTACT_CHANNELS, ENQUIRY_STATUSES } from "../models/enquiry.model.js";
 
 /** POST /v1/enquiries */
 export const newEnquiryBody = z.strictObject({
@@ -29,6 +29,12 @@ export const inboxQuery = z.object({
   status: z.enum(ENQUIRY_STATUSES).optional(),
   /** `nextAfter` from the previous page. */
   after: z.uuid("must be an enquiry id").optional(),
+  /** Buyer's name or number, or an enquiry reference. */
+  q: z.string().trim().min(2).max(80).optional(),
+  showroomId: z
+    .string()
+    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "must be a showroom id")
+    .optional(),
 });
 
 export const enquiryIdParams = z.object({ enquiryId: z.uuid("must be an enquiry id") });
@@ -37,10 +43,25 @@ export const enquiryIdParams = z.object({ enquiryId: z.uuid("must be an enquiry 
 export const statusChangedEvent = z.object({
   enquiryId: z.uuid(),
   status: z.enum(ENQUIRY_STATUSES),
+  changedAt: z.iso.datetime().optional(),
 });
 
-/** PATCH /v1/admin/enquiries/:enquiryId. Nothing goes back to "new". */
-export const statusChangeBody = z.strictObject({ status: z.enum(["sent", "closed"]) });
+/** The stored "enquiry created" event. */
+export const createdEvent = z.object({ enquiryId: z.uuid() });
+
+/** PATCH /v1/admin/enquiries/:enquiryId. "new" reopens a closed one. */
+export const statusChangeBody = z
+  .strictObject({
+    status: z.enum(ENQUIRY_STATUSES),
+    reason: z.enum(CLOSE_REASONS).nullable().default(null),
+  })
+  .refine((move) => move.reason === null || move.status === "closed", {
+    path: ["reason"],
+    error: "only when closing",
+  });
+
+/** POST /v1/admin/enquiries/:enquiryId/notes */
+export const noteBody = z.strictObject({ body: z.string().trim().min(1).max(1000) });
 
 /** The Idempotency-Key header (e.g. a UUID the client makes per "Send" click). */
 export const idempotencyHeaders = z.object({

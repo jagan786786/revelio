@@ -20,10 +20,15 @@ import {
   type EnquiryReceipt,
   type EnquiryStatus,
   type EnquirySummary,
+  type CloseReason,
+  type EnquiryDetail,
+  type EnquiryNote,
+  type InboxFilter,
   type InboxPage,
   type NewEnquiry,
   type ShowroomDirectory,
 } from "../models/enquiry.model.js";
+import { toPage } from "../../../shared/http/paging.js";
 import type { EnquiryRepository } from "../repositories/enquiry.repository.js";
 
 const LIST_LIMIT = 50;
@@ -62,17 +67,25 @@ export class EnquiryService {
   }
 
   /** Admin inbox, newest first, one page at a time. */
-  async listInbox(status: EnquiryStatus | null, after: string | null = null): Promise<InboxPage> {
+  async listInbox(filter: InboxFilter, after: string | null = null): Promise<InboxPage> {
     // One more than a page tells us whether there is a next one, without counting them all.
-    const found = await this.repository.listAll(status, after, INBOX_PAGE_SIZE + 1);
-    const enquiries = found.slice(0, INBOX_PAGE_SIZE);
-    const hasMore = found.length > INBOX_PAGE_SIZE;
-    return { enquiries, nextAfter: hasMore ? (enquiries.at(-1)?.id ?? null) : null };
+    const found = await this.repository.listAll(filter, after, INBOX_PAGE_SIZE + 1);
+    const page = toPage(found, INBOX_PAGE_SIZE);
+    return { enquiries: page.items, nextAfter: page.nextAfter };
   }
 
   /** Admin moves an enquiry on (see NEXT_STATUSES); the buyer is told. */
-  async changeStatus(enquiryId: string, to: EnquiryStatus): Promise<AdminEnquiry> {
-    const result = await this.repository.changeStatus(enquiryId, to, statusesBefore(to));
+  async changeStatus(
+    enquiryId: string,
+    to: EnquiryStatus,
+    { by, reason = null }: { by: string; reason?: CloseReason | null },
+  ): Promise<AdminEnquiry> {
+    const result = await this.repository.changeStatus(enquiryId, {
+      to,
+      from: statusesBefore(to),
+      closeReason: to === "closed" ? reason : null,
+      by,
+    });
     if (result.outcome === "not_found") throw new EnquiryNotFoundError(enquiryId);
     if (result.outcome === "not_allowed")
       throw new EnquiryStatusNotAllowedError(result.current, to);
@@ -88,6 +101,19 @@ export class EnquiryService {
       })
       .catch(this.onNotifyError);
     return enquiry;
+  }
+
+  /** One enquiry with its notes and what happened to it. */
+  async getDetail(enquiryId: string): Promise<EnquiryDetail> {
+    const detail = await this.repository.findDetail(enquiryId);
+    if (!detail) throw new EnquiryNotFoundError(enquiryId);
+    return detail;
+  }
+
+  async addNote(enquiryId: string, body: string, by: string): Promise<EnquiryNote> {
+    const note = await this.repository.addNote(enquiryId, body, by);
+    if (!note) throw new EnquiryNotFoundError(enquiryId);
+    return note;
   }
 }
 

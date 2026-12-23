@@ -5,9 +5,18 @@
  * rolled back whole, so a mistyped brand or model isn't left behind by a save that failed.
  */
 import type { Pool, PoolClient } from "pg";
+import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
-import type { AdminShowroom, NewVariant, ShowroomRecord } from "../models/catalogue.model.js";
+import type {
+  AdminCar,
+  AdminShowroom,
+  CarChanges,
+  NewVariant,
+  ShowroomRecord,
+} from "../models/catalogue.model.js";
 import type { CatalogueRepository, ShowroomWriteResult } from "./catalogue.repository.js";
+
+const PG_UNIQUE_VIOLATION = "23505";
 
 type ShowroomRow = {
   id: string;
@@ -24,11 +33,12 @@ type ShowroomRow = {
   website: string | null;
   opening_hours: string | null;
   is_active: boolean;
+  version: number;
 };
 
 const SQL_LIST = `
   SELECT s.id, b.name AS brand, s.name, s.address, s.area, s.pincode, s.latitude, s.longitude,
-         s.phone, s.whatsapp, s.email, s.website, s.opening_hours, s.is_active
+         s.phone, s.whatsapp, s.email, s.website, s.opening_hours, s.is_active, s.version
     FROM showrooms s JOIN brands b ON b.id = s.brand_id
    ORDER BY b.name, s.name`;
 
@@ -46,13 +56,33 @@ const SQL_INSERT_SHOWROOM = `
                          phone, whatsapp, email, website, opening_hours, is_active)
   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
   ON CONFLICT (id) DO NOTHING
-  RETURNING id`;
+  RETURNING version`;
 
 const SQL_UPDATE_SHOWROOM = `
   UPDATE showrooms
      SET brand_id = $2, name = $3, address = $4, area = $5, pincode = $6, latitude = $7,
          longitude = $8, phone = $9, whatsapp = $10, email = $11, website = $12,
-         opening_hours = $13, is_active = $14
+         opening_hours = $13, is_active = $14, version = version + 1
+   WHERE id = $1 AND ($15::int IS NULL OR version = $15)
+  RETURNING version`;
+
+const SQL_SHOWROOM_EXISTS = `SELECT 1 FROM showrooms WHERE id = $1`;
+
+const SQL_CARS = `
+  SELECT v.id, b.name AS brand, m.name AS model, v.name, v.fuel, v.transmission,
+         v.is_active AS "isActive",
+         ARRAY(SELECT p.state_code::text FROM ex_showroom_prices p
+                WHERE p.variant_id = v.id AND p.withdrawn_at IS NULL
+                  AND p.valid_during @> $1::date
+                ORDER BY p.state_code) AS "pricedIn"
+    FROM variants v
+    JOIN models m ON m.id = v.model_id
+    JOIN brands b ON b.id = m.brand_id
+   ORDER BY b.name, m.name, v.name`;
+
+const SQL_UPDATE_CAR = `
+  UPDATE variants SET name = $2, fuel = $3::fuel_type, transmission = $4::transmission_type,
+                      is_active = $5
    WHERE id = $1
   RETURNING id`;
 
@@ -75,15 +105,52 @@ export class PostgresCatalogueRepository implements CatalogueRepository {
     return rows.map(toShowroom);
   }
 
-  createShowroom(showroom: ShowroomRecord): Promise<ShowroomWriteResult> {
-    return this.writeShowroom(showroom, SQL_INSERT_SHOWROOM, "exists");
+  createShowroom(showroom: ShowroomRecord, by: string): Promise<ShowroomWriteResult> {
+    return this.writeShowroom(showroom, { sql: SQL_INSERT_SHOWROOM, extra: [], by });
   }
 
-  replaceShowroom(showroom: ShowroomRecord): Promise<ShowroomWriteResult> {
-    return this.writeShowroom(showroom, SQL_UPDATE_SHOWROOM, "not_found");
+  replaceShowroom(
+    showroom: ShowroomRecord,
+    version: number | null,
+    by: string,
+  ): Promise<ShowroomWriteResult> {
+    return this.writeShowroom(showroom, { sql: SQL_UPDATE_SHOWROOM, extra: [version], by });
   }
 
-  async createVariant(variant: NewVariant): Promise<boolean> {
+  async listCars(asOf: string): Promise<AdminCar[]> {
+    const { rows } = await this.pool.query<AdminCar>(SQL_CARS, [asOf]);
+    return rows;
+  }
+
+  async updateCar(car: CarChanges, by: string): Promise<"updated" | "not_found" | "exists"> {
+    try {
+      return await withTransaction(this.pool, async (client) => {
+        const { rowCount } = await client.query(SQL_UPDATE_CAR, [
+          car.id,
+          car.name,
+          car.fuel,
+          car.transmission,
+          car.isActive,
+        ]);
+        if (!rowCount) return "not_found";
+        const { id, ...details } = car;
+        await recordActivity(client, {
+          by,
+          action: "car.updated",
+          entity: "car",
+          entityId: id,
+          details,
+        });
+        return "updated";
+      });
+    } catch (error) {
+      // The same brand, model, name, fuel and gearbox as another car.
+      if ((error as { code?: unknown } | null)?.code === PG_UNIQUE_VIOLATION) return "exists";
+      throw error;
+    }
+  }
+
+  async createVariant(variant: NewVariant, by: string): Promise<boolean> {
     const insert = async (client: PoolClient) => {
       const brandId = await brandIdFor(client, variant.brand);
       const { rows } = await client.query(SQL_INSERT_VARIANT, [
@@ -94,21 +161,29 @@ export class PostgresCatalogueRepository implements CatalogueRepository {
         variant.fuel,
         variant.transmission,
       ]);
-      return rows.length === 1;
+      if (rows.length === 0) return false;
+      const { id, ...details } = variant;
+      await recordActivity(client, {
+        by,
+        action: "car.added",
+        entity: "car",
+        entityId: id,
+        details,
+      });
+      return true;
     };
     return withTransaction(this.pool, insert, (created) => created);
   }
 
   private writeShowroom(
     showroom: ShowroomRecord,
-    sql: string,
-    noRow: "exists" | "not_found",
+    { sql, extra, by }: { sql: string; extra: unknown[]; by: string },
   ): Promise<ShowroomWriteResult> {
     const write = async (client: PoolClient): Promise<ShowroomWriteResult> => {
       const located = await locate(client, showroom);
       if (!located.ok) return located;
       const brandId = await brandIdFor(client, showroom.brand);
-      const { rows } = await client.query(sql, [
+      const { rows } = await client.query<{ version: number }>(sql, [
         showroom.id,
         brandId,
         showroom.name,
@@ -123,11 +198,31 @@ export class PostgresCatalogueRepository implements CatalogueRepository {
         showroom.website,
         showroom.openingHours,
         showroom.isActive,
+        ...extra,
       ]);
-      if (rows.length === 0) return { ok: false, reason: noRow };
+      const version = rows[0]?.version;
+      const isNew = sql === SQL_INSERT_SHOWROOM;
+      if (version === undefined) {
+        if (isNew) return { ok: false, reason: "exists" };
+        const { rowCount } = await client.query(SQL_SHOWROOM_EXISTS, [showroom.id]);
+        return { ok: false, reason: rowCount ? "changed" : "not_found" };
+      }
+      const { id, name, brand, area, pincode, isActive } = showroom;
+      await recordActivity(client, {
+        by,
+        action: isNew ? "showroom.added" : "showroom.updated",
+        entity: "showroom",
+        entityId: id,
+        details: { name, brand, area, pincode, isActive },
+      });
       return {
         ok: true,
-        showroom: { ...showroom, latitude: located.latitude, longitude: located.longitude },
+        showroom: {
+          ...showroom,
+          latitude: located.latitude,
+          longitude: located.longitude,
+          version,
+        },
       };
     };
     return withTransaction(this.pool, write, (result) => result.ok);
@@ -177,5 +272,6 @@ function toShowroom(row: ShowroomRow): AdminShowroom {
     website: row.website,
     openingHours: row.opening_hours,
     isActive: row.is_active,
+    version: row.version,
   };
 }

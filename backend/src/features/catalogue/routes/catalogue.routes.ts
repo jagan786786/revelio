@@ -3,7 +3,13 @@
  *   GET  /v1/admin/showrooms               every showroom, active or not
  *   POST /v1/admin/showrooms               add a showroom
  *   PUT  /v1/admin/showrooms/:showroomId   edit (or deactivate) a showroom
+ *   GET  /v1/admin/variants                every car, offered or not
  *   POST /v1/admin/variants                add a car we can price
+ *   PUT  /v1/admin/variants/:variantId     edit or hide a car
+ *   GET  /v1/admin/areas                   states, RTOs and pincodes we cover
+ *   POST /v1/admin/rtos                    add an RTO
+ *   POST /v1/admin/pincodes                cover a new pincode
+ *   PUT  /v1/admin/pincodes/:pincode       fix one
  */
 import type { FastifyInstance } from "fastify";
 import type { CatalogueController } from "../controllers/catalogue.controller.js";
@@ -19,5 +25,11 @@ export function catalogueRoutes(
   app.get("/v1/admin/showrooms", { config: ADMIN }, controller.listShowrooms);
   app.post("/v1/admin/showrooms", { config: WRITE }, controller.createShowroom);
   app.put("/v1/admin/showrooms/:showroomId", { config: WRITE }, controller.replaceShowroom);
+  app.get("/v1/admin/variants", { config: ADMIN }, controller.listCars);
   app.post("/v1/admin/variants", { config: WRITE }, controller.createVariant);
+  app.put("/v1/admin/variants/:variantId", { config: WRITE }, controller.updateCar);
+  app.get("/v1/admin/areas", { config: ADMIN }, controller.listAreas);
+  app.post("/v1/admin/rtos", { config: WRITE }, controller.addRto);
+  app.post("/v1/admin/pincodes", { config: WRITE }, controller.addPincode);
+  app.put("/v1/admin/pincodes/:pincode", { config: WRITE }, controller.replacePincode);
 }

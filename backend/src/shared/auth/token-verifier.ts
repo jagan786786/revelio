@@ -11,9 +11,16 @@
  * The rest of the app depends on `TokenVerifier`, not on Clerk, so tests use a fake and a
  * switch to another provider (Firebase, Auth0) only means writing another verifier.
  */
-import { verifyToken, type ClerkClient } from "@clerk/backend";
+import { verifyToken, type ClerkClient, type User } from "@clerk/backend";
 
-export type Role = "admin" | "user";
+/** People who work on FairQuote. What each may do is in permissions.ts. */
+export const STAFF_ROLES = ["admin", "editor", "support"] as const;
+export type StaffRole = (typeof STAFF_ROLES)[number];
+/** "user": a buyer. */
+export type Role = StaffRole | "user";
+
+export const isStaff = (role: unknown): role is StaffRole =>
+  STAFF_ROLES.some((staffRole) => staffRole === role);
 
 export type Principal = {
   userId: string;
@@ -52,7 +59,7 @@ export class ClerkTokenVerifier implements TokenVerifier {
     const metadata = claims.metadata as { role?: unknown } | undefined;
     return {
       userId: claims.sub,
-      role: metadata?.role === "admin" ? "admin" : "user",
+      role: isStaff(metadata?.role) ? metadata.role : "user",
       sessionId: typeof claims.sid === "string" ? claims.sid : null,
     };
   }
@@ -69,4 +76,69 @@ export class ClerkAccountLock {
   async lockUser(userId: string): Promise<void> {
     await this.client().users.banUser(userId);
   }
+}
+
+export type TeamMember = { userId: string; name: string; email: string; role: Role };
+
+/** Who has which role (the team feature's port). */
+export interface TeamDirectory {
+  listStaff(): Promise<TeamMember[]>;
+  findByEmail(email: string): Promise<TeamMember | null>;
+  findById(userId: string): Promise<TeamMember | null>;
+  setRole(userId: string, role: Role): Promise<void>;
+}
+
+const CLERK_PAGE = 500;
+/** Clerk can't filter by role, so staff are found by reading everyone; this bounds it. */
+const CLERK_MAX_PAGES = 20;
+
+/**
+ * Roles in Clerk's public metadata, which only the server can write. Listing staff reads all
+ * accounts, 500 per request: fine for an admin page up to 10,000 accounts. Past that, keep a
+ * staff table fed by Clerk webhooks.
+ */
+export class ClerkTeamDirectory implements TeamDirectory {
+  constructor(private readonly client: () => ClerkClient) {}
+
+  async listStaff(): Promise<TeamMember[]> {
+    const staff: TeamMember[] = [];
+    for (let page = 0; page < CLERK_MAX_PAGES; page++) {
+      const { data } = await this.client().users.getUserList({
+        limit: CLERK_PAGE,
+        offset: page * CLERK_PAGE,
+        orderBy: "+created_at",
+      });
+      staff.push(...data.map(toTeamMember).filter((member) => isStaff(member.role)));
+      if (data.length < CLERK_PAGE) return staff;
+    }
+    throw new Error("Too many accounts to look for staff one by one");
+  }
+
+  async findByEmail(email: string): Promise<TeamMember | null> {
+    const { data } = await this.client().users.getUserList({ emailAddress: [email], limit: 1 });
+    return data[0] ? toTeamMember(data[0]) : null;
+  }
+
+  async findById(userId: string): Promise<TeamMember | null> {
+    const { data } = await this.client().users.getUserList({ userId: [userId], limit: 1 });
+    return data[0] ? toTeamMember(data[0]) : null;
+  }
+
+  /** Merged into the metadata; null removes the key, leaving an ordinary buyer. */
+  async setRole(userId: string, role: Role): Promise<void> {
+    await this.client().users.updateUserMetadata(userId, {
+      publicMetadata: { role: role === "user" ? null : role },
+    });
+  }
+}
+
+function toTeamMember(user: User): TeamMember {
+  const { role } = user.publicMetadata;
+  const email = user.primaryEmailAddress?.emailAddress ?? "";
+  return {
+    userId: user.id,
+    name: [user.firstName, user.lastName].filter(Boolean).join(" ") || email,
+    email,
+    role: isStaff(role) ? role : "user",
+  };
 }

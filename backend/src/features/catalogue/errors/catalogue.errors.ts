@@ -45,3 +45,60 @@ export class VariantExistsError extends DomainError {
     );
   }
 }
+
+export class CarNotFoundError extends DomainError {
+  readonly code = "variant_not_found";
+  readonly status = 404;
+  constructor(id: string) {
+    super(`No car with id "${id}".`);
+  }
+}
+
+export class ShowroomChangedError extends DomainError {
+  readonly code = "showroom_changed";
+  readonly status = 409;
+  constructor() {
+    super("Someone else saved this showroom while you were editing. Reload it and try again.");
+  }
+}
+
+export class PincodeExistsError extends DomainError {
+  readonly code = "pincode_exists";
+  readonly status = 409;
+  constructor(pincode: string) {
+    super(`We already cover pincode ${pincode}.`);
+  }
+}
+
+export class AreaNotFoundError extends DomainError {
+  readonly code = "pincode_not_found";
+  readonly status = 404;
+  constructor(pincode: string) {
+    super(`We don't cover pincode ${pincode} yet. Add it first.`);
+  }
+}
+
+export class RtoExistsError extends DomainError {
+  readonly code = "rto_exists";
+  readonly status = 409;
+  constructor(code: string) {
+    super(`RTO ${code} already exists.`);
+  }
+}
+
+export class UnknownRtoError extends DomainError {
+  readonly code = "unknown_rto";
+  readonly status = 422;
+  constructor(code: string) {
+    super(`No RTO "${code}". Add the RTO first.`);
+  }
+}
+
+/** A new state needs its own tax rules, which come with a release. */
+export class UnknownStateError extends DomainError {
+  readonly code = "unknown_state";
+  readonly status = 422;
+  constructor(code: string) {
+    super(`We don't have tax rules for state ${code} yet, so its RTOs can't be added.`);
+  }
+}

@@ -51,7 +51,24 @@ export const AUTHORED_TABLES = Object.freeze({
                        source, created_at`,
   showroom_offers: `id, showroom_id, variant_id, lower(valid_during) AS valid_from, source,
                     collected_on, created_at`,
+  enquiry_notes: `id, enquiry_id, created_at`,
+  admin_activity: `id, action, entity_type, entity_id, details, created_at`,
 } as const);
+
+// Staff notes are about the buyer of the enquiry, not about their author: they are exported and
+// blanked with the buyer's account. (The author's own export lists them without the text.)
+const SQL_EXPORT_NOTES_ABOUT = `
+  SELECT n.enquiry_id, n.body, n.created_at FROM enquiry_notes n
+    JOIN enquiries e ON e.id = n.enquiry_id
+   WHERE e.user_id = $1 AND n.deleted_at IS NULL`;
+const SQL_BLANK_NOTES_ABOUT = `
+  UPDATE enquiry_notes n SET deleted_at = now(), body = NULL
+    FROM enquiries e
+   WHERE e.id = n.enquiry_id AND e.user_id = $1 AND n.deleted_at IS NULL`;
+
+// The activity log also names people whose role was changed.
+const SQL_UNLINK_TEAM_MEMBER = `
+  UPDATE admin_activity SET entity_id = $2 WHERE entity_type = 'team_member' AND entity_id = $1`;
 
 /** What `created_by` becomes once the person's account is closed. */
 export const ERASED_AUTHOR = "erased";
@@ -121,6 +138,7 @@ export class PostgresPersonalDataStore implements PersonalDataStore, ClosedAccou
       for (const table of AUTHORED) {
         records[`${table}_entered_by_you`] = await read(SQL_EXPORT_AUTHORED[table]);
       }
+      records.notes_about_your_enquiries = await read(SQL_EXPORT_NOTES_ABOUT);
       return records;
     });
   }
@@ -139,6 +157,9 @@ export class PostgresPersonalDataStore implements PersonalDataStore, ClosedAccou
         ]);
         changed[`${table}_unlinked`] = rowCount ?? 0;
       }
+      await client.query(SQL_UNLINK_TEAM_MEMBER, [userId, ERASED_AUTHOR]);
+      const notes = await client.query(SQL_BLANK_NOTES_ABOUT, [userId]);
+      changed.notes_about_your_enquiries = notes.rowCount ?? 0;
       await client.query(SQL_CLOSE_ACCOUNT, [userId]);
       return changed;
     });

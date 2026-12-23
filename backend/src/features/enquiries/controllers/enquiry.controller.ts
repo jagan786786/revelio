@@ -11,6 +11,7 @@ import {
   idempotencyHeaders,
   inboxQuery,
   newEnquiryBody,
+  noteBody,
   statusChangeBody,
 } from "../dto/enquiry.request.js";
 import {
@@ -44,10 +45,13 @@ export class EnquiryController {
     return ok(reply, { data: enquiries.map(toEnquirySummaryJson) }, cacheControl.private);
   };
 
-  /** GET /v1/admin/enquiries?status=&after= */
+  /** GET /v1/admin/enquiries?status=&q=&showroomId=&after= */
   listInbox = async (request: FastifyRequest, reply: FastifyReply) => {
-    const { status, after } = parseOrThrow(inboxQuery, request.query);
-    const page = await this.service.listInbox(status ?? null, after ?? null);
+    const { status, after, q, showroomId } = parseOrThrow(inboxQuery, request.query);
+    const page = await this.service.listInbox(
+      { status: status ?? null, search: q ?? null, showroomId: showroomId ?? null },
+      after ?? null,
+    );
     return ok(
       reply,
       { data: page.enquiries.map(toAdminEnquiryJson), nextAfter: page.nextAfter },
@@ -55,11 +59,27 @@ export class EnquiryController {
     );
   };
 
-  /** PATCH /v1/admin/enquiries/:enquiryId { status } */
+  /** PATCH /v1/admin/enquiries/:enquiryId { status, reason? } */
   changeStatus = async (request: FastifyRequest, reply: FastifyReply) => {
     const { enquiryId } = parseOrThrow(enquiryIdParams, request.params);
-    const { status } = parseOrThrow(statusChangeBody, request.body);
-    const enquiry = await this.service.changeStatus(enquiryId, status);
+    const { status, reason } = parseOrThrow(statusChangeBody, request.body);
+    const { userId } = principalOf(request);
+    const enquiry = await this.service.changeStatus(enquiryId, status, { by: userId, reason });
     return ok(reply, toAdminEnquiryJson(enquiry));
+  };
+
+  /** GET /v1/admin/enquiries/:enquiryId */
+  getDetail = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { enquiryId } = parseOrThrow(enquiryIdParams, request.params);
+    const { enquiry, notes, events } = await this.service.getDetail(enquiryId);
+    return ok(reply, { enquiry: toAdminEnquiryJson(enquiry), notes, events }, cacheControl.private);
+  };
+
+  /** POST /v1/admin/enquiries/:enquiryId/notes */
+  addNote = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { enquiryId } = parseOrThrow(enquiryIdParams, request.params);
+    const { body } = parseOrThrow(noteBody, request.body);
+    const { userId } = principalOf(request);
+    return created(reply, await this.service.addNote(enquiryId, body, userId));
   };
 }

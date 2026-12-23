@@ -16,20 +16,52 @@ export const fairPriceQuery = z.strictObject({
   paymentMode: z.enum(PAYMENT_MODES).default("cash"),
   asOf: isoDate.optional(),
 });
+
+// ₹1 lakh to ₹10 crore: anything outside is almost certainly a typo in units.
+const amountPaise = z.number().int().min(1_00_000_00).max(10_00_00_000_00);
+const source = z.string().trim().min(3).max(200);
+const sourceUrl = z
+  .url({ protocol: /^https$/ })
+  .max(500)
+  .nullable()
+  .default(null);
+/** Set after the admin has seen the "far from the last price" warning. */
+const confirmUnusual = z.boolean().default(false);
+
+/** GET /v1/admin/ex-showroom-prices */
+export const priceListQuery = z.object({
+  variantId: variantId.optional(),
+  stateCode: z
+    .string()
+    .regex(/^[A-Z]{2}$/)
+    .optional(),
+  after: z.coerce.number().int().positive().optional(),
+});
+
+export const priceIdParams = z.object({ priceId: z.coerce.number().int().positive() });
+
+/** POST /v1/admin/ex-showroom-prices/:priceId/correct. The dates stay as they were. */
+export const correctPriceBody = z.strictObject({
+  amountPaise,
+  source,
+  sourceUrl,
+  reason: z.string().trim().min(3).max(300),
+  confirmUnusual,
+});
+
+/** POST /v1/admin/ex-showroom-prices/:priceId/withdraw */
+export const withdrawBody = z.strictObject({ reason: z.string().trim().min(3).max(300) });
+
 export type FairPriceQuery = z.output<typeof fairPriceQuery>;
 
 /** POST /v1/admin/ex-showroom-prices */
 export const newExShowroomPriceBody = z.strictObject({
   variantId,
   stateCode: z.string().regex(/^[A-Z]{2}$/, "must be a 2-letter state code like TG"),
-  // ₹1 lakh to ₹10 crore: anything outside is almost certainly a typo in units.
-  amountPaise: z.number().int().min(1_00_000_00).max(10_00_00_000_00),
+  amountPaise,
   effectiveFrom: isoDate,
-  source: z.string().trim().min(3).max(200),
-  sourceUrl: z
-    .url({ protocol: /^https$/ })
-    .max(500)
-    .nullable()
-    .default(null),
+  source,
+  sourceUrl,
+  confirmUnusual,
 });
 export type NewExShowroomPriceBody = z.output<typeof newExShowroomPriceBody>;

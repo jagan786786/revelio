@@ -24,7 +24,28 @@ export type ShowroomRecord = {
 };
 
 /** A showroom as stored: coordinates always known. */
-export type AdminShowroom = ShowroomRecord & { latitude: number; longitude: number };
+export type AdminShowroom = ShowroomRecord & {
+  latitude: number;
+  longitude: number;
+  /** Goes up with every save; send it back so an edit can't overwrite a newer one. */
+  version: number;
+};
+
+/** What can change about a car. A different brand or model is a different car. */
+export type CarChanges = {
+  id: string;
+  name: string;
+  fuel: (typeof FUELS)[number];
+  transmission: (typeof TRANSMISSIONS)[number];
+  isActive: boolean;
+};
+
+export type AdminCar = CarChanges & {
+  brand: string;
+  model: string;
+  /** States with a price for it today; empty = buyers can't price it. */
+  pricedIn: string[];
+};
 
 export type NewVariant = {
   id: string;

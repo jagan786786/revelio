@@ -39,8 +39,8 @@ const schema = z.object({
   // its own pool, so keep  instances × DATABASE_POOL_MAX  below Postgres max_connections.
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
 
-  // How long each process keeps reference data (variants, pincodes, tax rules, insurance
-  // bands) in memory. 0 turns the cache off.
+  // How long each process remembers which RTO and state a pincode is in. 0 = look it up
+  // every time.
   FAIR_PRICE_CACHE_TTL_SECONDS: z.coerce.number().int().min(0).max(3_600).default(60),
 
   // Optional: admin endpoints only from these networks (comma-separated CIDRs, e.g. an
@@ -49,10 +49,24 @@ const schema = z.object({
     z.array(z.string().refine(isCidr, "must be CIDR ranges like 203.0.113.0/24")),
   ),
 
+  // A showroom's quote is marked old for admins after this many days, and hidden from buyers
+  // after the second number.
+  QUOTE_OLD_AFTER_DAYS: z.coerce.number().int().min(1).max(365).default(15),
+  QUOTE_HIDDEN_AFTER_DAYS: z.coerce.number().int().min(1).max(3_650).default(45),
+
   CORS_ALLOWED_ORIGINS: commaSeparated.pipe(z.array(z.url())),
   TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(60),
   RATE_LIMIT_PER_IP_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(600),
+
+  // Optional: email the team about each new enquiry (needs all three with APP_URL).
+  ENQUIRY_ALERT_EMAILS: commaSeparated.pipe(z.array(z.email())),
+  RESEND_API_KEY: optionalSecret.pipe(
+    z.string().startsWith("re_", "must be a Resend API key (re_…)").optional(),
+  ),
+  EMAIL_FROM: optionalSecret,
+  /** Where the app is, for links in emails. */
+  APP_URL: z.url().default("http://localhost:3000"),
 
   CLERK_SECRET_KEY: optionalSecret.pipe(
     z.string().startsWith("sk_", "must be a Clerk secret key (sk_…)").optional(),
@@ -71,6 +85,7 @@ export type Config = {
   databasePoolMax: number;
   /** 0 = no cache. */
   fairPriceCacheTtlSeconds: number;
+  quoteAge: { oldAfterDays: number; hiddenAfterDays: number };
   corsAllowedOrigins: string[];
   /** Empty = admin routes from any network. */
   adminAllowedCidrs: string[];
@@ -79,6 +94,8 @@ export type Config = {
   rateLimitPerMinute: number;
   /** Everyone behind one IP address together: flood protection, so set it well above that. */
   rateLimitPerIpPerMinute: number;
+  /** `null`: new enquiries are only shown in the inbox. */
+  enquiryAlerts: { recipients: string[]; apiKey: string; from: string; appUrl: string } | null;
   /** `null` turns the admin routes off. */
   clerk: { secretKey: string; jwtKey: string | undefined; authorizedParties: string[] } | null;
 };
@@ -99,6 +116,19 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     );
   }
 
+  const { ENQUIRY_ALERT_EMAILS: recipients, RESEND_API_KEY: apiKey, EMAIL_FROM: from } = value;
+  if (recipients.length > 0 && (!apiKey || !from)) {
+    throw new Error(
+      "Invalid configuration:\n  ENQUIRY_ALERT_EMAILS: needs RESEND_API_KEY and EMAIL_FROM too",
+    );
+  }
+
+  if (value.QUOTE_HIDDEN_AFTER_DAYS < value.QUOTE_OLD_AFTER_DAYS) {
+    throw new Error(
+      "Invalid configuration:\n  QUOTE_HIDDEN_AFTER_DAYS: must not be below QUOTE_OLD_AFTER_DAYS",
+    );
+  }
+
   return {
     env: value.NODE_ENV,
     host: value.HOST,
@@ -107,11 +137,19 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     databaseUrl: value.DATABASE_URL,
     databasePoolMax: value.DATABASE_POOL_MAX,
     fairPriceCacheTtlSeconds: value.FAIR_PRICE_CACHE_TTL_SECONDS,
+    quoteAge: {
+      oldAfterDays: value.QUOTE_OLD_AFTER_DAYS,
+      hiddenAfterDays: value.QUOTE_HIDDEN_AFTER_DAYS,
+    },
     corsAllowedOrigins: value.CORS_ALLOWED_ORIGINS,
     adminAllowedCidrs: value.ADMIN_ALLOWED_CIDRS,
     trustedProxyHops: value.TRUSTED_PROXY_HOPS,
     rateLimitPerMinute: value.RATE_LIMIT_PER_MINUTE,
     rateLimitPerIpPerMinute: value.RATE_LIMIT_PER_IP_PER_MINUTE,
+    enquiryAlerts:
+      recipients.length > 0 && apiKey && from
+        ? { recipients, apiKey, from, appUrl: value.APP_URL.replace(/\/$/, "") }
+        : null,
     clerk: value.CLERK_SECRET_KEY
       ? {
           secretKey: value.CLERK_SECRET_KEY,

@@ -11,6 +11,7 @@ import { systemClock, todayInIndia, type Clock } from "../../../shared/utils/tim
 import type { IsoDate } from "../../../shared/utils/types.js";
 import { evaluateOffer } from "../engine/offer-evaluator.js";
 import { rankOffers } from "../engine/ranking.js";
+import { OfferEntryCheck } from "./offer-entry-check.js";
 import { PincodeNotLocatedError, ShowroomNotFoundError } from "../errors/showroom.errors.js";
 import {
   NO_OFFER_LISTENER,
@@ -39,7 +40,10 @@ export interface ShowroomUseCases {
     asOf?: IsoDate,
   ): Promise<{ showroom: Showroom; offers: ShowroomOffer[]; asOf: IsoDate }>;
   findContact(showroomId: string, variantId: string): Promise<ShowroomContact | null>;
-  publishOffer(offer: NewShowroomOffer): Promise<PublishedOffer>;
+  publishOffer(
+    offer: NewShowroomOffer,
+    options?: { confirmUnusual?: boolean },
+  ): Promise<PublishedOffer>;
 }
 
 /** At most this many showrooms in one comparison (the best by the chosen ranking). */
@@ -48,6 +52,8 @@ export const MAX_RESULTS = 50;
 export class ShowroomService<
   Fair extends FairPriceForShowrooms = FairPriceForShowrooms,
 > implements ShowroomUseCases {
+  private readonly entryCheck: OfferEntryCheck<Fair>;
+
   constructor(
     private readonly repository: ShowroomRepository,
     private readonly fairPrices: FairPriceSource<Fair>,
@@ -55,7 +61,9 @@ export class ShowroomService<
     private readonly clock: Clock = systemClock,
     private readonly listener: OfferListener = NO_OFFER_LISTENER,
     private readonly onListenerError: (error: unknown) => void = () => undefined,
-  ) {}
+  ) {
+    this.entryCheck = new OfferEntryCheck(repository, fairPrices, auditLines, clock);
+  }
 
   async compare(request: ComparisonRequest): Promise<ShowroomComparison> {
     // Price the car first: it also validates the variant and pincode with clear errors.
@@ -116,7 +124,11 @@ export class ShowroomService<
   }
 
   /** Records the quote, then tells the listener; a listener failure never fails the publish. */
-  async publishOffer(offer: NewShowroomOffer): Promise<PublishedOffer> {
+  async publishOffer(
+    offer: NewShowroomOffer,
+    options: { confirmUnusual?: boolean } = {},
+  ): Promise<PublishedOffer> {
+    await this.entryCheck.assertPlausible(offer, options.confirmUnusual ?? false);
     const published = await this.repository.publishOffer(offer);
     await this.listener
       .offerPublished({
