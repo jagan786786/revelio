@@ -19,9 +19,13 @@ import { createLogger } from "./shared/logging/logger.js";
 import type { OutboxDispatcher } from "./shared/outbox/outbox-dispatcher.js";
 import { PostgresOutboxStore } from "./shared/outbox/outbox.js";
 import { createTestDatabase, type TestDatabase } from "./shared/testing/database.js";
+import { todayInIndia } from "./shared/utils/time.js";
 import { bearer, fakeVerifier } from "./testing/test-app.js";
 
 type Page = { data: { id: string; buyerName: string }[]; nextAfter: string | null };
+
+const today = todayInIndia(new Date());
+const tomorrow = todayInIndia(new Date(Date.now() + 86_400_000));
 
 let database: TestDatabase;
 let url: string;
@@ -255,9 +259,10 @@ describe("notifications are not lost", () => {
     const quote = {
       showroomId: "deccan-auto",
       variantId: "thar-lx-4wd-at",
-      effectiveFrom: "2099-01-01",
+      effectiveFrom: tomorrow,
       source: "dealer_quote",
-      collectedOn: "2026-12-22",
+      confirmUnusual: true, // token amounts
+      collectedOn: today,
       charges: ["ex_showroom", "road_tax", "registration", "insurance"].map((code) => ({
         code,
         amountPaise: 100_000,

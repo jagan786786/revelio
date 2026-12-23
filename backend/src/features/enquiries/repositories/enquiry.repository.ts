@@ -3,8 +3,11 @@
  */
 import type {
   AdminEnquiry,
+  EnquiryDetail,
+  EnquiryNote,
+  InboxFilter,
+  StatusMove,
   Enquiry,
-  EnquiryStatus,
   EnquiryStatusChange,
   EnquiryStatusChanged,
   EnquirySummary,
@@ -21,24 +24,20 @@ export interface EnquiryRepository {
   /** Newest first, with names joined in (one query, no N+1). */
   listForUser(userId: string, limit: number): Promise<EnquirySummary[]>;
   /**
-   * Admin inbox: every buyer's enquiries, newest first, optionally of one status. `after` is
+   * Admin inbox: every buyer's enquiries, newest first. `after` is
    * the id of the last enquiry already shown (null = from the top).
    */
-  listAll(
-    status: EnquiryStatus | null,
-    after: string | null,
-    limit: number,
-  ): Promise<AdminEnquiry[]>;
+  listAll(filter: InboxFilter, after: string | null, limit: number): Promise<AdminEnquiry[]>;
+  findForAdmin(enquiryId: string): Promise<AdminEnquiry | null>;
+  findDetail(enquiryId: string): Promise<EnquiryDetail | null>;
+  /** Null when there is no such enquiry. */
+  addNote(enquiryId: string, body: string, by: string): Promise<EnquiryNote | null>;
   /**
-   * Moves the enquiry to `to` only if it is in one of `from`, atomically: of two admins
+   * Moves the enquiry only if it is in one of `move.from`, atomically: of two admins
    * changing it at once, the second sees the first one's status. The event that tells the
    * buyer is stored in the same transaction, so it can't be lost.
    */
-  changeStatus(
-    enquiryId: string,
-    to: EnquiryStatus,
-    from: EnquiryStatus[],
-  ): Promise<StatusChangeResult>;
+  changeStatus(enquiryId: string, move: StatusMove): Promise<StatusChangeResult>;
   /** What to tell the buyer about a stored event; null if the enquiry has been deleted since. */
   findStatusChange(event: EnquiryStatusChanged): Promise<EnquiryStatusChange | null>;
   /** Whether the offer belongs to that showroom and car. */

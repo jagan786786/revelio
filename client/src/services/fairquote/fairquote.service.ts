@@ -6,6 +6,8 @@
  */
 import { getToken } from "@clerk/nextjs";
 
+import type { CloseReason, InboxQuery } from "./admin-models";
+import type { AdminToolsApi } from "./admin-tools-api";
 import { apiBaseUrl } from "./config";
 import { createLiveApi, type ApiMe } from "./api-client";
 import { cars, defaultVariantId, showrooms } from "./demo/demo-data";
@@ -100,9 +102,10 @@ export async function auditQuote(quote: QuoteCheck): Promise<QuoteCheck> {
 /** Admin: publish a manufacturer price. Needs the live API; there is nothing to publish to in the demo. */
 export async function publishExShowroomPrice(
   price: NewExShowroomPrice,
+  options?: { confirmUnusual?: boolean },
 ): Promise<PublishedExShowroomPrice> {
   if (!liveApi) throw new Error("Connect the FairQuote API to publish prices.");
-  return liveApi.publishExShowroomPrice(price);
+  return liveApi.publishExShowroomPrice(price, options);
 }
 
 /** The sample quote used on the home page and in the demo negotiation pack. */
@@ -163,6 +166,12 @@ export async function listMyEnquiries(): Promise<Enquiry[]> {
   return liveApi ? liveApi.listMyEnquiries() : [];
 }
 
+/** The other admin tools (history, corrections, areas, rules, team…). They need the live API. */
+export function adminTools(): AdminToolsApi {
+  if (!liveApi) throw needsApi("use the admin tools");
+  return liveApi;
+}
+
 /** Admin: every showroom (active or not). */
 export async function listAdminShowrooms(): Promise<AdminShowroom[]> {
   if (!liveApi) throw needsApi("manage showrooms");
@@ -177,9 +186,10 @@ export async function createShowroom(showroom: ShowroomInput): Promise<AdminShow
 export async function updateShowroom(
   id: string,
   showroom: Omit<ShowroomInput, "id">,
+  version: number,
 ): Promise<AdminShowroom> {
   if (!liveApi) throw needsApi("edit showrooms");
-  return liveApi.updateShowroom(id, showroom);
+  return liveApi.updateShowroom(id, showroom, version);
 }
 
 export async function createCar(car: NewCar): Promise<NewCar & { id: string }> {
@@ -189,27 +199,29 @@ export async function createCar(car: NewCar): Promise<NewCar & { id: string }> {
 
 /** Admin: one page of the enquiry inbox; `after` is the previous page's `nextAfter`. */
 export async function listInbox(
-  status: EnquiryStatus | null,
+  query: InboxQuery,
   after: string | null = null,
 ): Promise<InboxPage> {
   if (!liveApi) throw needsApi("see enquiries");
-  return liveApi.listInbox(status, after);
+  return liveApi.listInbox(query, after);
 }
 
 export async function setEnquiryStatus(
   id: string,
-  status: "sent" | "closed",
+  status: EnquiryStatus,
+  reason: CloseReason | null = null,
 ): Promise<AdminEnquiry> {
   if (!liveApi) throw needsApi("update enquiries");
-  return liveApi.setEnquiryStatus(id, status);
+  return liveApi.setEnquiryStatus(id, status, reason);
 }
 
 /** Admin: record a showroom's quote. */
 export async function publishShowroomOffer(
   offer: NewShowroomOffer,
+  options?: { confirmUnusual?: boolean },
 ): Promise<PublishedShowroomOffer> {
   if (!liveApi) throw needsApi("publish showroom quotes");
-  return liveApi.publishShowroomOffer(offer);
+  return liveApi.publishShowroomOffer(offer, options);
 }
 
 // --- The buyer's own data (live API only; the demo keeps history in the browser) ---------

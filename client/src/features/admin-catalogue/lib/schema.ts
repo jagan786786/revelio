@@ -126,4 +126,7 @@ export const carSchema = z.object({
   fuel: z.enum(FUELS),
   transmission: z.enum(TRANSMISSIONS),
 });
+/** What can change about a car already added. */
+export const carChangesSchema = carSchema.pick({ name: true, fuel: true, transmission: true });
+export type CarChangesValues = z.infer<typeof carChangesSchema>;
 export type CarValues = z.infer<typeof carSchema>;

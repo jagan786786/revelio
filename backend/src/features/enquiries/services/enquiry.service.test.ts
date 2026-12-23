@@ -44,6 +44,8 @@ function setup(notifier?: EnquiryNotifier) {
   return { service, notified, changes, errors };
 }
 
+const everything = { status: null, search: null, showroomId: null };
+
 describe("EnquiryService.create", () => {
   it("stores once per Idempotency-Key and notifies once", async () => {
     const { service, notified } = setup();
@@ -99,8 +101,10 @@ describe("admin inbox: moving an enquiry on", () => {
     const { service, changes } = setup();
     const { enquiry } = await service.create(input);
 
-    expect((await service.changeStatus(enquiry.id, "sent")).status).toBe("sent");
-    expect((await service.changeStatus(enquiry.id, "closed")).status).toBe("closed");
+    expect((await service.changeStatus(enquiry.id, "sent", { by: "admin" })).status).toBe("sent");
+    expect((await service.changeStatus(enquiry.id, "closed", { by: "admin" })).status).toBe(
+      "closed",
+    );
     expect(changes.map((c) => [c.userId, c.status])).toEqual([
       [input.userId, "sent"],
       [input.userId, "closed"],
@@ -110,8 +114,8 @@ describe("admin inbox: moving an enquiry on", () => {
   it("refuses to move a closed enquiry (409), and says where it is now", async () => {
     const { service } = setup();
     const { enquiry } = await service.create(input);
-    await service.changeStatus(enquiry.id, "closed");
-    await expect(service.changeStatus(enquiry.id, "sent")).rejects.toMatchObject({
+    await service.changeStatus(enquiry.id, "closed", { by: "admin" });
+    await expect(service.changeStatus(enquiry.id, "sent", { by: "admin" })).rejects.toMatchObject({
       status: 409,
       code: "status_not_allowed",
     });
@@ -120,7 +124,7 @@ describe("admin inbox: moving an enquiry on", () => {
   it("404s an unknown enquiry", async () => {
     const { service } = setup();
     await expect(
-      service.changeStatus("00000000-0000-4000-8000-000000000000", "sent"),
+      service.changeStatus("00000000-0000-4000-8000-000000000000", "sent", { by: "admin" }),
     ).rejects.toMatchObject({ status: 404 });
   });
 
@@ -128,8 +132,10 @@ describe("admin inbox: moving an enquiry on", () => {
     const { service } = setup();
     const { enquiry } = await service.create(input);
     await service.create({ ...input, userId: "user_2", idempotencyKey: "second-key-1" });
-    await service.changeStatus(enquiry.id, "sent");
-    expect((await service.listInbox(null)).enquiries).toHaveLength(2);
-    expect((await service.listInbox("sent")).enquiries.map((e) => e.id)).toEqual([enquiry.id]);
+    await service.changeStatus(enquiry.id, "sent", { by: "admin" });
+    expect((await service.listInbox(everything)).enquiries).toHaveLength(2);
+    expect(
+      (await service.listInbox({ ...everything, status: "sent" })).enquiries.map((e) => e.id),
+    ).toEqual([enquiry.id]);
   });
 });

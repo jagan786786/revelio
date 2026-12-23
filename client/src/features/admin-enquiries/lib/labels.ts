@@ -1,0 +1,27 @@
+import type { CloseReason, EnquiryStatus } from "@/services/fairquote";
+
+export const INBOX_FILTERS = ["new", "sent", "closed", "all"] as const;
+export type InboxFilter = (typeof INBOX_FILTERS)[number];
+
+export const filterLabel: Record<InboxFilter, string> = {
+  new: "New",
+  sent: "Passed on",
+  closed: "Closed",
+  all: "All",
+};
+export const statusLabel: Record<EnquiryStatus, string> = filterLabel;
+
+export const closeReasonLabel: Record<CloseReason, string> = {
+  bought: "Bought the car",
+  not_interested: "Not interested any more",
+  no_answer: "No answer",
+  duplicate: "Sent twice",
+  other: "Something else",
+};
+
+const eventLabel: Record<string, string> = {
+  "enquiry.sent": "Passed to the showroom",
+  "enquiry.closed": "Closed",
+  "enquiry.reopened": "Reopened",
+};
+export const eventText = (action: string) => eventLabel[action] ?? action;

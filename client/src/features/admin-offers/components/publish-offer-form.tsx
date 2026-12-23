@@ -3,10 +3,16 @@
 import { Plus, Trash2 } from "lucide-react";
 
 import { SelectField, TextField } from "@/components/shared/form-fields";
+import { UnusualAmountNotice } from "@/components/shared/unusual-amount-notice";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
-import { BENEFIT_KINDS, OFFER_CHARGE_CODES, OFFER_SOURCES } from "@/services/fairquote";
+import {
+  BENEFIT_KINDS,
+  OFFER_CHARGE_CODES,
+  OFFER_SOURCES,
+  type QuoteRecord,
+} from "@/services/fairquote";
 import { usePublishOfferForm } from "../hooks/use-publish-offer-form";
 import { benefitLabel, chargeLabel, sourceLabel } from "../lib/schema";
 
@@ -18,36 +24,57 @@ const sourceOptions = OFFER_SOURCES.map((source) => ({
 }));
 
 /** The showroom-quote form (view). Logic lives in usePublishOfferForm. */
-export function PublishOfferForm() {
+export function PublishOfferForm({
+  correcting = null,
+  onDone = () => undefined,
+}: {
+  /** The recorded quote to correct; null = a new quote. */
+  correcting?: QuoteRecord | null;
+  onDone?: () => void;
+}) {
+  const state = usePublishOfferForm(correcting, onDone);
   const { live, form, charges, benefits, showrooms, variants, listsFailed, publishing, onSubmit } =
-    usePublishOfferForm();
+    state;
   const { control } = form;
   const chargesError =
     form.formState.errors.charges?.root?.message ?? form.formState.errors.charges?.message;
 
   return (
     <SectionCard
-      title="New showroom quote"
-      description="Every line of the showroom's proforma, in rupees. A new quote replaces the showroom's current one from its start date."
+      title={correcting ? "Correct a quote" : "New showroom quote"}
+      description={
+        correcting
+          ? `${correcting.showroomName}, ${correcting.variantName}. The dates stay the same. Wrong showroom, car or date? Withdraw it and record it again.`
+          : "Every line of the showroom's proforma, in rupees. A new quote replaces the showroom's current one from its start date."
+      }
     >
       <Form {...form}>
         <form onSubmit={(event) => void onSubmit(event)} className="space-y-8" noValidate>
           <div className="grid gap-5 sm:grid-cols-2">
-            <SelectField
-              control={control}
-              name="showroomId"
-              label="Showroom"
-              placeholder="Choose a showroom"
-              options={showrooms.map((s) => ({ value: s.id, label: `${s.name} · ${s.area}` }))}
-            />
-            <SelectField
-              control={control}
-              name="variantId"
-              label="Car and variant"
-              placeholder="Choose a car"
-              options={variants.map((car) => ({ value: car.id, label: car.name }))}
-            />
-            <TextField control={control} name="effectiveFrom" label="Quote starts on" type="date" />
+            {!correcting && (
+              <>
+                <SelectField
+                  control={control}
+                  name="showroomId"
+                  label="Showroom"
+                  placeholder="Choose a showroom"
+                  options={showrooms.map((s) => ({ value: s.id, label: `${s.name} · ${s.area}` }))}
+                />
+                <SelectField
+                  control={control}
+                  name="variantId"
+                  label="Car and variant"
+                  placeholder="Choose a car"
+                  options={variants.map((car) => ({ value: car.id, label: car.name }))}
+                />
+                <TextField
+                  control={control}
+                  name="effectiveFrom"
+                  label="Quote starts on"
+                  type="date"
+                />
+              </>
+            )}
             <TextField control={control} name="collectedOn" label="Collected on" type="date" />
             <SelectField control={control} name="source" label="Source" options={sourceOptions} />
             <TextField
@@ -160,10 +187,24 @@ export function PublishOfferForm() {
 
           <TextField control={control} name="notes" label="Notes (optional)" />
 
-          <div>
-            <Button type="submit" size="lg" disabled={publishing || !live}>
-              {publishing ? "Recording…" : "Record quote"}
-            </Button>
+          {correcting && <TextField control={control} name="reason" label="What was wrong" />}
+
+          <div className="space-y-4">
+            <UnusualAmountNotice
+              message={state.unusual}
+              pending={publishing}
+              onConfirm={state.saveAnyway}
+            />
+            <div className="flex gap-3">
+              <Button type="submit" size="lg" disabled={publishing || !live}>
+                {publishing ? "Saving…" : correcting ? "Save correction" : "Record quote"}
+              </Button>
+              {correcting && (
+                <Button type="button" size="lg" variant="ghost" onClick={onDone}>
+                  Cancel
+                </Button>
+              )}
+            </div>
             {!live && (
               <p className="mt-2 text-sm text-muted-foreground">
                 Connect the FairQuote API (NEXT_PUBLIC_FAIRQUOTE_API_URL) to record quotes.

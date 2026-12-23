@@ -1,6 +1,7 @@
 /**
  * DTO (out): showrooms as JSON. Money in integer paise (fields ending in `Paise`).
  */
+import type { OfferRecordWithState } from "../services/offer-record.service.js";
 import type {
   OfferBenefit,
   RankedOffer,
@@ -43,6 +44,22 @@ export function toOfferJson(offer: ShowroomOffer) {
     collectedOn: offer.collectedOn,
     charges: offer.charges.map((charge) => ({ code: charge.code, amountPaise: charge.amount })),
     benefits: offer.benefits.map(toBenefitJson),
+  };
+}
+
+/** An admin's view: with the showroom, notes, and where this version stands today. */
+export function toOfferRecordJson(record: OfferRecordWithState) {
+  return {
+    ...toOfferJson(record),
+    showroomId: record.showroomId,
+    showroomName: record.showroomName,
+    variantName: record.variantName,
+    notes: record.notes,
+    state: record.state,
+    age: record.age,
+    createdAt: record.createdAt,
+    withdrawnAt: record.withdrawnAt,
+    withdrawnReason: record.withdrawnReason,
   };
 }
 

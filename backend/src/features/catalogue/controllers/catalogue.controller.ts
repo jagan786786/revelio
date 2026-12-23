@@ -4,17 +4,28 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { cacheControl } from "../../../shared/http/cache.js";
 import { created, ok } from "../../../shared/http/reply.js";
+import { principalOf } from "../../../shared/middleware/auth.js";
 import { parseOrThrow } from "../../../shared/validation/parse.js";
 import {
+  carBody,
+  newPincodeBody,
+  newRtoBody,
   newShowroomBody,
   newVariantBody,
+  pincodeBody,
+  pincodeParams,
   showroomBody,
   showroomIdParams,
+  variantIdParams,
 } from "../dto/catalogue.request.js";
+import type { AreaRepository } from "../repositories/area.repository.js";
 import type { CatalogueService } from "../services/catalogue.service.js";
 
 export class CatalogueController {
-  constructor(private readonly service: CatalogueService) {}
+  constructor(
+    private readonly service: CatalogueService,
+    private readonly areas: AreaRepository,
+  ) {}
 
   /** GET /v1/admin/showrooms: every showroom, active or not. */
   listShowrooms = async (_request: FastifyRequest, reply: FastifyReply) => {
@@ -24,19 +35,61 @@ export class CatalogueController {
   /** POST /v1/admin/showrooms */
   createShowroom = async (request: FastifyRequest, reply: FastifyReply) => {
     const body = parseOrThrow(newShowroomBody, request.body);
-    return created(reply, await this.service.createShowroom(body));
+    return created(reply, await this.service.createShowroom(body, principalOf(request).userId));
   };
 
   /** PUT /v1/admin/showrooms/:showroomId */
   replaceShowroom = async (request: FastifyRequest, reply: FastifyReply) => {
     const { showroomId } = parseOrThrow(showroomIdParams, request.params);
-    const body = parseOrThrow(showroomBody, request.body);
-    return ok(reply, await this.service.replaceShowroom({ ...body, id: showroomId }));
+    const { version, ...body } = parseOrThrow(showroomBody, request.body);
+    const { userId } = principalOf(request);
+    return ok(
+      reply,
+      await this.service.replaceShowroom({ ...body, id: showroomId }, version, userId),
+    );
   };
 
   /** POST /v1/admin/variants */
   createVariant = async (request: FastifyRequest, reply: FastifyReply) => {
     const body = parseOrThrow(newVariantBody, request.body);
-    return created(reply, await this.service.createVariant(body));
+    return created(reply, await this.service.createVariant(body, principalOf(request).userId));
+  };
+
+  /** GET /v1/admin/variants: every car, offered or not. */
+  listCars = async (_request: FastifyRequest, reply: FastifyReply) => {
+    return ok(reply, { data: await this.service.listCars() }, cacheControl.private);
+  };
+
+  /** PUT /v1/admin/variants/:variantId */
+  updateCar = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { variantId } = parseOrThrow(variantIdParams, request.params);
+    const body = parseOrThrow(carBody, request.body);
+    const { userId } = principalOf(request);
+    return ok(reply, await this.service.updateCar({ ...body, id: variantId }, userId));
+  };
+
+  /** GET /v1/admin/areas: states, RTOs and pincodes. */
+  listAreas = async (_request: FastifyRequest, reply: FastifyReply) => {
+    return ok(reply, await this.areas.list(), cacheControl.private);
+  };
+
+  /** POST /v1/admin/rtos */
+  addRto = async (request: FastifyRequest, reply: FastifyReply) => {
+    const body = parseOrThrow(newRtoBody, request.body);
+    return created(reply, await this.areas.addRto(body, principalOf(request).userId));
+  };
+
+  /** POST /v1/admin/pincodes */
+  addPincode = async (request: FastifyRequest, reply: FastifyReply) => {
+    const body = parseOrThrow(newPincodeBody, request.body);
+    return created(reply, await this.areas.addPincode(body, principalOf(request).userId));
+  };
+
+  /** PUT /v1/admin/pincodes/:pincode */
+  replacePincode = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { pincode } = parseOrThrow(pincodeParams, request.params);
+    const body = parseOrThrow(pincodeBody, request.body);
+    const { userId } = principalOf(request);
+    return ok(reply, await this.areas.replacePincode({ ...body, pincode }, userId));
   };
 }

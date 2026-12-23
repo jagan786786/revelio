@@ -61,7 +61,7 @@ const SQL_ENQUIRY_UPDATE = `
   ON CONFLICT (user_id, dedupe_key) DO NOTHING`;
 
 // Buyers who priced this car ($2) in the last $4 days at a pincode within $3 km of the
-// showroom ($1), unless they turned price alerts off. One row per buyer.
+// showroom ($1), if the quote ($5) still stands, unless they turned price alerts off. One row per buyer.
 const SQL_NEW_QUOTE = `
   INSERT INTO notifications (user_id, kind, title, body, link, dedupe_key)
   SELECT DISTINCT ON (pc.user_id)
@@ -74,6 +74,7 @@ const SQL_NEW_QUOTE = `
     FROM price_checks pc
     JOIN pincodes p ON p.pincode = pc.pincode
     JOIN showrooms s ON s.id = $1
+    JOIN showroom_offers o ON o.id = $5::bigint AND o.withdrawn_at IS NULL
     JOIN variants v ON v.id = pc.variant_id
     JOIN models m ON m.id = v.model_id
     JOIN brands b ON b.id = m.brand_id

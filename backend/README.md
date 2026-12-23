@@ -52,20 +52,22 @@ npm run dev                 # http://localhost:8080, reloads on change
 All responses are JSON. Money is always **integer paise** in fields ending in `Paise`
 (₹15,25,000 is `152500000`), so the unit is never ambiguous and no float crosses the wire.
 
-| Method & path                       | Auth  | Purpose                                                                                                                                                                         |
-| ----------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /v1/variants`                  | —     | Cars we can price                                                                                                                                                               |
-| `GET /v1/fair-price`                | —     | Fair on-road breakdown                                                                                                                                                          |
-| `GET /v1/me`                        | user  | The signed-in caller: user id, role, session                                                                                                                                    |
-| `POST /v1/quote-audits`             | —     | A dealer quote checked line by line: fair amount, overcharge and verdict (fair / overcharged / refusable) per line, plus totals                                                 |
-| `GET /v1/showrooms`                 | —     | Showrooms near a pincode for a car, ranked (`sort=value\|price\|distance\|delivery`): what you pay, value price after included extras, reasons, badges, contacts, price history |
-| `GET /v1/showrooms/:showroomId`     | —     | One showroom: address, hours, contact, current offers                                                                                                                           |
-| `POST /v1/admin/showroom-offers`    | admin | Record a showroom's quote (charges + benefits); closes its previous one                                                                                                         |
-| `POST /v1/enquiries`                | user  | Contact a showroom; needs an `Idempotency-Key` header; returns call / WhatsApp / email links                                                                                    |
-| `GET /v1/enquiries`                 | user  | My enquiries                                                                                                                                                                    |
-| `POST /v1/admin/ex-showroom-prices` | admin | Publish a new manufacturer price from a date                                                                                                                                    |
-| `GET /healthz`                      | —     | Liveness: the process is up                                                                                                                                                     |
-| `GET /readyz`                       | —     | Readiness: the database answers                                                                                                                                                 |
+| Method & path                   | Auth | Purpose                                                                                                                                                                         |
+| ------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/variants`              | —    | Cars we can price                                                                                                                                                               |
+| `GET /v1/fair-price`            | —    | Fair on-road breakdown                                                                                                                                                          |
+| `GET /v1/me`                    | user | The signed-in caller: user id, role, session                                                                                                                                    |
+| `POST /v1/quote-audits`         | —    | A dealer quote checked line by line: fair amount, overcharge and verdict (fair / overcharged / refusable) per line, plus totals                                                 |
+| `GET /v1/showrooms`             | —    | Showrooms near a pincode for a car, ranked (`sort=value\|price\|distance\|delivery`): what you pay, value price after included extras, reasons, badges, contacts, price history |
+| `GET /v1/showrooms/:showroomId` | —    | One showroom: address, hours, contact, current offers                                                                                                                           |
+| `POST /v1/enquiries`            | user | Contact a showroom; needs an `Idempotency-Key` header; returns call / WhatsApp / email links                                                                                    |
+| `GET /v1/enquiries`             | user | My enquiries                                                                                                                                                                    |
+| `GET /healthz`                  | —    | Liveness: the process is up                                                                                                                                                     |
+| `GET /readyz`                   | —    | Readiness: the database answers                                                                                                                                                 |
+
+The admin endpoints (prices, quotes, imports, showrooms, cars, areas, enquiries, tax rules,
+insurance, team, overview, activity) are listed at the top of `src/routes.ts`, and who may call
+each is in [docs/api-security.md](../docs/api-security.md).
 
 ### `GET /v1/fair-price`
 
@@ -203,7 +205,7 @@ backend/src/
 │   │   └── testing/                      fixtures + in-memory repository (tests only)
 │   ├── account/              GET /v1/me          index.ts, routes/, controllers/
 │   ├── quote-audit/          POST /v1/quote-audits   engine/ (Strategy per line kind), models/ (FairPriceSource port)
-│   ├── showrooms/            GET /v1/showrooms(/:id), admin offers   engine/ (offer evaluator + reason rules, ranking strategies)
+│   ├── showrooms/            GET /v1/showrooms(/:id), admin quotes + import   engine/ (offer evaluator + reason rules, ranking strategies)
 │   ├── enquiries/            POST/GET /v1/enquiries   notifiers/ (Observer), ShowroomDirectory port
 │   └── health/               GET /healthz, /readyz   index.ts, routes/, controllers/
 │
@@ -290,7 +292,7 @@ For each charge (road tax, cess, registration, HSRP, smart card, TCS, hypothecat
 | Concern            | What's in place                                                                             |
 | ------------------ | ------------------------------------------------------------------------------------------- |
 | Authentication     | Clerk session tokens, verified for signature, expiry and **authorized party**               |
-| Authorization      | `admin` role from Clerk `publicMetadata`, checked per route; 401 vs 403                     |
+| Authorization      | Role (admin, editor, support) from Clerk `publicMetadata`; permission per route; 401 vs 403 |
 | Rate limiting      | Per signed-in buyer (per IP if not), 60/min; 600/min per IP in total; `429` + `Retry-After` |
 | Client IP spoofing | `X-Forwarded-For` trusted only for `TRUSTED_PROXY_HOPS` proxies                             |
 | Input              | Strict zod schemas: unknown fields rejected, sizes and ranges bounded                       |
@@ -300,8 +302,19 @@ For each charge (road tax, cess, registration, HSRP, smart card, TCS, hypothecat
 | CORS               | Explicit origin allowlist; bearer tokens, no cookies                                        |
 | Information leaks  | 5xx bodies are generic; details go to logs with the request id                              |
 | Secrets in logs    | `Authorization` and `Cookie` headers redacted                                               |
-| Audit              | Each published price records the Clerk user id that published it                            |
+| Audit              | `admin_activity`: who changed what, written in the same transaction as the change           |
 | Container          | Non-root user, production dependencies only                                                 |
+
+### Email alerts and quote age (optional)
+
+| Variable                  | Purpose                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------ |
+| `ENQUIRY_ALERT_EMAILS`    | Who gets an email for each new enquiry (comma-separated). Unset: no email      |
+| `RESEND_API_KEY`          | The key of the [Resend](https://resend.com) account that sends them            |
+| `EMAIL_FROM`              | The sender, on a domain verified with Resend                                   |
+| `APP_URL`                 | The app's address, for the link in the email                                   |
+| `QUOTE_OLD_AFTER_DAYS`    | From this age a quote is listed as "getting old" on the admin home. Default 15 |
+| `QUOTE_HIDDEN_AFTER_DAYS` | From this age buyers don't see it. Default 45                                  |
 
 ### Setting up Clerk for the admin route
 
@@ -309,7 +322,8 @@ For each charge (road tax, cess, registration, HSRP, smart card, TCS, hypothecat
    **secret key** into `CLERK_SECRET_KEY`. Set `CLERK_AUTHORIZED_PARTIES` to your web app's
    origin(s).
 2. **Sessions → Customize session token**, add: `{ "metadata": "{{user.public_metadata}}" }`
-3. On your own user, set public metadata `{ "role": "admin" }`.
+3. On your own user, set public metadata `{ "role": "admin" }`. Everyone after you is added on
+   the app's Team page (admin, editor or support).
 4. Sign in from the web app, get a token with `await getToken()`, and send it as
    `Authorization: Bearer <token>`.
 
@@ -319,7 +333,7 @@ without a network call to Clerk.
 ## Testing
 
 ```sh
-npm run check                                              # typecheck, lint, 83 unit tests
+npm run check                                              # typecheck, lint, unit tests
 TEST_DATABASE_URL=postgres://user:pass@localhost:5432/postgres npm run test:integration
 ```
 

@@ -1,60 +1,65 @@
 "use client";
 
-import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { parseAsStringLiteral, useQueryState } from "nuqs";
-import { toast } from "sonner";
+import { parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
 
+import { useAdminMutation, usePagedList } from "@/features/admin-shell";
 import {
   adminInboxQuery,
-  fairquoteKeys,
+  adminKeys,
   isLiveApi,
   setEnquiryStatus,
+  type AdminEnquiry,
+  type CloseReason,
   type EnquiryStatus,
 } from "@/services/fairquote";
+import { INBOX_FILTERS, type InboxFilter } from "../lib/labels";
 
-export const INBOX_FILTERS = ["new", "sent", "closed", "all"] as const;
-export type InboxFilter = (typeof INBOX_FILTERS)[number];
+type Move = { id: string; to: EnquiryStatus; reason?: CloseReason };
 
-/** State and handlers for the admin enquiry inbox. The filter lives in the URL. */
+const toast = (enquiry: AdminEnquiry): string => {
+  switch (enquiry.status) {
+    case "sent":
+      return `Marked as passed to ${enquiry.showroomName}. The buyer has been told.`;
+    case "closed":
+      return "Enquiry closed. The buyer has been told.";
+    case "new":
+      return "Enquiry reopened. The buyer has been told.";
+  }
+};
+
+/** State and handlers for the admin inbox. What is shown (filter, search) lives in the URL. */
 export function useInbox() {
-  const live = isLiveApi();
-  const queryClient = useQueryClient();
-  const [filter, setFilter] = useQueryState(
-    "status",
-    parseAsStringLiteral(INBOX_FILTERS).withDefault("new"),
-  );
-  const status: EnquiryStatus | null = filter === "all" ? null : filter;
-  const inbox = useInfiniteQuery({ ...adminInboxQuery(status), enabled: live });
-
-  const move = useMutation({
-    mutationFn: ({ id, to }: { id: string; to: "sent" | "closed" }) => setEnquiryStatus(id, to),
-    onSuccess: (enquiry) => {
-      toast.success(
-        enquiry.status === "sent"
-          ? `Marked as passed to ${enquiry.showroomName}. The buyer has been told.`
-          : "Enquiry closed. The buyer has been told.",
-      );
-    },
-    // 409: another admin moved it first. The message says so; the list reloads below.
-    onError: (error) => toast.error(error.message),
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: [...fairquoteKeys.all, "admin", "enquiries"] }),
+  const [{ status: filter, q: search }, setView] = useQueryStates({
+    status: parseAsStringLiteral(INBOX_FILTERS).withDefault("new"),
+    q: parseAsString.withDefault(""),
+  });
+  // A search looks everywhere: the person asking doesn't know which list it is in.
+  const status = search !== "" || filter === "all" ? null : filter;
+  const inbox = usePagedList({
+    ...adminInboxQuery({ status, search: search || null, showroomId: null }),
+    enabled: isLiveApi(),
   });
 
+  // 409: another admin moved it first. The API's message says so, and the list reloads.
+  const move = useAdminMutation(
+    ({ id, to, reason }: Move) => setEnquiryStatus(id, to, reason ?? null),
+    { success: toast, changes: [adminKeys.enquiries] },
+  );
+
   return {
-    live,
     filter,
-    setFilter: (next: InboxFilter) => void setFilter(next),
-    enquiries: inbox.data?.pages.flatMap((page) => page.enquiries) ?? [],
-    loading: live && inbox.isPending,
-    // A failed "load more" keeps the pages already on screen.
-    failed: inbox.isError && !inbox.data,
-    hasMore: inbox.hasNextPage,
-    loadingMore: inbox.isFetchingNextPage,
-    loadMoreFailed: inbox.isFetchNextPageError,
-    loadMore: () => void inbox.fetchNextPage(),
+    search,
+    setFilter: (next: InboxFilter) => void setView({ status: next, q: null }),
+    setSearch: (text: string) => void setView({ q: text.trim() || null }),
+    enquiries: inbox.items,
+    loading: inbox.loading,
+    failed: inbox.failed,
+    more: inbox.more,
     moving: move.isPending ? move.variables.id : null,
     markSent: (id: string) => move.mutate({ id, to: "sent" }),
-    close: (id: string) => move.mutate({ id, to: "closed" }),
+    close: (id: string, reason: CloseReason) => move.mutate({ id, to: "closed", reason }),
+    reopen: (id: string) => move.mutate({ id, to: "new" }),
   };
 }
+
+export type InboxState = ReturnType<typeof useInbox>;

@@ -5,16 +5,27 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { cacheControl, PUBLIC_CACHE_SECONDS } from "../../../shared/http/cache.js";
 import { created, ok } from "../../../shared/http/reply.js";
 import { principalOf } from "../../../shared/middleware/auth.js";
-import { paise } from "../../../shared/utils/money.js";
 import { secondsLeftInIndiaDay, systemClock, type Clock } from "../../../shared/utils/time.js";
 import { parseOrThrow } from "../../../shared/validation/parse.js";
 import {
   comparisonQuery,
+  correctOfferBody,
+  importBody,
   newOfferBody,
+  offerIdParams,
+  offerListQuery,
   showroomParams,
   showroomQuery,
+  toLines,
+  withdrawOfferBody,
 } from "../dto/showroom.request.js";
-import { toComparisonJson, toOfferJson, toShowroomJson } from "../dto/showroom.response.js";
+import {
+  toComparisonJson,
+  toOfferJson,
+  toOfferRecordJson,
+  toShowroomJson,
+} from "../dto/showroom.response.js";
+import type { ImportRow, OfferRecordService } from "../services/offer-record.service.js";
 import type { ShowroomUseCases } from "../services/showroom.service.js";
 
 /** Offers change during the day (admins publish them), so cache comparisons briefly. */
@@ -23,6 +34,7 @@ const OFFER_CACHE_SECONDS = 60;
 export class ShowroomController {
   constructor(
     private readonly service: ShowroomUseCases,
+    private readonly records: OfferRecordService,
     private readonly clock: Clock = systemClock,
   ) {}
 
@@ -58,26 +70,66 @@ export class ShowroomController {
 
   /** POST /v1/admin/showroom-offers (admin) */
   publishOffer = async (request: FastifyRequest, reply: FastifyReply) => {
-    const body = parseOrThrow(newOfferBody, request.body);
+    const { confirmUnusual, ...body } = parseOrThrow(newOfferBody, request.body);
     const { userId } = principalOf(request);
-    const published = await this.service.publishOffer({
-      ...body,
-      charges: body.charges.map((charge) => ({
-        code: charge.code,
-        amount: paise(charge.amountPaise),
-      })),
-      benefits: body.benefits.map((benefit) => ({
-        kind: benefit.kind,
-        description: benefit.description,
-        value: paise(benefit.valuePaise),
-        conditions: benefit.conditions,
-      })),
-      createdBy: userId,
-    });
+    const published = await this.service.publishOffer(
+      { ...body, ...toLines(body), createdBy: userId },
+      { confirmUnusual },
+    );
     request.log.info(
       { offerId: published.id, showroomId: body.showroomId, variantId: body.variantId, userId },
       "published showroom offer",
     );
     return created(reply, published);
+  };
+
+  /** GET /v1/admin/showroom-offers: every quote, newest first */
+  listOffers = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { showroomId, variantId, after } = parseOrThrow(offerListQuery, request.query);
+    const page = await this.records.list(
+      { showroomId: showroomId ?? null, variantId: variantId ?? null },
+      after ?? null,
+    );
+    return ok(
+      reply,
+      { data: page.items.map(toOfferRecordJson), nextAfter: page.nextAfter },
+      cacheControl.private,
+    );
+  };
+
+  /** POST /v1/admin/showroom-offers/:offerId/correct */
+  correctOffer = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { offerId } = parseOrThrow(offerIdParams, request.params);
+    const { confirmUnusual, reason, ...body } = parseOrThrow(correctOfferBody, request.body);
+    const { userId } = principalOf(request);
+    const corrected = await this.records.correct(
+      offerId,
+      { ...body, ...toLines(body), createdBy: userId },
+      { reason, confirmUnusual },
+    );
+    return created(reply, corrected);
+  };
+
+  /** POST /v1/admin/imports/showroom-offers: check many quotes, or save them all */
+  importOffers = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { offers, save, confirmUnusual } = parseOrThrow(importBody, request.body);
+    const { userId } = principalOf(request);
+    const rows = offers.map((row): ImportRow => {
+      const parsed = newOfferBody.safeParse(row);
+      if (!parsed.success) {
+        const problems = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
+        return { problem: problems.join("; ") };
+      }
+      const { confirmUnusual: _perRow, ...body } = parsed.data;
+      return { offer: { ...body, ...toLines(body), createdBy: userId } };
+    });
+    return ok(reply, await this.records.import(rows, { save, confirmUnusual }));
+  };
+
+  /** POST /v1/admin/showroom-offers/:offerId/withdraw */
+  withdrawOffer = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { offerId } = parseOrThrow(offerIdParams, request.params);
+    const { reason } = parseOrThrow(withdrawOfferBody, request.body);
+    return ok(reply, await this.records.withdraw(offerId, reason, principalOf(request).userId));
   };
 }

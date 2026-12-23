@@ -15,7 +15,11 @@ export type Permission =
   | "prices:publish"
   | "offers:publish"
   | "catalogue:manage"
-  | "enquiries:manage";
+  | "enquiries:manage"
+  | "rules:manage"
+  | "team:manage"
+  | "overview:read"
+  | "activity:read";
 
 const BUYER: readonly Permission[] = [
   "account:read-own",
@@ -32,11 +36,23 @@ const BUYER: readonly Permission[] = [
  */
 export const DEMO_ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = Object.freeze({
   user: Object.freeze([...BUYER]),
+  editor: Object.freeze([
+    ...BUYER,
+    "prices:publish",
+    "offers:publish",
+    "catalogue:manage",
+    "overview:read",
+  ] as Permission[]),
+  support: Object.freeze([...BUYER, "enquiries:manage", "overview:read"] as Permission[]),
   admin: Object.freeze([
     ...BUYER,
     "prices:publish",
     "offers:publish",
     "catalogue:manage",
     "enquiries:manage",
+    "rules:manage",
+    "team:manage",
+    "overview:read",
+    "activity:read",
   ] as Permission[]),
 });

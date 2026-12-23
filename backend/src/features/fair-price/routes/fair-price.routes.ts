@@ -4,6 +4,9 @@
  *   GET  /v1/variants                    public
  *   GET  /v1/fair-price                  public
  *   POST /v1/admin/ex-showroom-prices    prices:publish (admin network), 10/min
+ *   GET  /v1/admin/ex-showroom-prices    prices:publish (admin network) every version
+ *   POST /v1/admin/ex-showroom-prices/:priceId/correct    prices:publish (admin network)
+ *   POST /v1/admin/ex-showroom-prices/:priceId/withdraw   prices:publish (admin network)
  */
 import type { FastifyInstance } from "fastify";
 import { PUBLIC } from "../../../shared/security/access-control.js";
@@ -20,14 +23,15 @@ export function fairPriceRoutes(app: FastifyInstance, options: FairPriceRouteOpt
 
   app.get("/v1/variants", { config: { access: PUBLIC } }, controller.listVariants);
   app.get("/v1/fair-price", { config: { access: PUBLIC } }, controller.getFairPrice);
-  app.post(
-    "/v1/admin/ex-showroom-prices",
-    {
-      config: {
-        access: { permission: "prices:publish", network: "admin" },
-        rateLimit: { max: options.adminRateLimitPerMinute, timeWindow: "1 minute" },
-      },
-    },
-    controller.publishExShowroomPrice,
-  );
+
+  const access = { permission: "prices:publish", network: "admin" } as const;
+  const write = {
+    access,
+    rateLimit: { max: options.adminRateLimitPerMinute, timeWindow: "1 minute" },
+  };
+  const prices = "/v1/admin/ex-showroom-prices";
+  app.get(prices, { config: { access } }, controller.listPrices);
+  app.post(prices, { config: write }, controller.publishExShowroomPrice);
+  app.post(`${prices}/:priceId/correct`, { config: write }, controller.correctPrice);
+  app.post(`${prices}/:priceId/withdraw`, { config: write }, controller.withdrawPrice);
 }

@@ -10,19 +10,28 @@ export type EnquiryStatus = (typeof ENQUIRY_STATUSES)[number];
 
 /**
  * Where an enquiry may go next (STATE MACHINE): new → sent (passed to the showroom) →
- * closed, or new → closed. Closed is final; nothing goes back to new.
+ * closed, or new → closed. Closed by mistake → reopened as new.
  */
 export const NEXT_STATUSES: Readonly<Record<EnquiryStatus, readonly EnquiryStatus[]>> =
   Object.freeze({
     new: Object.freeze(["sent", "closed"] as const),
     sent: Object.freeze(["closed"] as const),
-    closed: Object.freeze([] as const),
+    closed: Object.freeze(["new"] as const),
   });
 
 /** The statuses an enquiry may be in to move to `to`. */
 export function statusesBefore(to: EnquiryStatus): EnquiryStatus[] {
   return ENQUIRY_STATUSES.filter((from) => NEXT_STATUSES[from].includes(to));
 }
+
+export const CLOSE_REASONS = [
+  "bought",
+  "not_interested",
+  "no_answer",
+  "duplicate",
+  "other",
+] as const;
+export type CloseReason = (typeof CLOSE_REASONS)[number];
 
 export type NewEnquiry = {
   userId: string;
@@ -49,6 +58,39 @@ export type EnquirySummary = Enquiry & { showroomName: string; variantName: stri
 export type AdminEnquiry = EnquirySummary & {
   consentedAt: string | null;
   statusChangedAt: string | null;
+  closeReason: CloseReason | null;
+  /** How to pass it on, without leaving the inbox. */
+  showroomContact: { phone: string; whatsapp: string | null; email: string | null };
+};
+
+export type InboxFilter = {
+  status: EnquiryStatus | null;
+  /** Part of a buyer's name or number, or the start of an enquiry's reference. */
+  search: string | null;
+  showroomId: string | null;
+};
+
+export type StatusMove = {
+  to: EnquiryStatus;
+  from: EnquiryStatus[];
+  closeReason: CloseReason | null;
+  /** The staff member: a Clerk user id. */
+  by: string;
+};
+
+export type EnquiryNote = { id: number; body: string; by: string; at: Date };
+export type EnquiryEvent = {
+  id: number;
+  action: string;
+  by: string;
+  at: Date;
+  details: Record<string, unknown>;
+};
+/** Everything staff see about one enquiry: notes and what happened, oldest first. */
+export type EnquiryDetail = {
+  enquiry: AdminEnquiry;
+  notes: EnquiryNote[];
+  events: EnquiryEvent[];
 };
 
 /** One page of the admin inbox. */
@@ -71,11 +113,22 @@ export type EnquiryStatusChange = {
   status: EnquiryStatus;
   showroomName: string;
   variantName: string;
+  /** Tells two moves to the same status apart (closed, reopened, closed again). */
+  changedAt?: string | undefined;
 };
+
+/** Stored with every new enquiry; the team is alerted afterwards (outbox event). */
+export const ENQUIRY_CREATED = "enquiry.created";
+export type EnquiryCreated = { enquiryId: string };
 
 /** Stored with every status change and delivered to the buyer afterwards (outbox event). */
 export const ENQUIRY_STATUS_CHANGED = "enquiry.status_changed";
-export type EnquiryStatusChanged = { enquiryId: string; status: EnquiryStatus };
+export type EnquiryStatusChanged = {
+  enquiryId: string;
+  status: EnquiryStatus;
+  /** Missing on events stored before December 2026's release. */
+  changedAt?: string | undefined;
+};
 
 /** What creating returns: the enquiry, whether this call made it, and how to reach them. */
 export type EnquiryReceipt = {

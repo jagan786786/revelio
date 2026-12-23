@@ -1,0 +1,63 @@
+/** The activity log in words. An action without words here is shown by its own name. */
+import { formatRupees } from "@/lib/format";
+import type { ActivityEntity, ActivityEntry } from "@/services/fairquote";
+
+export const entityLabel: Record<ActivityEntity, string> = {
+  price: "Prices",
+  quote: "Quotes",
+  showroom: "Showrooms",
+  car: "Cars",
+  enquiry: "Enquiries",
+  area: "Areas",
+  tax_rule: "Tax rules",
+  insurance_band: "Insurance",
+  team_member: "Team",
+};
+
+const ACTION: Record<string, string> = {
+  "price.published": "Published a price",
+  "price.corrected": "Corrected a price",
+  "price.withdrawn": "Withdrew a price",
+  "quote.published": "Recorded a quote",
+  "quote.corrected": "Corrected a quote",
+  "quote.withdrawn": "Withdrew a quote",
+  "showroom.added": "Added a showroom",
+  "showroom.updated": "Changed a showroom",
+  "car.added": "Added a car",
+  "car.updated": "Changed a car",
+  "enquiry.sent": "Passed an enquiry to its showroom",
+  "enquiry.closed": "Closed an enquiry",
+  "enquiry.reopened": "Reopened an enquiry",
+  "area.rto_added": "Added an RTO",
+  "area.pincode_added": "Opened a pincode",
+  "area.pincode_updated": "Changed a pincode",
+  "tax_rule.replaced": "Changed a tax rule",
+  "tax_rule.undone": "Undid a tax rule change",
+  "insurance_band.replaced": "Changed the insurance range",
+  "insurance_band.undone": "Undid an insurance range change",
+  "team_member.role_changed": "Changed someone’s role",
+};
+
+export const describeAction = (action: string) => ACTION[action] ?? action;
+
+/** The facts worth seeing at a glance: what it was about, amounts, and the reason given. */
+export function describeDetails({ entity, entityId, details }: ActivityEntry): string {
+  const text = (key: string) => (typeof details[key] === "string" ? details[key] : null);
+  const rupees = (key: string) =>
+    typeof details[key] === "number" ? formatRupees(Math.round(details[key] / 100)) : null;
+  const change =
+    details.fromPaise !== undefined ? `${rupees("fromPaise")} to ${rupees("toPaise")}` : null;
+  const about = {
+    price: [text("variantId"), text("stateCode"), change ?? rupees("amountPaise")],
+    quote: [text("showroomId"), text("variantId"), rupees("totalPaise")],
+    showroom: [text("name") ?? entityId, text("area")],
+    car: [text("brand"), text("model"), text("name") ?? entityId],
+    enquiry: [`ref ${entityId.slice(0, 8).toUpperCase()}`],
+    area: [entityId, text("locality") ?? text("name")],
+    tax_rule: [text("component")?.replaceAll("_", " "), text("source")],
+    insurance_band: [text("stateCode"), text("source")],
+    team_member: [text("from") && `${text("from")} to ${text("to")}`],
+  }[entity];
+  const reason = text("reason");
+  return [...about, reason && `reason: ${reason.replaceAll("_", " ")}`].filter(Boolean).join(" · ");
+}

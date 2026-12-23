@@ -7,18 +7,27 @@
  * reads the first one's row. Exactly one enquiry, both callers get it.
  */
 import type { Pool, PoolClient } from "pg";
+import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import { addToOutbox } from "../../../shared/outbox/outbox.js";
 import {
+  ENQUIRY_CREATED,
   ENQUIRY_STATUS_CHANGED,
   type AdminEnquiry,
+  type CloseReason,
   type Enquiry,
+  type EnquiryCreated,
+  type EnquiryDetail,
+  type EnquiryEvent,
+  type EnquiryNote,
   type EnquiryStatus,
   type EnquiryStatusChange,
   type EnquiryStatusChanged,
   type EnquirySummary,
+  type InboxFilter,
   type NewEnquiry,
   type StatusChangeResult,
+  type StatusMove,
 } from "../models/enquiry.model.js";
 import type { EnquiryRepository } from "./enquiry.repository.js";
 
@@ -52,14 +61,19 @@ type AdminEnquiryRow = EnquirySummaryRow & {
   user_id: string;
   consented_at: Date | null;
   status_changed_at: Date | null;
+  close_reason: CloseReason | null;
+  showroom_phone: string;
+  showroom_whatsapp: string | null;
+  showroom_email: string | null;
 };
 
 // Enquiries with the showroom's and car's names: one joined query, no N+1.
 const SQL_SUMMARIES = `
   SELECT e.id, e.showroom_id, e.variant_id, e.offer_id, e.buyer_name, e.phone,
          e.preferred_contact, e.message, e.status, e.created_at, e.user_id,
-         e.consented_at, e.status_changed_at,
-         s.name AS showroom_name,
+         e.consented_at, e.status_changed_at, e.close_reason,
+         s.name AS showroom_name, s.phone AS showroom_phone, s.whatsapp AS showroom_whatsapp,
+         s.email AS showroom_email,
          concat_ws(' ', b.name, m.name, v.name) AS variant_name
     FROM enquiries e
     JOIN showrooms s ON s.id = e.showroom_id
@@ -80,19 +94,36 @@ const SQL_ALL = `${SQL_SUMMARIES}
    WHERE e.deleted_at IS NULL AND ($1::enquiry_status IS NULL OR e.status = $1)
      AND ($2::uuid IS NULL
           OR (e.created_at, e.id) < (SELECT a.created_at, a.id FROM enquiries a WHERE a.id = $2))
+     AND ($4::text IS NULL OR e.showroom_id = $4)
+     AND ($5::text IS NULL OR e.buyer_name ILIKE $5 OR e.phone LIKE $6 OR e.id::text LIKE $7)
    ORDER BY e.created_at DESC, e.id DESC
    LIMIT $3`;
 
 // One statement: a concurrent change waits for the row lock, then re-checks the status
 // against the committed value (READ COMMITTED re-evaluation), so a stale change matches nothing.
 const SQL_CHANGE_STATUS = `
-  UPDATE enquiries SET status = $2, status_changed_at = now()
+  UPDATE enquiries SET status = $2, status_changed_at = now(), close_reason = $4
    WHERE id = $1 AND status = ANY($3::enquiry_status[]) AND deleted_at IS NULL
-  RETURNING id`;
+  RETURNING status_changed_at`;
 
 const SQL_STATUS = `SELECT status FROM enquiries WHERE id = $1 AND deleted_at IS NULL`;
 
 const SQL_ONE = `${SQL_SUMMARIES} WHERE e.id = $1 AND e.deleted_at IS NULL`;
+
+// A closed account's notes are deleted with it, and its enquiry isn't found.
+const SQL_NOTES = `
+  SELECT id, body, created_by AS by, created_at AS at FROM enquiry_notes
+   WHERE enquiry_id = $1 AND deleted_at IS NULL ORDER BY id`;
+
+const SQL_EVENTS = `
+  SELECT id, action, created_by AS by, created_at AS at, details FROM admin_activity
+   WHERE entity_type = 'enquiry' AND entity_id = $1 ORDER BY id`;
+
+// The enquiry is locked against a closing account, so a note can't be added to one just blanked.
+const SQL_ADD_NOTE = `
+  INSERT INTO enquiry_notes (enquiry_id, body, created_by)
+  SELECT id, $2, $3 FROM enquiries WHERE id = $1 AND deleted_at IS NULL FOR SHARE
+  RETURNING id, body, created_by AS by, created_at AS at`;
 
 const SQL_STATUS_CHANGE = `
   SELECT x.user_id, x.showroom_name, x.variant_name FROM (${SQL_ONE}) x`;
@@ -103,8 +134,16 @@ const SQL_OFFER_MATCHES = `
 export class PostgresEnquiryRepository implements EnquiryRepository {
   constructor(private readonly pool: Pool) {}
 
-  async createOnce(enquiry: NewEnquiry): Promise<{ enquiry: Enquiry; created: boolean }> {
-    const inserted = await this.pool.query<EnquiryRow>(SQL_INSERT, [
+  /** The enquiry and the event that alerts the team are stored together. */
+  createOnce(enquiry: NewEnquiry): Promise<{ enquiry: Enquiry; created: boolean }> {
+    return withTransaction(this.pool, (client) => this.insertOnce(client, enquiry));
+  }
+
+  private async insertOnce(
+    client: PoolClient,
+    enquiry: NewEnquiry,
+  ): Promise<{ enquiry: Enquiry; created: boolean }> {
+    const inserted = await client.query<EnquiryRow>(SQL_INSERT, [
       enquiry.userId,
       enquiry.idempotencyKey,
       enquiry.showroomId,
@@ -115,9 +154,14 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
       enquiry.preferredContact,
       enquiry.message,
     ]);
-    if (inserted.rows[0]) return { enquiry: toEnquiry(inserted.rows[0]), created: true };
+    if (inserted.rows[0]) {
+      const stored = toEnquiry(inserted.rows[0]);
+      const payload: EnquiryCreated = { enquiryId: stored.id };
+      await addToOutbox(client, { kind: ENQUIRY_CREATED, payload });
+      return { enquiry: stored, created: true };
+    }
 
-    const existing = await this.pool.query<EnquiryRow>(SQL_BY_KEY, [
+    const existing = await client.query<EnquiryRow>(SQL_BY_KEY, [
       enquiry.userId,
       enquiry.idempotencyKey,
     ]);
@@ -131,31 +175,54 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
     return rows.map(toSummary);
   }
 
-  async listAll(
-    status: EnquiryStatus | null,
-    after: string | null,
-    limit: number,
-  ): Promise<AdminEnquiry[]> {
-    const { rows } = await this.pool.query<AdminEnquiryRow>(SQL_ALL, [status, after, limit]);
+  async listAll(filter: InboxFilter, after: string | null, limit: number): Promise<AdminEnquiry[]> {
+    const { rows } = await this.pool.query<AdminEnquiryRow>(SQL_ALL, [
+      filter.status,
+      after,
+      limit,
+      filter.showroomId,
+      ...searchPatterns(filter.search),
+    ]);
     return rows.map(toAdminEnquiry);
   }
 
-  changeStatus(
-    enquiryId: string,
-    to: EnquiryStatus,
-    from: EnquiryStatus[],
-  ): Promise<StatusChangeResult> {
-    return withTransaction(this.pool, (client) => this.moveOn(client, enquiryId, to, from));
+  async findForAdmin(enquiryId: string): Promise<AdminEnquiry | null> {
+    const { rows } = await this.pool.query<AdminEnquiryRow>(SQL_ONE, [enquiryId]);
+    return rows[0] ? toAdminEnquiry(rows[0]) : null;
+  }
+
+  async findDetail(enquiryId: string): Promise<EnquiryDetail | null> {
+    const enquiry = await this.findForAdmin(enquiryId);
+    if (!enquiry) return null;
+    const [notes, events] = await Promise.all([
+      this.pool.query<EnquiryNote>(SQL_NOTES, [enquiryId]),
+      this.pool.query<EnquiryEvent>(SQL_EVENTS, [enquiryId]),
+    ]);
+    return { enquiry, notes: notes.rows, events: events.rows };
+  }
+
+  async addNote(enquiryId: string, body: string, by: string): Promise<EnquiryNote | null> {
+    const { rows } = await this.pool.query<EnquiryNote>(SQL_ADD_NOTE, [enquiryId, body, by]);
+    return rows[0] ?? null;
+  }
+
+  changeStatus(enquiryId: string, move: StatusMove): Promise<StatusChangeResult> {
+    return withTransaction(this.pool, (client) => this.moveOn(client, enquiryId, move));
   }
 
   private async moveOn(
     client: PoolClient,
     enquiryId: string,
-    to: EnquiryStatus,
-    from: EnquiryStatus[],
+    { to, from, closeReason, by }: StatusMove,
   ): Promise<StatusChangeResult> {
-    const changed = await client.query(SQL_CHANGE_STATUS, [enquiryId, to, from]);
-    if (changed.rowCount === 0) {
+    const changed = await client.query<{ status_changed_at: Date }>(SQL_CHANGE_STATUS, [
+      enquiryId,
+      to,
+      from,
+      closeReason,
+    ]);
+    const changedAt = changed.rows[0]?.status_changed_at.toISOString();
+    if (changedAt === undefined) {
       const { rows } = await client.query<{ status: EnquiryStatus }>(SQL_STATUS, [enquiryId]);
       return rows[0]
         ? { outcome: "not_allowed", current: rows[0].status }
@@ -164,14 +231,22 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
     const { rows } = await client.query<AdminEnquiryRow>(SQL_ONE, [enquiryId]);
     const row = rows[0];
     if (!row) throw new Error("the enquiry this transaction just changed is missing");
-    const payload: EnquiryStatusChanged = { enquiryId, status: to };
+    const payload = { enquiryId, status: to, changedAt } satisfies EnquiryStatusChanged;
     await addToOutbox(client, { kind: ENQUIRY_STATUS_CHANGED, payload });
+    await recordActivity(client, {
+      by,
+      action: to === "new" ? "enquiry.reopened" : `enquiry.${to}`,
+      entity: "enquiry",
+      entityId: enquiryId,
+      details: closeReason ? { reason: closeReason } : {},
+    });
     return { outcome: "changed", enquiry: toAdminEnquiry(row), userId: row.user_id };
   }
 
   async findStatusChange({
     enquiryId,
     status,
+    changedAt,
   }: EnquiryStatusChanged): Promise<EnquiryStatusChange | null> {
     const { rows } = await this.pool.query<
       Pick<AdminEnquiryRow, "user_id" | "showroom_name" | "variant_name">
@@ -181,6 +256,7 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
     return {
       enquiryId,
       status,
+      changedAt,
       userId: row.user_id,
       showroomName: row.showroom_name,
       variantName: row.variant_name,
@@ -193,6 +269,21 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
   }
 }
 
+/** [name, phone, reference] patterns; a part that can't match anything becomes "never". */
+function searchPatterns(search: string | null): [string | null, string | null, string | null] {
+  if (search === null) return [null, null, null];
+  const NEVER = "";
+  // % and _ are wildcards in LIKE: escape them so they match themselves.
+  const name = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
+  const digits = search.replace(/\D/g, "");
+  const isReference = /^[0-9a-f-]{4,36}$/i.test(search);
+  return [
+    name,
+    digits.length >= 4 ? `%${digits.slice(-10)}%` : NEVER,
+    isReference ? `${search.toLowerCase()}%` : NEVER,
+  ];
+}
+
 function toSummary(row: EnquirySummaryRow): EnquirySummary {
   return { ...toEnquiry(row), showroomName: row.showroom_name, variantName: row.variant_name };
 }
@@ -202,6 +293,12 @@ function toAdminEnquiry(row: AdminEnquiryRow): AdminEnquiry {
     ...toSummary(row),
     consentedAt: row.consented_at?.toISOString() ?? null,
     statusChangedAt: row.status_changed_at?.toISOString() ?? null,
+    closeReason: row.close_reason,
+    showroomContact: {
+      phone: row.showroom_phone,
+      whatsapp: row.showroom_whatsapp,
+      email: row.showroom_email,
+    },
   };
 }
 

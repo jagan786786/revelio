@@ -22,6 +22,7 @@ import type {
   ShowroomComparison,
 } from "./models";
 import { createAdminApi } from "./admin-api";
+import { createAdminToolsApi, toApiQuoteFields } from "./admin-tools-api";
 import { createMeApi } from "./me-api";
 import {
   toEnquiry,
@@ -72,6 +73,10 @@ export type ApiMe = {
   sessionId: string | null;
   permissions: Permission[];
 };
+
+/** The API's way of saying "are you sure?": send it again with `confirmUnusual`. */
+export const isUnusualAmount = (error: unknown): error is FairQuoteApiError =>
+  error instanceof FairQuoteApiError && error.code === "unusual_amount";
 
 /** An API error with the problem+json detail, which is written for the buyer to read. */
 export class FairQuoteApiError extends Error {
@@ -263,6 +268,7 @@ export function createLiveApi(
 
   return {
     ...createAdminApi(request),
+    ...createAdminToolsApi(request),
     ...createMeApi(request),
 
     /** Who the API thinks the caller is. 401 when the session isn't accepted. */
@@ -314,7 +320,10 @@ export function createLiveApi(
     },
 
     /** Admin only: the API answers 403 unless the session's role is admin. */
-    async publishExShowroomPrice(price: NewExShowroomPrice): Promise<PublishedExShowroomPrice> {
+    async publishExShowroomPrice(
+      price: NewExShowroomPrice,
+      options: { confirmUnusual?: boolean } = {},
+    ): Promise<PublishedExShowroomPrice> {
       const body = await requestJson<{
         id: number;
         variantId: string;
@@ -329,6 +338,7 @@ export function createLiveApi(
         effectiveFrom: price.effectiveFrom,
         source: price.source,
         sourceUrl: price.sourceUrl,
+        confirmUnusual: options.confirmUnusual ?? false,
       });
       return {
         id: body.id,
@@ -386,8 +396,10 @@ export function createLiveApi(
     },
 
     /** Admin (offers:publish): record a showroom's quote. Rupees in, paise to the API. */
-    async publishShowroomOffer(offer: NewShowroomOffer): Promise<PublishedShowroomOffer> {
-      const paise = (rupees: number) => Math.round(rupees * 100);
+    async publishShowroomOffer(
+      offer: NewShowroomOffer,
+      options: { confirmUnusual?: boolean } = {},
+    ): Promise<PublishedShowroomOffer> {
       return requestJson<PublishedShowroomOffer>(
         fetchImpl,
         `${baseUrl}/v1/admin/showroom-offers`,
@@ -396,17 +408,8 @@ export function createLiveApi(
           showroomId: offer.showroomId,
           variantId: offer.variantId,
           effectiveFrom: offer.effectiveFrom,
-          collectedOn: offer.collectedOn,
-          source: offer.source,
-          waitingDays: offer.waitingDays,
-          notes: offer.notes,
-          charges: offer.charges.map((c) => ({ code: c.code, amountPaise: paise(c.amountRupees) })),
-          benefits: offer.benefits.map((b) => ({
-            kind: b.kind,
-            description: b.description,
-            valuePaise: paise(b.valueRupees),
-            conditions: b.conditions,
-          })),
+          ...toApiQuoteFields(offer),
+          confirmUnusual: options.confirmUnusual ?? false,
         },
       );
     },

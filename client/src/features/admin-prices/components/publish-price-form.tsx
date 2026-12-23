@@ -1,5 +1,6 @@
 "use client";
 
+import { UnusualAmountNotice } from "@/components/shared/unusual-amount-notice";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,7 +24,8 @@ import { usePublishPriceForm } from "../hooks/use-publish-price-form";
 
 /** The publish form (view). Logic lives in usePublishPriceForm. */
 export function PublishPriceForm() {
-  const { form, variants, live, publishing, onSubmit } = usePublishPriceForm();
+  const { form, variants, live, publishing, onSubmit, unusual, publishAnyway } =
+    usePublishPriceForm();
 
   return (
     <SectionCard
@@ -126,7 +128,8 @@ export function PublishPriceForm() {
               </FormItem>
             )}
           />
-          <div className="sm:col-span-2">
+          <div className="space-y-4 sm:col-span-2">
+            <UnusualAmountNotice message={unusual} pending={publishing} onConfirm={publishAnyway} />
             <Button type="submit" size="lg" disabled={publishing || !live}>
               {publishing ? "Publishing…" : "Publish price"}
             </Button>

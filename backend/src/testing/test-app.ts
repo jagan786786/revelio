@@ -28,6 +28,8 @@ export const fakeVerifier: TokenVerifier = {
   verify: (token) => {
     const principals: Record<string, Principal> = {
       "admin-token": { userId: "user_admin", role: "admin", sessionId: "sess_admin" },
+      "editor-token": { userId: "user_editor", role: "editor", sessionId: "sess_editor" },
+      "support-token": { userId: "user_support", role: "support", sessionId: "sess_support" },
       "user-token": { userId: "user_buyer", role: "user", sessionId: "sess_buyer" },
       "other-token": { userId: "user_other", role: "user", sessionId: "sess_other" },
     };
@@ -35,6 +37,21 @@ export const fakeVerifier: TokenVerifier = {
     return principal ? Promise.resolve(principal) : Promise.reject(new Error("bad signature"));
   },
 };
+
+/**
+ * Stands in for services that are only SQL (admin lists, corrections): they are tested on real
+ * Postgres (*.integration.test.ts). Here only their routes' access rules matter, and using one
+ * by mistake fails loudly.
+ */
+const needsDatabase = (name: string) =>
+  new Proxy(
+    {},
+    {
+      get: () => {
+        throw new Error(`${name} needs a database: test it in an integration test`);
+      },
+    },
+  ) as never;
 
 export const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 
@@ -74,6 +91,14 @@ export async function createTestApp(
       ...config,
     },
     fairPriceService: fairPrices,
+    priceRecordService: needsDatabase("priceRecordService"),
+    offerRecordService: needsDatabase("offerRecordService"),
+    ruleService: needsDatabase("ruleService"),
+    teamService: needsDatabase("teamService"),
+    activityRepository: needsDatabase("activityRepository"),
+    areaRepository: needsDatabase("areaRepository"),
+    overviewRepository: needsDatabase("overviewRepository"),
+    quoteAge: { oldAfterDays: 15, hiddenAfterDays: 45 },
     quoteAuditService: new QuoteAuditService(fairPrices),
     showroomService,
     enquiryService: new EnquiryService(

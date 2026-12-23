@@ -11,11 +11,14 @@ import {
   PostgresPersonalDataStore,
 } from "./features/account/repositories/personal-data.pg-repository.js";
 import { PostgresCatalogueRepository } from "./features/catalogue/repositories/catalogue.pg-repository.js";
+import type { StatusMove } from "./features/enquiries/models/enquiry.model.js";
 import { PostgresEnquiryRepository } from "./features/enquiries/repositories/enquiry.pg-repository.js";
 import { PostgresNotificationRepository } from "./features/notifications/repositories/notification.pg-repository.js";
 import { PostgresPriceCheckRepository } from "./features/price-checks/repositories/price-check.pg-repository.js";
 import { createPool } from "./shared/database/pool.js";
 import { createTestDatabase, type TestDatabase } from "./shared/testing/database.js";
+
+const move = { to: "sent", from: ["new"], closeReason: null, by: "admin" } satisfies StatusMove;
 
 describe("admin, history, notifications and privacy on real Postgres", () => {
   let database: TestDatabase;
@@ -51,8 +54,8 @@ describe("admin, history, notifications and privacy on real Postgres", () => {
     const second = createPool({ connectionString: url });
     try {
       const [a, b] = await Promise.all([
-        new PostgresCatalogueRepository(database.pool).createShowroom(showroom),
-        new PostgresCatalogueRepository(second).createShowroom(showroom),
+        new PostgresCatalogueRepository(database.pool).createShowroom(showroom, "admin"),
+        new PostgresCatalogueRepository(second).createShowroom(showroom, "admin"),
       ]);
       const outcomes = [a, b].map((r) => (r.ok ? "created" : r.reason)).sort();
       expect(outcomes).toEqual(["created", "exists"]);
@@ -62,10 +65,14 @@ describe("admin, history, notifications and privacy on real Postgres", () => {
       await second.end();
     }
     const catalogue = new PostgresCatalogueRepository(database.pool);
-    expect(await catalogue.replaceShowroom({ ...showroom, isActive: false })).toMatchObject({
+    expect(
+      await catalogue.replaceShowroom({ ...showroom, isActive: false }, null, "admin"),
+    ).toMatchObject({
       ok: true,
     });
-    expect(await catalogue.createShowroom({ ...showroom, id: "x-1", pincode: "999999" })).toEqual({
+    expect(
+      await catalogue.createShowroom({ ...showroom, id: "x-1", pincode: "999999" }, "admin"),
+    ).toEqual({
       ok: false,
       reason: "unknown_pincode",
     });
@@ -83,8 +90,8 @@ describe("admin, history, notifications and privacy on real Postgres", () => {
       fuel: "diesel",
       transmission: "manual",
     } as const;
-    expect(await catalogue.createVariant(car)).toBe(true);
-    expect(await catalogue.createVariant({ ...car, id: "roxx-mx1-again" })).toBe(false);
+    expect(await catalogue.createVariant(car, "admin")).toBe(true);
+    expect(await catalogue.createVariant({ ...car, id: "roxx-mx1-again" }, "admin")).toBe(false);
   });
 
   it("inbox: of two admins moving the same enquiry at once, exactly one wins", async () => {
@@ -98,14 +105,18 @@ describe("admin, history, notifications and privacy on real Postgres", () => {
     const second = createPool({ connectionString: url });
     try {
       const results = await Promise.all([
-        new PostgresEnquiryRepository(database.pool).changeStatus(id, "sent", ["new"]),
-        new PostgresEnquiryRepository(second).changeStatus(id, "sent", ["new"]),
+        new PostgresEnquiryRepository(database.pool).changeStatus(id, move),
+        new PostgresEnquiryRepository(second).changeStatus(id, move),
       ]);
       expect(results.map((r) => r.outcome).sort()).toEqual(["changed", "not_allowed"]);
     } finally {
       await second.end();
     }
-    const inbox = await new PostgresEnquiryRepository(database.pool).listAll("sent", null, 10);
+    const inbox = await new PostgresEnquiryRepository(database.pool).listAll(
+      { status: "sent", search: null, showroomId: null },
+      null,
+      10,
+    );
     expect(inbox.find((e) => e.id === id)).toMatchObject({ showroomName: "Deccan Auto" });
   });
 
@@ -157,7 +168,14 @@ describe("admin, history, notifications and privacy on real Postgres", () => {
       whatsappTips: false,
     });
 
-    const event = { offerId: 987, showroomId: "deccan-auto", variantId: "thar-lx-4wd-at" };
+    const { rows: quotes } = await database.pool.query<{ id: number }>(
+      "SELECT max(id) AS id FROM showroom_offers WHERE showroom_id = 'deccan-auto'",
+    );
+    const event = {
+      offerId: quotes[0]?.id ?? 0,
+      showroomId: "deccan-auto",
+      variantId: "thar-lx-4wd-at",
+    };
     expect(await notifications.addNewQuote(event)).toBe(1); // user_hist only
     expect(await notifications.addNewQuote(event)).toBe(0); // replay: nothing new
     const { notifications: mine, unread } = await notifications.list("user_hist", 10);
@@ -261,7 +279,11 @@ describe("admin, history, notifications and privacy on real Postgres", () => {
     expect(rows[0]?.deleted_at).toBeInstanceOf(Date);
     const enquiries = new PostgresEnquiryRepository(database.pool);
     expect(await enquiries.listForUser("user_closing", 10)).toEqual([]);
-    const inbox = await enquiries.listAll(null, null, 500);
+    const inbox = await enquiries.listAll(
+      { status: null, search: null, showroomId: null },
+      null,
+      500,
+    );
     expect(inbox.some((e) => e.message === "Call after 6")).toBe(false);
   });
 

@@ -71,3 +71,9 @@ export class PriceVersionConflictError extends FairPriceError {
   readonly code = "price_version_conflict";
   readonly status = 409;
 }
+
+/** A tax rule or insurance range can't change like that from where it is now. */
+export class RuleVersionError extends FairPriceError {
+  readonly code = "rule_version_conflict";
+  readonly status = 409;
+}

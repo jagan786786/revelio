@@ -31,6 +31,8 @@ export function toAdminEnquiryJson(enquiry: AdminEnquiry) {
     ...toEnquirySummaryJson(enquiry),
     consentedAt: enquiry.consentedAt,
     statusChangedAt: enquiry.statusChangedAt,
+    closeReason: enquiry.closeReason,
+    showroomContact: enquiry.showroomContact,
   };
 }
 

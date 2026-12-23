@@ -2,7 +2,13 @@
  * In-memory CatalogueRepository for tests: the same rules as Postgres (unique ids,
  * known pincodes, coordinates from the pincode).
  */
-import type { AdminShowroom, NewVariant, ShowroomRecord } from "../models/catalogue.model.js";
+import type {
+  AdminCar,
+  AdminShowroom,
+  CarChanges,
+  NewVariant,
+  ShowroomRecord,
+} from "../models/catalogue.model.js";
 import type {
   CatalogueRepository,
   ShowroomWriteResult,
@@ -33,10 +39,27 @@ export class InMemoryCatalogueRepository implements CatalogueRepository {
     return Promise.resolve(this.write(showroom, this.showrooms.has(showroom.id) ? "exists" : null));
   }
 
-  replaceShowroom(showroom: ShowroomRecord): Promise<ShowroomWriteResult> {
+  replaceShowroom(showroom: ShowroomRecord, version: number | null): Promise<ShowroomWriteResult> {
+    const current = this.showrooms.get(showroom.id);
+    const refusal = !current
+      ? "not_found"
+      : version !== null && version !== current.version
+        ? "changed"
+        : null;
+    return Promise.resolve(this.write(showroom, refusal));
+  }
+
+  listCars(): Promise<AdminCar[]> {
     return Promise.resolve(
-      this.write(showroom, this.showrooms.has(showroom.id) ? null : "not_found"),
+      [...this.variants.values()].map((car) => ({ ...car, isActive: true, pricedIn: [] })),
     );
+  }
+
+  updateCar(car: CarChanges): Promise<"updated" | "not_found"> {
+    const current = this.variants.get(car.id);
+    if (!current) return Promise.resolve("not_found");
+    this.variants.set(car.id, { ...current, ...car });
+    return Promise.resolve("updated");
   }
 
   createVariant(variant: NewVariant): Promise<boolean> {
@@ -55,7 +78,7 @@ export class InMemoryCatalogueRepository implements CatalogueRepository {
 
   private write(
     showroom: ShowroomRecord,
-    refusal: "exists" | "not_found" | null,
+    refusal: "exists" | "not_found" | "changed" | null,
   ): ShowroomWriteResult {
     if (!(showroom.pincode in this.pincodes)) return { ok: false, reason: "unknown_pincode" };
     const pin = this.pincodes[showroom.pincode] ?? null;
@@ -63,7 +86,8 @@ export class InMemoryCatalogueRepository implements CatalogueRepository {
     const longitude = showroom.longitude ?? pin?.longitude ?? null;
     if (latitude === null || longitude === null) return { ok: false, reason: "location_required" };
     if (refusal) return { ok: false, reason: refusal };
-    const stored = { ...showroom, latitude, longitude };
+    const version = (this.showrooms.get(showroom.id)?.version ?? 0) + 1;
+    const stored = { ...showroom, latitude, longitude, version };
     this.showrooms.set(showroom.id, stored);
     return { ok: true, showroom: stored };
   }

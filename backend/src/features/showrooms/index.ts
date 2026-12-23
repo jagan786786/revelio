@@ -12,6 +12,7 @@ import { defineFeature } from "../../shared/http/feature.js";
 import type { Clock } from "../../shared/utils/time.js";
 import { ShowroomController } from "./controllers/showroom.controller.js";
 import { showroomRoutes } from "./routes/showroom.routes.js";
+import type { OfferRecordService } from "./services/offer-record.service.js";
 import type { ShowroomUseCases } from "./services/showroom.service.js";
 
 export { offerPublishedEvent } from "./dto/showroom.request.js";
@@ -19,15 +20,20 @@ export { OFFER_PUBLISHED } from "./models/showroom.model.js";
 export type {
   FairPriceSource as ShowroomFairPriceSource,
   LineAudit,
+  LineAuditor,
   OfferCharge,
   OfferListener,
   ShowroomContact,
 } from "./models/showroom.model.js";
+export { PostgresOfferRecordRepository } from "./repositories/offer-record.repository.js";
+export { OfferEntryCheck } from "./services/offer-entry-check.js";
+export { OfferRecordService } from "./services/offer-record.service.js";
 export { PostgresShowroomRepository } from "./repositories/showroom.pg-repository.js";
 export { ShowroomService, type ShowroomUseCases } from "./services/showroom.service.js";
 
 export type ShowroomDependencies = {
   showroomService: ShowroomUseCases;
+  offerRecordService: OfferRecordService;
   clock?: Clock | undefined;
 };
 
@@ -35,7 +41,7 @@ export const showroomFeature = defineFeature<ShowroomDependencies>({
   name: "showrooms",
   register: (app, deps) => {
     showroomRoutes(app, {
-      controller: new ShowroomController(deps.showroomService, deps.clock),
+      controller: new ShowroomController(deps.showroomService, deps.offerRecordService, deps.clock),
     });
   },
 });

@@ -6,17 +6,8 @@ import { SelectField, TextField } from "@/components/shared/form-fields";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
-import { FUELS, TRANSMISSIONS } from "@/services/fairquote";
 import type { CatalogueState } from "../hooks/use-catalogue";
-
-const fuelOptions = FUELS.map((fuel) => ({
-  value: fuel,
-  label: fuel[0]!.toUpperCase() + fuel.slice(1),
-}));
-const transmissionOptions = TRANSMISSIONS.map((t) => ({
-  value: t,
-  label: t === "manual" ? "Manual" : "Automatic",
-}));
+import { fuelOptions, transmissionOptions } from "../lib/options";
 
 /** Add a car we can price (view). Its ex-showroom price is published separately. */
 export function CarForm({ state }: { state: CatalogueState }) {

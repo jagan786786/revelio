@@ -176,7 +176,8 @@ rate limits in the API, a users table synced by Clerk webhooks, and an audit log
    - `backend/.env`: `CLERK_SECRET_KEY` and `CLERK_AUTHORIZED_PARTIES` (the app's origin,
      e.g. `http://localhost:3000`). Optionally `CLERK_JWT_KEY` (the PEM public key) so tokens
      verify without a network call.
-6. Make someone an admin: set their **public metadata** to `{ "role": "admin" }`.
+6. Make the first admin: set their **public metadata** to `{ "role": "admin" }`. They add
+   everyone else on the app's Team page.
 
 ## Clerk compared with Firebase Authentication
 

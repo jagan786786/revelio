@@ -51,6 +51,8 @@ export type EnquiryStatusUpdate = {
   status: "new" | "sent" | "closed";
   showroomName: string;
   variantName: string;
+  /** Tells two moves to the same status apart. */
+  changedAt?: string | undefined;
 };
 
 /** Buyers who priced the car within this distance of the showroom hear about its new quote. */

@@ -404,25 +404,30 @@ describe("admin, history, notifications and data rights", () => {
   it("edits a showroom with PUT and moves an enquiry with PATCH", async () => {
     const { calls, fetchImpl } = recordingFetch({ id: "metro-motors", isActive: false });
     const api = createLiveApi("https://api.test", fetchImpl, () => Promise.resolve("admin-token"));
-    await api.updateShowroom("metro-motors", {
-      brand: "Mahindra",
-      name: "Metro Motors",
-      address: "Plot 12",
-      area: "Miyapur",
-      pincode: "500049",
-      phone: "+914023456789",
-      whatsapp: null,
-      email: null,
-      website: null,
-      openingHours: null,
-      latitude: null,
-      longitude: null,
-      isActive: false,
-    });
+    await api.updateShowroom(
+      "metro-motors",
+      {
+        brand: "Mahindra",
+        name: "Metro Motors",
+        address: "Plot 12",
+        area: "Miyapur",
+        pincode: "500049",
+        phone: "+914023456789",
+        whatsapp: null,
+        email: null,
+        website: null,
+        openingHours: null,
+        latitude: null,
+        longitude: null,
+        isActive: false,
+      },
+      3,
+    );
     expect(calls[0]).toMatchObject({
       url: "https://api.test/v1/admin/showrooms/metro-motors",
       init: { method: "PUT" },
     });
+    expect(JSON.parse(String(calls[0]?.init?.body))).toMatchObject({ version: 3 });
 
     const patch = recordingFetch({
       id: "e1",
@@ -442,7 +447,10 @@ describe("admin, history, notifications and data rights", () => {
     const admin = createLiveApi("https://api.test", patch.fetchImpl);
     const moved = await admin.setEnquiryStatus("e1", "sent");
     expect(patch.calls[0]?.init?.method).toBe("PATCH");
-    expect(JSON.parse(String(patch.calls[0]?.init?.body))).toEqual({ status: "sent" });
+    expect(JSON.parse(String(patch.calls[0]?.init?.body))).toEqual({
+      status: "sent",
+      reason: null,
+    });
     expect(moved).toMatchObject({ status: "sent", buyerName: "Sai" });
   });
 

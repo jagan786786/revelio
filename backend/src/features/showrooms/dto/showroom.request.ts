@@ -2,8 +2,15 @@
  * DTO (in): valid queries and bodies for the showrooms endpoints.
  */
 import { z } from "zod";
+import { paise } from "../../../shared/utils/money.js";
 import { OWNER_TYPES, PAYMENT_MODES } from "../../../shared/domain/purchase.js";
-import { BENEFIT_KINDS, OFFER_SOURCES, RANKINGS } from "../models/showroom.model.js";
+import {
+  BENEFIT_KINDS,
+  OFFER_SOURCES,
+  RANKINGS,
+  type OfferBenefit,
+  type OfferCharge,
+} from "../models/showroom.model.js";
 
 const slug = (what: string) => z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, `must be a ${what} id`);
 const isoDate = z.iso.date("must be a date like 2026-12-11");
@@ -48,11 +55,8 @@ const CHARGE_CODES = [
 const REQUIRED_CHARGES = ["ex_showroom", "road_tax", "registration", "insurance"] as const;
 const amountPaise = z.number().int().min(0).max(10_00_00_000_00);
 
-/** POST /v1/admin/showroom-offers */
-export const newOfferBody = z.strictObject({
-  showroomId: slug("showroom"),
-  variantId: slug("variant"),
-  effectiveFrom: isoDate,
+/** What a showroom quoted: everything but where, which car and from when. */
+const quoteFields = {
   waitingDays: z.number().int().min(0).max(730).nullable().default(null),
   source: z.enum(OFFER_SOURCES),
   collectedOn: isoDate,
@@ -80,4 +84,55 @@ export const newOfferBody = z.strictObject({
     )
     .max(20)
     .default([]),
+};
+/** Set after the admin has seen the "this looks wrong" warning. */
+const confirmUnusual = z.boolean().default(false);
+const reason = z.string().trim().min(3).max(300);
+
+/** POST /v1/admin/showroom-offers */
+export const newOfferBody = z.strictObject({
+  showroomId: slug("showroom"),
+  variantId: slug("variant"),
+  effectiveFrom: isoDate,
+  ...quoteFields,
+  confirmUnusual,
 });
+
+/** GET /v1/admin/showroom-offers */
+export const offerListQuery = z.object({
+  showroomId: slug("showroom").optional(),
+  variantId: slug("variant").optional(),
+  after: z.coerce.number().int().positive().optional(),
+});
+
+export const offerIdParams = z.object({ offerId: z.coerce.number().int().positive() });
+
+/** POST /v1/admin/showroom-offers/:offerId/correct. Showroom, car and dates stay. */
+export const correctOfferBody = z.strictObject({ ...quoteFields, reason, confirmUnusual });
+
+/** POST /v1/admin/showroom-offers/:offerId/withdraw */
+export const withdrawOfferBody = z.strictObject({ reason });
+
+/** Rows in one import. Each is checked on its own, so one bad row is reported, not a 400. */
+export const MAX_IMPORT_ROWS = 100;
+
+/** POST /v1/admin/imports/showroom-offers */
+export const importBody = z.strictObject({
+  offers: z.array(z.unknown()).min(1).max(MAX_IMPORT_ROWS),
+  /** false = only check. */
+  save: z.boolean(),
+  confirmUnusual,
+});
+
+type QuoteLines = Pick<z.output<typeof newOfferBody>, "charges" | "benefits">;
+
+/** Quote lines as the domain types them. */
+export function toLines(body: QuoteLines): { charges: OfferCharge[]; benefits: OfferBenefit[] } {
+  return {
+    charges: body.charges.map(({ code, amountPaise: amount }) => ({ code, amount: paise(amount) })),
+    benefits: body.benefits.map(({ valuePaise, ...rest }) => ({
+      ...rest,
+      value: paise(valuePaise),
+    })),
+  };
+}

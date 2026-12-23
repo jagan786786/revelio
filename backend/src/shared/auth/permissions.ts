@@ -18,6 +18,10 @@ export const PERMISSIONS = [
   "offers:publish", // POST /v1/admin/showroom-offers
   "catalogue:manage", // /v1/admin/showrooms, /v1/admin/variants
   "enquiries:manage", // /v1/admin/enquiries
+  "rules:manage", // /v1/admin/tax-rules, /v1/admin/insurance-bands
+  "team:manage", // /v1/admin/team
+  "overview:read", // GET /v1/admin/overview
+  "activity:read", // GET /v1/admin/activity
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -36,12 +40,26 @@ const BUYER: readonly Permission[] = Object.freeze([
  */
 export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = Object.freeze({
   user: BUYER,
+  /** Data entry: prices, quotes, showrooms, cars and areas. No buyer details. */
+  editor: Object.freeze([
+    ...BUYER,
+    "prices:publish",
+    "offers:publish",
+    "catalogue:manage",
+    "overview:read",
+  ] as const),
+  /** Handles enquiries, so sees buyers' contact details. Changes no prices. */
+  support: Object.freeze([...BUYER, "enquiries:manage", "overview:read"] as const),
   admin: Object.freeze([
     ...BUYER,
     "prices:publish",
     "offers:publish",
     "catalogue:manage",
     "enquiries:manage",
+    "rules:manage",
+    "team:manage",
+    "overview:read",
+    "activity:read",
   ] as const),
 });
 
