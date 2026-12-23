@@ -6,8 +6,9 @@ import { Landmark } from "lucide-react";
 import { SectionCard } from "@/components/shared/section-card";
 import { componentLabel, describeCharge, describeConditions } from "@/lib/describe-tax-rule";
 import { formatDay } from "@/lib/dates";
-import { isLiveApi, rulesInForceQuery } from "@/services/fairquote";
-import { demoRoadTaxRows, roadTaxRows } from "../lib/road-tax-table";
+import { isLiveApi, OWNER_TYPES, rulesInForceQuery } from "@/services/fairquote";
+import { ownerTypeLabel } from "@/lib/owner-type";
+import { demoRoadTaxRows, roadTaxTable } from "../lib/road-tax-table";
 
 /** We price Telangana today; a second state adds a choice here. */
 const STATE = "TG";
@@ -16,11 +17,9 @@ const STATE = "TG";
 export function RatesInForce() {
   const live = isLiveApi();
   const { data, isPending, isError } = useQuery({ ...rulesInForceQuery(STATE), enabled: live });
-  const rows = live ? roadTaxRows(data?.rules ?? []) : demoRoadTaxRows();
-  // Everything that isn't in the table: waivers and the fixed fees.
-  const others = (data?.rules ?? []).filter(
-    ({ component, conditions }) => component !== "road_tax" || conditions.fuels !== null,
-  );
+  const table = roadTaxTable(data?.rules ?? []);
+  const rows = live ? table.rows : demoRoadTaxRows();
+  const { others } = table; // waivers, fixed amounts and fees: said in words below
   return (
     <SectionCard
       icon={Landmark}
@@ -35,8 +34,14 @@ export function RatesInForce() {
           <thead>
             <tr className="border-b text-left text-muted-foreground">
               <th className="px-5 py-2.5 font-medium sm:px-6">Ex-showroom price</th>
-              <th className="px-3 py-2.5 text-right font-medium">First car</th>
-              <th className="px-5 py-2.5 text-right font-medium sm:px-6">Second car or company</th>
+              {OWNER_TYPES.map((buyer) => (
+                <th
+                  key={buyer}
+                  className="px-3 py-2.5 text-right font-medium last:pr-5 sm:last:pr-6"
+                >
+                  {ownerTypeLabel[buyer]}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody className="divide-y tabular-nums">
@@ -45,8 +50,11 @@ export function RatesInForce() {
                 <th scope="row" className="px-5 py-2.5 text-left font-medium sm:px-6">
                   {row.price}
                 </th>
-                <td className="px-3 py-2.5 text-right">{row.first}</td>
-                <td className="px-5 py-2.5 text-right sm:px-6">{row.other}</td>
+                {OWNER_TYPES.map((buyer) => (
+                  <td key={buyer} className="px-3 py-2.5 text-right last:pr-5 sm:last:pr-6">
+                    {row.rates[buyer]}
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>
@@ -61,6 +69,7 @@ export function RatesInForce() {
               </span>{" "}
               <span className="text-muted-foreground">
                 · {describeConditions(rule)}
+                {rule.isException && " · instead of the usual rate"}
                 {rule.validUntil && ` · before ${formatDay(rule.validUntil)}`}
               </span>
             </li>

@@ -40,7 +40,10 @@ export interface EnquiryRepository {
    * buyer is stored in the same transaction, so it can't be lost.
    */
   changeStatus(enquiryId: string, move: StatusMove): Promise<StatusChangeResult>;
-  /** What to tell the buyer about a stored event; null if the enquiry has been deleted since. */
+  /**
+   * What to tell the buyer about a stored event; null if the enquiry has moved
+   * on (the later event tells them) or been deleted since.
+   */
   findStatusChange(event: EnquiryStatusChanged): Promise<EnquiryStatusChange | null>;
   /** Whether the offer belongs to that showroom and car. */
   offerMatches(offerId: number, showroomId: string, variantId: string): Promise<boolean>;

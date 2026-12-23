@@ -166,6 +166,9 @@ Tests: `reliability.integration.test.ts`, `app.test.ts` (rate limiting), `outbox
 | Staff roles stay in Clerk, not a table of ours                                                 | One source of truth. Listing reads all accounts, so past 10,000 accounts add a staff table                          |
 | A second car is its own kind of buyer (`individual_additional`), not a flag                    | Rules, saved checks and audits already carry the kind of buyer, so nothing else had to change                       |
 | Two tax rules that could fit one buyer are refused when saved (`409 rule_overlap`)             | The engine refuses to guess between them, so buyers would get an error instead of a price                           |
+| What is odd about a price is decided in one place (`price-policy.ts`), with the car locked     | Checked before the lock, two prices could each look normal next to a price neither of them follows                  |
+| A migration that replaces reference data stops if an admin has changed it (0013)               | Which rate is right is the admin's to say, not the migration's                                                      |
+| A stored status event is dropped if the enquiry has moved on                                   | A retry after "closed" would tell the buyer to expect a call                                                        |
 | Every row of a check-only import is really written, then rolled back                           | A check reports exactly what saving would do                                                                        |
 | Buyers' email addresses are read from Clerk when needed, never stored                          | One place to change or remove them                                                                                  |
 

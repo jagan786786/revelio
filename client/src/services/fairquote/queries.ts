@@ -16,15 +16,15 @@ import {
   listPriceChecks,
   listVariants,
 } from "./fairquote.service";
-import type { OwnerType } from "./models";
+import type { FairPriceInput } from "./models";
 
 export const fairquoteKeys = {
   all: ["fairquote"] as const,
   variants: () => [...fairquoteKeys.all, "variants"] as const,
   comparison: (params: ComparisonParams) => [...fairquoteKeys.all, "comparison", params] as const,
   /** Per Clerk session: a different session in the same tab never reuses this answer. */
-  quoteTemplate: (variantId: string, ownerType: OwnerType) =>
-    [...fairquoteKeys.all, "quote-template", variantId, ownerType] as const,
+  quoteTemplate: (input: FairPriceInput) =>
+    [...fairquoteKeys.all, "quote-template", input] as const,
   me: (sessionId: string | null | undefined) =>
     [...fairquoteKeys.all, "me", sessionId ?? null] as const,
   /** Per session, like `me`: one buyer's enquiries are never served to another. */
@@ -60,10 +60,10 @@ export const rulesInForceQuery = (stateCode: string) =>
   });
 
 /** The starting quote for a car (live fair prices when the API is configured). */
-export const quoteTemplateQuery = (variantId: string, ownerType: OwnerType) =>
+export const quoteTemplateQuery = (input: FairPriceInput) =>
   queryOptions({
-    queryKey: fairquoteKeys.quoteTemplate(variantId, ownerType),
-    queryFn: () => getQuoteTemplate(variantId, ownerType),
+    queryKey: fairquoteKeys.quoteTemplate(input),
+    queryFn: () => getQuoteTemplate(input),
     staleTime: 5 * 60_000,
   });
 

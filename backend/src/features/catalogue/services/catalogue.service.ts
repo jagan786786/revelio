@@ -2,30 +2,22 @@
  * SERVICE: catalogue use cases for admins. Turns storage outcomes into domain errors.
  */
 import { systemClock, todayInIndia, type Clock } from "../../../shared/utils/time.js";
-import {
-  CarNotFoundError,
-  CatalogueShowroomNotFoundError,
-  LocationRequiredError,
-  ShowroomChangedError,
-  ShowroomExistsError,
-  UnknownPincodeError,
-  VariantExistsError,
-} from "../errors/catalogue.errors.js";
-import {
-  slugify,
-  type AdminCar,
-  type AdminShowroom,
-  type CarChanges,
-  type NewVariant,
-  type ShowroomRecord,
-} from "../models/catalogue.model.js";
+import { CarNotFoundError, VariantExistsError } from "../errors/catalogue.errors.js";
 import type {
-  CatalogueRepository,
-  ShowroomWriteResult,
-} from "../repositories/catalogue.repository.js";
-
-export type NewShowroom = Omit<ShowroomRecord, "id"> & { id: string | null };
-export type NewVariantInput = Omit<NewVariant, "id"> & { id: string | null };
+  AdminCar,
+  AdminShowroom,
+  CarChanges,
+  NewVariant,
+  ShowroomRecord,
+} from "../models/catalogue.model.js";
+import {
+  newCar,
+  newShowroom,
+  unwrap,
+  type NewShowroom,
+  type NewVariantInput,
+} from "../models/catalogue-entry.js";
+import type { CatalogueRepository } from "../repositories/catalogue.repository.js";
 
 export class CatalogueService {
   constructor(
@@ -69,30 +61,5 @@ export class CatalogueService {
     if (outcome === "not_found") throw new CarNotFoundError(car.id);
     if (outcome === "exists") throw new VariantExistsError(car.id);
     return car;
-  }
-}
-
-export const newShowroom = (input: NewShowroom): ShowroomRecord => ({
-  ...input,
-  id: input.id ?? slugify(`${input.name} ${input.area}`),
-});
-export const newCar = (input: NewVariantInput): NewVariant => ({
-  ...input,
-  id: input.id ?? slugify(`${input.model} ${input.name}`),
-});
-
-export function unwrap(result: ShowroomWriteResult, showroom: ShowroomRecord): AdminShowroom {
-  if (result.ok) return result.showroom;
-  switch (result.reason) {
-    case "exists":
-      throw new ShowroomExistsError(showroom.id);
-    case "not_found":
-      throw new CatalogueShowroomNotFoundError(showroom.id);
-    case "changed":
-      throw new ShowroomChangedError();
-    case "unknown_pincode":
-      throw new UnknownPincodeError(showroom.pincode);
-    case "location_required":
-      throw new LocationRequiredError(showroom.pincode);
   }
 }

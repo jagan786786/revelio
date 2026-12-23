@@ -1,5 +1,6 @@
 "use client";
 
+import { boughtAs } from "@/lib/owner-type";
 import {
   Check,
   FileText,
@@ -51,7 +52,7 @@ export function QuoteResult({ quote, onEdit }: { quote: QuoteCheck; onEdit: () =
           icon={IndianRupee}
           label="Fair on-road"
           value={formatLakhRange(quote.fair.fairLow, quote.fair.fairHigh)}
-          hint="Your pincode’s rules"
+          hint={`Pincode ${quote.fair.pincode}, ${boughtAs[quote.fair.ownerType]}, ${quote.fair.payment === "loan" ? "on a loan" : "in cash"}`}
         />
         <StatTile
           icon={TriangleAlert}

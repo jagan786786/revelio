@@ -15,6 +15,7 @@ import type {
   TaxRule,
   Variant,
   NewExShowroomPrice,
+  PriceCheck,
   PublishedExShowroomPrice,
 } from "../models/fair-price.model.js";
 import {
@@ -123,8 +124,11 @@ export class PostgresFairPriceRepository implements FairPriceRepository {
       : null;
   }
 
-  publishExShowroomPrice(price: NewExShowroomPrice): Promise<PublishedExShowroomPrice> {
-    return withTransaction(this.pool, (client) => publishPrice(client, price));
+  publishExShowroomPrice(
+    price: NewExShowroomPrice,
+    check: PriceCheck,
+  ): Promise<PublishedExShowroomPrice> {
+    return withTransaction(this.pool, (client) => publishPrice(client, price, check));
   }
 }
 
@@ -132,9 +136,10 @@ export class PostgresFairPriceRepository implements FairPriceRepository {
 export async function publishPrice(
   client: PoolClient,
   price: NewExShowroomPrice,
+  check: PriceCheck,
 ): Promise<PublishedExShowroomPrice> {
   try {
-    return await replaceOpenPrice(client, price);
+    return await replaceOpenPrice(client, price, check);
   } catch (error) {
     throw translateConstraintError(error, price.stateCode);
   }
@@ -143,6 +148,7 @@ export async function publishPrice(
 async function replaceOpenPrice(
   client: PoolClient,
   price: NewExShowroomPrice,
+  check: PriceCheck,
 ): Promise<PublishedExShowroomPrice> {
   // Serialise publishers of the same car, across every process sharing this database.
   // Locking only the open price row is not enough: a second publisher waiting on it wakes
@@ -158,8 +164,8 @@ async function replaceOpenPrice(
   if (variant.rowCount === 0) throw new VariantNotFoundError(price.variantId);
 
   // Lock the open version too: it is the row this transaction changes.
-  const open = await client.query<{ id: number; valid_from: IsoDate }>(
-    `SELECT id, lower(valid_during) AS valid_from
+  const open = await client.query<{ id: number; amount: number; valid_from: IsoDate }>(
+    `SELECT id, amount_paise AS amount, lower(valid_during) AS valid_from
            FROM ex_showroom_prices
           WHERE variant_id = $1 AND state_code = $2 AND upper_inf(valid_during)
             AND withdrawn_at IS NULL
@@ -173,6 +179,7 @@ async function replaceOpenPrice(
         "A new price must start after it.",
     );
   }
+  check(current ? { amount: paise(current.amount), validFrom: current.valid_from } : null);
   if (current) {
     await client.query(
       `UPDATE ex_showroom_prices

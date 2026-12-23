@@ -128,7 +128,7 @@ const SQL_ADD_NOTE = `
   RETURNING id, body, created_by AS by, created_at AS at`;
 
 const SQL_STATUS_CHANGE = `
-  SELECT x.user_id, x.showroom_name, x.variant_name FROM (${SQL_ONE}) x`;
+  SELECT x.user_id, x.showroom_name, x.variant_name, x.status_changed_at FROM (${SQL_ONE}) x`;
 
 const SQL_OFFER_MATCHES = `
   SELECT 1 FROM showroom_offers WHERE id = $1 AND showroom_id = $2 AND variant_id = $3`;
@@ -266,10 +266,11 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
     changedAt,
   }: EnquiryStatusChanged): Promise<EnquiryStatusChange | null> {
     const { rows } = await this.pool.query<
-      Pick<AdminEnquiryRow, "user_id" | "showroom_name" | "variant_name">
+      Pick<AdminEnquiryRow, "user_id" | "showroom_name" | "variant_name" | "status_changed_at">
     >(SQL_STATUS_CHANGE, [enquiryId]);
     const row = rows[0];
-    if (!row) return null;
+    // Moved on since (a retry can arrive after a later change): that change tells the buyer.
+    if (!row || (changedAt && row.status_changed_at?.toISOString() !== changedAt)) return null;
     return {
       enquiryId,
       status,

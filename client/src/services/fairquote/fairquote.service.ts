@@ -31,7 +31,7 @@ import type {
   PublishedShowroomOffer,
   FairPrice,
   FairPriceInput,
-  OwnerType,
+  Purchase,
   QuoteCheck,
   Showroom,
   ShowroomComparison,
@@ -85,22 +85,19 @@ export async function getRulesInForce(stateCode: string): Promise<RulesInForce> 
  */
 export function getQuoteForVariant(
   variantId: string = defaultVariantId,
-  ownerType: OwnerType = "individual",
+  purchase: Partial<Purchase> = {},
 ): QuoteCheck {
-  const fair = calculateFairPrice({ variantId, ownerType });
+  const fair = calculateFairPrice({ ...purchase, variantId });
   return { lines: fair.lines, fair };
 }
 
 /**
- * The starting quote for a car: with the API live, its fair price for the buyer's default
- * area, so the red-as-you-type check matches the audit; otherwise the demo quote.
+ * The starting quote for a car and purchase: the API's fair price when live, so the
+ * red-as-you-type check matches the audit; otherwise the demo quote.
  */
-export async function getQuoteTemplate(
-  variantId: string,
-  ownerType: OwnerType,
-): Promise<QuoteCheck> {
-  if (!liveApi) return getQuoteForVariant(variantId, ownerType);
-  const fair = await liveApi.getFairPrice({ ...defaultFairPriceInput, variantId, ownerType });
+export async function getQuoteTemplate(input: FairPriceInput): Promise<QuoteCheck> {
+  if (!liveApi) return getQuoteForVariant(input.variantId, input);
+  const fair = await liveApi.getFairPrice(input);
   return { lines: fair.lines, fair };
 }
 

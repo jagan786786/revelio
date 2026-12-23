@@ -3,6 +3,9 @@
 import { ArrowRight, CarFront, Gauge, TriangleAlert } from "lucide-react";
 
 import { OwnerTypeField } from "@/components/shared/owner-type-field";
+import { SegmentedControl } from "@/components/shared/segmented-control";
+import { routes } from "@/config/navigation";
+import Link from "next/link";
 import { PriceSplitBar } from "@/components/shared/price-split-bar";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
@@ -25,13 +28,16 @@ import {
   summarizeQuote,
   type QuoteCheck,
   type CarVariant,
-  type OwnerType,
+  type Purchase,
 } from "@/services/fairquote";
 
 type QuoteEntryProps = {
   quote: QuoteCheck;
   onVariantChange: (variantId: string) => void;
-  onOwnerTypeChange: (ownerType: OwnerType) => void;
+  onPurchaseChange: (purchase: Partial<Purchase>) => void;
+  /** Why the fair prices didn't load, if they didn't. */
+  problem?: string | null;
+  onRetry?: () => void;
   onAmountChange: (lineId: string, amount: number) => void;
   onConfirm: () => void;
   /** The cars to choose from (the API's catalogue when live). */
@@ -47,7 +53,9 @@ type QuoteEntryProps = {
 export function QuoteEntry({
   quote,
   onVariantChange,
-  onOwnerTypeChange,
+  onPurchaseChange,
+  problem = null,
+  onRetry,
   onAmountChange,
   onConfirm,
   variants,
@@ -80,9 +88,38 @@ export function QuoteEntry({
               ))}
             </SelectContent>
           </Select>
-          <div className="mt-4">
-            <OwnerTypeField value={quote.fair.ownerType} onChange={onOwnerTypeChange} />
+          <div className="mt-4 grid gap-4 xl:grid-cols-[3fr_2fr]">
+            <OwnerTypeField
+              value={quote.fair.ownerType}
+              onChange={(ownerType) => onPurchaseChange({ ownerType })}
+            />
+            <SegmentedControl
+              label="Payment"
+              value={quote.fair.payment}
+              onValueChange={(payment) => onPurchaseChange({ payment })}
+              options={[
+                { value: "cash", label: "Cash" },
+                { value: "loan", label: "Loan" },
+              ]}
+            />
           </div>
+          <p className="mt-3 text-xs text-muted-foreground">
+            For pincode {quote.fair.pincode}.{" "}
+            <Link
+              href={`${routes.settings}?tab=buying`}
+              className="text-primary underline-offset-2 hover:underline"
+            >
+              Change it in Settings
+            </Link>
+          </p>
+          {problem && (
+            <div role="alert" className="mt-4 space-y-2 rounded-lg bg-danger-soft p-3 text-sm">
+              <p>{problem}</p>
+              <Button type="button" size="sm" variant="outline" onClick={onRetry}>
+                Try again
+              </Button>
+            </div>
+          )}
         </SectionCard>
 
         {groups.map(({ bucket, lines }) => {

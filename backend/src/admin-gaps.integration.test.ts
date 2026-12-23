@@ -1,9 +1,11 @@
 /** Road tax by kind of buyer, new rules and states, imports, contact log and retention. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PostgresEnquiryRepository } from "./features/enquiries/index.js";
 import { createIntegrationApp, inDays } from "./testing/integration-app.js";
 
 type Problem = { code: string; detail: string };
 type Report = { saved: boolean; rows: { ok: boolean; problem: string | null; unusual: boolean }[] };
+type Shown = { component: string; isException: boolean };
 type Price = Problem & { fixed: { lines: { component: string; amountPaise: number }[] } };
 
 let api: Awaited<ReturnType<typeof createIntegrationApp>>;
@@ -31,26 +33,76 @@ describe("road tax (G.O.Ms. No. 53)", () => {
     expect(await roadTax(`${THAR}&ownerType=company`)).toBe(rupees(3_05_000));
   });
 
-  it("has one rule for every price and buyer: no gap, no overlap", async () => {
-    const { rows } = await api.pool.query<{ n: number }>(
-      `SELECT count(*)::int AS n
-         FROM unnest(ARRAY[1, 499999, 500000, 999999, 1000000, 1999999, 2000000, 4999999, 5000000, 90000000]) AS price
-        CROSS JOIN unnest(enum_range(NULL::owner_type)) AS buyer
-        WHERE 1 <> (SELECT count(*) FROM tax_rules t
-                     WHERE t.component = 'road_tax' AND t.withdrawn_at IS NULL AND t.fuels IS NULL
-                       AND t.owner_type = buyer
-                       AND int8range(t.price_min_paise, t.price_max_paise) @> price::bigint * 100)`,
-    );
-    expect(rows[0]?.n).toBe(0);
+  it("follows the order's rates at both ends of every slab, for each kind of buyer", async () => {
+    // [ex-showroom, first car, second car, company], in basis points.
+    const expected: [number, number, number, number][] = [
+      [1_00_000, 1300, 1500, 1500],
+      [4_99_999, 1300, 1500, 1500],
+      [5_00_000, 1400, 1600, 1600],
+      [9_99_999, 1400, 1600, 1600],
+      [10_00_000, 1800, 2000, 2000],
+      [19_99_999, 1800, 2000, 2000],
+      [20_00_000, 2000, 2200, 2200],
+      [49_99_999, 2000, 2200, 2200],
+      [50_00_000, 2100, 2300, 2500], // the order is silent on exactly 50 lakh; priced as above
+      [60_00_000, 2100, 2300, 2500],
+    ];
+    for (const [price, ...rates] of expected) {
+      // One row per live rule, so a gap or an overlap changes the list too.
+      const { rows } = await api.pool.query<{ rate: number }>(
+        `SELECT rate_bps AS rate FROM tax_rules
+          WHERE jurisdiction_code = 'TG' AND component = 'road_tax' AND fuels IS NULL
+            AND withdrawn_at IS NULL AND int8range(price_min_paise, price_max_paise) @> $1::bigint
+          ORDER BY CASE owner_type WHEN 'individual' THEN 1 WHEN 'individual_additional' THEN 2
+                                   ELSE 3 END`,
+        [rupees(price)],
+      );
+      expect([price, ...rows.map((row) => row.rate)]).toEqual([price, ...rates]);
+    }
+  });
+
+  it("prices a 60 lakh car for each kind of buyer", async () => {
+    const car = { brand: "Kia", model: "Carnival", name: "Limousine", fuel: "diesel" };
+    await post("variants", { ...car, transmission: "automatic" });
+    await post("ex-showroom-prices", {
+      variantId: "carnival-limousine",
+      stateCode: "TG",
+      amountPaise: rupees(60_00_000),
+      effectiveFrom: inDays(0),
+      source: "Price list",
+      confirmUnusual: true,
+    });
+    const taxFor = (buyer: string) =>
+      roadTax(`variantId=carnival-limousine&pincode=500084&ownerType=${buyer}`);
+    expect(await taxFor("individual")).toBe(rupees(12_60_000));
+    expect(await taxFor("individual_additional")).toBe(rupees(13_80_000));
+    expect(await taxFor("company")).toBe(rupees(15_00_000));
+  });
+
+  it("waives an electric car's tax up to 31 December 2026, and charges it from the next day", async () => {
+    const charges = async (asOf: string) => {
+      const { fixed } = await priceFor(
+        `variantId=nexon-ev-creative-45&pincode=500084&asOf=${asOf}`,
+      );
+      return ["road_tax", "registration"].map(
+        (code) => fixed.lines.find((line) => line.component === code)?.amountPaise,
+      );
+    };
+    expect(await charges("2026-12-31")).toEqual([0, 0]);
+    expect(await charges("2027-01-01")).toEqual([rupees(2_51_820), rupees(600)]);
   });
 
   it("shows buyers the rules prices are worked out from, without signing in", async () => {
-    const { body } = await api.call<{ rules: { component: string }[]; insurance: object }>(
+    const { body } = await api.call<{ rules: Shown[]; insurance: object }>(
       "",
       "GET",
       "/v1/tax-rules?stateCode=TG",
     );
-    expect(body.rules.filter((rule) => rule.component === "road_tax")).toHaveLength(16);
+    // Without the waivers, whose number depends on the day this runs.
+    const usualTax = body.rules.filter((r) => r.component === "road_tax" && !r.isException);
+    expect(usualTax).toHaveLength(15);
+    // Notes are written by staff for staff.
+    expect(body.rules.some((rule) => "notes" in rule)).toBe(false);
     expect(body.insurance).toMatchObject({ lowBps: 249, highBps: 289 });
   });
 
@@ -156,6 +208,50 @@ describe("prices that need a second look", () => {
   });
 });
 
+describe("prices published at the same moment", () => {
+  it("each is compared with the price really before it", async () => {
+    // 14% below and 14% above today's price: fine alone, 33% apart from each other.
+    const price = (amount: number, day: number) => ({
+      variantId: "nexon-creative-plus",
+      stateCode: "TG",
+      amountPaise: rupees(amount),
+      effectiveFrom: inDays(day),
+      source: "Tata price list",
+    });
+    const [single, file] = await Promise.all([
+      post("ex-showroom-prices", price(9_63_200, 20)),
+      post<Report>("imports/ex-showroom-prices", { rows: [price(12_76_800, 21)], save: true }),
+    ]);
+    // Whoever is first is saved; the other is asked about, or refused as too early.
+    expect([single.status === 201, file.body.saved].filter(Boolean)).toHaveLength(1);
+  });
+
+  it("finds the price before a wrong one however long the history is", async () => {
+    const published = { variantId: "creta-sx-o", stateCode: "TG", source: "Hyundai list" };
+    const wrong = await post("ex-showroom-prices", {
+      ...published,
+      amountPaise: rupees(25_00_000),
+      effectiveFrom: inDays(3),
+      confirmUnusual: true,
+    });
+    await api.pool.query(
+      `INSERT INTO ex_showroom_prices
+         (variant_id, state_code, amount_paise, valid_during, source, created_by, withdrawn_at,
+          withdrawn_reason)
+       SELECT 'creta-sx-o', 'TG', 100000000, daterange('2025-01-01', '2025-01-02'), 'old', 'x', now(),
+              'Typo'
+         FROM generate_series(1, 40)`,
+    );
+    // Close to the wrong price, far from the one before it (16.18 lakh).
+    const refused = await post(`ex-showroom-prices/${wrong.body.id}/correct`, {
+      amountPaise: rupees(24_00_000),
+      source: "Hyundai list",
+      reason: "Typo",
+    });
+    expect(refused.body.detail).toContain("16,18,000");
+  });
+});
+
 describe("imports", () => {
   const cars = [
     { brand: "Kia", model: "Sonet", name: "HTK", fuel: "petrol", transmission: "manual" },
@@ -200,7 +296,12 @@ describe("imports", () => {
     ];
     const asked = await post<Report>("imports/ex-showroom-prices", { rows, save: true });
     expect(asked.body.saved).toBe(false);
-    expect(asked.body.rows.map((r) => r.unusual)).toEqual([false, true]);
+    // Both are first prices, so both are asked about, as in the form.
+    expect(asked.body.rows.map((r) => r.unusual)).toEqual([true, true]);
+    const { rowCount } = await api.pool.query(
+      `SELECT 1 FROM ex_showroom_prices WHERE variant_id LIKE 'sonet%'`,
+    );
+    expect(rowCount).toBe(0);
     const confirmed = { rows, save: true, confirmUnusual: true };
     const saved = await post<Report>("imports/ex-showroom-prices", confirmed);
     expect(saved.body.saved).toBe(true);
@@ -244,6 +345,28 @@ describe("buyers' details", () => {
       `SELECT created_by FROM admin_activity WHERE action = 'enquiry.contact_viewed'`,
     );
     expect(rows).toEqual([{ created_by: "user_support" }]);
+  });
+
+  it("doesn't tell the buyer a status the enquiry has left", async () => {
+    const id = await send("55555555-5555-4555-8555-555555555555");
+    const move = (body: object) =>
+      api.call<{ statusChangedAt: string }>(
+        "admin-token",
+        "PATCH",
+        `/v1/admin/enquiries/${id}`,
+        body,
+      );
+    const sent = (await move({ status: "sent" })).body.statusChangedAt;
+    const closed = (await move({ status: "closed", reason: "bought" })).body.statusChangedAt;
+    const enquiries = new PostgresEnquiryRepository(api.pool);
+    const event = { enquiryId: id };
+    // The "sent" event retried after the enquiry was closed.
+    expect(
+      await enquiries.findStatusChange({ ...event, status: "sent", changedAt: sent }),
+    ).toBeNull();
+    expect(
+      await enquiries.findStatusChange({ ...event, status: "closed", changedAt: closed }),
+    ).toMatchObject({ status: "closed" });
   });
 
   it("blanks only enquiries closed longer ago than the limit, with their notes", async () => {

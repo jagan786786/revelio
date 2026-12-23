@@ -50,7 +50,7 @@ describe("quotesFromCsv", () => {
       problem: "These columns aren’t known: gst.",
     });
     expect(
-      quotesFromCsv(`${header}\nmetro-motors,thar,2026-12-24,2026-12-23,,,,15.2 lakh`),
+      quotesFromCsv(`${header}\nmetro-motors,thar,2026-12-24,2026-12-23,,,,15.2 lakh,,,,`),
     ).toMatchObject({ problem: "Line 2: ex_showroom “15.2 lakh” isn’t a whole number." });
   });
 });

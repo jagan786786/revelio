@@ -8,6 +8,7 @@ import {
   rankShowrooms,
 } from "@/services/fairquote/fairquote.service";
 import { cars } from "./demo-data";
+import { roadTaxRate } from "./telangana-rules";
 import { calculateFairPrice, groupByBucket, overchargeFor, summarizeQuote } from "./demo-pricing";
 
 describe("calculateFairPrice", () => {
@@ -35,6 +36,13 @@ describe("calculateFairPrice", () => {
       fairAmount: 305_000,
     });
     expect(taxFor("company")?.fairAmount).toBe(305_000);
+  });
+
+  it("adds 2 points for a second car, and more for a company, above 50 lakh", () => {
+    expect(roadTaxRate(6_000_000)).toBe(0.21);
+    expect(roadTaxRate(6_000_000, "individual_additional")).toBe(0.23);
+    expect(roadTaxRate(6_000_000, "company")).toBe(0.25);
+    expect(roadTaxRate(4_999_999, "individual_additional")).toBe(0.22);
   });
 
   it("drops hypothecation for cash buyers", () => {

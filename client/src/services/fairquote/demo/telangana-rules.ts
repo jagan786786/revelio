@@ -8,23 +8,23 @@ import type { OwnerType } from "@/services/fairquote/models";
 
 export const LAKH = 100_000;
 
-export type RoadTaxSlab = {
-  below: number | null;
-  /** A person's first car. */
-  rate: number;
-  /** A person's second or later car, or a company's. */
-  otherRate: number;
-  label: string;
-};
+export type RoadTaxSlab = { below: number | null; rates: Record<OwnerType, number>; label: string };
+
+/** A first car's rate, a company's, and a second car's: always 2 points above the first. */
+const rates = (first: number, company: number): Record<OwnerType, number> => ({
+  individual: first / 100,
+  individual_additional: (first + 2) / 100,
+  company: company / 100,
+});
 
 export const telanganaRules = {
-  /** Lifetime road tax on the ex-showroom price: a first car, and any other. */
+  /** Lifetime road tax on the ex-showroom price, for each kind of buyer. */
   roadTaxSlabs: [
-    { below: 5 * LAKH, rate: 0.13, otherRate: 0.15, label: "Below ₹5 lakh" },
-    { below: 10 * LAKH, rate: 0.14, otherRate: 0.16, label: "₹5 lakh to ₹10 lakh" },
-    { below: 20 * LAKH, rate: 0.18, otherRate: 0.2, label: "₹10 lakh to ₹20 lakh" },
-    { below: 50 * LAKH, rate: 0.2, otherRate: 0.22, label: "₹20 lakh to ₹50 lakh" },
-    { below: null, rate: 0.21, otherRate: 0.25, label: "₹50 lakh and above" },
+    { below: 5 * LAKH, rates: rates(13, 15), label: "Below ₹5 lakh" },
+    { below: 10 * LAKH, rates: rates(14, 16), label: "₹5 lakh to ₹10 lakh" },
+    { below: 20 * LAKH, rates: rates(18, 20), label: "₹10 lakh to ₹20 lakh" },
+    { below: 50 * LAKH, rates: rates(20, 22), label: "₹20 lakh to ₹50 lakh" },
+    { below: null, rates: rates(21, 25), label: "₹50 lakh and above" },
   ] satisfies RoadTaxSlab[],
   /** One-time cess on new cars at first registration, from 1 March 2026. */
   roadSafetyCess: 5_000,
@@ -59,6 +59,5 @@ export function roadTaxRate(exShowroom: number, ownerType: OwnerType = "individu
   const slab = telanganaRules.roadTaxSlabs.find(
     (candidate) => candidate.below === null || exShowroom < candidate.below,
   );
-  if (!slab) return 0;
-  return ownerType === "individual" ? slab.rate : slab.otherRate;
+  return slab?.rates[ownerType] ?? 0;
 }

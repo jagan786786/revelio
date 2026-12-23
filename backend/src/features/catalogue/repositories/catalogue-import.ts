@@ -6,7 +6,7 @@ import type { Pool, PoolClient } from "pg";
 import type { z } from "zod";
 import { importRows, type ImportReport } from "../../../shared/database/import-rows.js";
 import { newPincodeBody, newShowroomBody, newVariantBody } from "../dto/catalogue.request.js";
-import { newCar, newShowroom, unwrap } from "../services/catalogue.service.js";
+import { newCar, newShowroom, unwrap } from "../models/catalogue-entry.js";
 import { VariantExistsError } from "../errors/catalogue.errors.js";
 import { insertPincode } from "./area.repository.js";
 import { insertCar, insertShowroom } from "./catalogue.pg-repository.js";

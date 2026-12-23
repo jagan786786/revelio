@@ -5,6 +5,7 @@ import type {
   Location,
   TaxRule,
   NewExShowroomPrice,
+  PriceCheck,
   PublishedExShowroomPrice,
   Variant,
 } from "../models/fair-price.model.js";
@@ -32,7 +33,10 @@ export interface FairPriceRepository {
   /**
    * Starts a new price version on `effectiveFrom` and ends the open one the day before,
    * atomically. Throws PriceVersionConflictError if the open version starts on or after
-   * `effectiveFrom`, and VariantNotFoundError if the variant doesn't exist.
+   * `effectiveFrom`, and VariantNotFoundError if the variant doesn't exist. `check` may refuse.
    */
-  publishExShowroomPrice(price: NewExShowroomPrice): Promise<PublishedExShowroomPrice>;
+  publishExShowroomPrice(
+    price: NewExShowroomPrice,
+    check: PriceCheck,
+  ): Promise<PublishedExShowroomPrice>;
 }

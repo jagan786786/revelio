@@ -7,7 +7,6 @@ import type {
   NewExShowroomPrice,
   PublishedExShowroomPrice,
 } from "../models/fair-price.model.js";
-import { assertStartsSoonEnough } from "../../../shared/domain/admin-entry.js";
 import { calculateFairPrice } from "../engine/pricing-engine.js";
 import {
   InsuranceBandMissingError,
@@ -15,7 +14,7 @@ import {
   PriceNotAvailableError,
   VariantNotFoundError,
 } from "../errors/fair-price.errors.js";
-import { assertUsualPrice, firstPrice } from "./price-record.service.js";
+import { priceCheck } from "./price-policy.js";
 import type { FairPriceRepository } from "../repositories/fair-price.repository.js";
 
 /**
@@ -73,13 +72,10 @@ export class FairPriceService {
     price: NewExShowroomPrice,
     { confirmUnusual = false } = {},
   ): Promise<PublishedExShowroomPrice> {
-    assertStartsSoonEnough(price.effectiveFrom, this.clock());
-    if (!confirmUnusual) {
-      const { variantId, stateCode, effectiveFrom } = price;
-      const last = await this.repository.findExShowroomPrice(variantId, stateCode, effectiveFrom);
-      assertUsualPrice(price, last, todayInIndia(this.clock()));
-      if (!last) throw firstPrice(price.amount);
-    }
-    return this.repository.publishExShowroomPrice(price);
+    const now = this.clock();
+    return this.repository.publishExShowroomPrice(
+      price,
+      priceCheck(price, { now, confirmUnusual }),
+    );
   }
 }

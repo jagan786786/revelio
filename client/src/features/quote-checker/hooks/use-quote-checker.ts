@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useReducer } from "react";
+import { useEffect, useReducer, useRef } from "react";
 import { toast } from "sonner";
 
 import { useAccount } from "@/features/account";
@@ -13,6 +13,7 @@ import {
   isLiveApi,
   quoteTemplateQuery,
   variantsQuery,
+  type Purchase,
 } from "@/services/fairquote";
 import { initialState, reducer, sameQuestion } from "../lib/quote-check-flow";
 
@@ -32,27 +33,47 @@ export function useQuoteChecker() {
   const { data: liveVariants } = useQuery({ ...variantsQuery(), enabled: live });
   const variants = liveVariants && liveVariants.length > 0 ? liveVariants : cars;
 
-  // Starts from how the buyer said they buy, in their settings.
+  // Starts from how the buyer said they buy, in their settings. Settings that load after they
+  // have already chosen here don't undo that choice.
   const { account } = useAccount();
-  const preferred = account?.preferences.buying.ownerType;
+  const preferred = account?.preferences.buying;
+  const hasChosen = useRef(false);
   useEffect(() => {
-    if (preferred) dispatch({ type: "ownerTypeChanged", ownerType: preferred });
+    if (!preferred || hasChosen.current) return;
+    const { pincode, ownerType, payment } = preferred;
+    dispatch({ type: "purchaseChanged", purchase: { pincode, ownerType, payment } });
   }, [preferred]);
+  const changePurchase = (purchase: Partial<Purchase>) => {
+    hasChosen.current = true;
+    dispatch({ type: "purchaseChanged", purchase });
+  };
 
-  const { variantId, ownerType } = state.quote.fair;
-  const { data: template } = useQuery({
-    ...quoteTemplateQuery(variantId, ownerType),
+  const { variantId, pincode, ownerType, payment } = state.quote.fair;
+  const templateQuery = useQuery({
+    ...quoteTemplateQuery({ variantId, pincode, ownerType, payment }),
     enabled: live,
   });
+  const template = templateQuery.data;
   useEffect(() => {
     if (template) dispatch({ type: "templateLoaded", quote: template });
   }, [template]);
 
+  // What is on screen now, for an answer that arrives later.
+  const onScreen = useRef(state.quote);
+  useEffect(() => {
+    onScreen.current = state.quote;
+  }, [state.quote]);
+
   const audit = useMutation({
     mutationFn: auditQuote,
-    onSuccess: (audited) => {
+    onSuccess: (audited, submitted) => {
+      // Neither shown nor saved: the negotiation pack must not use an answer to an old quote.
+      if (onScreen.current !== submitted) {
+        toast.info("You changed the quote while we checked it. Check it again.");
+        return;
+      }
       saveQuoteCheck(audited);
-      dispatch({ type: "confirmed", quote: audited });
+      dispatch({ type: "confirmed", quote: audited, submitted });
       window.scrollTo({ top: 0, behavior: scrollBehavior() });
     },
     onError: (error) => toast.error(error.message),
@@ -67,6 +88,10 @@ export function useQuoteChecker() {
   return {
     state,
     dispatch,
+    changePurchase,
+    /** The fair prices for this car and purchase didn't load: why, and trying again. */
+    problem: live && templateQuery.isError ? templateQuery.error.message : null,
+    retry: () => void templateQuery.refetch(),
     handleConfirm,
     variants,
     confirming: audit.isPending || waitingForLiveData,

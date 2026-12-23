@@ -19,6 +19,7 @@ import type {
   IsoDate,
   Location,
   NewExShowroomPrice,
+  PriceCheck,
   PublishedExShowroomPrice,
   TaxRule,
   Variant,
@@ -78,7 +79,10 @@ export class CachedFairPriceRepository implements FairPriceRepository {
     return this.inner.findExShowroomPrice(variantId, stateCode, asOf);
   }
 
-  publishExShowroomPrice(price: NewExShowroomPrice): Promise<PublishedExShowroomPrice> {
-    return this.inner.publishExShowroomPrice(price);
+  publishExShowroomPrice(
+    price: NewExShowroomPrice,
+    check: PriceCheck,
+  ): Promise<PublishedExShowroomPrice> {
+    return this.inner.publishExShowroomPrice(price, check);
   }
 }

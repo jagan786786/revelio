@@ -120,6 +120,7 @@ export const newBandBody = z
 export function toRuleJson(rule: RuleVersion) {
   return {
     ...toRuleInForceJson(rule),
+    notes: rule.notes, // for admins: written for each other, not for buyers
     replacesId: rule.replacesId,
     replaced: rule.replaced,
     added: rule.added,
@@ -143,7 +144,8 @@ export function toRuleInForceJson(rule: TaxRule) {
     validFrom: rule.validFrom,
     validUntil: rule.validTo,
     sourceReference: rule.sourceReference,
-    notes: rule.notes,
+    /** Wins over the usual rules it overlaps, like a waiver. */
+    isException: rule.priority > 0,
   };
 }
 

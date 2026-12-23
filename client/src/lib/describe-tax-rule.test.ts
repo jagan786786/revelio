@@ -15,6 +15,7 @@ const rule = (conditions: Partial<TaxRule["conditions"]>): TaxRule => ({
   replacesId: null,
   replaced: false,
   added: false,
+  isException: false,
   conditions: {
     priceMinRupees: 0,
     priceMaxRupees: null,

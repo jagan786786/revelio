@@ -1,7 +1,10 @@
 /** Reading a spreadsheet saved as CSV. What the values mean is up to each kind of file. */
 
-/** RFC 4180: commas, quoted cells with "" for a quote, and line breaks inside quotes. */
-export function parseCsv(text: string): { cells: string[]; line: number }[] {
+/**
+ * RFC 4180: commas, quoted cells with "" for a quote, and line breaks inside quotes. Null when
+ * a quote is never closed: everything after it would be read as one cell.
+ */
+export function parseCsv(text: string): { cells: string[]; line: number }[] | null {
   const rows: { cells: string[]; line: number }[] = [];
   let cells: string[] = [];
   let cell = "";
@@ -34,6 +37,7 @@ export function parseCsv(text: string): { cells: string[]; line: number }[] {
       line += 1;
     } else if (char !== "\r") cell += char;
   }
+  if (quoted) return null;
   endRow();
   return rows;
 }
@@ -61,9 +65,14 @@ export function readCsvTable(
   text: string,
   { columns: known, required }: { columns: readonly string[]; required: readonly string[] },
 ): CsvTable {
-  const [header, ...rows] = parseCsv(text);
+  const parsed = parseCsv(text);
+  if (!parsed) return { ok: false, problem: 'A quote mark (") is opened and never closed.' };
+  const [header, ...rows] = parsed;
   if (!header || rows.length === 0) return { ok: false, problem: "The file has no rows in it." };
   const columns = header.cells.map((name) => name.toLowerCase());
+  // Two columns of one name: which amount is meant is anyone's guess.
+  const repeated = columns.find((name, index) => name !== "" && columns.indexOf(name) !== index);
+  if (repeated) return { ok: false, problem: `The column ${repeated} is there twice.` };
   const missing = required.filter((name) => !columns.includes(name));
   if (missing.length > 0) {
     return { ok: false, problem: `The first row is missing: ${missing.join(", ")}.` };
@@ -71,6 +80,14 @@ export function readCsvTable(
   const unknown = columns.filter((name) => name !== "" && !known.includes(name));
   if (unknown.length > 0) {
     return { ok: false, problem: `These columns aren’t known: ${unknown.join(", ")}.` };
+  }
+  // A comma too many or too few moves every value after it into the wrong column.
+  const uneven = rows.find(({ cells }) => cells.length !== columns.length);
+  if (uneven) {
+    return {
+      ok: false,
+      problem: `Line ${String(uneven.line)} has ${String(uneven.cells.length)} cells, and the first row has ${String(columns.length)}.`,
+    };
   }
   return {
     ok: true,

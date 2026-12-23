@@ -44,6 +44,9 @@ export type FairPriceInput = {
   payment: PaymentMode;
 };
 
+/** Who buys, where and how: with the car, everything a fair price depends on. */
+export type Purchase = Omit<FairPriceInput, "variantId">;
+
 export type FairPrice = FairPriceInput & {
   variant: CarVariant;
   fixedTotal: number;

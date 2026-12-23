@@ -121,8 +121,11 @@ describe("PostgresFairPriceRepository (real Postgres, migrated and seeded)", () 
       createdBy: "user_test_admin",
     };
 
+    /** These tests are about dates; the amounts have their own (price-policy). */
+    const anyAmount = () => undefined;
+
     it("closes the open version the day before and keeps history", async () => {
-      const published = await repository.publishExShowroomPrice(newPrice);
+      const published = await repository.publishExShowroomPrice(newPrice, anyAmount);
 
       expect(published).toMatchObject({ validFrom: "2027-01-01", amount: rupees(16_49_000) });
       expect(published.supersededId).toEqual(expect.any(Number));
@@ -135,18 +138,21 @@ describe("PostgresFairPriceRepository (real Postgres, migrated and seeded)", () 
     });
 
     it("refuses a price that doesn't start after the current one", async () => {
-      await expect(repository.publishExShowroomPrice(newPrice)).rejects.toBeInstanceOf(
+      await expect(repository.publishExShowroomPrice(newPrice, anyAmount)).rejects.toBeInstanceOf(
         PriceVersionConflictError,
       );
     });
 
     it("lets only one of two simultaneous publishes win", async () => {
       const attempt = (rupeesAmount: number) =>
-        repository.publishExShowroomPrice({
-          ...newPrice,
-          amount: rupees(rupeesAmount),
-          effectiveFrom: "2027-04-01",
-        });
+        repository.publishExShowroomPrice(
+          {
+            ...newPrice,
+            amount: rupees(rupeesAmount),
+            effectiveFrom: "2027-04-01",
+          },
+          anyAmount,
+        );
 
       const results = await Promise.allSettled([attempt(16_99_000), attempt(17_09_000)]);
 
@@ -170,16 +176,22 @@ describe("PostgresFairPriceRepository (real Postgres, migrated and seeded)", () 
         for (let round = 0; round < 10; round += 1) {
           const month = String(round + 1).padStart(2, "0");
           const results = await Promise.allSettled([
-            repository.publishExShowroomPrice({
-              ...newPrice,
-              variantId: "nexon-creative-plus",
-              effectiveFrom: `2028-${month}-01`,
-            }),
-            otherProcess.publishExShowroomPrice({
-              ...newPrice,
-              variantId: "nexon-creative-plus",
-              effectiveFrom: `2028-${month}-15`,
-            }),
+            repository.publishExShowroomPrice(
+              {
+                ...newPrice,
+                variantId: "nexon-creative-plus",
+                effectiveFrom: `2028-${month}-01`,
+              },
+              anyAmount,
+            ),
+            otherProcess.publishExShowroomPrice(
+              {
+                ...newPrice,
+                variantId: "nexon-creative-plus",
+                effectiveFrom: `2028-${month}-15`,
+              },
+              anyAmount,
+            ),
           ]);
           for (const result of results) {
             if (result.status === "rejected") {
@@ -204,10 +216,10 @@ describe("PostgresFairPriceRepository (real Postgres, migrated and seeded)", () 
 
     it("reports an unknown variant or state as such, not as a database error", async () => {
       await expect(
-        repository.publishExShowroomPrice({ ...newPrice, variantId: "no-such-car" }),
+        repository.publishExShowroomPrice({ ...newPrice, variantId: "no-such-car" }, anyAmount),
       ).rejects.toBeInstanceOf(VariantNotFoundError);
       await expect(
-        repository.publishExShowroomPrice({ ...newPrice, stateCode: "KA" }),
+        repository.publishExShowroomPrice({ ...newPrice, stateCode: "KA" }, anyAmount),
       ).rejects.toBeInstanceOf(StateNotServedError);
     });
   });
