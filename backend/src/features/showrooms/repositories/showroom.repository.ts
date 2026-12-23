@@ -25,6 +25,8 @@ export interface ShowroomRepository {
     radiusKm: number;
     asOf: IsoDate;
     ranking: Ranking;
+    /** Charge codes a quote needs to be comparable; those that have them all come first. */
+    required: string[];
     limit: number;
   }): Promise<{ offers: NearbyOffer[]; total: number }>;
   findShowroom(showroomId: string): Promise<Showroom | null>;

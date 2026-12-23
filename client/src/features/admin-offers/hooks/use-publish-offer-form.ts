@@ -82,7 +82,10 @@ export function usePublishOfferForm(correcting: QuoteRecord | null, onDone: () =
   const benefits = useFieldArray({ control: form.control, name: "benefits" });
 
   const save = useConfirmedSave(
-    (values: OfferValues, confirmUnusual): Promise<{ id: number; supersededId?: number | null }> =>
+    (
+      values: OfferValues,
+      { confirmUnusual },
+    ): Promise<{ id: number; supersededId?: number | null }> =>
       correcting
         ? adminTools().correctQuote(
             correcting.id,

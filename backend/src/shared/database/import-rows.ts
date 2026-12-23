@@ -17,6 +17,8 @@ export const importBody = z.strictObject({
   rows: z.array(z.unknown()).min(1).max(MAX_IMPORT_ROWS),
   save: z.boolean(),
   confirmUnusual: z.boolean().default(false),
+  /** By row: the warning the admin said yes to (null = that row had none). */
+  reviewedWarnings: z.array(z.string().max(1_000).nullable()).max(MAX_IMPORT_ROWS).optional(),
 });
 
 export type RowReport = {
@@ -33,15 +35,15 @@ export function importRows<T>(
     schema: z.ZodType<T>;
     save: boolean;
     /** Saves one row on the given connection; throws a DomainError if it can't. */
-    write: (client: PoolClient, row: T) => Promise<unknown>;
+    write: (client: PoolClient, row: T, index: number) => Promise<unknown>;
   },
 ): Promise<ImportReport> {
-  const writeOne = async (client: PoolClient, raw: unknown): Promise<RowReport> => {
+  const writeOne = async (client: PoolClient, raw: unknown, index: number): Promise<RowReport> => {
     const parsed = options.schema.safeParse(raw);
     if (!parsed.success) return { ok: false, problem: describe(parsed.error), unusual: false };
     await client.query("SAVEPOINT one_row");
     try {
-      await options.write(client, parsed.data);
+      await options.write(client, parsed.data, index);
       return { ok: true, problem: null, unusual: false };
     } catch (error) {
       if (!(error instanceof DomainError)) throw error;
@@ -54,7 +56,7 @@ export function importRows<T>(
     // One import at a time: two files with the same rows in another order would deadlock.
     await client.query("SELECT pg_advisory_xact_lock(hashtext('admin_import'))");
     const report: RowReport[] = [];
-    for (const row of rows) report.push(await writeOne(client, row));
+    for (const [index, row] of rows.entries()) report.push(await writeOne(client, row, index));
     return { saved: options.save && report.every((row) => row.ok), rows: report };
   };
   return withTransaction(pool, writeAll, (report) => report.saved);

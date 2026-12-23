@@ -7,6 +7,7 @@ import { Stat } from "@/components/shared/stat";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
 import { formatLakhRange, formatRupees } from "@/lib/format";
+import { purchaseHref } from "@/lib/purchase-link";
 import type { PriceCheckRecord } from "@/providers/workspace-store";
 
 export function CurrentCarCard({ latest }: { latest: PriceCheckRecord | undefined }) {
@@ -58,7 +59,7 @@ export function CurrentCarCard({ latest }: { latest: PriceCheckRecord | undefine
       </div>
       <div className="mt-6 flex flex-col gap-2 sm:flex-row">
         <Button asChild>
-          <Link href={routes.quoteChecker}>Audit a quote for this car</Link>
+          <Link href={purchaseHref(routes.quoteChecker, latest)}>Audit a quote for this car</Link>
         </Button>
         <Button asChild variant="outline">
           <Link href={routes.calculator}>Change car</Link>

@@ -1,10 +1,10 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useReducer, useRef } from "react";
+import { useCallback, useEffect, useReducer, useRef } from "react";
 import { toast } from "sonner";
 
-import { useAccount } from "@/features/account";
+import { usePurchase } from "@/features/purchase";
 import { scrollBehavior } from "@/lib/motion";
 import { useQuoteCheck } from "@/providers/quote-check-provider";
 import {
@@ -13,6 +13,7 @@ import {
   isLiveApi,
   quoteTemplateQuery,
   variantsQuery,
+  type FairPriceInput,
   type Purchase,
 } from "@/services/fairquote";
 import { initialState, reducer, sameQuestion } from "../lib/quote-check-flow";
@@ -33,19 +34,35 @@ export function useQuoteChecker() {
   const { data: liveVariants } = useQuery({ ...variantsQuery(), enabled: live });
   const variants = liveVariants && liveVariants.length > 0 ? liveVariants : cars;
 
-  // Starts from how the buyer said they buy, in their settings. Settings that load after they
-  // have already chosen here don't undo that choice.
-  const { account } = useAccount();
-  const preferred = account?.preferences.buying;
+  // Starts with the purchase the link names, or else the one they are working on. Anything that
+  // loads after they have chosen for themselves doesn't undo it.
+  const current = usePurchase();
   const hasChosen = useRef(false);
   useEffect(() => {
-    if (!preferred || hasChosen.current) return;
-    const { pincode, ownerType, payment } = preferred;
-    dispatch({ type: "purchaseChanged", purchase: { pincode, ownerType, payment } });
-  }, [preferred]);
+    if (!hasChosen.current) dispatch({ type: "purchaseCarried", purchase: current });
+  }, [current]);
+  const startWith = useCallback(
+    (fromLink: Partial<FairPriceInput>) => {
+      // The demo prices only its own cars.
+      const { variantId = current.variantId } = fromLink;
+      const known = live || cars.some((car) => car.id === variantId);
+      const purchase = {
+        ...current,
+        ...fromLink,
+        variantId: known ? variantId : current.variantId,
+      };
+      hasChosen.current = true;
+      dispatch({ type: "purchaseCarried", purchase });
+    },
+    [current, live],
+  );
   const changePurchase = (purchase: Partial<Purchase>) => {
     hasChosen.current = true;
     dispatch({ type: "purchaseChanged", purchase });
+  };
+  const changeVariant = (variantId: string) => {
+    hasChosen.current = true;
+    dispatch({ type: "variantChanged", variantId });
   };
 
   const { variantId, pincode, ownerType, payment } = state.quote.fair;
@@ -88,6 +105,8 @@ export function useQuoteChecker() {
   return {
     state,
     dispatch,
+    startWith,
+    changeVariant,
     changePurchase,
     /** The fair prices for this car and purchase didn't load: why, and trying again. */
     problem: live && templateQuery.isError ? templateQuery.error.message : null,

@@ -50,7 +50,8 @@ export type PriceCorrection = {
 export type PriceImportOptions = {
   save: boolean;
   by: string;
-  checkFor: (price: NewExShowroomPrice) => PriceCheck;
+  /** `index`: the row's place in the file, from 0. */
+  checkFor: (price: NewExShowroomPrice, index: number) => PriceCheck;
 };
 
 /** As PriceCheck, also given the version being replaced. */
@@ -143,9 +144,9 @@ export class PostgresPriceRecordRepository implements PriceRecordRepository {
     return importRows(this.pool, rows, {
       schema: priceRow,
       save,
-      write: async (client, { amountPaise, ...row }) => {
+      write: async (client, { amountPaise, ...row }, index) => {
         const price = { ...row, amount: paise(amountPaise), createdBy: by };
-        await publishPrice(client, price, checkFor(price));
+        await publishPrice(client, price, checkFor(price, index));
       },
     });
   }

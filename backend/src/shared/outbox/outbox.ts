@@ -11,6 +11,7 @@
  * Put ids in the payload, never personal data.
  */
 import type { Pool, PoolClient } from "pg";
+import type { IsoDate } from "../utils/types.js";
 
 export type OutboxEvent = { kind: string; payload: Record<string, string | number> };
 
@@ -27,7 +28,10 @@ export interface OutboxStore {
 /** After this many tries an event is left for a person to look at (about 15 hours). */
 export const MAX_ATTEMPTS = 20;
 
-const SQL_ADD = `INSERT INTO outbox_events (kind, payload) VALUES ($1, $2::jsonb)`;
+// Due now, or when the day $3 begins in India if that is later.
+const SQL_ADD = `
+  INSERT INTO outbox_events (kind, payload, next_attempt_at)
+  VALUES ($1, $2::jsonb, greatest(now(), $3::date::timestamp AT TIME ZONE 'Asia/Kolkata'))`;
 
 // Claiming books the retry up front (30 s, 1 min, 2 min … at most 1 hour), so if this process
 // dies while delivering, the event simply becomes due again. SKIP LOCKED lets several
@@ -48,9 +52,13 @@ const SQL_DELIVERED = `
 
 const SQL_FAILED = `UPDATE outbox_events SET last_error = left($2, 500) WHERE id = $1`;
 
-/** Records an event on the caller's transaction. */
-export async function addToOutbox(client: PoolClient, event: OutboxEvent): Promise<void> {
-  await client.query(SQL_ADD, [event.kind, JSON.stringify(event.payload)]);
+/** Records an event on the caller's transaction. `notBefore`: hold it until that day in India. */
+export async function addToOutbox(
+  client: PoolClient,
+  event: OutboxEvent,
+  { notBefore = null }: { notBefore?: IsoDate | null } = {},
+): Promise<void> {
+  await client.query(SQL_ADD, [event.kind, JSON.stringify(event.payload), notBefore]);
 }
 
 export class PostgresOutboxStore implements OutboxStore {

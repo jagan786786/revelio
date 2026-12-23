@@ -8,6 +8,7 @@
  */
 import type { Pool, PoolClient } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
+import { withOpenAccount } from "../../../shared/database/open-account.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import { addToOutbox } from "../../../shared/outbox/outbox.js";
 import {
@@ -138,7 +139,7 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
 
   /** The enquiry and the event that alerts the team are stored together. */
   createOnce(enquiry: NewEnquiry): Promise<{ enquiry: Enquiry; created: boolean }> {
-    return withTransaction(this.pool, (client) => this.insertOnce(client, enquiry));
+    return withOpenAccount(this.pool, enquiry.userId, (client) => this.insertOnce(client, enquiry));
   }
 
   private async insertOnce(

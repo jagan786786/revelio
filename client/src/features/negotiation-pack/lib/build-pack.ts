@@ -1,13 +1,19 @@
 import { formatLakhRange, formatRupees } from "@/lib/format";
-import { rankShowrooms, summarizeQuote, type QuoteCheck } from "@/services/fairquote";
+import { summarizeQuote, type QuoteCheck, type Showroom } from "@/services/fairquote";
 
 export type NegotiationPack = ReturnType<typeof buildNegotiationPack>;
 
-/** Everything the buyer takes to the showroom, derived from their reviewed quote. */
-export function buildNegotiationPack(quote: QuoteCheck) {
+/**
+ * Everything the buyer takes to the showroom: their reviewed quote, and the lowest complete
+ * quote nearby (null while it isn't known: then the pack doesn't mention one), with whose it is.
+ */
+export function buildNegotiationPack(
+  quote: QuoteCheck,
+  lowestNearby: Showroom | null,
+  nearbyNote = lowestNearby?.name ?? "",
+) {
   const { fair } = quote;
   const summary = summarizeQuote(quote.lines);
-  const bestShowroom = rankShowrooms(fair.variantId)[0] ?? null;
 
   const script = [
     `I’m comparing the same ${fair.variant.name} across a few Hyderabad showrooms.`,
@@ -19,9 +25,7 @@ export function buildNegotiationPack(quote: QuoteCheck) {
   const shareText = [
     `FairQuote negotiation notes — ${fair.variant.name}`,
     `Fair on-road: ${formatLakhRange(fair.fairLow, fair.fairHigh)}`,
-    bestShowroom
-      ? `Best nearby: ${formatRupees(bestShowroom.effectivePrice)} (${bestShowroom.name})`
-      : null,
+    lowestNearby ? `Lowest nearby: ${formatRupees(lowestNearby.price)} · ${nearbyNote}` : null,
     `Insurance market estimate: from ${formatRupees(fair.insuranceLow)}`,
     "",
     ...script,
@@ -29,7 +33,7 @@ export function buildNegotiationPack(quote: QuoteCheck) {
     .filter((line) => line !== null)
     .join("\n");
 
-  return { fair, summary, bestShowroom, script, shareText };
+  return { fair, summary, lowestNearby, nearbyNote, script, shareText };
 }
 
 /** The pack's footer: where its numbers come from, said honestly. */

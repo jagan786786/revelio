@@ -22,3 +22,9 @@ export function formatLakhRange(low: number, high: number) {
   const decimals = low !== high && formatLakhs(low) === formatLakhs(high) ? 2 : 1;
   return `${formatLakhs(low, decimals)} – ${formatLakhs(high, decimals)}`;
 }
+
+/** A charge's fair amount: one figure, or "₹37,973 to ₹44,073" for a market price. */
+export const formatFair = ({ fairAmount, fairHigh }: { fairAmount: number; fairHigh?: number }) =>
+  fairHigh !== undefined && fairHigh > fairAmount
+    ? `${formatRupees(fairAmount)} to ${formatRupees(fairHigh)}`
+    : formatRupees(fairAmount);

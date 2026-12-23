@@ -30,7 +30,12 @@ export type PriceLine = {
   id: string;
   label: string;
   dealerAmount: number;
+  /** What the line should cost; for a range, its low end. */
   fairAmount: number;
+  /** For a range only: its high end. Anything up to it is a fair price. */
+  fairHigh?: number;
+  /** After an audit: what the server says is above fair (see overchargeFor). */
+  overcharge?: number;
   bucket: ChargeBucket;
   source: string;
   explanation: string;
@@ -92,6 +97,14 @@ export type QuoteSummary = {
 
 export type ShowroomHighlight = { label: string; tone: "positive" | "negative" | "neutral" };
 
+export const SHOWROOM_BADGES = [
+  "best_value",
+  "lowest_price",
+  "nearest",
+  "fastest_delivery",
+] as const;
+export type ShowroomBadge = (typeof SHOWROOM_BADGES)[number];
+
 export type ShowroomConfidence = "verified" | "estimated";
 
 export type ShowroomContact = { phone: string; whatsapp: string | null; email: string | null };
@@ -101,7 +114,14 @@ export type Showroom = {
   name: string;
   area: string;
   distanceKm: number;
-  effectivePrice: number;
+  /** What the buyer pays: every charge, less the discount everyone gets. */
+  price: number;
+  /** `price` less what the extras it includes would cost elsewhere. */
+  valuePrice: number;
+  /** False when the quote leaves charges out: listed last, never the lowest price. */
+  complete: boolean;
+  /** How it stands out among the complete quotes; decided where the ranking is. */
+  badges: ShowroomBadge[];
   confidence: ShowroomConfidence;
   verifiedDaysAgo?: number;
   highlights: ShowroomHighlight[];

@@ -31,24 +31,45 @@ export class OwnRoleError extends DomainError {
   }
 }
 
+export type RoleChange = { by: string; userId: string; from: Role; to: Role };
+
+/**
+ * The record of role changes. It is written BEFORE the sign-in provider is asked, because the
+ * two can't be saved together: a change can then be left unfinished in the log, but never missing.
+ */
 export interface RoleLog {
-  roleChanged(change: { by: string; userId: string; from: Role; to: Role }): Promise<void>;
+  /** Records what is about to be asked for. */
+  begin(change: RoleChange): Promise<void>;
+  /** Marks this person's latest unfinished change to `to` as done; nothing to do if none is. */
+  finish(userId: string, to: Role): Promise<void>;
 }
+
+// One row for each change, whether it needed one try or several.
+const SQL_FINISH = `
+  UPDATE admin_activity SET action = 'team_member.role_changed'
+   WHERE id = (SELECT id FROM admin_activity
+                WHERE entity_type = 'team_member' AND entity_id = $1
+                ORDER BY id DESC LIMIT 1)
+     AND action = 'team_member.role_requested' AND details->>'to' = $2`;
 
 /** Ids only: a name or email here would outlive the person's account. */
 export class ActivityRoleLog implements RoleLog {
   constructor(private readonly pool: Pool) {}
 
-  roleChanged({ by, userId, from, to }: Parameters<RoleLog["roleChanged"]>[0]): Promise<void> {
+  begin({ by, userId, from, to }: RoleChange): Promise<void> {
     return withTransaction(this.pool, (client) =>
       recordActivity(client, {
         by,
-        action: "team_member.role_changed",
+        action: "team_member.role_requested",
         entity: "team_member",
         entityId: userId,
         details: { from, to },
       }),
     );
+  }
+
+  async finish(userId: string, to: Role): Promise<void> {
+    await this.pool.query(SQL_FINISH, [userId, to]);
   }
 }
 
@@ -78,9 +99,12 @@ export class TeamService {
 
   private async setRole(member: TeamMember, role: Role, by: string): Promise<TeamMember> {
     if (member.userId === by) throw new OwnRoleError();
-    if (member.role === role) return member;
-    await this.connected().setRole(member.userId, role);
-    await this.log.roleChanged({ by, userId: member.userId, from: member.role, to: role });
+    // Already so, perhaps from a try that stopped before the log was finished: finish it now.
+    if (member.role !== role) {
+      await this.log.begin({ by, userId: member.userId, from: member.role, to: role });
+      await this.connected().setRole(member.userId, role);
+    }
+    await this.log.finish(member.userId, role);
     return { ...member, role };
   }
 

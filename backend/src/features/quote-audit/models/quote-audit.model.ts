@@ -51,7 +51,7 @@ export type AuditedLine = {
   fairAmount: Paise;
   /** For a range only: the high end of the fair range. */
   fairHigh: Paise | null;
-  /** Dealer amount above fair, beyond the tolerance; 0 otherwise. */
+  /** Dealer amount above fair (above the high end, for a range), beyond the tolerance; or 0. */
   overcharge: Paise;
   verdict: LineVerdict;
   /** Why the fair amount is what it is. */
@@ -78,6 +78,6 @@ export type FairPriceForAudit = {
   insurance: { low: Paise; high: Paise; source: string };
 };
 
-export interface FairPriceSource {
-  calculate(request: Omit<QuoteToAudit, "lines">): Promise<FairPriceForAudit>;
+export interface FairPriceSource<Fair extends FairPriceForAudit = FairPriceForAudit> {
+  calculate(request: Omit<QuoteToAudit, "lines">): Promise<Fair>;
 }

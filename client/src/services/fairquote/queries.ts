@@ -39,7 +39,8 @@ export const fairquoteKeys = {
     [...fairquoteKeys.all, "notification-settings", sessionId ?? null] as const,
 };
 
-type ComparisonParams = { variantId: string; radiusKm: number; pincode?: string };
+/** What is bought, by whom and where from, and how far to look. */
+export type ComparisonParams = FairPriceInput & { radiusKm: number };
 
 /** Cars we can price. Kept until the page is reloaded; rarely changes while someone browses. */
 export const variantsQuery = () =>

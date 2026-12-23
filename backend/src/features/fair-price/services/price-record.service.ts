@@ -2,7 +2,7 @@
 import { versionState, type VersionState } from "../../../shared/domain/admin-entry.js";
 import { toPage, type Page } from "../../../shared/http/paging.js";
 import { systemClock, todayInIndia, type Clock } from "../../../shared/utils/time.js";
-import { assertUsualCorrection, priceCheck } from "./price-policy.js";
+import { assertUsualCorrection, priceCheck, type Confirmation } from "./price-policy.js";
 import type {
   PriceCorrection,
   PriceRecord,
@@ -13,6 +13,14 @@ import type {
 export const PRICE_PAGE_SIZE = 30;
 
 export type PriceRecordWithState = PriceRecord & { state: VersionState };
+
+type ImportInput = {
+  save: boolean;
+  by: string;
+  confirmUnusual: boolean;
+  /** By row: the warning the admin said yes to. */
+  reviewedWarnings?: (string | null)[] | undefined;
+};
 
 export class PriceRecordService {
   constructor(
@@ -32,22 +40,21 @@ export class PriceRecordService {
     };
   }
 
-  correct(
-    id: number,
-    { confirmUnusual, ...correction }: PriceCorrection & { confirmUnusual: boolean },
-  ) {
+  correct(id: number, input: PriceCorrection & Confirmation) {
+    const { confirmUnusual, reviewedWarning, ...correction } = input;
     return this.repository.correct(id, correction, (before, wrong) => {
-      if (!confirmUnusual) assertUsualCorrection(correction.amount, before, wrong);
+      assertUsualCorrection(correction.amount, before, wrong, { confirmUnusual, reviewedWarning });
     });
   }
 
   /** Many prices from one file: all saved, or none (see importRows). */
-  import(rows: unknown[], options: { save: boolean; confirmUnusual: boolean; by: string }) {
+  import(rows: unknown[], options: ImportInput) {
     const now = this.clock();
-    const { confirmUnusual, ...rest } = options;
+    const { confirmUnusual, reviewedWarnings, ...rest } = options;
     return this.repository.importPrices(rows, {
       ...rest,
-      checkFor: (price) => priceCheck(price, { now, confirmUnusual }),
+      checkFor: (price, index) =>
+        priceCheck(price, { now, confirmUnusual, reviewedWarning: reviewedWarnings?.[index] }),
     });
   }
 

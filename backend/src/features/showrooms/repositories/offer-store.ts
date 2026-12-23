@@ -127,10 +127,18 @@ export async function publishOffer(
       totalPaise: totalOf(offer),
     },
   });
-  const { showroomId, variantId } = offer;
-  const payload: OfferPublished = { offerId: id, showroomId, variantId };
-  await addToOutbox(client, { kind: OFFER_PUBLISHED, payload });
+  const { showroomId, variantId, effectiveFrom } = offer;
+  await announceOffer(client, { offerId: id, showroomId, variantId }, effectiveFrom);
   return { id, supersededId: current?.id ?? null };
+}
+
+/** Buyers are told on the day the quote starts: before that, the page the alert opens hasn't got it. */
+export function announceOffer(
+  client: PoolClient,
+  payload: OfferPublished,
+  startsOn: IsoDate,
+): Promise<void> {
+  return addToOutbox(client, { kind: OFFER_PUBLISHED, payload }, { notBefore: startsOn });
 }
 
 /** One statement per table, whatever the number of lines (arrays, not string building). */

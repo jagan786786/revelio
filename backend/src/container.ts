@@ -39,6 +39,7 @@ import {
   PostgresRuleRepository,
   PriceRecordService,
   RuleService,
+  toFairPriceJson,
   type FairPrice,
   type FairPriceRepository,
 } from "./features/fair-price/index.js";
@@ -110,7 +111,7 @@ export function createContainer(
   // Personal data, and which accounts are closed (access control refuses their tokens).
   const personalData = new PostgresPersonalDataStore(database.pool);
   const notificationService = new NotificationService(
-    new PostgresNotificationRepository(database.pool),
+    new PostgresNotificationRepository(database.pool, config.quoteAge.hiddenAfterDays),
   );
 
   const enquiryRepository = new PostgresEnquiryRepository(database.pool);
@@ -215,7 +216,7 @@ export function createContainer(
     ),
     activityRepository: new PostgresActivityRepository(database.pool),
     // The fair-price service is the quote audit's FairPriceSource (port → adapter).
-    quoteAuditService: new QuoteAuditService(fairPriceService),
+    quoteAuditService: new QuoteAuditService(fairPriceService, toFairPriceJson),
     showroomService,
     enquiryService,
     catalogueService: new CatalogueService(new PostgresCatalogueRepository(database.pool), clock),

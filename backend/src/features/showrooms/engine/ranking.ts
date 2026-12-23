@@ -16,7 +16,9 @@ type Evaluated = NearbyOffer & { evaluation: OfferEvaluation };
 type Comparator = (a: Evaluated, b: Evaluated) => number;
 
 const byDistance: Comparator = (a, b) => a.distanceKm - b.distanceKm;
-const stable: Comparator = (a, b) => byDistance(a, b) || a.showroom.id.localeCompare(b.showroom.id);
+/** By character code, as the query orders them (COLLATE "C"). */
+const compareIds = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+const stable: Comparator = (a, b) => byDistance(a, b) || compareIds(a.showroom.id, b.showroom.id);
 /** Unknown waiting time sorts last. */
 const waiting = (offer: Evaluated) => offer.offer.waitingDays ?? Number.MAX_SAFE_INTEGER;
 

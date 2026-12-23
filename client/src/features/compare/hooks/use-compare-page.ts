@@ -3,27 +3,21 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { useAccount } from "@/features/account";
+import { usePurchase } from "@/features/purchase";
 import { scrollBehavior } from "@/lib/motion";
 import { workspaceActions } from "@/providers/workspace-store";
 import {
-  defaultVariantId,
+  cars,
+  defaultFairPriceInput,
   demoLocation,
   isLiveApi,
   samplePincode,
   showroomComparisonQuery,
+  variantsQuery,
   type ShowroomComparison,
 } from "@/services/fairquote";
 import { summarizeShowrooms } from "../lib/summarize-showrooms";
 import { useCompareFilters } from "./use-compare-filters";
-
-/** Where prices are compared from: the buyer's pincode (live API) or the demo location. */
-function useOrigin(live: boolean) {
-  const { account } = useAccount();
-  if (!live) return { pincode: samplePincode, label: `${samplePincode}, ${demoLocation.label}` };
-  const pincode = account?.preferences.buying.pincode ?? samplePincode;
-  return { pincode, label: pincode };
-}
 
 /**
  * Everything the compare screen knows and does (the "container" half). The view gets the
@@ -32,20 +26,25 @@ function useOrigin(live: boolean) {
  */
 export function useComparePage(initialData: ShowroomComparison | null) {
   const live = isLiveApi();
-  const origin = useOrigin(live);
-  const filters = useCompareFilters(initialData?.variant.id ?? defaultVariantId);
+  const current = usePurchase();
+  const filters = useCompareFilters(current);
+  const { data: liveVariants } = useQuery({ ...variantsQuery(), enabled: live });
+  // The demo showrooms are all in one place, whatever the buyer's pincode.
+  const purchase = live ? filters.purchase : { ...filters.purchase, pincode: samplePincode };
+  const { pincode } = purchase;
+  const origin = { pincode, label: live ? pincode : `${pincode}, ${demoLocation.label}` };
   const [expanded, setExpanded] = useState<string | null>(null);
 
   // Opening the comparison counts as the "compare showrooms" step on the dashboard.
   useEffect(() => workspaceActions.markCompared(), []);
 
-  const params = live
-    ? { variantId: filters.variantId, radiusKm: filters.radiusKm, pincode: origin.pincode }
-    : { variantId: filters.variantId, radiusKm: filters.radiusKm };
+  const params = { ...purchase, radiusKm: filters.radiusKm };
   const isInitial =
     initialData !== null &&
     params.variantId === initialData.variant.id &&
-    params.radiusKm === initialData.radiusKm;
+    params.radiusKm === initialData.radiusKm &&
+    params.ownerType === defaultFairPriceInput.ownerType &&
+    params.payment === defaultFairPriceInput.payment;
   const query = useQuery({
     ...showroomComparisonQuery(params),
     // The server-fetched board is the first paint; later choices keep the last board on
@@ -66,7 +65,9 @@ export function useComparePage(initialData: ShowroomComparison | null) {
   };
 
   return {
-    filters,
+    filters: { ...filters, purchase },
+    /** The cars to choose from: the API's catalogue when live. */
+    variants: live ? (liveVariants ?? []) : cars,
     data,
     live,
     origin,

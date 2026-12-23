@@ -6,6 +6,7 @@ import { StatGrid, StatTile } from "@/components/shared/stat-tile";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
 import { formatLakhRange, formatRupees } from "@/lib/format";
+import { purchaseHref } from "@/lib/purchase-link";
 import { CalculatorForm } from "./calculator-form";
 import { ChargeBreakdown } from "./charge-breakdown";
 import { FairPriceSummary } from "./fair-price-summary";
@@ -52,7 +53,7 @@ export function CalculatorScreen() {
           <FairPriceSummary price={price} updating={updating} />
           <ChargeBreakdown price={price} />
           <Button asChild variant="outline" className="w-full sm:w-auto">
-            <Link href={routes.compare}>
+            <Link href={purchaseHref(routes.compare, price)}>
               <Store />
               Compare showrooms near you
             </Link>

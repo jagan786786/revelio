@@ -7,6 +7,7 @@ import type { FairPriceInput, QuoteCheck } from "@/services/fairquote";
 
 const api = vi.hoisted(() => ({ template: vi.fn(), audit: vi.fn(), save: vi.fn() }));
 const settings = vi.hoisted(() => ({ account: null as object | null }));
+const checks = vi.hoisted(() => ({ latest: undefined as object | undefined }));
 vi.mock("@/services/fairquote", async (original) => ({
   ...(await original<object>()),
   isLiveApi: () => true,
@@ -19,6 +20,7 @@ vi.mock("@/services/fairquote", async (original) => ({
   }),
 }));
 vi.mock("@/features/account", () => ({ useAccount: () => settings }));
+vi.mock("@/providers/price-history", () => ({ useLatestCheck: () => checks.latest }));
 vi.mock("@/providers/quote-check-provider", () => ({
   useQuoteCheck: () => ({ saveQuoteCheck: api.save }),
 }));
@@ -35,6 +37,7 @@ const buying = { pincode: "560034", ownerType: "individual", payment: "cash" };
 describe("useQuoteChecker", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    checks.latest = undefined;
     client = new QueryClient();
     window.scrollTo = vi.fn() as never;
     settings.account = { preferences: { buying } };
@@ -53,6 +56,15 @@ describe("useQuoteChecker", () => {
     expect(api.template).toHaveBeenLastCalledWith(
       expect.objectContaining({ pincode: "560034", payment: "loan" }),
     );
+  });
+
+  it("starts with the latest price check, even one that loads late from another device", async () => {
+    const { result, rerender } = renderHook(useQuoteChecker, { wrapper });
+    const purchase = { pincode: "500032", ownerType: "company", payment: "loan" };
+    checks.latest = { ...purchase, variantId: "creta-sx-o", variantName: "Creta" };
+    rerender();
+    await waitFor(() => expect(result.current.confirming).toBe(false));
+    expect(result.current.state.quote.fair).toMatchObject({ ...purchase, variantId: "creta-sx-o" });
   });
 
   it("doesn't let settings that load late undo a choice", async () => {

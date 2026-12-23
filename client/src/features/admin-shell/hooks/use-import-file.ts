@@ -2,14 +2,12 @@
 
 import { useState } from "react";
 
-import type { ImportReport } from "@/services/fairquote";
+import type { ImportReport, ImportStep } from "@/services/fairquote";
 import { useAdminMutation } from "./use-admin-mutation";
 
 export type ParsedFile<Row> =
   | { ok: true; rows: Row[]; /** Line in the file, for messages. */ lines: number[] }
   | { ok: false; problem: string };
-
-export type ImportStep = { save: boolean; confirmUnusual: boolean };
 
 export type ImportOptions<Row> = {
   /** Several of them: "quotes", "cars". */
@@ -82,6 +80,11 @@ export function useImportFile<Row>({ noun, parse, send, changes, onSaved }: Impo
     canConfirm: problems.length > 0 && problems.every((problem) => problem.unusual),
     working: request.isPending,
     save: () => run({ save: true, confirmUnusual: false }),
-    saveAnyway: () => run({ save: true, confirmUnusual: true }),
+    saveAnyway: () =>
+      run({
+        save: true,
+        confirmUnusual: true,
+        reviewedWarnings: report?.rows.map((row) => row.problem),
+      }),
   };
 }

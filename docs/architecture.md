@@ -116,9 +116,10 @@ backend/src/
     ├── plugins/                      security.ts (headers, CORS, rate limit), error-handler.ts
     ├── database/database.ts          SINGLETON: the one Postgres pool (connect, instance, disconnect)
     ├── database/transaction.ts       withTransaction(): commit / rollback on one connection
+    ├── database/open-account.ts      withOpenAccount(): save a person's data unless their account is closed
     ├── database/                     pool settings, migrations, CLI
     ├── cache/ttl-cache.ts            in-memory cache: expiry, single flight, size cap
-    ├── outbox/outbox.ts              addToOutbox(): store an event with the change it describes
+    ├── outbox/outbox.ts              addToOutbox(): store an event with its change, now or for a later day
     ├── outbox/outbox-dispatcher.ts   delivers stored events, retrying until they succeed
     ├── logging/logger.ts             the one process logger (pino), shared by Fastify and services
     ├── logging/              the one process logger (pino)
@@ -240,7 +241,7 @@ client/src/
 │   │   ├── components/
 │   │   ├── hooks/
 │   │   └── lib/
-│   ├── auth/  account/  dashboard/  calculator/  compare/  quote-checker/
+│   ├── auth/  account/  purchase/ (what is being bought, showrooms near it)  dashboard/  calculator/  compare/  quote-checker/
 │   ├── negotiation-pack/  settings/  how-we-calculate/  enquiries/  notifications/
 │   └── admin-shell/ (shared by the admin pages)  admin-home/  admin-prices/  admin-offers/
 │       admin-enquiries/  admin-catalogue/  admin-areas/  admin-rules/  admin-team/  admin-activity/

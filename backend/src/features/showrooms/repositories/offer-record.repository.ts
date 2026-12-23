@@ -11,8 +11,11 @@ import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import { AlreadyWithdrawnError, RecordNotFoundError } from "../../../shared/domain/admin-entry.js";
 import { DomainError } from "../../../shared/errors/problem.js";
+import { todayInIndia } from "../../../shared/utils/time.js";
+import type { IsoDate } from "../../../shared/utils/types.js";
 import type { NewShowroomOffer, ShowroomOffer } from "../models/showroom.model.js";
 import {
+  announceOffer,
   insertLines,
   OFFER_COLUMNS,
   publishOffer,
@@ -89,7 +92,8 @@ const SQL_LOCK_SHOWROOM = `
 
 // Read after the lock is held, so it sees what the previous holder committed.
 const SQL_LOCK_VERSION = `
-  SELECT showroom_id, variant_id, withdrawn_at IS NOT NULL AS withdrawn
+  SELECT showroom_id, variant_id, lower(valid_during) AS valid_from,
+         withdrawn_at IS NOT NULL AS withdrawn
     FROM showroom_offers WHERE id = $1 FOR UPDATE`;
 
 const SQL_WITHDRAW = `
@@ -111,7 +115,12 @@ const SQL_EXTEND_PREVIOUS = `
      AND p.withdrawn_at IS NULL AND upper(p.valid_during) = lower(w.valid_during)
   RETURNING p.id`;
 
-type LockedVersion = { showroom_id: string; variant_id: string; withdrawn: boolean };
+type LockedVersion = {
+  showroom_id: string;
+  variant_id: string;
+  valid_from: IsoDate;
+  withdrawn: boolean;
+};
 
 export class PostgresOfferRecordRepository implements OfferRecordRepository {
   constructor(private readonly pool: Pool) {}
@@ -145,7 +154,12 @@ export class PostgresOfferRecordRepository implements OfferRecordRepository {
       const newId = rows[0]?.id;
       if (newId === undefined) throw new Error("INSERT … RETURNING returned no row");
       await insertLines(client, newId, correction);
-      // Not announced to buyers: they were already told about this quote.
+      // Buyers already know about a quote that has started. One that hasn't was going to be
+      // announced on its day; that alert finds it withdrawn, so the right version gets its own.
+      if (wrong.valid_from > todayInIndia(new Date())) {
+        const { showroom_id: showroomId, variant_id: variantId } = wrong;
+        await announceOffer(client, { offerId: newId, showroomId, variantId }, wrong.valid_from);
+      }
       await recordActivity(client, {
         by: correction.createdBy,
         action: "quote.corrected",

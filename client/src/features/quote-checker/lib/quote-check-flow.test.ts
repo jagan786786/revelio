@@ -96,4 +96,24 @@ describe("quote check flow", () => {
     );
     expect(other.quote.fair).toMatchObject(purchase);
   });
+
+  it("keeps the car and the amounts of a buyer who is already typing", () => {
+    const typed = reducer(initialState, { type: "amountChanged", lineId: "handling", amount: 9 });
+    const { fair } = getQuoteForVariant("creta-sx-o", { ownerType: "company" });
+    const purchase = { ...fair, payment: "cash" as const };
+    const { quote } = reducer(typed, { type: "purchaseCarried", purchase });
+    expect(quote.fair).toMatchObject({ variantId: "thar-lx-4wd-at", ownerType: "company" });
+    expect(quote.lines.find((line) => line.id === "handling")?.dealerAmount).toBe(9);
+    const untouched = reducer(initialState, { type: "purchaseCarried", purchase });
+    expect(untouched.quote.fair).toMatchObject({ variantId: "creta-sx-o", payment: "cash" });
+  });
+
+  it("drops the server's verdicts when the buyer goes back to change the amounts", () => {
+    const quote = {
+      ...initialState.quote,
+      lines: initialState.quote.lines.map((line) => ({ ...line, overcharge: 1 })),
+    };
+    const editing = reducer({ stage: "result", quote }, { type: "edit" });
+    expect(editing.quote.lines.every((line) => line.overcharge === undefined)).toBe(true);
+  });
 });

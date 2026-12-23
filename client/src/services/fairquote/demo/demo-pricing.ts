@@ -63,6 +63,7 @@ export function calculateFairPrice(input: Partial<FairPriceInput> = {}): FairPri
       return {
         ...line,
         fairAmount: insuranceLow,
+        fairHigh: insuranceHigh,
         dealerAmount: Math.round(SAMPLE_DEALER_EXTRAS.insurance * scale),
       };
     }
@@ -88,8 +89,13 @@ export function calculateFairPrice(input: Partial<FairPriceInput> = {}): FairPri
 /** Tolerance below which a difference is treated as rounding, not an overcharge. */
 const OVERCHARGE_TOLERANCE = 500;
 
+/**
+ * How much of a line is above fair, by the API's own rule: anywhere in a range is fair, and only
+ * what is over its high end counts. After an audit, the server's figure is used as it is.
+ */
 export function overchargeFor(line: PriceLine): number {
-  const difference = line.dealerAmount - line.fairAmount;
+  if (line.overcharge !== undefined) return line.overcharge;
+  const difference = line.dealerAmount - (line.fairHigh ?? line.fairAmount);
   return difference > OVERCHARGE_TOLERANCE ? difference : 0;
 }
 

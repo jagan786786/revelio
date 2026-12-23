@@ -9,7 +9,6 @@ import Link from "next/link";
 import { PriceSplitBar } from "@/components/shared/price-split-bar";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -18,7 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { bucketMeta } from "@/components/shared/charge-bucket-meta";
-import { formatLakhRange, formatRupees } from "@/lib/format";
+import { formatFair, formatLakhRange, formatRupees } from "@/lib/format";
 import { splitQuote } from "@/lib/price-split";
 import { cn } from "@/lib/utils";
 import {
@@ -30,6 +29,7 @@ import {
   type CarVariant,
   type Purchase,
 } from "@/services/fairquote";
+import { AmountInput } from "./amount-input";
 
 type QuoteEntryProps = {
   quote: QuoteCheck;
@@ -62,9 +62,8 @@ export function QuoteEntry({
   confirming = false,
 }: QuoteEntryProps) {
   const summary = summarizeQuote(quote.lines);
-  const groups = groupByBucket(
-    quote.lines.filter((line) => line.dealerAmount > 0 || line.bucket === "optional"),
-  );
+  // Every charge this purchase can have, ₹0 included: a waived tax may still be on the paper.
+  const groups = groupByBucket(quote.lines);
   const overpriced = summary.overcharge > 0;
 
   return (
@@ -162,22 +161,17 @@ export function QuoteEntry({
                         >
                           {above > 0
                             ? `${formatRupees(above)} above fair`
-                            : `Fair: ${formatRupees(line.fairAmount)}`}
+                            : `Fair: ${formatFair(line)}`}
                         </span>
                       </label>
                       <div className="relative">
                         <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
                           ₹
                         </span>
-                        <Input
+                        <AmountInput
                           id={`amount-${line.id}`}
-                          type="number"
-                          inputMode="numeric"
-                          min={0}
-                          value={line.dealerAmount}
-                          onChange={(event) =>
-                            onAmountChange(line.id, Math.max(Number(event.target.value) || 0, 0))
-                          }
+                          amount={line.dealerAmount}
+                          onAmountChange={(amount) => onAmountChange(line.id, amount)}
                           className={cn(
                             "h-10 w-32 pl-7 text-right tabular-nums transition-colors sm:w-full",
                             above > 0 && "border-danger/50 bg-danger-soft/40",

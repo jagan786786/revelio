@@ -14,7 +14,7 @@ import {
   PriceNotAvailableError,
   VariantNotFoundError,
 } from "../errors/fair-price.errors.js";
-import { priceCheck } from "./price-policy.js";
+import { priceCheck, type Confirmation } from "./price-policy.js";
 import type { FairPriceRepository } from "../repositories/fair-price.repository.js";
 
 /**
@@ -70,12 +70,12 @@ export class FairPriceService {
    */
   async publishExShowroomPrice(
     price: NewExShowroomPrice,
-    { confirmUnusual = false } = {},
+    { confirmUnusual = false, reviewedWarning }: Partial<Confirmation> = {},
   ): Promise<PublishedExShowroomPrice> {
     const now = this.clock();
     return this.repository.publishExShowroomPrice(
       price,
-      priceCheck(price, { now, confirmUnusual }),
+      priceCheck(price, { now, confirmUnusual, reviewedWarning }),
     );
   }
 }

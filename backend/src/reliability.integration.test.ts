@@ -274,9 +274,92 @@ describe("notifications are not lost", () => {
     expect(published.statusCode, published.body).toBe(201);
     expect(await count("new_quote")).toBe(0);
 
+    // Held until its day begins in India, so a retry can't be due before that either.
+    const { rows } = await database.pool.query<{ day: string; time: string }>(
+      `SELECT to_char(next_attempt_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS day,
+              to_char(next_attempt_at AT TIME ZONE 'Asia/Kolkata', 'HH24:MI') AS time
+         FROM outbox_events WHERE kind = 'showroom.offer_published' AND delivered_at IS NULL`,
+    );
+    expect(rows).toEqual([{ day: tomorrow, time: "00:00" }]);
+    await deliver();
+    expect(await count("new_quote")).toBe(0);
+
+    // The day arrives, but the first try fails.
+    await database.pool.query(
+      `UPDATE showroom_offers SET withdrawn_at = now(), withdrawn_reason = 'test: a day passes'
+        WHERE showroom_id = 'deccan-auto' AND variant_id = 'thar-lx-4wd-at'
+          AND valid_during @> $1::date`,
+      [today],
+    );
+    const { id } = published.json<{ id: number }>();
+    const startOn = (from: string) =>
+      database.pool.query(
+        "UPDATE showroom_offers SET valid_during = daterange($2::date, NULL) WHERE id = $1",
+        [id, from],
+      );
+    await startOn(today);
+    await makeRetriesDue();
+    await whileFailing(deliver);
+    expect(await count("new_quote")).toBe(0);
     await makeRetriesDue();
     await deliver();
     expect(await count("new_quote")).toBe(1);
+  });
+
+  it("never alerts about a quote the showrooms page wouldn't show", async () => {
+    const publishOne = async (showroomId: string) => {
+      const response = await as("admin-token", "POST", "/v1/admin/showroom-offers", {
+        showroomId,
+        variantId: "thar-lx-4wd-at",
+        effectiveFrom: tomorrow,
+        source: "dealer_quote",
+        confirmUnusual: true,
+        collectedOn: today,
+        charges: ["ex_showroom", "road_tax", "registration", "insurance"].map((code) => ({
+          code,
+          amountPaise: 100_000,
+        })),
+      });
+      expect(response.statusCode, response.body).toBe(201);
+      return response.json<{ id: number }>().id;
+    };
+    const before = await count("new_quote");
+    await publishOne("city-motors"); // delivered early: not in force yet
+    const old = await publishOne("metro-motors");
+    await database.pool.query(
+      "UPDATE showroom_offers SET collected_on = collected_on - 200 WHERE id = $1",
+      [old],
+    );
+    await makeRetriesDue();
+    await deliver();
+    expect(await count("new_quote")).toBe(before);
+  });
+
+  it("a corrected quote that hasn't started is announced on its day, in the wrong one's place", async () => {
+    const quote = {
+      source: "dealer_quote",
+      confirmUnusual: true,
+      collectedOn: today,
+      charges: ["ex_showroom", "road_tax", "registration", "insurance"].map((code) => ({
+        code,
+        amountPaise: 200_000,
+      })),
+    };
+    const { rows } = await database.pool.query<{ id: number }>(
+      `SELECT id FROM showroom_offers WHERE showroom_id = 'city-motors' AND withdrawn_at IS NULL
+          AND lower(valid_during) = $1::date`,
+      [tomorrow],
+    );
+    const path = `/v1/admin/showroom-offers/${String(rows[0]?.id)}/correct`;
+    const corrected = await as("admin-token", "POST", path, { ...quote, reason: "Typo" });
+    expect(corrected.statusCode, corrected.body).toBeLessThan(300);
+    const { id } = corrected.json<{ id: number }>();
+    const waiting = await database.pool.query(
+      `SELECT 1 FROM outbox_events WHERE (payload->>'offerId')::bigint = $1
+          AND delivered_at IS NULL AND next_attempt_at > now()`,
+      [id],
+    );
+    expect(waiting.rowCount).toBe(1);
   });
 
   it("a status change that is refused stores no event", async () => {

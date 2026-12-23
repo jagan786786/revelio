@@ -4,9 +4,9 @@ import { PageHeader } from "@/components/shared/page-header";
 import { siteConfig } from "@/config/site";
 import { useQuoteCheck } from "@/providers/quote-check-provider";
 import { useAccount } from "@/features/account";
-import { usePriceHistory } from "@/providers/price-history";
+import { useLatestCheck, usePriceHistory } from "@/providers/price-history";
 import { useWorkspace } from "@/providers/workspace-store";
-import { defaultVariantId } from "@/services/fairquote";
+import { useNearbyShowrooms, usePurchase } from "@/features/purchase";
 import { CurrentCarCard } from "./components/current-car-card";
 import { JourneyCard } from "./components/journey-card";
 import { NearbyShowrooms } from "./components/nearby-showrooms";
@@ -21,9 +21,10 @@ export function DashboardPage() {
   const { history } = usePriceHistory();
   const { quoteCheck } = useQuoteCheck();
   const { account } = useAccount();
-  const latest = history[0];
+  const latest = useLatestCheck();
   const firstName = account?.firstName || undefined;
-  const variantId = workspace.selection?.variantId ?? defaultVariantId;
+  const purchase = usePurchase();
+  const nearby = useNearbyShowrooms(purchase);
 
   const journey = buildJourney({
     priced: latest !== undefined,
@@ -42,7 +43,7 @@ export function DashboardPage() {
           latest={latest}
           quoteCheck={quoteCheck}
           budgetLakh={account?.preferences.buying.budgetLakh ?? null}
-          variantId={variantId}
+          nearby={nearby}
         />
       </div>
       <PromoCarousel />
@@ -53,7 +54,7 @@ export function DashboardPage() {
       <TipsCarousel />
       <div className="grid gap-6 lg:grid-cols-[1.25fr_1fr] [&>*]:min-w-0">
         <RecentChecks history={history} />
-        <NearbyShowrooms variantId={variantId} />
+        <NearbyShowrooms nearby={nearby} purchase={purchase} />
       </div>
     </div>
   );

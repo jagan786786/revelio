@@ -38,6 +38,7 @@ const ACTION: Record<string, string> = {
   "tax_rule.undone": "Undid a tax rule change",
   "insurance_band.replaced": "Changed the insurance range",
   "insurance_band.undone": "Undid an insurance range change",
+  "team_member.role_requested": "Asked to change someone’s role (not confirmed)",
   "team_member.role_changed": "Changed someone’s role",
 };
 

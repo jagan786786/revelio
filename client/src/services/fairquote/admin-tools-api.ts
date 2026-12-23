@@ -14,6 +14,7 @@ import type {
   EnquiryDetail,
   ImportKind,
   ImportReport,
+  ImportStep,
   InsuranceBand,
   NewInsuranceBand,
   NewState,
@@ -181,12 +182,10 @@ export function createAdminToolsApi(request: ApiRequest) {
       }),
     withdrawQuote: (id: number, reason: string) =>
       request<{ reopenedId: number | null }>(`${QUOTES}/${id}/withdraw`, { reason }),
-    importQuotes: (
-      quotes: NewShowroomOffer[],
-      options: { save: boolean; confirmUnusual: boolean },
-    ) =>
+    importQuotes: (quotes: NewShowroomOffer[], { save, confirmUnusual }: ImportStep) =>
       request<ImportReport>("/v1/admin/imports/showroom-offers", {
-        ...options,
+        save,
+        confirmUnusual,
         offers: quotes.map((quote) => ({
           showroomId: quote.showroomId,
           variantId: quote.variantId,
@@ -205,11 +204,8 @@ export function createAdminToolsApi(request: ApiRequest) {
       request<{ id: number }>(`/v1/admin/enquiries/${encodeURIComponent(id)}/notes`, { body }),
 
     /** Cars, showrooms, pincodes or prices from a file. Rows are as the API takes them. */
-    importRows: (
-      kind: ImportKind,
-      rows: object[],
-      { save, confirmUnusual }: { save: boolean; confirmUnusual: boolean },
-    ) => request<ImportReport>(`/v1/admin/imports/${kind}`, { rows, save, confirmUnusual }),
+    importRows: (kind: ImportKind, rows: object[], step: ImportStep) =>
+      request<ImportReport>(`/v1/admin/imports/${kind}`, { rows, ...step }),
 
     // --- Cars and areas ----------------------------------------------------------------------
     listCars: async () => (await request<{ data: AdminCar[] }>("/v1/admin/variants")).data,

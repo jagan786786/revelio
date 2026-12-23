@@ -206,6 +206,55 @@ describe("prices that need a second look", () => {
     const backdated = await post("ex-showroom-prices", { ...past, effectiveFrom: inDays(-20) });
     expect(backdated.body.detail).toContain("in the past");
   });
+
+  it("a yes counts only for the warning it answered", async () => {
+    // Another person: each has their own limit on writes a minute.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
+    const send = <T = Problem & { id: number }>(path: string, body: object) =>
+      api.call<T>("editor-token", "POST", `/v1/admin/${path}`, body);
+    await send("variants", { ...car, name: "GTX" });
+    const mine = { ...price, variantId: "seltos-gtx" };
+    await send("ex-showroom-prices", {
+      ...mine,
+      amountPaise: rupees(15_00_000),
+      confirmUnusual: true,
+    });
+    const odd = { ...mine, amountPaise: rupees(19_00_000), effectiveFrom: inDays(10) };
+    const first = await send("ex-showroom-prices", odd);
+    expect(first.body.detail).toContain("15,00,000");
+
+    // Someone else publishes a price in between, so the comparison is no longer the one read.
+    const between = { ...mine, amountPaise: rupees(13_00_000), effectiveFrom: inDays(5) };
+    expect((await send("ex-showroom-prices", between)).status).toBe(201);
+    const yes = { ...odd, confirmUnusual: true };
+    const again = await send("ex-showroom-prices", { ...yes, reviewedWarning: first.body.detail });
+    expect(again.body).toMatchObject({ code: "unusual_amount" });
+    expect(again.body.detail).toContain("13,00,000");
+    const saved = await send("ex-showroom-prices", {
+      ...yes,
+      reviewedWarning: again.body.detail,
+    });
+    expect(saved.status).toBe(201);
+
+    // The same for a row in a file, and for a correction.
+    const rows = [{ ...mine, amountPaise: rupees(25_00_000), effectiveFrom: inDays(20) }];
+    const file = { rows, save: true, confirmUnusual: true };
+    const stale = await send<Report>("imports/ex-showroom-prices", {
+      ...file,
+      reviewedWarnings: [first.body.detail],
+    });
+    expect(stale.body).toMatchObject({ saved: false, rows: [{ unusual: true }] });
+    const reviewedWarnings = stale.body.rows.map((row) => row.problem);
+    const kept = await send<Report>("imports/ex-showroom-prices", { ...file, reviewedWarnings });
+    expect(kept.body.saved).toBe(true);
+    const correction = { amountPaise: rupees(30_00_000), source: "List", reason: "Typo" };
+    const corrected = await send(`ex-showroom-prices/${saved.body.id}/correct`, {
+      ...correction,
+      confirmUnusual: true,
+      reviewedWarning: "something else",
+    });
+    expect(corrected.body.code).toBe("unusual_amount");
+  });
 });
 
 describe("prices published at the same moment", () => {

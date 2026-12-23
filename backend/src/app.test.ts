@@ -448,7 +448,10 @@ describe("POST /v1/quote-audits", () => {
     const body = response.json<{
       lines: { code: string; verdict: string; fairAmountPaise: number; overchargePaise: number }[];
       totals: { overchargePaise: number };
+      fairPrice: object;
     }>();
+    // The very fair price the lines were checked against, whole: a screen never mixes two.
+    expect(body.fairPrice).toEqual(fair.json());
     expect(body.lines.map((line) => [line.code, line.verdict])).toEqual([
       ["road_tax", "overcharged"],
       ["insurance", "fair"],

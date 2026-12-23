@@ -64,7 +64,7 @@ export class FairPriceController {
 
   /** POST /v1/admin/ex-showroom-prices (admin) */
   publishExShowroomPrice = async (request: FastifyRequest, reply: FastifyReply) => {
-    const { confirmUnusual, amountPaise, ...body } = parseOrThrow(
+    const { confirmUnusual, reviewedWarning, amountPaise, ...body } = parseOrThrow(
       newExShowroomPriceBody,
       request.body,
     );
@@ -72,7 +72,7 @@ export class FairPriceController {
 
     const published = await this.service.publishExShowroomPrice(
       { ...body, amount: paise(amountPaise), createdBy: userId },
-      { confirmUnusual },
+      { confirmUnusual, reviewedWarning },
     );
     request.log.info(
       { priceId: published.id, variantId: published.variantId, userId },

@@ -12,7 +12,7 @@ import type { NegotiationPack } from "../lib/build-pack";
 const paymentLabel = { cash: "Cash", loan: "Loan" } as const;
 
 export function PackDocument({ pack, sourceNote }: { pack: NegotiationPack; sourceNote: string }) {
-  const { fair, summary, bestShowroom, script } = pack;
+  const { fair, summary, lowestNearby, nearbyNote, script } = pack;
 
   return (
     <article className="paper p-6 sm:p-8 print:shadow-none">
@@ -34,9 +34,9 @@ export function PackDocument({ pack, sourceNote }: { pack: NegotiationPack; sour
           note={<SourceNote>{fair.sourceNote}</SourceNote>}
         />
         <Stat
-          label="Best nearby showroom"
-          value={bestShowroom ? formatRupees(bestShowroom.effectivePrice) : "—"}
-          note={bestShowroom && <SourceNote>{bestShowroom.name}</SourceNote>}
+          label="Lowest nearby price"
+          value={lowestNearby ? formatRupees(lowestNearby.price) : "—"}
+          note={lowestNearby && <SourceNote>{nearbyNote}</SourceNote>}
         />
         <Stat
           label="Insurance market estimate"

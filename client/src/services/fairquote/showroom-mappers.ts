@@ -2,6 +2,7 @@
  * MAPPERS: the API's showroom and enquiry JSON (money in integer paise) → the app's models
  * (rupees). Pure functions, so every shape change is caught by a unit test.
  */
+import { SHOWROOM_BADGES } from "./models";
 import type {
   CarVariant,
   ContactLinks,
@@ -9,6 +10,7 @@ import type {
   EnquiryReceipt,
   Showroom,
   ShowroomComparison,
+  ShowroomBadge,
   ShowroomHighlight,
 } from "./models";
 
@@ -65,7 +67,10 @@ const toRupees = (paise: number) => Math.round(paise / 100);
 const MAX_HIGHLIGHTS = 4;
 const historyLabel = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" });
 
-/** One ranked API row → the app's Showroom. The price shown is the value price. */
+const isBadge = (badge: string): badge is ShowroomBadge =>
+  (SHOWROOM_BADGES as readonly string[]).includes(badge);
+
+/** One ranked API row → the app's Showroom. */
 export function toShowroom(api: ApiRankedShowroom): Showroom {
   const highlights: ShowroomHighlight[] = api.reasons
     .slice(0, MAX_HIGHLIGHTS)
@@ -81,7 +86,10 @@ export function toShowroom(api: ApiRankedShowroom): Showroom {
     name: api.showroom.name,
     area: api.showroom.area,
     distanceKm: api.distanceKm,
-    effectivePrice: toRupees(api.pricing.valuePricePaise),
+    price: toRupees(api.pricing.payablePaise),
+    valuePrice: toRupees(api.pricing.valuePricePaise),
+    complete: api.complete,
+    badges: api.badges.filter(isBadge),
     confidence: api.confidence,
     verifiedDaysAgo: api.confidence === "verified" ? api.daysSinceCollected : undefined,
     highlights,

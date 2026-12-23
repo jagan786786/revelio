@@ -116,12 +116,12 @@ Across the app:
 The visual language is **the marked-up proforma**: FairQuote reads a dealer's quote the way a
 sharp friend would with a pen.
 
-| Mark                          | Meaning                  | In code                              |
-| ----------------------------- | ------------------------ | ------------------------------------ |
-| Red-pen strike (`#C42634`)    | Overcharged, question it | `<Struck>` in `components/shared`    |
-| Highlighter (`#FFE36E`)       | The fair amount          | `<FairMark>` / `mark-fair` utility   |
-| Stamp green (`#13774F`)       | Fixed or verified        | `success` tokens, `BEST PRICE` stamp |
-| Number-plate blue (`#1F4FD1`) | Every action             | `primary` token                      |
+| Mark                          | Meaning                  | In code                                |
+| ----------------------------- | ------------------------ | -------------------------------------- |
+| Red-pen strike (`#C42634`)    | Overcharged, question it | `<Struck>` in `components/shared`      |
+| Highlighter (`#FFE36E`)       | The fair amount          | `<FairMark>` / `mark-fair` utility     |
+| Stamp green (`#13774F`)       | Fixed or verified        | `success` tokens, `LOWEST PRICE` stamp |
+| Number-plate blue (`#1F4FD1`) | Every action             | `primary` token                        |
 
 Type is **Archivo**, whose variable width axis makes headlines wide like road signage
 (`font-display`), plus **Kalam**, an Indian handwriting face, for pen notes (`font-hand`).
@@ -336,10 +336,11 @@ flowchart LR
     API -- "fair price, variants<br/>(when configured)" --> LIVE --> BACKEND
     QC -- saveQuoteCheck --> CTX
     CTX -- quoteCheck --> PACK
-    PACK -- summarizeQuote / rankShowrooms --> PRICING
+    PACK -- summarizeQuote --> PRICING
+    PACK -- getShowroomComparison --> API
 ```
 
-- **Service layer.** `fairquote.service.ts` exposes async functions with one shape for both sources. With `NEXT_PUBLIC_FAIRQUOTE_API_URL` set, the fair price and variant list come from the API through `api-client.ts`; quote templates and showrooms are still demo data. No page knows which source it got.
+- **Service layer.** `fairquote.service.ts` exposes async functions with one shape for both sources. With `NEXT_PUBLIC_FAIRQUOTE_API_URL` set, everything comes from the API through `api-client.ts`, showrooms included; the demo dealers exist only inside the service, so no page can show one by mistake.
 - **Pure pricing.** All money logic lives in `pricing.ts` as pure functions, so it's easy to unit-test.
 - **Shared quote state.** After you confirm a reviewed quote, it's saved in `QuoteCheckProvider` (in memory plus `sessionStorage`). The negotiation pack builds its script and figures from that quote, and falls back to the sample quote if you haven't checked one.
 

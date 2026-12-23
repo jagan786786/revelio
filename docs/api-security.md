@@ -102,6 +102,9 @@ sign-out: that protects a shared computer and deletes nothing on the server.)
   locked (banned), never deleted. Idempotent. A sign-in token stays valid for up to a minute,
   so access control refuses a closed account's tokens on every route (403 "This account is
   closed."), except closing again.
+- **Requests already on their way:** closing locks the person's `accounts` row first, and every
+  write of personal data (`shared/database/open-account.ts`) locks it too. A write commits before
+  the account closes, and is swept with the rest, or finds it closed and saves nothing.
 - **One list:** `PERSONAL_DATA_TABLES` (`features/account/repositories/personal-data.pg-repository.ts`)
   names every table with a `user_id`; `AUTHORED_TABLES` every table with a `created_by` (prices
   and showroom quotes an admin entered). Closing an account soft-deletes the first (and

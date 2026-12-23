@@ -5,7 +5,6 @@ import {
   getQuoteForVariant,
   getSampleQuote,
   getShowroomComparison,
-  rankShowrooms,
 } from "@/services/fairquote/fairquote.service";
 import { cars } from "./demo-data";
 import { roadTaxRate } from "./telangana-rules";
@@ -57,11 +56,11 @@ describe("calculateFairPrice", () => {
     cars.pop();
   });
 
-  it("never ranks a showroom below the fair price", () => {
+  it("never ranks a showroom below the fair price", async () => {
     for (const car of cars) {
       const fair = calculateFairPrice({ variantId: car.id });
-      for (const showroom of rankShowrooms(car.id)) {
-        expect(showroom.effectivePrice).toBeGreaterThanOrEqual(fair.fairLow);
+      for (const showroom of (await getShowroomComparison({ variantId: car.id })).showrooms) {
+        expect(showroom.price).toBeGreaterThanOrEqual(fair.fairLow);
       }
     }
   });
@@ -86,6 +85,17 @@ describe("summarizeQuote", () => {
       summary.flaggedLines.reduce((sum, line) => sum + overchargeFor(line), 0),
     );
     expect(summary.dealerTotal).toBe(lines.reduce((sum, line) => sum + line.dealerAmount, 0));
+  });
+
+  it("treats any amount in the insurance range as fair, like the API", () => {
+    const insurance = getSampleQuote().lines.find((line) => line.id === "insurance")!;
+    const over = (dealerAmount: number) => overchargeFor({ ...insurance, dealerAmount });
+    const high = insurance.fairHigh!;
+    expect(insurance.fairAmount).toBeLessThan(high);
+    expect([insurance.fairAmount + 501, high, high + 500].map(over)).toEqual([0, 0, 0]);
+    expect(over(high + 501)).toBe(501);
+    // After an audit the server's figure stands, whatever rounding to rupees would say.
+    expect(overchargeFor({ ...insurance, dealerAmount: high + 500, overcharge: 500 })).toBe(500);
   });
 
   it("ignores rounding differences under ₹500", () => {
@@ -119,14 +129,16 @@ describe("services", () => {
   it("returns showrooms within the radius, cheapest first", async () => {
     const { showrooms } = await getShowroomComparison({ radiusKm: 10 });
     expect(showrooms.every((showroom) => showroom.distanceKm <= 10)).toBe(true);
-    const prices = showrooms.map((showroom) => showroom.effectivePrice);
+    const prices = showrooms.map((showroom) => showroom.price);
     expect(prices).toEqual([...prices].sort((a, b) => a - b));
   });
 
-  it("scales showroom prices to the chosen variant", () => {
-    const thar = rankShowrooms("thar-lx-4wd-at")[0]!;
-    const nexon = rankShowrooms("nexon-creative-plus")[0]!;
-    expect(nexon.effectivePrice).toBeLessThan(thar.effectivePrice);
+  it("scales showroom prices to the chosen variant and purchase", async () => {
+    const lowest = async (purchase: object) =>
+      (await getShowroomComparison(purchase)).showrooms[0]!.price;
+    const thar = await lowest({ variantId: "thar-lx-4wd-at" });
+    expect(await lowest({ variantId: "nexon-creative-plus" })).toBeLessThan(thar);
+    expect(await lowest({ ownerType: "company" })).toBeGreaterThan(thar);
   });
 
   it("pre-fills a quote for the chosen car", () => {

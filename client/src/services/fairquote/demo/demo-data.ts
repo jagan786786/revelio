@@ -165,13 +165,16 @@ export const sampleQuoteLines: PriceLine[] = [
 
 // Sample showroom totals, moved up by ₹41,150 from the app's copy so they sit above the fair
 // price under the slab road tax and cess the website applies (see telangana-rules.ts).
-export const showrooms: Showroom[] = [
+/** The rest (badges, value) is worked out for the chosen car: see the service. */
+export type DemoShowroom = Omit<Showroom, "valuePrice" | "complete" | "badges">;
+
+export const showrooms: DemoShowroom[] = [
   {
     id: "sri-venkateshwara",
     name: "Sri Venkateshwara Motors",
     area: "Kondapur",
     distanceKm: 2.4,
-    effectivePrice: 18_61_150,
+    price: 18_61_150,
     confidence: "verified",
     verifiedDaysAgo: 4,
     highlights: [
@@ -189,7 +192,7 @@ export const showrooms: Showroom[] = [
     name: "Deccan Auto",
     area: "Gachibowli",
     distanceKm: 4.8,
-    effectivePrice: 18_92_150,
+    price: 18_92_150,
     confidence: "verified",
     verifiedDaysAgo: 6,
     highlights: [
@@ -207,7 +210,7 @@ export const showrooms: Showroom[] = [
     name: "Metro Motors",
     area: "Miyapur",
     distanceKm: 7.1,
-    effectivePrice: 18_75_150,
+    price: 18_75_150,
     confidence: "estimated",
     highlights: [
       { label: "No handling charges", tone: "positive" },
@@ -224,7 +227,7 @@ export const showrooms: Showroom[] = [
     name: "Kukatpally Auto Hub",
     area: "Kukatpally",
     distanceKm: 9.6,
-    effectivePrice: 18_84_650,
+    price: 18_84_650,
     confidence: "verified",
     verifiedDaysAgo: 3,
     highlights: [
@@ -242,7 +245,7 @@ export const showrooms: Showroom[] = [
     name: "City Motors",
     area: "Madhapur",
     distanceKm: 10.8,
-    effectivePrice: 18_80_150,
+    price: 18_80_150,
     confidence: "estimated",
     highlights: [
       { label: "Insurance +15%", tone: "negative" },
@@ -259,7 +262,7 @@ export const showrooms: Showroom[] = [
     name: "Lakshmi Motors",
     area: "Hafeezpet",
     distanceKm: 14.2,
-    effectivePrice: 18_73_150,
+    price: 18_73_150,
     confidence: "verified",
     verifiedDaysAgo: 8,
     highlights: [

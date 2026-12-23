@@ -37,6 +37,7 @@ describe("showrooms and enquiries on real Postgres (migrated and seeded)", () =>
       radiusKm: 20,
       asOf: today,
       ranking: "distance",
+      required: ["ex_showroom", "insurance"],
       limit: 50,
     });
     expect(total).toBe(6);
@@ -55,6 +56,7 @@ describe("showrooms and enquiries on real Postgres (migrated and seeded)", () =>
       radiusKm: 3,
       asOf: today,
       ranking: "distance",
+      required: ["ex_showroom", "insurance"],
       limit: 50,
     });
     expect(close.length).toBeGreaterThan(0);
@@ -195,7 +197,13 @@ describe("showrooms and enquiries on real Postgres (migrated and seeded)", () =>
   });
 
   it("cuts the list by the buyer's ranking, not by distance", async () => {
-    const query = { variantId: "thar-lx-4wd-at", origin: KONDAPUR, radiusKm: 20, asOf: today };
+    const query = {
+      variantId: "thar-lx-4wd-at",
+      origin: KONDAPUR,
+      radiusKm: 20,
+      asOf: today,
+      required: ["ex_showroom", "insurance"],
+    };
     const full = await repository.findOffersNear({ ...query, ranking: "price", limit: 50 });
     const top2 = await repository.findOffersNear({ ...query, ranking: "price", limit: 2 });
     const nearest2 = await repository.findOffersNear({ ...query, ranking: "distance", limit: 2 });
@@ -207,6 +215,52 @@ describe("showrooms and enquiries on real Postgres (migrated and seeded)", () =>
     expect(top2.offers.map((o) => o.showroom.id)).not.toEqual(
       nearest2.offers.map((o) => o.showroom.id),
     );
+  });
+
+  it("50 quotes that leave charges out can't push a complete one off the list", async () => {
+    const { rows: brand } = await database.pool.query<{ id: number }>(
+      "SELECT brand_id AS id FROM showrooms WHERE id = 'deccan-auto'",
+    );
+    // Nearer, cheaper and quicker than every complete quote, but with most charges missing.
+    await database.pool.query(
+      `WITH s AS (
+         INSERT INTO showrooms (id, brand_id, name, address, area, pincode, latitude, longitude, phone)
+         SELECT 'partial-' || g, $1, 'Partial ' || g, 'Kondapur road', 'Kondapur', '500084',
+                17.4645, 78.364, '+914023456700' FROM generate_series(1, 50) g
+         RETURNING id),
+       o AS (
+         INSERT INTO showroom_offers (showroom_id, variant_id, valid_during, waiting_days, source,
+                                      collected_on, created_by)
+         SELECT id, 'thar-lx-4wd-at', daterange($2::date, NULL), 0, 'dealer_quote', $2::date, 'x'
+           FROM s RETURNING id)
+       INSERT INTO showroom_offer_charges (offer_id, code, amount_paise)
+       SELECT o.id, c.code, 100000 FROM o, unnest(ARRAY['ex_showroom', 'insurance']) AS c (code)`,
+      [brand[0]?.id, today],
+    );
+    const service = new ShowroomService(
+      repository,
+      new FairPriceService(new PostgresFairPriceRepository(database.pool)),
+      (charges, fair) => auditQuote(charges as QuoteLine[], fair),
+    );
+    try {
+      for (const ranking of ["value", "price", "distance", "delivery"] as const) {
+        const { offers, total } = await service.compare({
+          variantId: "thar-lx-4wd-at",
+          pincode: "500084",
+          radiusKm: 20,
+          ranking,
+          ownerType: "individual",
+          paymentMode: "cash",
+        });
+        expect(total).toBeGreaterThan(50);
+        expect(offers).toHaveLength(50);
+        const complete = offers.map((offer) => offer.evaluation.complete);
+        expect(complete[0], ranking).toBe(true);
+        expect(complete, ranking).toEqual([...complete].sort((a, b) => Number(b) - Number(a)));
+      }
+    } finally {
+      await database.pool.query("UPDATE showrooms SET is_active = false WHERE id LIKE 'partial-%'");
+    }
   });
 
   it("enforces the rules in the database too", async () => {

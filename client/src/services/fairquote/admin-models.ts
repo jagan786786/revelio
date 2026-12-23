@@ -55,18 +55,31 @@ export type QuoteRecord = Version & {
   age: QuoteAge;
 };
 
+/** An admin's yes to an amount that looks wrong. */
+export type Confirmation = {
+  confirmUnusual: boolean;
+  /** The warning they read. If the API's has changed since, it asks again. */
+  reviewedWarning?: string;
+};
+
 export type PriceCorrection = {
   amountRupees: number;
   source: string;
   sourceUrl: string | null;
   reason: string;
-  confirmUnusual?: boolean;
-};
+} & Partial<Confirmation>;
 
 export type QuoteCorrection = Omit<
   NewShowroomOffer,
   "showroomId" | "variantId" | "effectiveFrom"
 > & { reason: string };
+
+export type ImportStep = {
+  save: boolean;
+  confirmUnusual: boolean;
+  /** By row: the warning the admin read (null = none). */
+  reviewedWarnings?: (string | null)[];
+};
 
 export type ImportReport = {
   saved: boolean;

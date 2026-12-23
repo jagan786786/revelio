@@ -9,7 +9,7 @@
  */
 import { systemClock, todayInIndia, type Clock } from "../../../shared/utils/time.js";
 import type { IsoDate } from "../../../shared/utils/types.js";
-import { evaluateOffer } from "../engine/offer-evaluator.js";
+import { evaluateOffer, requiredCharges } from "../engine/offer-evaluator.js";
 import { rankOffers } from "../engine/ranking.js";
 import { OfferEntryCheck } from "./offer-entry-check.js";
 import { PincodeNotLocatedError, ShowroomNotFoundError } from "../errors/showroom.errors.js";
@@ -79,6 +79,7 @@ export class ShowroomService<
       radiusKm: request.radiusKm,
       asOf: fair.asOf,
       ranking: request.ranking,
+      required: requiredCharges(fair).map((charge) => charge.code),
       limit: MAX_RESULTS,
     });
     const evaluated = nearby.map((entry) => ({

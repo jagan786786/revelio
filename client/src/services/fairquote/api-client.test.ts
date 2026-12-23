@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createLiveApi, FairQuoteApiError, type ApiFairPrice } from "./api-client";
+import { createLiveApi, FairQuoteApiError, toFairPrice, type ApiFairPrice } from "./api-client";
 
 /** A trimmed response from `GET /v1/fair-price` for the Thar at 500084 on a loan. */
 const tharResponse: ApiFairPrice = {
@@ -207,50 +207,78 @@ describe("createLiveApi().listVariants", () => {
 });
 
 describe("auditQuote", () => {
-  it("posts the quote in paise with API line codes and takes the server's fair amounts", async () => {
-    const { getQuoteForVariant } = await import("./fairquote.service");
-    const quote = getQuoteForVariant();
-    const requests: { url: string; init: RequestInit | undefined }[] = [];
-    const fetchImpl = (url: string | URL | Request, init?: RequestInit) => {
-      requests.push({ url: String(url), init });
-      return Promise.resolve(
-        new Response(
-          JSON.stringify({
-            lines: [
-              {
-                code: "road_tax",
-                fairAmountPaise: 1_23_45_600,
-                overchargePaise: 0,
-                verdict: "fair",
-              },
-            ],
-            totals: { dealerPaise: 0, fairPaise: 0, overchargePaise: 0 },
-          }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        ),
-      );
+  /** The API's fair price, with road tax and insurance as given. */
+  const priced = (roadTaxPaise: number, asOf: string): ApiFairPrice => ({
+    ...tharResponse,
+    asOf,
+    fixed: {
+      ...tharResponse.fixed,
+      lines: tharResponse.fixed.lines.map((line) =>
+        line.component === "road_tax" ? { ...line, amountPaise: roadTaxPaise } : line,
+      ),
+    },
+  });
+
+  it("shows the server's audit whole, even if prices changed since the page loaded", async () => {
+    const before = toFairPrice(priced(2_74_500_00, "2026-12-31"), "500084");
+    const quote = {
+      fair: before,
+      lines: before.lines.map((line) =>
+        line.id === "road_tax" ? { ...line, dealerAmount: 3_00_000 } : line,
+      ),
     };
-    const api = createLiveApi("https://api.test", fetchImpl, () => Promise.resolve("token"));
+    const after = {
+      ...priced(2_80_000_00, "2027-01-01"),
+      onRoad: { lowPaise: 1_00, highPaise: 2_00 },
+    };
+    const requests: { url: string; init: RequestInit | undefined }[] = [];
+    const api = createLiveApi(
+      "https://api.test",
+      (url, init) => {
+        requests.push({ url: String(url), init });
+        const lines = [{ code: "road_tax", overchargePaise: 20_000_00 }];
+        return Promise.resolve(jsonResponse({ lines, fairPrice: after }));
+      },
+      () => Promise.resolve("token"),
+    );
 
     const audited = await api.auditQuote(quote);
 
     const [request] = requests;
     expect(request?.url).toBe("https://api.test/v1/quote-audits");
-    expect(request?.init?.method).toBe("POST");
     expect((request?.init?.headers as Record<string, string>).authorization).toBe("Bearer token");
-    const body = JSON.parse(String(request?.init?.body)) as {
-      lines: { code: string; amountPaise: number }[];
-    };
-    const roadTax = quote.lines.find((line) => line.id === "road-tax");
-    expect(body.lines).toContainEqual({
-      code: "road_tax",
-      amountPaise: Math.round((roadTax?.dealerAmount ?? 0) * 100),
+    const body = JSON.parse(String(request?.init?.body)) as { lines: object[] };
+    expect(body.lines).toContainEqual({ code: "road_tax", amountPaise: 3_00_000_00 });
+
+    // The range, the date and every line are the new price's; only the amounts are the dealer's.
+    expect(audited.fair).toMatchObject({ fairLow: 1, fairHigh: 2 });
+    expect(audited.fair.sourceNote).toContain("2027-01-01");
+    expect(audited.lines.find((line) => line.id === "road_tax")).toMatchObject({
+      dealerAmount: 3_00_000,
+      fairAmount: 2_80_000,
+      overcharge: 20_000,
     });
-    expect(audited.lines.find((line) => line.id === "road-tax")?.fairAmount).toBe(1_23_456);
-    // Lines the server didn't return keep the app's figures.
-    expect(audited.lines.find((line) => line.id === "insurance")).toEqual(
-      quote.lines.find((line) => line.id === "insurance"),
+  });
+
+  it("keeps a charge the dealer quoted that the new price no longer has", async () => {
+    const before = toFairPrice(tharResponse, "500084");
+    const after = {
+      ...tharResponse,
+      fixed: {
+        ...tharResponse.fixed,
+        lines: tharResponse.fixed.lines.filter((line) => line.component !== "road_safety_cess"),
+      },
+    };
+    const lines = [{ code: "road_safety_cess", overchargePaise: 5_000_00 }];
+    const api = createLiveApi("https://api.test", () =>
+      Promise.resolve(jsonResponse({ lines, fairPrice: after })),
     );
+    const audited = await api.auditQuote({ fair: before, lines: before.lines });
+    expect(audited.lines.find((line) => line.id === "road_safety_cess")).toMatchObject({
+      dealerAmount: 5_000,
+      fairAmount: 0,
+      overcharge: 5_000,
+    });
   });
 });
 
@@ -336,11 +364,11 @@ describe("showrooms and enquiries", () => {
       exShowroom: 0,
     };
     const comparison = await api.compareShowrooms(
-      { variantId: "thar-lx-4wd-at", pincode: "500084", radiusKm: 15 },
+      { ...input, ownerType: "company", radiusKm: 15 },
       variant,
     );
     expect(calls[0]?.url).toBe(
-      "https://api.test/v1/showrooms?variantId=thar-lx-4wd-at&pincode=500084&radiusKm=15&sort=value",
+      "https://api.test/v1/showrooms?variantId=thar-lx-4wd-at&pincode=500084&ownerType=company&paymentMode=loan&radiusKm=15&sort=price",
     );
     expect(comparison).toMatchObject({ variant, radiusKm: 15, showrooms: [] });
   });

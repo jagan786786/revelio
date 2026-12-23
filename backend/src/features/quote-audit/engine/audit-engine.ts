@@ -83,7 +83,8 @@ export function auditLine(line: QuoteLine, fair: FairPriceForAudit): AuditedLine
   const kind = kindOf(line.code);
   const rule = rules[kind];
   const figure = rule.fairFigure(line.code, fair);
-  const above = line.amount - figure.low;
+  // Anywhere in a range is fair; above it, only what is over its high end is too much.
+  const above = line.amount - (figure.high ?? figure.low);
   const overcharge = paise(above > OVERCHARGE_TOLERANCE ? above : 0);
   return {
     code: line.code,

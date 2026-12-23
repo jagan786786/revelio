@@ -48,6 +48,18 @@ export function usePriceHistory(): {
 }
 
 /**
+ * The buyer's newest check. A check just made is in this browser a moment before the server's
+ * list has it, so the newer of the two is the one on their mind.
+ */
+export function useLatestCheck(): SavedPriceCheck | undefined {
+  const { history } = usePriceHistory();
+  const here = useWorkspace().history[0];
+  const saved = history[0];
+  if (!here || !saved) return saved ?? here;
+  return Date.parse(here.checkedAt) > Date.parse(saved.checkedAt) ? here : saved;
+}
+
+/**
  * Records a check: on screen straight away (and as the current selection), and on the
  * server when live. Saving is idempotent, so the retries can't duplicate it.
  */

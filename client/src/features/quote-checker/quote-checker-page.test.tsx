@@ -1,18 +1,24 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { describe, expect, it, vi } from "vitest";
 
 import { QuoteCheckProvider } from "@/providers/quote-check-provider";
+vi.mock("@clerk/nextjs", () => ({ useAuth: () => ({ sessionId: "sess_1" }) }));
 vi.mock("@/features/account", () => ({ useAccount: () => ({ account: null }) }));
 
+import { purchaseHref } from "@/lib/purchase-link";
+import { getQuoteForVariant } from "@/services/fairquote";
 import { QuoteCheckerPage } from "./quote-checker-page";
 
-const renderPage = () =>
+const renderPage = (searchParams = "") =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <QuoteCheckProvider>
-        <QuoteCheckerPage />
-      </QuoteCheckProvider>
+      <NuqsTestingAdapter searchParams={searchParams}>
+        <QuoteCheckProvider>
+          <QuoteCheckerPage />
+        </QuoteCheckProvider>
+      </NuqsTestingAdapter>
     </QueryClientProvider>,
   );
 
@@ -53,5 +59,47 @@ describe("QuoteCheckerPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Edit amounts" }));
 
     expect(screen.getByLabelText(/Handling \/ logistics/)).toHaveValue(12000);
+  });
+
+  it("audits the purchase the link carries, not the usual car on a loan", () => {
+    const creta = getQuoteForVariant("creta-sx-o").fair;
+    const link = purchaseHref("/quote-checker", {
+      ...creta,
+      pincode: "500032",
+      ownerType: "company",
+      payment: "cash",
+    });
+    renderPage(link.slice(link.indexOf("?")));
+    expect(screen.getByRole("combobox", { name: "Car and variant" })).toHaveTextContent(/Creta/);
+    expect(screen.getByRole("radio", { name: "Company" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Cash" })).toBeChecked();
+    expect(screen.getByText(/For pincode 500032/)).toBeInTheDocument();
+  });
+
+  it("ignores a link it can't read", () => {
+    renderPage("?car=no-such-car&pincode=12&buyer=alien&payment=gold");
+    expect(screen.getByRole("combobox", { name: "Car and variant" })).toHaveTextContent(/Thar/);
+    expect(screen.getByRole("radio", { name: "First car" })).toBeChecked();
+    expect(screen.getByText(/For pincode 500084/)).toBeInTheDocument();
+  });
+
+  it("takes an amount on a charge that should be ₹0", async () => {
+    renderPage("?payment=cash");
+    // No loan, so no hypothecation fee is due. The dealer wrote one anyway.
+    const fee = screen.getByLabelText(/Hypothecation/i);
+    expect(fee).toHaveValue(0);
+    fireEvent.change(fee, { target: { value: "3000" } });
+    fireEvent.click(screen.getByRole("button", { name: "See the full audit" }));
+    expect(await screen.findByText("+₹3,000")).toBeInTheDocument();
+  });
+
+  it("keeps a cleared box on screen, empty, ready for another number", () => {
+    renderPage();
+    const roadTax = screen.getByLabelText(/Road tax/);
+    fireEvent.change(roadTax, { target: { value: "" } });
+    expect(screen.getByLabelText(/Road tax/)).toBe(roadTax);
+    expect(roadTax).toHaveValue(null);
+    fireEvent.change(roadTax, { target: { value: "5" } });
+    expect(roadTax).toHaveValue(5);
   });
 });

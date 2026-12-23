@@ -172,6 +172,20 @@ Tests: `reliability.integration.test.ts`, `app.test.ts` (rate limiting), `outbox
 | Every row of a check-only import is really written, then rolled back                           | A check reports exactly what saving would do                                                                        |
 | Buyers' email addresses are read from Clerk when needed, never stored                          | One place to change or remove them                                                                                  |
 
+### 9. One answer on every screen (December 2026)
+
+| Decision                                                                                             | Why                                                                                     |
+| ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| "Lowest price" is what the buyer pays, among complete quotes; value after extras is a separate badge | A quote that leaves out road tax always looks cheapest, and extras aren't money in hand |
+| The API decides badges and overcharges; the app shows them                                           | Two copies of a rule drift apart                                                        |
+| Anywhere in the insurance range is fair; only what is over its high end (and ₹500) is flagged        | The range is what we say is fair. The low end is shown as what to aim for               |
+| An audit returns the whole fair price it used                                                        | If a price changes while the page is open, no screen mixes the old range with new lines |
+| The list is cut to 50 after complete quotes are put first                                            | Otherwise 50 partial quotes could hide the one real price                               |
+| A quote's alert waits for the day the quote starts, and is checked again before it is sent           | The page it opens must show the quote                                                   |
+| A role change is logged before Clerk is asked, and marked done after                                 | The two can't be saved together. An unfinished entry is visible; a missing one isn't    |
+| "Save anyway" sends back the warning it answers                                                      | A yes to one comparison isn't a yes to another                                          |
+| A purchase (car, pincode, buyer, payment) travels whole, in the link or from the latest check        | Part of one gives a right answer to the wrong question                                  |
+
 ## Checklist for new backend code
 
 Ask these before opening a PR:
@@ -188,6 +202,7 @@ Ask these before opening a PR:
 - [ ] Can two requests, or two processes, do this at the same moment? What does Postgres see?
 - [ ] Do related writes run in `withTransaction()`?
 - [ ] Is a read-then-write protected by a row lock (`FOR UPDATE` / `FOR NO KEY UPDATE`) or a constraint?
+- [ ] Does it save something about a person? Then through `withOpenAccount()`.
 - [ ] Is there a test that runs it concurrently against real Postgres, ideally from two pools?
 - [ ] Is anything shared between requests (a cache, a module variable) immutable or frozen?
 

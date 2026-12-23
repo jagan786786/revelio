@@ -16,7 +16,7 @@ import { PriceSplitBar } from "@/components/shared/price-split-bar";
 import { SectionCard } from "@/components/shared/section-card";
 import { StatGrid, StatTile } from "@/components/shared/stat-tile";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
-import { formatLakhRange, formatRupees } from "@/lib/format";
+import { formatFair, formatLakhRange, formatRupees } from "@/lib/format";
 import { splitQuote } from "@/lib/price-split";
 import { summarizeQuote, type QuoteCheck } from "@/services/fairquote";
 import { ComparisonTable } from "./comparison-table";
@@ -31,8 +31,7 @@ export function QuoteResult({ quote, onEdit }: { quote: QuoteCheck; onEdit: () =
     `Dealer quote: ${formatRupees(summary.dealerTotal)}`,
     `Fair on-road: ${formatLakhRange(quote.fair.fairLow, quote.fair.fairHigh)}`,
     ...summary.flaggedLines.map(
-      (line) =>
-        `• ${line.label}: ${formatRupees(line.dealerAmount)} (fair ${formatRupees(line.fairAmount)})`,
+      (line) => `• ${line.label}: ${formatRupees(line.dealerAmount)} (fair ${formatFair(line)})`,
     ),
   ].join("\n");
 

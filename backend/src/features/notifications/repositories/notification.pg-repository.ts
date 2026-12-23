@@ -5,6 +5,8 @@
  * notification. The new-quote fan-out is a single INSERT … SELECT: no loop, no N+1.
  */
 import type { Pool } from "pg";
+import { lockOpenAccounts, withOpenAccount } from "../../../shared/database/open-account.js";
+import { withTransaction } from "../../../shared/database/transaction.js";
 import {
   DEFAULT_PREFERENCES,
   NEW_QUOTE_LOOKBACK_DAYS,
@@ -60,8 +62,15 @@ const SQL_ENQUIRY_UPDATE = `
                     WHERE user_id = $1 AND deleted_at IS NULL), true)
   ON CONFLICT (user_id, dedupe_key) DO NOTHING`;
 
+const SQL_PRICED = `
+  SELECT DISTINCT user_id FROM price_checks
+   WHERE variant_id = $1 AND deleted_at IS NULL
+     AND checked_at > now() - make_interval(days => $2)`;
+
 // Buyers who priced this car ($2) in the last $4 days at a pincode within $3 km of the
-// showroom ($1), if the quote ($5) still stands, unless they turned price alerts off. One row per buyer.
+// showroom ($1), unless they turned price alerts off. One row per buyer. Only if the quote ($5) is
+// one they would see on the page the alert opens: current, not withdrawn or too old ($7 days), at
+// a showroom that is listed. $6 = the buyers whose accounts are open (and locked).
 const SQL_NEW_QUOTE = `
   INSERT INTO notifications (user_id, kind, title, body, link, dedupe_key)
   SELECT DISTINCT ON (pc.user_id)
@@ -73,13 +82,16 @@ const SQL_NEW_QUOTE = `
          'new_quote:' || $5::text
     FROM price_checks pc
     JOIN pincodes p ON p.pincode = pc.pincode
-    JOIN showrooms s ON s.id = $1
+    JOIN showrooms s ON s.id = $1 AND s.is_active
     JOIN showroom_offers o ON o.id = $5::bigint AND o.withdrawn_at IS NULL
+     AND o.valid_during @> (now() AT TIME ZONE 'Asia/Kolkata')::date
+     AND (now() AT TIME ZONE 'Asia/Kolkata')::date - o.collected_on <= $7::int
     JOIN variants v ON v.id = pc.variant_id
     JOIN models m ON m.id = v.model_id
     JOIN brands b ON b.id = m.brand_id
     LEFT JOIN notification_preferences np ON np.user_id = pc.user_id AND np.deleted_at IS NULL
    WHERE pc.variant_id = $2
+     AND pc.user_id = ANY($6::text[])
      AND pc.deleted_at IS NULL
      AND pc.checked_at > now() - make_interval(days => $4)
      AND coalesce(np.price_drops, true)
@@ -92,7 +104,11 @@ const SQL_NEW_QUOTE = `
   ON CONFLICT (user_id, dedupe_key) DO NOTHING`;
 
 export class PostgresNotificationRepository implements NotificationRepository {
-  constructor(private readonly pool: Pool) {}
+  constructor(
+    private readonly pool: Pool,
+    /** As on the Showrooms page: buyers don't see a quote older than this. */
+    private readonly hideQuotesAfterDays = 45,
+  ) {}
 
   async list(userId: string, limit: number) {
     const [list, unread] = await Promise.all([
@@ -125,35 +141,43 @@ export class PostgresNotificationRepository implements NotificationRepository {
   }
 
   async savePreferences(userId: string, p: NotificationPreferences): Promise<void> {
-    await this.pool.query(SQL_SAVE_PREFERENCES, [
-      userId,
-      p.priceDrops,
-      p.enquiryUpdates,
-      p.weeklyDigest,
-      p.whatsappTips,
-    ]);
+    const values = [userId, p.priceDrops, p.enquiryUpdates, p.weeklyDigest, p.whatsappTips];
+    await withOpenAccount(this.pool, userId, (client) =>
+      client.query(SQL_SAVE_PREFERENCES, values),
+    );
   }
 
   async addEnquiryUpdate(userId: string, n: NewNotification): Promise<boolean> {
-    const { rowCount } = await this.pool.query(SQL_ENQUIRY_UPDATE, [
-      userId,
-      n.title,
-      n.body,
-      n.link,
-      n.dedupeKey,
-    ]);
-    return (rowCount ?? 0) > 0;
+    return withTransaction(this.pool, async (client) => {
+      const open = await lockOpenAccounts(client, [userId]);
+      if (open.length === 0) return false; // closed since: nobody to tell
+      const values = [userId, n.title, n.body, n.link, n.dedupeKey];
+      const { rowCount } = await client.query(SQL_ENQUIRY_UPDATE, values);
+      return (rowCount ?? 0) > 0;
+    });
   }
 
   async addNewQuote(event: QuotePublished): Promise<number> {
-    const { rowCount } = await this.pool.query(SQL_NEW_QUOTE, [
-      event.showroomId,
-      event.variantId,
-      NEW_QUOTE_RADIUS_KM,
-      NEW_QUOTE_LOOKBACK_DAYS,
-      event.offerId,
-    ]);
-    return rowCount ?? 0;
+    return withTransaction(this.pool, async (client) => {
+      const { rows } = await client.query<{ user_id: string }>(SQL_PRICED, [
+        event.variantId,
+        NEW_QUOTE_LOOKBACK_DAYS,
+      ]);
+      const open = await lockOpenAccounts(
+        client,
+        rows.map((row) => row.user_id),
+      );
+      const { rowCount } = await client.query(SQL_NEW_QUOTE, [
+        event.showroomId,
+        event.variantId,
+        NEW_QUOTE_RADIUS_KM,
+        NEW_QUOTE_LOOKBACK_DAYS,
+        event.offerId,
+        open,
+        this.hideQuotesAfterDays,
+      ]);
+      return rowCount ?? 0;
+    });
   }
 }
 

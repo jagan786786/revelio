@@ -33,14 +33,14 @@ export function usePublishPriceForm() {
   });
 
   const save = useConfirmedSave(
-    (values: PublishPriceValues, confirmUnusual) =>
+    (values: PublishPriceValues, confirmation) =>
       publishExShowroomPrice(
         {
           ...values,
           amountRupees: Number(values.amountRupees),
           sourceUrl: values.sourceUrl || null,
         },
-        { confirmUnusual },
+        confirmation,
       ),
     {
       success: (published) =>

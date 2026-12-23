@@ -16,23 +16,35 @@ const inRupees = new Intl.NumberFormat("en-IN", {
   maximumFractionDigits: 0,
 });
 
+export type Confirmation = {
+  confirmUnusual: boolean;
+  /** The warning the admin said yes to. If it reads differently now, they are asked again. */
+  reviewedWarning?: string | null | undefined;
+};
+
+function askUnlessConfirmed(problem: string, { confirmUnusual, reviewedWarning }: Confirmation) {
+  if (problem === "") return;
+  // The warning names the amounts and dates compared, so a price published in between changes it.
+  if (confirmUnusual && (reviewedWarning == null || reviewedWarning === problem)) return;
+  throw new UnusualAmountError(problem);
+}
+
 /**
  * Refuses a start date far ahead. Asks to confirm an amount far from the price before it, a
  * car's first price (nothing to compare it with), and a start in the past.
  */
 export function priceCheck(
   price: Pick<NewExShowroomPrice, "amount" | "effectiveFrom">,
-  { now, confirmUnusual }: { now: Date; confirmUnusual: boolean },
+  { now, ...confirmation }: Confirmation & { now: Date },
 ): PriceCheck {
   assertStartsSoonEnough(price.effectiveFrom, now);
   return (before) => {
-    if (confirmUnusual) return;
     const problems = [
       amountProblem(price.amount, before),
       price.effectiveFrom < todayInIndia(now) &&
         `${price.effectiveFrom} is in the past, so prices since then change too. Check the date.`,
     ].filter((problem) => typeof problem === "string");
-    if (problems.length > 0) throw new UnusualAmountError(problems.join(" "));
+    askUnlessConfirmed(problems.join(" "), confirmation);
   };
 }
 
@@ -45,9 +57,9 @@ export function assertUsualCorrection(
   amount: number,
   before: PriceBefore,
   wrong: NonNullable<PriceBefore>,
+  confirmation: Confirmation,
 ): void {
-  const problem = amountProblem(amount, before ?? wrong);
-  if (problem) throw new UnusualAmountError(problem);
+  askUnlessConfirmed(amountProblem(amount, before ?? wrong) ?? "", confirmation);
 }
 
 function amountProblem(amount: number, before: PriceBefore): string | null {
