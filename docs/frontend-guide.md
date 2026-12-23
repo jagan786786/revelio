@@ -47,8 +47,12 @@ The API decides; the UI only shows what the API will accept, so the two can't di
   is empty (fail closed). Demo mode (no API) uses the role in the session token's claims.
 - Hide or show with `<RequirePermission permission="…" fallback={…}>`, and give nav items a
   `permission`. Never check a role in a component, and never read `publicMetadata` for access.
-- Pages under `/admin` are also refused on the server (`proxy.ts`) unless the token's role is
-  admin, so their code never reaches anyone else's browser.
+- Pages under `/admin` are also refused on the server (`proxy.ts`) unless the token's role is a
+  staff one (admin, editor, support), so their code never reaches a buyer's browser. Which of
+  them each may use is by permission, like everything else.
+- Admin pages are built from `features/admin-shell`: `AdminPage` (title + permission),
+  `useAdminMutation` (save, tell, reload), `useConfirmedSave` ("these amounts look odd") and
+  `usePagedList`. Read and write through `adminTools()` and the queries in `admin-queries.ts`.
 
 ## Browser storage
 

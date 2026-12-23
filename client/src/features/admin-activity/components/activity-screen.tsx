@@ -24,7 +24,8 @@ export function ActivityScreen() {
   const team = useQuery(teamQuery());
   const nameOf = (userId: string) => {
     if (userId === "erased") return "Someone who left";
-    return team.data?.find((member) => member.userId === userId)?.name ?? "Former team member";
+    if (!team.data) return "Team member"; // the list didn't load: don't guess who left
+    return team.data.find((member) => member.userId === userId)?.name ?? "Former team member";
   };
   return (
     <SectionCard icon={History} title="Changes" bodyClassName="p-0 sm:p-0">

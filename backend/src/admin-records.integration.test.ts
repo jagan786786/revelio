@@ -89,6 +89,17 @@ describe("prices", () => {
     expect(body.data[1]?.withdrawnReason).toBe("Typed a zero too few");
   });
 
+  it("asks about an odd correction of a car's first price too", async () => {
+    const { body } = await api.call<List>("admin-token", "GET", `${PRICES}?variantId=creta-sx-o`);
+    const first = body.data[0]?.id;
+    const refused = await api.call<Refusal>("admin-token", "POST", `${PRICES}/${first}/correct`, {
+      amountPaise: lakh(1.618),
+      source: "Hyundai price list",
+      reason: "New list",
+    });
+    expect(refused.body.code).toBe("unusual_amount");
+  });
+
   it("withdrawing brings the previous price back", async () => {
     const before = await buyerSees();
     const list = await api.call<List>("admin-token", "GET", `${PRICES}?variantId=${CAR}`);

@@ -67,6 +67,11 @@ export function useRuleChangeForm(rule: TaxRule, onDone: () => void) {
     onPreview: form.handleSubmit((values) => preview.mutate(values)),
     previewing: preview.isPending,
     preview: preview.data?.result ?? null,
+    /** Only the dates change, e.g. a waiver that was extended. */
+    sameCharge:
+      preview.data !== undefined &&
+      Number(preview.data.values.amount) ===
+        (rule.charge.kind === "percent" ? rule.charge.percent : rule.charge.rupees),
     /** Back to the form: what was tried no longer matches. */
     change: preview.reset,
     save: () => {

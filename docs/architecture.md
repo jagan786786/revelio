@@ -89,16 +89,22 @@ backend/src/
 │   │   └── testing/                      fixtures + in-memory repository (tests only)
 │   ├── account/              GET /v1/me, /v1/me/data (export, erase)   PERSONAL_DATA_TABLES: every user_id table
 │   ├── quote-audit/          POST /v1/quote-audits   engine/ (Strategy per line kind), models/ (FairPriceSource port)
-│   ├── showrooms/            GET /v1/showrooms(/:id), admin offers   engine/ (offer evaluator + reason rules, ranking strategies)
-│   ├── enquiries/            POST/GET /v1/enquiries, admin inbox   status STATE MACHINE, notifiers/ (Observer + Composite)
-│   ├── catalogue/            admin showrooms and cars
+│   ├── showrooms/            GET /v1/showrooms(/:id), admin quotes and import   engine/ (offer evaluator + reason rules, ranking strategies)
+│   ├── enquiries/            POST/GET /v1/enquiries, admin inbox, notes   status STATE MACHINE, notifiers/ (Observer + Composite), alerts/ (email)
+│   ├── catalogue/            admin showrooms, cars and areas (RTOs, pincodes)
+│   ├── activity/             GET /v1/admin/activity: who changed what
+│   ├── overview/             GET /v1/admin/overview: what needs attention
+│   ├── team/                 /v1/admin/team: staff roles, kept in Clerk
 │   ├── price-checks/         a buyer's saved checks (idempotent upsert)
 │   ├── notifications/        in-app notifications + settings; listens to enquiries and showrooms
 │   └── health/               GET /healthz, /readyz   index.ts, routes/, controllers/
 │
 └── shared/                   reusable code every feature may use (never imports a feature)
     ├── auth/clerk.ts                 SINGLETON: the one Clerk connection (verifier + API client)
-    ├── auth/token-verifier.ts        checks Clerk login tokens
+    ├── auth/token-verifier.ts        checks Clerk login tokens; reads and sets staff roles
+    ├── activity/record-activity.ts   writes the activity log, in the change's own transaction
+    ├── domain/admin-entry.ts         checks on what admins type (dates, unusual amounts)
+    ├── email/email-sender.ts         sends email (Resend)
     ├── middleware/auth.ts            requireUser, requireRole, principalOf
     ├── errors/problem.ts             error → problem+json
     ├── errors/http-errors.ts         httpErrors.unauthorized(), .forbidden(), .notFound(), …
@@ -225,7 +231,7 @@ client/src/
 │   ├── (app)/                    signed-in shell: sidebar, top bar, mobile nav
 │   │   ├── page.tsx              → features/dashboard
 │   │   ├── calculator/ compare/ quote-checker/ negotiation-pack/ settings/ how-we-calculate/
-│   │   ├── notifications/  admin/{prices,offers,catalogue,enquiries}/
+│   │   ├── notifications/  admin/ (home, prices, offers, enquiries, catalogue, areas, rules, team, activity)
 │   └── (auth)/                   sign-in, sign-up, reset, sso-callback
 ├── features/
 │   ├── <feature>/
@@ -235,9 +241,10 @@ client/src/
 │   │   └── lib/
 │   ├── auth/  account/  dashboard/  calculator/  compare/  quote-checker/
 │   ├── negotiation-pack/  settings/  how-we-calculate/  enquiries/  notifications/
-│   └── admin-prices/  admin-offers/  admin-catalogue/  admin-enquiries/
+│   └── admin-shell/ (shared by the admin pages)  admin-home/  admin-prices/  admin-offers/
+│       admin-enquiries/  admin-catalogue/  admin-areas/  admin-rules/  admin-team/  admin-activity/
 ├── services/fairquote/           data layer (import only from "@/services/fairquote")
-│   ├── fairquote.service.ts  api-client.ts (+ admin-api.ts, me-api.ts)  models.ts  config.ts  index.ts
+│   ├── fairquote.service.ts  api-client.ts (+ admin-api.ts, admin-tools-api.ts, me-api.ts)  models.ts  config.ts  index.ts
 │   └── demo/                     demo-data.ts  demo-pricing.ts  telangana-rules.ts
 ├── providers/                    stores and context (workspace, quote check, price history)
 ├── components/                   ui/  shared/  layout/

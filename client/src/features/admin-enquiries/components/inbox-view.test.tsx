@@ -66,9 +66,11 @@ describe("InboxView", () => {
   it("asks why before closing, and offers to reopen a closed one", () => {
     const state = renderInbox([base]);
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(state.close).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Close enquiry" })).toBeDisabled();
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Why close it" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("option", { name: "No answer" }), { key: "Enter" });
     fireEvent.click(screen.getByRole("button", { name: "Close enquiry" }));
-    expect(state.close).toHaveBeenCalledWith(base.id, "bought");
+    expect(state.close).toHaveBeenCalledWith(base.id, "no_answer");
     cleanup();
 
     const closed = renderInbox([{ ...base, status: "closed", closeReason: "no_answer" }]);

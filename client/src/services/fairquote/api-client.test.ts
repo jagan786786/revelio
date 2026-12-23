@@ -447,7 +447,10 @@ describe("admin, history, notifications and data rights", () => {
     const admin = createLiveApi("https://api.test", patch.fetchImpl);
     const moved = await admin.setEnquiryStatus("e1", "sent");
     expect(patch.calls[0]?.init?.method).toBe("PATCH");
-    expect(JSON.parse(String(patch.calls[0]?.init?.body))).toEqual({ status: "sent", reason: null });
+    expect(JSON.parse(String(patch.calls[0]?.init?.body))).toEqual({
+      status: "sent",
+      reason: null,
+    });
     expect(moved).toMatchObject({ status: "sent", buyerName: "Sai" });
   });
 

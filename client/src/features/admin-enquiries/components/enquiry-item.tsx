@@ -102,7 +102,7 @@ function ShowroomLine({ contact }: { contact: AdminEnquiry["showroomContact"] })
 function Actions({ enquiry, state }: Props) {
   const { moving, markSent, close, reopen } = state;
   const [closing, setClosing] = useState(false);
-  const [reason, setReason] = useState<CloseReason>("bought");
+  const [reason, setReason] = useState<CloseReason | null>(null);
   const busy = moving === enquiry.id;
 
   if (enquiry.status === "closed") {
@@ -115,9 +115,9 @@ function Actions({ enquiry, state }: Props) {
   if (closing) {
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <Select value={reason} onValueChange={(value) => setReason(value as CloseReason)}>
+        <Select value={reason ?? ""} onValueChange={(value) => setReason(value as CloseReason)}>
           <SelectTrigger aria-label="Why close it" className="w-60">
-            <SelectValue />
+            <SelectValue placeholder="Why close it?" />
           </SelectTrigger>
           <SelectContent>
             {CLOSE_REASONS.map((option) => (
@@ -127,7 +127,11 @@ function Actions({ enquiry, state }: Props) {
             ))}
           </SelectContent>
         </Select>
-        <Button size="sm" disabled={busy} onClick={() => close(enquiry.id, reason)}>
+        <Button
+          size="sm"
+          disabled={busy || reason === null}
+          onClick={() => reason && close(enquiry.id, reason)}
+        >
           Close enquiry
         </Button>
         <Button size="sm" variant="ghost" onClick={() => setClosing(false)}>

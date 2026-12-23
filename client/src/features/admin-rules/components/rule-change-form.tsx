@@ -94,7 +94,11 @@ function PreviewStep({
       {place === null ? (
         <p>We cover no pincode where this rule applies, so no price changes.</p>
       ) : changes.length === 0 ? (
-        <p>No car’s price changes. Check that this is the rule you meant.</p>
+        <p>
+          {state.sameCharge
+            ? "The charge stays the same; only its dates change."
+            : "No car’s price changes. Check that this is the rule you meant."}
+        </p>
       ) : (
         <>
           <p>

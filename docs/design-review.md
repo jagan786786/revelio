@@ -109,12 +109,12 @@ With 15 replicas that is 150 connections, more than Postgres's default `max_conn
 
 ### 5. Four of five queries per price request re-read data that only changes on deploy (optimisation, fixed)
 
-**Fix:** `CachedFairPriceRepository` (Decorator) caches variants, pincodes, tax rules and insurance
-bands for `FAIR_PRICE_CACHE_TTL_SECONDS` (default 60; 0 = off). It never caches ex-showroom prices,
-which admins change through the API, so "publish, then price" is correct on every process at once.
+**Fix:** `CachedFairPriceRepository` (Decorator) caches the pincodes for `FAIR_PRICE_CACHE_TTL_SECONDS` (default 60; 0 = off). It never caches prices, cars, tax
+rules or insurance ranges, which admins change through the API, so "change, then price" is correct on
+every process at once.
 `TtlCache` loads each key once even when 100 requests ask together (single flight), doesn't cache
-failures, caps its size, and freezes values so one request can't change another's data. Result:
-about 2× throughput and half the latency (table above). Tests show identical answers with and
+failures, caps its size, and freezes values so one request can't change another's data. Result, measured when
+it also held cars, rules and insurance: about 2× throughput and half the latency (table above). Tests show identical answers with and
 without the cache, on fakes and on real Postgres.
 
 ### 6. Smaller fixes
@@ -151,6 +151,19 @@ Tests: `reliability.integration.test.ts`, `app.test.ts` (rate limiting), `outbox
   reference data for up to the TTL. Prices are never cached.
 - **JWKS on cold start.** Without `CLERK_JWT_KEY`, the first requests after start fetch Clerk's keys.
   Set the key in production.
+
+### 8. The admin tools (December 2026)
+
+| Decision                                                                                       | Why                                                                                                                 |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| A wrong price, quote or tax rule is withdrawn or replaced by a new version, never edited       | Buyers may have seen it; the history has to say what they saw                                                       |
+| Withdrawing the latest version reopens the one before it                                       | A car is never left without a price because of a typo                                                               |
+| An amount more than 15% from what is expected needs a second yes (`422 unusual_amount`)        | Catches a missing zero without blocking a real change. A correction is compared with the price before the wrong one |
+| Every change writes `admin_activity` in its own transaction                                    | The log can't miss a change, and can't hold one that failed. It never holds buyers' details                         |
+| `PUT /v1/admin/showrooms/:id` takes the `version` the edit started from (`409` if it moved on) | Two people editing one showroom can't silently undo each other                                                      |
+| A CSV import saves all rows or none                                                            | A half-saved file can't be uploaded again without duplicates                                                        |
+| The new-enquiry email goes through the outbox and holds no buyer details                       | Survives a mail outage; personal data stays behind sign-in                                                          |
+| Staff roles stay in Clerk, not a table of ours                                                 | One source of truth. Listing reads all accounts, so past 10,000 accounts add a staff table                          |
 
 ## Checklist for new backend code
 

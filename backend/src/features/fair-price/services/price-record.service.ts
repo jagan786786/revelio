@@ -39,7 +39,8 @@ export class PriceRecordService {
 
   /**
    * The corrected amount is compared with the version BEFORE the wrong one: the wrong amount
-   * itself says nothing about what is normal.
+   * itself says nothing about what is normal. A car's first price has nothing before it, so
+   * there the wrong one is all we have, and a second look costs one click.
    */
   async correct(id: number, correction: PriceCorrection & { confirmUnusual: boolean }) {
     const wrong = await this.repository.find(id);
@@ -53,8 +54,9 @@ export class PriceRecordService {
       const before = history.find(
         (version) => version.withdrawnAt === null && version.validUntil === wrong.validFrom,
       );
-      if (before && isUnusual(correction.amount, before.amount)) {
-        throw unusualPrice(correction.amount, before.amount);
+      const expected = before ?? wrong;
+      if (isUnusual(correction.amount, expected.amount)) {
+        throw unusualPrice(correction.amount, expected.amount);
       }
     }
     return this.repository.correct(id, correction);
