@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import { AdminOffersPage } from "@/features/admin-offers";
 
@@ -8,5 +9,10 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <AdminOffersPage />;
+  // The list filter is read from the URL, which needs a Suspense boundary to prerender.
+  return (
+    <Suspense>
+      <AdminOffersPage />
+    </Suspense>
+  );
 }

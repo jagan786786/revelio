@@ -18,20 +18,21 @@ const base: AdminEnquiry = {
   phone: "+919849012345",
   consentedAt: "2026-12-22T10:00:00Z",
   statusChangedAt: null,
+  closeReason: null,
+  showroomContact: { phone: "+914023456702", whatsapp: "+919849012302", email: null },
 };
 
 function renderInbox(enquiries: AdminEnquiry[], paging = { hasMore: false }) {
   const state = {
-    live: true,
     filter: "new" as const,
     setFilter: vi.fn(),
     enquiries,
     loading: false,
     failed: false,
-    ...paging,
-    loadingMore: false,
-    loadMoreFailed: false,
-    loadMore: vi.fn(),
+    more: { ...paging, loading: false, failed: false, onLoad: vi.fn() },
+    search: "",
+    setSearch: vi.fn(),
+    reopen: vi.fn(),
     moving: null,
     markSent: vi.fn(),
     close: vi.fn(),
@@ -56,10 +57,32 @@ describe("InboxView", () => {
   it("offers older enquiries only while there are more", () => {
     const state = renderInbox([base], { hasMore: true });
     fireEvent.click(screen.getByRole("button", { name: "Load older enquiries" }));
-    expect(state.loadMore).toHaveBeenCalledOnce();
+    expect(state.more.onLoad).toHaveBeenCalledOnce();
     cleanup();
     renderInbox([base]);
     expect(screen.queryByRole("button", { name: "Load older enquiries" })).toBeNull();
+  });
+
+  it("asks why before closing, and offers to reopen a closed one", () => {
+    const state = renderInbox([base]);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(state.close).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Close enquiry" }));
+    expect(state.close).toHaveBeenCalledWith(base.id, "bought");
+    cleanup();
+
+    const closed = renderInbox([{ ...base, status: "closed", closeReason: "no_answer" }]);
+    expect(screen.getByText(/No answer/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reopen" }));
+    expect(closed.reopen).toHaveBeenCalledWith(base.id);
+  });
+
+  it("shows how to reach the showroom without leaving the inbox", () => {
+    renderInbox([base]);
+    expect(screen.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute(
+      "href",
+      "https://wa.me/919849012302",
+    );
   });
 
   it("won't pass on an enquiry with no consent on record", () => {

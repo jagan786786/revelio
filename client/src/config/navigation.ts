@@ -1,11 +1,16 @@
 import {
   BookOpenCheck,
   FileCheck2,
+  Gauge,
   Handshake,
+  History,
   IndianRupee,
+  Landmark,
   LayoutDashboard,
+  MapPinned,
   Settings,
   Store,
+  Users,
   type LucideIcon,
   ShieldCheck,
   Building2,
@@ -24,6 +29,11 @@ export type NavItem = {
 };
 
 export const routes = {
+  adminHome: "/admin",
+  adminAreas: "/admin/areas",
+  adminRules: "/admin/rules",
+  adminTeam: "/admin/team",
+  adminActivity: "/admin/activity",
   adminPrices: "/admin/prices",
   adminOffers: "/admin/offers",
   adminCatalogue: "/admin/catalogue",
@@ -47,12 +57,19 @@ export const workspaceNav: NavItem[] = [
   { href: routes.negotiationPack, label: "Negotiation pack", shortLabel: "Pack", icon: Handshake },
 ];
 
-/** Shown only to admins (Clerk publicMetadata.role = "admin"). */
+/** Shown to staff, each item only with its permission (roles: backend permissions.ts). */
 export const adminNav: NavItem[] = [
+  {
+    href: routes.adminHome,
+    label: "Admin home",
+    shortLabel: "Admin",
+    icon: Gauge,
+    permission: "overview:read",
+  },
   {
     href: routes.adminPrices,
     label: "Publish prices",
-    shortLabel: "Admin",
+    shortLabel: "Prices",
     icon: ShieldCheck,
     permission: "prices:publish",
   },
@@ -77,6 +94,34 @@ export const adminNav: NavItem[] = [
     icon: Inbox,
     permission: "enquiries:manage",
   },
+  {
+    href: routes.adminAreas,
+    label: "Areas",
+    shortLabel: "Areas",
+    icon: MapPinned,
+    permission: "catalogue:manage",
+  },
+  {
+    href: routes.adminRules,
+    label: "Tax and insurance",
+    shortLabel: "Rules",
+    icon: Landmark,
+    permission: "rules:manage",
+  },
+  {
+    href: routes.adminTeam,
+    label: "Team",
+    shortLabel: "Team",
+    icon: Users,
+    permission: "team:manage",
+  },
+  {
+    href: routes.adminActivity,
+    label: "Activity",
+    shortLabel: "Activity",
+    icon: History,
+    permission: "activity:read",
+  },
 ];
 
 export const supportNav: NavItem[] = [
@@ -93,10 +138,13 @@ export const mobileNav: NavItem[] = [
   supportNav[1]!,
 ];
 
-const allNav = [...workspaceNav, ...supportNav];
+const allNav = [...workspaceNav, ...supportNav, ...adminNav];
 
 export function isActiveRoute(pathname: string, href: string) {
-  return href === routes.home ? pathname === href : pathname.startsWith(href);
+  // Other pages live under these two, so only the page itself counts.
+  return href === routes.home || href === routes.adminHome
+    ? pathname === href
+    : pathname.startsWith(href);
 }
 
 /** The nav item for the current page, for the top bar's title. */

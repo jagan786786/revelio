@@ -18,4 +18,10 @@ export const publishPriceSchema = z.object({
   ]),
 });
 
+/** Correcting one: the car, state and dates stay. */
+export const correctPriceSchema = publishPriceSchema
+  .pick({ amountRupees: true, source: true, sourceUrl: true })
+  .extend({ reason: z.string().trim().min(3, "Say what was wrong").max(300) });
+export type CorrectPriceValues = z.infer<typeof correctPriceSchema>;
+
 export type PublishPriceValues = z.infer<typeof publishPriceSchema>;

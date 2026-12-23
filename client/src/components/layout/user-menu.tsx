@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, ChevronDown, LogOut, Settings } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Gauge, LogOut, Settings } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -9,7 +9,7 @@ import { siteConfig } from "@/config/site";
 import { useSignOut } from "@/features/auth";
 import { cn } from "@/lib/utils";
 import { initialsOf } from "@/features/account";
-import { useAccount } from "@/features/account";
+import { useAccount, usePermissions } from "@/features/account";
 
 const itemClass =
   "flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none";
@@ -17,6 +17,7 @@ const itemClass =
 /** The avatar in the top bar: who's signed in, settings, and sign out. */
 export function UserMenu() {
   const { account } = useAccount();
+  const { can } = usePermissions();
   const signOut = useSignOut();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -82,6 +83,17 @@ export function UserMenu() {
             <p className="truncate text-xs text-muted-foreground">{email}</p>
           </div>
           <div className="my-1 h-px bg-border" />
+          {can("overview:read") && (
+            <Link
+              role="menuitem"
+              href={routes.adminHome}
+              onClick={() => setOpen(false)}
+              className={itemClass}
+            >
+              <Gauge className="size-4 text-muted-foreground" aria-hidden />
+              Admin tools
+            </Link>
+          )}
           <Link
             role="menuitem"
             href={routes.settings}

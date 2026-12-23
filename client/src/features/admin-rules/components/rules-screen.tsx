@@ -1,0 +1,104 @@
+"use client";
+
+import { Landmark } from "lucide-react";
+
+import { SectionCard } from "@/components/shared/section-card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { ListState } from "@/features/admin-shell";
+import { addDays, formatPeriod, todayInIndia } from "@/lib/dates";
+import type { TaxRule } from "@/services/fairquote";
+import { useRules } from "../hooks/use-rules";
+import { componentLabel, describeCharge, describeConditions } from "../lib/describe-rule";
+import { InsuranceSection } from "./insurance-section";
+import { RuleChangeForm } from "./rule-change-form";
+
+/** A rule that stops within this many days gets a warning, in time to extend it. */
+const ENDING_DAYS = 45;
+
+/** Every tax rule in force now or later, in words, and the insurance ranges. */
+export function RulesScreen() {
+  const state = useRules();
+  const { rules, changingId, change } = state;
+  return (
+    <>
+      <SectionCard
+        icon={Landmark}
+        title="Government charges"
+        description="The most specific rule that fits a car and buyer is the one used."
+        bodyClassName="p-0 sm:p-0"
+      >
+        <ListState
+          loading={state.loading}
+          failed={state.failed}
+          empty={rules.length === 0}
+          emptyText="No rules yet."
+        />
+        <ul className="divide-y">
+          {rules.map((rule) => (
+            <li key={rule.id} className="space-y-3 px-5 py-3 sm:px-6">
+              <RuleRow
+                rule={rule}
+                undoing={state.undoing}
+                onChange={() => change(rule.id)}
+                onUndo={() => state.undoRule(rule.id)}
+              />
+              {changingId === rule.id && <RuleChangeForm rule={rule} onDone={() => change(null)} />}
+            </li>
+          ))}
+        </ul>
+      </SectionCard>
+      {state.insurance.length > 0 && (
+        <InsuranceSection
+          bands={state.insurance}
+          undoing={state.undoing}
+          onUndo={state.undoInsurance}
+        />
+      )}
+    </>
+  );
+}
+
+function RuleRow({
+  rule,
+  undoing,
+  onChange,
+  onUndo,
+}: {
+  rule: TaxRule;
+  undoing: boolean;
+  onChange: () => void;
+  onUndo: () => void;
+}) {
+  const today = todayInIndia();
+  const upcoming = rule.validFrom > today;
+  const ending =
+    !rule.replaced && rule.validUntil !== null && rule.validUntil <= addDays(today, ENDING_DAYS);
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-0 space-y-0.5 text-sm">
+        <p className="flex flex-wrap items-center gap-2 font-semibold">
+          {componentLabel(rule.component)}: {describeCharge(rule.charge)}
+          {upcoming && <Badge variant="info">Coming</Badge>}
+          {ending && <Badge variant="warning">Ends soon</Badge>}
+        </p>
+        <p>{describeConditions(rule)}</p>
+        <p className="text-xs text-muted-foreground">
+          {formatPeriod(rule.validFrom, rule.validUntil)} · {rule.sourceReference}
+        </p>
+      </div>
+      {!rule.replaced && (
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" onClick={onChange}>
+            Change
+          </Button>
+          {rule.replacesId !== null && (
+            <Button size="sm" variant="ghost" disabled={undoing} onClick={onUndo}>
+              Undo
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

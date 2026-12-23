@@ -57,6 +57,7 @@ describe("showroom form", () => {
     const values = toShowroomValues({
       ...toShowroomInput(valid),
       id: "metro",
+      version: 1,
       latitude: 17.5,
       longitude: 78.36,
     });

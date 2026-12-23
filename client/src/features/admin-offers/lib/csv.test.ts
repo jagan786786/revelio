@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+
+import { CSV_TEMPLATE, parseCsv, quotesFromCsv } from "./csv";
+
+const header =
+  "showroom_id,car_id,starts_on,collected_on,source,waiting_days,notes,ex_showroom,road_tax,registration,insurance,cash_discount";
+
+describe("parseCsv", () => {
+  it("handles quotes, commas and line breaks inside a cell, and counts lines", () => {
+    expect(parseCsv('a,"b, ""c"""\r\n"two\nlines",d\n\ne,f')).toEqual([
+      { cells: ["a", 'b, "c"'], line: 1 },
+      { cells: ["two\nlines", "d"], line: 2 },
+      { cells: ["e", "f"], line: 5 },
+    ]);
+  });
+});
+
+describe("quotesFromCsv", () => {
+  it("reads a file as Excel saves it: a marker, day-first dates and grouped rupees", () => {
+    const file = `\uFEFF${header}\r\nmetro-motors,thar-lx-4wd-at,24/12/2026,23-12-2026,,30,"Call, then visit","15,25,000",259250,600,42500,20000\r\n`;
+    const result = quotesFromCsv(file);
+    expect(result).toMatchObject({
+      ok: true,
+      lines: [2],
+      quotes: [
+        {
+          showroomId: "metro-motors",
+          effectiveFrom: "2026-12-24",
+          collectedOn: "2026-12-23",
+          source: "dealer_quote",
+          waitingDays: 30,
+          notes: "Call, then visit",
+          benefits: [{ kind: "cash_discount", valueRupees: 20_000 }],
+        },
+      ],
+    });
+    expect(result.ok && result.quotes[0]?.charges[0]).toEqual({
+      code: "ex_showroom",
+      amountRupees: 1_525_000,
+    });
+  });
+
+  it("explains what is wrong with the file", () => {
+    expect(quotesFromCsv(CSV_TEMPLATE)).toMatchObject({ ok: false });
+    expect(quotesFromCsv("showroom_id\nx")).toMatchObject({
+      problem: "The first row is missing: car_id, starts_on, collected_on.",
+    });
+    expect(quotesFromCsv(`${header},gst\na`)).toMatchObject({
+      problem: "These columns aren’t known: gst.",
+    });
+    expect(
+      quotesFromCsv(`${header}\nmetro-motors,thar,2026-12-24,2026-12-23,,,,15.2 lakh`),
+    ).toMatchObject({ problem: "Line 2: ex_showroom “15.2 lakh” isn’t a whole number." });
+  });
+});

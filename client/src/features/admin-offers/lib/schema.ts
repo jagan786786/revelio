@@ -55,6 +55,8 @@ export const offerSchema = z
     source: z.enum(OFFER_SOURCES),
     waitingDays: z.union([z.literal(""), z.string().regex(/^\d{1,3}$/, "Days, 0–730")]),
     notes: z.string().trim().max(1000),
+    /** Only when correcting a recorded quote (the form then asks for it). */
+    reason: z.string().trim().min(3, "Say what was wrong").max(300).optional(),
     charges: z
       .array(
         z.object({ code: z.enum(OFFER_CHARGE_CODES), amountRupees: wholeRupees(10_00_00_000) }),

@@ -1,3 +1,5 @@
+import type { CloseReason } from "./admin-models";
+
 /**
  * MODELS: the shapes every page works with (cars, prices, showrooms, quote checks).
  * Plain types, no logic. Both the API client and the demo data produce these.
@@ -180,13 +182,15 @@ export type AdminShowroom = {
   website: string | null;
   openingHours: string | null;
   isActive: boolean;
+  /** Goes up with every save; sent back so an edit can't overwrite a newer one. */
+  version: number;
 };
 
 /**
  * What an admin fills in. The id comes from the name and area when left empty; the map
  * position from the pincode's centre when left null (needed only if the pincode has none).
  */
-export type ShowroomInput = Omit<AdminShowroom, "id" | "latitude" | "longitude"> & {
+export type ShowroomInput = Omit<AdminShowroom, "id" | "latitude" | "longitude" | "version"> & {
   id: string | null;
   latitude: number | null;
   longitude: number | null;
@@ -214,6 +218,9 @@ export type AdminEnquiry = Enquiry & {
   phone: string;
   consentedAt: string | null;
   statusChangedAt: string | null;
+  closeReason: CloseReason | null;
+  /** How to pass it on. */
+  showroomContact: { phone: string; whatsapp: string | null; email: string | null };
 };
 
 export const OFFER_SOURCES = ["dealer_quote", "mystery_shop", "buyer_report"] as const;

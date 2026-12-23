@@ -1,32 +1,19 @@
 "use client";
 
-import { Inbox, Phone } from "lucide-react";
+import { Inbox } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
+import { LoadMore } from "@/components/shared/load-more";
 import { SectionCard } from "@/components/shared/section-card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { useInbox } from "../hooks/use-inbox";
-import { INBOX_FILTERS, type InboxFilter } from "../hooks/use-inbox";
+import type { InboxState } from "../hooks/use-inbox";
+import { filterLabel, INBOX_FILTERS } from "../lib/labels";
+import { EnquiryItem } from "./enquiry-item";
+import { SearchBox } from "./search-box";
 
-const filterLabel: Record<InboxFilter, string> = {
-  new: "New",
-  sent: "Passed on",
-  closed: "Closed",
-  all: "All",
-};
-const when = new Intl.DateTimeFormat("en-IN", {
-  day: "numeric",
-  month: "short",
-  hour: "numeric",
-  minute: "2-digit",
-});
-
-/** The inbox list (view): filter tabs, and each enquiry with the buyer's consented contact. */
-export function InboxView({ state }: { state: ReturnType<typeof useInbox> }) {
-  const { filter, setFilter, enquiries, loading, failed, moving, markSent, close } = state;
-  const { hasMore, loadingMore, loadMoreFailed, loadMore } = state;
+/** The inbox (view): filter tabs or a search, and each enquiry with what to do next. */
+export function InboxView({ state }: { state: InboxState }) {
+  const { filter, setFilter, search, setSearch, enquiries, loading, failed, more } = state;
 
   return (
     <SectionCard
@@ -35,28 +22,30 @@ export function InboxView({ state }: { state: ReturnType<typeof useInbox> }) {
       description="Pass each one to its showroom, then mark it. Buyers are told at each step."
       bodyClassName="p-0 sm:p-0"
     >
-      <div
-        role="tablist"
-        aria-label="Filter by status"
-        className="flex gap-1 border-b px-5 py-2 sm:px-6"
-      >
-        {INBOX_FILTERS.map((option) => (
-          <button
-            key={option}
-            type="button"
-            role="tab"
-            aria-selected={filter === option}
-            onClick={() => setFilter(option)}
-            className={cn(
-              "rounded-md px-3 py-1.5 text-sm font-medium",
-              filter === option
-                ? "bg-accent text-primary"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {filterLabel[option]}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-2 sm:px-6">
+        <div role="tablist" aria-label="Filter by status" className="flex gap-1">
+          {INBOX_FILTERS.map((option) => {
+            const selected = search === "" && filter === option;
+            return (
+              <button
+                key={option}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setFilter(option)}
+                className={cn(
+                  "rounded-md px-3 py-1.5 text-sm font-medium",
+                  selected
+                    ? "bg-accent text-primary"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {filterLabel[option]}
+              </button>
+            );
+          })}
+        </div>
+        <SearchBox key={search} value={search} onSearch={setSearch} />
       </div>
       {loading && <p className="p-6 text-sm text-muted-foreground">Loading…</p>}
       {failed && (
@@ -68,75 +57,19 @@ export function InboxView({ state }: { state: ReturnType<typeof useInbox> }) {
         <EmptyState
           icon={Inbox}
           title="Nothing here"
-          description="No enquiries with this status."
+          description={
+            search === "" ? "No enquiries with this status." : `No enquiry matches “${search}”.`
+          }
         />
       )}
       {enquiries.length > 0 && (
         <ul className="divide-y">
-          {enquiries.map((e) => (
-            <li key={e.id} className="space-y-2 px-5 py-4 sm:px-6">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold">
-                    {e.showroomName} · <span className="font-normal">{e.variantName}</span>
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {when.format(new Date(e.createdAt))} · ref {e.id.slice(0, 8).toUpperCase()}
-                    {e.consentedAt ? " · consent given" : " · no consent on record: don’t share"}
-                  </p>
-                </div>
-                <Badge variant={e.status === "new" ? "default" : "muted"}>
-                  {filterLabel[e.status]}
-                </Badge>
-              </div>
-              <p className="flex flex-wrap items-center gap-x-3 text-sm">
-                <span className="font-medium">{e.buyerName}</span>
-                <a
-                  className="inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline"
-                  href={`tel:${e.phone}`}
-                >
-                  <Phone className="size-3.5" aria-hidden /> {e.phone}
-                </a>
-                <span className="text-muted-foreground">prefers {e.preferredContact}</span>
-              </p>
-              {e.message && <p className="text-sm text-muted-foreground">“{e.message}”</p>}
-              {e.status !== "closed" && (
-                <div className="flex gap-2">
-                  {e.status === "new" && (
-                    <Button
-                      size="sm"
-                      disabled={moving === e.id || !e.consentedAt}
-                      onClick={() => markSent(e.id)}
-                    >
-                      Mark passed to showroom
-                    </Button>
-                  )}
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={moving === e.id}
-                    onClick={() => close(e.id)}
-                  >
-                    Close
-                  </Button>
-                </div>
-              )}
-            </li>
+          {enquiries.map((enquiry) => (
+            <EnquiryItem key={enquiry.id} enquiry={enquiry} state={state} />
           ))}
         </ul>
       )}
-      {hasMore && (
-        <div className="flex items-center gap-3 border-t px-5 py-4 sm:px-6">
-          <Button size="sm" variant="outline" disabled={loadingMore} onClick={loadMore}>
-            {loadingMore ? "Loading…" : "Load older enquiries"}
-          </Button>
-          {loadMoreFailed && (
-            <p role="alert" className="text-sm text-destructive">
-              Those didn’t load. Try again.
-            </p>
-          )}
-        </div>
-      )}
+      <LoadMore label="Load older enquiries" {...more} />
     </SectionCard>
   );
 }

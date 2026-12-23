@@ -7,6 +7,11 @@ describe("roleFromClaims", () => {
     expect(roleFromClaims({ metadata: { role: "admin" } })).toBe("admin");
   });
 
+  it("reads the other staff roles", () => {
+    expect(roleFromClaims({ metadata: { role: "editor" } })).toBe("editor");
+    expect(roleFromClaims({ metadata: { role: "support" } })).toBe("support");
+  });
+
   it("treats everything else as a buyer", () => {
     expect(roleFromClaims(null)).toBe("user");
     expect(roleFromClaims({})).toBe("user");

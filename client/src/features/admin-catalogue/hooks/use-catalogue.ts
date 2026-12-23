@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import {
+  adminKeys,
   adminShowroomsQuery,
   createCar,
   createShowroom,
@@ -16,6 +17,7 @@ import {
   updateShowroom,
   type AdminShowroom,
 } from "@/services/fairquote";
+import { matches } from "../lib/search";
 import {
   blankShowroom,
   carSchema,
@@ -27,13 +29,18 @@ import {
 } from "../lib/schema";
 
 /** Which showroom the form is editing: none (closed), a new one, or an existing id. */
-type Editing = { mode: "closed" } | { mode: "new" } | { mode: "edit"; id: string };
+type Editing =
+  | { mode: "closed" }
+  | { mode: "new" }
+  /** `version`: the one the edit started from, so it can't overwrite someone else's. */
+  | { mode: "edit"; id: string; version: number };
 
 /** State and handlers for the admin catalogue screen (showrooms and cars). */
 export function useCatalogue() {
   const live = isLiveApi();
   const queryClient = useQueryClient();
   const showrooms = useQuery({ ...adminShowroomsQuery(), enabled: live });
+  const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<Editing>({ mode: "closed" });
 
   const showroomForm = useForm<ShowroomValues>({
@@ -52,13 +59,13 @@ export function useCatalogue() {
     },
   });
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: fairquoteKeys.adminShowrooms() });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: adminKeys.all });
 
   const saveShowroom = useMutation({
     mutationFn: (values: ShowroomValues) => {
       const { id: _id, ...fields } = toShowroomInput(values);
       return editing.mode === "edit"
-        ? updateShowroom(editing.id, fields)
+        ? updateShowroom(editing.id, fields, editing.version)
         : createShowroom(toShowroomInput(values));
     },
     onSuccess: (saved: AdminShowroom) => {
@@ -78,7 +85,7 @@ export function useCatalogue() {
         ...toShowroomValues(showroom),
         isActive: !showroom.isActive,
       });
-      return updateShowroom(showroom.id, fields);
+      return updateShowroom(showroom.id, fields, showroom.version);
     },
     onSuccess: (saved) => {
       toast.success(
@@ -97,14 +104,18 @@ export function useCatalogue() {
       );
       carForm.reset();
       forgetCachedVariants();
+      void refresh();
       void queryClient.invalidateQueries({ queryKey: fairquoteKeys.variants() });
     },
     onError: (error) => toast.error(error.message),
   });
 
+  const all = showrooms.data ?? [];
   return {
-    live,
-    showrooms: showrooms.data ?? [],
+    showrooms: all.filter((s) => matches(search, s.name, s.area, s.pincode, s.brand, s.id)),
+    total: all.length,
+    search,
+    setSearch,
     loading: live && showrooms.isPending,
     failed: showrooms.isError,
     editing,
@@ -114,7 +125,7 @@ export function useCatalogue() {
     },
     startEdit: (showroom: AdminShowroom) => {
       showroomForm.reset(toShowroomValues(showroom));
-      setEditing({ mode: "edit", id: showroom.id });
+      setEditing({ mode: "edit", id: showroom.id, version: showroom.version });
     },
     cancelEdit: () => setEditing({ mode: "closed" }),
     showroomForm,

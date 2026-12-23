@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowUpRight, ChevronsLeft, MapPin } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -15,6 +16,7 @@ import {
 import { usePermissions } from "@/features/account";
 import { siteConfig } from "@/config/site";
 import { cn } from "@/lib/utils";
+import { isLiveApi, overviewQuery } from "@/services/fairquote";
 import { setSidebarCollapsed, useSidebarCollapsed } from "@/providers/ui-store";
 import { DataSourceBadge } from "./data-source-badge";
 
@@ -23,11 +25,14 @@ function NavGroup({
   items,
   pathname,
   collapsed,
+  counts = {},
 }: {
   label: string;
   items: NavItem[];
   pathname: string;
   collapsed: boolean;
+  /** A number to show beside an item (by href), when there is something waiting. */
+  counts?: Record<string, number>;
 }) {
   return (
     <div>
@@ -78,6 +83,11 @@ function NavGroup({
                 >
                   {itemLabel}
                 </span>
+                {(counts[href] ?? 0) > 0 && !collapsed && (
+                  <span className="ml-auto rounded-full bg-white/15 px-2 py-0.5 text-xs font-semibold tabular-nums text-white">
+                    {counts[href]}
+                  </span>
+                )}
               </Link>
             </li>
           );
@@ -95,6 +105,7 @@ export function AppSidebar() {
   const pathname = usePathname() ?? routes.home;
   const collapsed = useSidebarCollapsed();
   const { can } = usePermissions();
+  const overview = useQuery({ ...overviewQuery(), enabled: isLiveApi() && can("overview:read") });
   const allowedAdminNav = adminNav.filter((item) => !item.permission || can(item.permission));
 
   return (
@@ -134,6 +145,7 @@ export function AppSidebar() {
           <NavGroup
             label="Admin"
             items={allowedAdminNav}
+            counts={{ [routes.adminEnquiries]: overview.data?.newEnquiries.total ?? 0 }}
             pathname={pathname}
             collapsed={collapsed}
           />

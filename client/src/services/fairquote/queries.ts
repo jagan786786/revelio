@@ -3,17 +3,13 @@
  * Components call `useQuery(showroomComparisonQuery(params))`; the cache handles loading,
  * de-duplication, stale responses and retries, so no screen hand-writes that with useEffect.
  */
-import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
-
-import type { EnquiryStatus } from "./models";
+import { queryOptions } from "@tanstack/react-query";
 
 import {
   getApiMe,
   getQuoteTemplate,
   getShowroomComparison,
   getNotificationSettings,
-  listAdminShowrooms,
-  listInbox,
   listMyEnquiries,
   listNotifications,
   listPriceChecks,
@@ -32,9 +28,6 @@ export const fairquoteKeys = {
   /** Per session, like `me`: one buyer's enquiries are never served to another. */
   myEnquiries: (sessionId: string | null | undefined) =>
     [...fairquoteKeys.all, "enquiries", sessionId ?? null] as const,
-  adminShowrooms: () => [...fairquoteKeys.all, "admin", "showrooms"] as const,
-  adminInbox: (status: EnquiryStatus | null) =>
-    [...fairquoteKeys.all, "admin", "enquiries", status] as const,
   /** The buyer's own data: keyed by session, so one person's is never served to another. */
   priceChecks: (sessionId: string | null | undefined) =>
     [...fairquoteKeys.all, "price-checks", sessionId ?? null] as const,
@@ -83,19 +76,6 @@ export const myEnquiriesQuery = (sessionId: string | null | undefined) =>
     queryKey: fairquoteKeys.myEnquiries(sessionId),
     queryFn: listMyEnquiries,
     staleTime: 0,
-  });
-
-/** Admin: the showrooms an offer can be recorded for. */
-export const adminShowroomsQuery = () =>
-  queryOptions({ queryKey: fairquoteKeys.adminShowrooms(), queryFn: listAdminShowrooms });
-
-/** Admin: the inbox, page by page (use with `useInfiniteQuery`). */
-export const adminInboxQuery = (status: EnquiryStatus | null) =>
-  infiniteQueryOptions({
-    queryKey: fairquoteKeys.adminInbox(status),
-    queryFn: ({ pageParam }) => listInbox(status, pageParam),
-    initialPageParam: null as string | null,
-    getNextPageParam: (page) => page.nextAfter,
   });
 
 export const priceChecksQuery = (sessionId: string | null | undefined) =>
