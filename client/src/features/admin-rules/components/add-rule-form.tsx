@@ -70,7 +70,10 @@ export function AddRuleForm({ states, onDone }: { states: State[]; onDone: () =>
           label="Fuel"
           options={[
             { value: ANY, label: "Every fuel" },
-            ...FUELS.map((value) => ({ value, label: value[0]!.toUpperCase() + value.slice(1) })),
+            ...FUELS.map((value) => ({
+              value,
+              label: value === "cng" ? "CNG" : value[0]!.toUpperCase() + value.slice(1),
+            })),
           ]}
         />
         <TextField

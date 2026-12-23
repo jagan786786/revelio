@@ -401,7 +401,8 @@ npm run check       # typecheck + lint + tests
 
 The frontend is fully static, with no server code, so it deploys anywhere Next.js runs. Its two
 optional variables (`NEXT_PUBLIC_FAIRQUOTE_API_URL`, `NEXT_PUBLIC_SITE_URL`) are read at build time. The API deploys as a container; [`backend/README.md`](backend/README.md) covers its
-image, environment and migrations.
+image, environment and migrations. Backups and what to watch are in
+[`docs/operations.md`](docs/operations.md).
 
 - **Vercel (recommended):** import the repository and set **Root Directory** to `client`; the defaults (`npm install`, `npm run build`) then work as is.
 - **Any Node host:** `cd client && npm ci && npm run build && npm start`.

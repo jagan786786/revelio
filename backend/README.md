@@ -305,16 +305,17 @@ For each charge (road tax, cess, registration, HSRP, smart card, TCS, hypothecat
 | Audit              | `admin_activity`: who changed what, written in the same transaction as the change           |
 | Container          | Non-root user, production dependencies only                                                 |
 
-### Email alerts and quote age (optional)
+### Email, quote age and data retention (optional)
 
-| Variable                  | Purpose                                                                        |
-| ------------------------- | ------------------------------------------------------------------------------ |
-| `ENQUIRY_ALERT_EMAILS`    | Who gets an email for each new enquiry (comma-separated). Unset: no email      |
-| `RESEND_API_KEY`          | The key of the [Resend](https://resend.com) account that sends them            |
-| `EMAIL_FROM`              | The sender, on a domain verified with Resend                                   |
-| `APP_URL`                 | The app's address, for the link in the email                                   |
-| `QUOTE_OLD_AFTER_DAYS`    | From this age a quote is listed as "getting old" on the admin home. Default 15 |
-| `QUOTE_HIDDEN_AFTER_DAYS` | From this age buyers don't see it. Default 45                                  |
+| Variable                  | Purpose                                                                                                |
+| ------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `ENQUIRY_ALERT_EMAILS`    | Who gets an email for each new enquiry (comma-separated). Unset: nobody                                |
+| `ENQUIRY_KEEP_DAYS`       | Days a closed enquiry keeps the buyer's name, number and message. Default 0: for ever                  |
+| `RESEND_API_KEY`          | A [Resend](https://resend.com) key. With `EMAIL_FROM`, buyers get an email when their enquiry moves on |
+| `EMAIL_FROM`              | The sender, on a domain verified with Resend                                                           |
+| `APP_URL`                 | The app's address, for the links in emails                                                             |
+| `QUOTE_OLD_AFTER_DAYS`    | From this age a quote is listed as "getting old" on the admin home. Default 15                         |
+| `QUOTE_HIDDEN_AFTER_DAYS` | From this age buyers don't see it. Default 45                                                          |
 
 ### Setting up Clerk for the admin route
 

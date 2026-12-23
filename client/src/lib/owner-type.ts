@@ -2,7 +2,7 @@
 import type { OwnerType } from "@/services/fairquote";
 
 export const ownerTypeLabel: Record<OwnerType, string> = {
-  individual: "My first car",
+  individual: "First car",
   individual_additional: "Second car",
   company: "Company",
 };

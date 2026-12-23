@@ -164,6 +164,10 @@ Tests: `reliability.integration.test.ts`, `app.test.ts` (rate limiting), `outbox
 | A CSV import saves all rows or none                                                            | A half-saved file can't be uploaded again without duplicates                                                        |
 | The new-enquiry email goes through the outbox and holds no buyer details                       | Survives a mail outage; personal data stays behind sign-in                                                          |
 | Staff roles stay in Clerk, not a table of ours                                                 | One source of truth. Listing reads all accounts, so past 10,000 accounts add a staff table                          |
+| A second car is its own kind of buyer (`individual_additional`), not a flag                    | Rules, saved checks and audits already carry the kind of buyer, so nothing else had to change                       |
+| Two tax rules that could fit one buyer are refused when saved (`409 rule_overlap`)             | The engine refuses to guess between them, so buyers would get an error instead of a price                           |
+| Every row of a check-only import is really written, then rolled back                           | A check reports exactly what saving would do                                                                        |
+| Buyers' email addresses are read from Clerk when needed, never stored                          | One place to change or remove them                                                                                  |
 
 ## Checklist for new backend code
 

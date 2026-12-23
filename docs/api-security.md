@@ -13,6 +13,7 @@ startup. Keep this table in step with the routes.
 | `GET /healthz`, `GET /readyz`                                                             | public    | —                                    | —             | none (load balancer) |
 | `GET /v1/variants`                                                                        | public    | —                                    | —             | global               |
 | `GET /v1/fair-price`                                                                      | public    | —                                    | —             | global               |
+| `GET /v1/tax-rules?stateCode=` (the rules prices use today)                               | public    | —                                    | —             | global               |
 | `POST /v1/quote-audits`                                                                   | public    | —                                    | —             | 30/min               |
 | `GET /v1/showrooms`                                                                       | public    | —                                    | —             | global               |
 | `GET /v1/showrooms/:showroomId`                                                           | public    | —                                    | —             | global               |
@@ -27,11 +28,15 @@ startup. Keep this table in step with the routes.
 | `GET /v1/admin/ex-showroom-prices`, `POST`, `POST …/:priceId/correct`, `…/withdraw`       | staff     | `prices:publish`                     | yes           | writes 10/min        |
 | `GET /v1/admin/showroom-offers`, `POST`, `POST …/:offerId/correct`, `…/withdraw`          | staff     | `offers:publish`                     | yes           | writes 10/min        |
 | `POST /v1/admin/imports/showroom-offers` (up to 100 quotes, 512 KB)                       | staff     | `offers:publish`                     | yes           | 10/min               |
+| `POST /v1/admin/imports/ex-showroom-prices` (up to 200 rows)                              | staff     | `prices:publish`                     | yes           | 10/min               |
+| `POST /v1/admin/imports/cars`, `…/showrooms`, `…/pincodes` (up to 200 rows)               | staff     | `catalogue:manage`                   | yes           | 30/min               |
 | `GET /v1/admin/showrooms`, `POST`, `PUT …/:showroomId`                                    | staff     | `catalogue:manage`                   | yes           | writes 30/min        |
 | `GET /v1/admin/variants`, `POST`, `PUT …/:variantId`                                      | staff     | `catalogue:manage`                   | yes           | writes 30/min        |
 | `GET /v1/admin/areas`, `POST /v1/admin/rtos`, `POST /v1/admin/pincodes`, `PUT …/:pincode` | staff     | `catalogue:manage`                   | yes           | writes 30/min        |
 | `GET /v1/admin/enquiries`, `GET …/:enquiryId`, `PATCH`, `POST …/:enquiryId/notes`         | staff     | `enquiries:manage`                   | yes           | writes 60/min        |
-| `GET /v1/admin/tax-rules`, `POST …/:id/preview`, `…/replace`, `…/undo`                    | staff     | `rules:manage`                       | yes           | writes 20/min        |
+| `POST /v1/admin/enquiries/:enquiryId/contact` (the buyer's number; logged)                | staff     | `enquiries:manage`                   | yes           | 60/min               |
+| `GET /v1/admin/tax-rules`, `POST`, `POST …/:id/preview`, `…/replace`, `…/undo`            | staff     | `rules:manage`                       | yes           | writes 20/min        |
+| `POST /v1/admin/states`                                                                   | staff     | `rules:manage`                       | yes           | 20/min               |
 | `POST /v1/admin/insurance-bands`, `…/:id/undo`                                            | staff     | `rules:manage`                       | yes           | 20/min               |
 | `GET /v1/admin/team`, `POST`, `PUT …/:userId`                                             | staff     | `team:manage`                        | yes           | writes 20/min        |
 | `GET /v1/admin/overview`                                                                  | staff     | `overview:read`                      | yes           | global               |
@@ -61,6 +66,8 @@ Routes ask for a **permission**; roles are bundles of permissions
   A new role works once the person's token refreshes, within a minute.
 - Another role (say a dealer who may publish only their own showroom's offers) is a new line in
   `ROLE_PERMISSIONS` plus, if needed, a new permission. No route changes.
+- Buyers' phone numbers are masked in the inbox. Showing one is a request of its own, and the
+  activity log keeps who asked.
 - "Own" permissions are enforced in the service and SQL too (`WHERE user_id = $1`).
 - `GET /v1/me` returns the session's `permissions` from this same table; the app shows only
   what they allow (see `docs/frontend-guide.md`, "Permissions in the UI"), so the UI and the
