@@ -10,6 +10,8 @@ import { EnquiryController } from "./controllers/enquiry.controller.js";
 import { enquiryRoutes } from "./routes/enquiry.routes.js";
 import type { EnquiryService } from "./services/enquiry.service.js";
 
+export { BuyerEmail } from "./alerts/buyer-email.js";
+export { blankOldEnquiries } from "./repositories/enquiry-retention.js";
 export { NewEnquiryAlert } from "./alerts/new-enquiry-alert.js";
 export { createdEvent, statusChangedEvent } from "./dto/enquiry.request.js";
 export { ENQUIRY_CREATED, ENQUIRY_STATUS_CHANGED } from "./models/enquiry.model.js";

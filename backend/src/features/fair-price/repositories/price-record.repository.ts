@@ -9,9 +9,12 @@
 import type { Pool, PoolClient } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
+import { importRows, type ImportReport } from "../../../shared/database/import-rows.js";
 import { AlreadyWithdrawnError, RecordNotFoundError } from "../../../shared/domain/admin-entry.js";
 import { paise, type Paise } from "../../../shared/utils/money.js";
-import type { IsoDate } from "../models/fair-price.model.js";
+import type { IsoDate, NewExShowroomPrice } from "../models/fair-price.model.js";
+import { priceRow } from "../dto/fair-price.request.js";
+import { publishPrice } from "./fair-price.pg-repository.js";
 
 export type PriceRecord = {
   id: number;
@@ -39,11 +42,19 @@ export type PriceCorrection = {
   by: string;
 };
 
+export type PriceImportOptions = {
+  save: boolean;
+  by: string;
+  /** Throws when a row looks wrong next to the price it follows (null = the car's first). */
+  check: (price: NewExShowroomPrice, last: { amount: number; validFrom: IsoDate } | null) => void;
+};
+
 export interface PriceRecordRepository {
   list(filter: PriceRecordFilter, after: number | null, limit: number): Promise<PriceRecord[]>;
   find(id: number): Promise<PriceRecord | null>;
   /** Replaces a wrong version with a right one on the same dates. Returns the new id. */
   correct(id: number, correction: PriceCorrection): Promise<{ id: number; correctedId: number }>;
+  importPrices(rows: unknown[], options: PriceImportOptions): Promise<ImportReport>;
   /** Takes a version away; the one before it covers its dates again (`reopenedId`). */
   withdraw(id: number, reason: string, by: string): Promise<{ reopenedId: number | null }>;
 }
@@ -69,6 +80,11 @@ const SQL_LIST = `${SQL_SELECT}
    LIMIT $4`;
 
 const SQL_FIND = `${SQL_SELECT} WHERE p.id = $1`;
+
+const SQL_PRICE_ON = `
+  SELECT amount_paise AS amount, lower(valid_during) AS "validFrom" FROM ex_showroom_prices
+   WHERE variant_id = $1 AND state_code = $2 AND valid_during @> $3::date
+     AND withdrawn_at IS NULL`;
 
 const SQL_LOCK_VARIANT = `
   SELECT 1 FROM variants
@@ -110,6 +126,23 @@ type LockedVersion = {
 
 export class PostgresPriceRecordRepository implements PriceRecordRepository {
   constructor(private readonly pool: Pool) {}
+
+  importPrices(rows: unknown[], { save, by, check }: PriceImportOptions): Promise<ImportReport> {
+    return importRows(this.pool, rows, {
+      schema: priceRow,
+      save,
+      write: async (client, { amountPaise, ...row }) => {
+        const price = { ...row, amount: paise(amountPaise), createdBy: by };
+        const last = await client.query<{ amount: number; validFrom: IsoDate }>(SQL_PRICE_ON, [
+          price.variantId,
+          price.stateCode,
+          price.effectiveFrom,
+        ]);
+        check(price, last.rows[0] ?? null);
+        await publishPrice(client, price);
+      },
+    });
+  }
 
   async list(
     filter: PriceRecordFilter,

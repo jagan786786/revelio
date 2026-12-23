@@ -36,5 +36,6 @@ export function enquiryRoutes(
   const one = "/v1/admin/enquiries/:enquiryId";
   app.get(one, { config: inbox }, controller.getDetail);
   app.patch(one, { config: write }, controller.changeStatus);
+  app.post(`${one}/contact`, { config: write }, controller.viewContact);
   app.post(`${one}/notes`, { config: write }, controller.addNote);
 }

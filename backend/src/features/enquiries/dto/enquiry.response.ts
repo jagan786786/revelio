@@ -29,11 +29,18 @@ export function toEnquiryJson(enquiry: Enquiry) {
 export function toAdminEnquiryJson(enquiry: AdminEnquiry) {
   return {
     ...toEnquirySummaryJson(enquiry),
+    // Asked for one by one (POST …/contact), so the log knows who saw which number.
+    phone: maskPhone(enquiry.phone),
     consentedAt: enquiry.consentedAt,
     statusChangedAt: enquiry.statusChangedAt,
     closeReason: enquiry.closeReason,
     showroomContact: enquiry.showroomContact,
   };
+}
+
+/** "+919849012345" → "+91••••••2345": enough to recognise a caller, not to ring one. */
+function maskPhone(phone: string): string {
+  return `${phone.slice(0, 3)}${"•".repeat(Math.max(0, phone.length - 7))}${phone.slice(-4)}`;
 }
 
 /** GET /v1/enquiries: each enquiry with the names the list shows. */

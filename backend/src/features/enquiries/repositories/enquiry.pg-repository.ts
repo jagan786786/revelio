@@ -106,6 +106,8 @@ const SQL_CHANGE_STATUS = `
    WHERE id = $1 AND status = ANY($3::enquiry_status[]) AND deleted_at IS NULL
   RETURNING status_changed_at`;
 
+const SQL_PHONE = `SELECT phone FROM enquiries WHERE id = $1 AND deleted_at IS NULL`;
+
 const SQL_STATUS = `SELECT status FROM enquiries WHERE id = $1 AND deleted_at IS NULL`;
 
 const SQL_ONE = `${SQL_SUMMARIES} WHERE e.id = $1 AND e.deleted_at IS NULL`;
@@ -199,6 +201,21 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
       this.pool.query<EnquiryEvent>(SQL_EVENTS, [enquiryId]),
     ]);
     return { enquiry, notes: notes.rows, events: events.rows };
+  }
+
+  viewPhone(enquiryId: string, by: string): Promise<string | null> {
+    return withTransaction(this.pool, async (client) => {
+      const { rows } = await client.query<{ phone: string }>(SQL_PHONE, [enquiryId]);
+      const phone = rows[0]?.phone;
+      if (phone === undefined) return null;
+      await recordActivity(client, {
+        by,
+        action: "enquiry.contact_viewed",
+        entity: "enquiry",
+        entityId: enquiryId,
+      });
+      return phone;
+    });
   }
 
   async addNote(enquiryId: string, body: string, by: string): Promise<EnquiryNote | null> {

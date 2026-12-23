@@ -233,7 +233,7 @@ describe("showrooms and enquiries on real Postgres (migrated and seeded)", () =>
       notes: null,
       charges: [
         { code: "ex_showroom", amount: rupees(15_25_000) },
-        { code: "road_tax", amount: rupees(2_59_250) },
+        { code: "road_tax", amount: rupees(2_74_500) },
         { code: "registration", amount: rupees(600) },
         { code: "insurance", amount: rupees(43_000) },
       ],

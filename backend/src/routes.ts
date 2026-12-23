@@ -26,6 +26,9 @@
  *   POST /v1/admin/rtos                  catalogue   admin: add an RTO
  *   POST /v1/admin/pincodes              catalogue   admin: cover a new pincode
  *   PUT  /v1/admin/pincodes/:pincode     catalogue   admin: fix one
+ *   GET  /v1/tax-rules                   fair-price  today's tax rules for a state
+ *   POST /v1/admin/tax-rules             fair-price  admin: add a rule for a new case
+ *   POST /v1/admin/states                fair-price  admin: open a state
  *   GET  /v1/admin/tax-rules             fair-price  admin: tax rules and insurance ranges
  *   POST /v1/admin/tax-rules/:id/preview fair-price  admin: what a change would do
  *   POST /v1/admin/tax-rules/:id/replace fair-price  admin: a new version from a date
@@ -40,6 +43,8 @@
  *   GET  /v1/admin/showroom-offers       showrooms   admin: every recorded quote
  *   POST /v1/admin/showroom-offers/:offerId/correct      showrooms   admin: fix a wrong quote
  *   POST /v1/admin/showroom-offers/:offerId/withdraw     showrooms   admin: take one away
+ *   POST /v1/admin/imports/ex-showroom-prices  fair-price  admin: many prices from a file
+ *   POST /v1/admin/imports/{cars,showrooms,pincodes}  catalogue  admin: many from a file
  *   POST /v1/admin/imports/showroom-offers  showrooms  admin: check or save many quotes
  *   GET  /v1/admin/activity              activity    admin: who changed what
  *   POST /v1/enquiries                   enquiries   contact a showroom (signed in)
@@ -47,6 +52,7 @@
  *   GET  /v1/admin/enquiries             enquiries   admin: the inbox
  *   GET  /v1/admin/enquiries/:enquiryId  enquiries   admin: one with notes and history
  *   PATCH /v1/admin/enquiries/:enquiryId enquiries   admin: mark sent / closed, reopen
+ *   POST /v1/admin/enquiries/:enquiryId/contact  enquiries  admin: a buyer's number (logged)
  *   POST /v1/admin/enquiries/:enquiryId/notes  enquiries  admin: add a note
  *   PUT  /v1/price-checks                price-checks save a check (idempotent)
  *   GET  /v1/price-checks                price-checks my history

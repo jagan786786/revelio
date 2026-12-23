@@ -7,7 +7,7 @@ import type {
   NewExShowroomPrice,
   PublishedExShowroomPrice,
 } from "../models/fair-price.model.js";
-import { assertStartsSoonEnough, isUnusual } from "../../../shared/domain/admin-entry.js";
+import { assertStartsSoonEnough } from "../../../shared/domain/admin-entry.js";
 import { calculateFairPrice } from "../engine/pricing-engine.js";
 import {
   InsuranceBandMissingError,
@@ -15,7 +15,7 @@ import {
   PriceNotAvailableError,
   VariantNotFoundError,
 } from "../errors/fair-price.errors.js";
-import { unusualPrice } from "./price-record.service.js";
+import { assertUsualPrice, firstPrice } from "./price-record.service.js";
 import type { FairPriceRepository } from "../repositories/fair-price.repository.js";
 
 /**
@@ -65,7 +65,10 @@ export class FairPriceService {
     });
   }
 
-  /** Refuses a start date far ahead, and an amount far from the current one until confirmed. */
+  /**
+   * Refuses a start date far ahead. Asks to confirm an amount far from the current one, a car's
+   * first price (there is nothing to compare it with) and a start in the past.
+   */
   async publishExShowroomPrice(
     price: NewExShowroomPrice,
     { confirmUnusual = false } = {},
@@ -74,9 +77,8 @@ export class FairPriceService {
     if (!confirmUnusual) {
       const { variantId, stateCode, effectiveFrom } = price;
       const last = await this.repository.findExShowroomPrice(variantId, stateCode, effectiveFrom);
-      if (last && isUnusual(price.amount, last.amount)) {
-        throw unusualPrice(price.amount, last.amount);
-      }
+      assertUsualPrice(price, last, todayInIndia(this.clock()));
+      if (!last) throw firstPrice(price.amount);
     }
     return this.repository.publishExShowroomPrice(price);
   }

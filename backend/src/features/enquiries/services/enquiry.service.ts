@@ -110,6 +110,13 @@ export class EnquiryService {
     return detail;
   }
 
+  /** A buyer's number, on record that `by` looked at it. */
+  async viewContact(enquiryId: string, by: string): Promise<{ phone: string }> {
+    const phone = await this.repository.viewPhone(enquiryId, by);
+    if (phone === null) throw new EnquiryNotFoundError(enquiryId);
+    return { phone };
+  }
+
   async addNote(enquiryId: string, body: string, by: string): Promise<EnquiryNote> {
     const note = await this.repository.addNote(enquiryId, body, by);
     if (!note) throw new EnquiryNotFoundError(enquiryId);

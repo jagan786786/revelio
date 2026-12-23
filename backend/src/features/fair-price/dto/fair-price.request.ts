@@ -64,4 +64,7 @@ export const newExShowroomPriceBody = z.strictObject({
   sourceUrl,
   confirmUnusual,
 });
+/** One row of POST /v1/admin/imports/ex-showroom-prices */
+export const priceRow = newExShowroomPriceBody.omit({ confirmUnusual: true });
+
 export type NewExShowroomPriceBody = z.output<typeof newExShowroomPriceBody>;

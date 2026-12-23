@@ -96,6 +96,7 @@ export async function createTestApp(
     ruleService: needsDatabase("ruleService"),
     teamService: needsDatabase("teamService"),
     activityRepository: needsDatabase("activityRepository"),
+    catalogueImporter: needsDatabase("catalogueImporter"),
     areaRepository: needsDatabase("areaRepository"),
     overviewRepository: needsDatabase("overviewRepository"),
     quoteAge: { oldAfterDays: 15, hiddenAfterDays: 45 },

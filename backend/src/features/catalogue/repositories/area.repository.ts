@@ -2,7 +2,7 @@
  * REPOSITORY (interface + Postgres): the areas we cover. A pincode belongs to one RTO, and an
  * RTO to a state, which decides road tax. Adding a pincode opens it for pricing and showrooms.
  */
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import {
@@ -85,43 +85,50 @@ export class PostgresAreaRepository implements AreaRepository {
   }
 
   addPincode(pincode: Pincode, by: string): Promise<Pincode> {
-    return this.write(SQL_ADD_PINCODE, pincode, by, "area.pincode_added", () => {
-      throw new PincodeExistsError(pincode.pincode);
-    });
+    return withTransaction(this.pool, (client) => insertPincode(client, pincode, by));
   }
 
   replacePincode(pincode: Pincode, by: string): Promise<Pincode> {
-    return this.write(SQL_REPLACE_PINCODE, pincode, by, "area.pincode_updated", () => {
-      throw new AreaNotFoundError(pincode.pincode);
+    return withTransaction(this.pool, async (client) => {
+      const saved = await writePincode(client, SQL_REPLACE_PINCODE, pincode);
+      if (!saved) throw new AreaNotFoundError(pincode.pincode);
+      await recordPincode(client, pincode, by, "area.pincode_updated");
+      return pincode;
     });
   }
+}
 
-  private async write(
-    sql: string,
-    pincode: Pincode,
-    by: string,
-    action: `area.${string}`,
-    noRow: () => never,
-  ): Promise<Pincode> {
-    try {
-      return await withTransaction(this.pool, async (client) => {
-        const { rowCount } = await client.query(sql, [
-          pincode.pincode,
-          pincode.rtoCode,
-          pincode.locality,
-          pincode.latitude,
-          pincode.longitude,
-        ]);
-        if (!rowCount) noRow();
-        const { pincode: entityId, ...details } = pincode;
-        await recordActivity(client, { by, action, entity: "area", entityId, details });
-        return pincode;
-      });
-    } catch (error) {
-      if (isForeignKeyViolation(error)) throw new UnknownRtoError(pincode.rtoCode);
-      throw error;
-    }
+/** On the caller's transaction, so an import can use it too. */
+export async function insertPincode(
+  client: PoolClient,
+  pincode: Pincode,
+  by: string,
+): Promise<Pincode> {
+  const saved = await writePincode(client, SQL_ADD_PINCODE, pincode);
+  if (!saved) throw new PincodeExistsError(pincode.pincode);
+  await recordPincode(client, pincode, by, "area.pincode_added");
+  return pincode;
+}
+
+async function writePincode(client: PoolClient, sql: string, pincode: Pincode): Promise<boolean> {
+  const { rtoCode, locality, latitude, longitude } = pincode;
+  const values = [pincode.pincode, rtoCode, locality, latitude, longitude];
+  try {
+    const { rowCount } = await client.query(sql, values);
+    return (rowCount ?? 0) > 0;
+  } catch (error) {
+    if (isForeignKeyViolation(error)) throw new UnknownRtoError(rtoCode);
+    throw error;
   }
+}
+
+function recordPincode(
+  client: PoolClient,
+  { pincode: entityId, ...details }: Pincode,
+  by: string,
+  action: `area.${string}`,
+): Promise<void> {
+  return recordActivity(client, { by, action, entity: "area", entityId, details });
 }
 
 function isForeignKeyViolation(error: unknown): boolean {

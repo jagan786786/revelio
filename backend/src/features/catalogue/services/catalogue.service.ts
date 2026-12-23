@@ -39,7 +39,7 @@ export class CatalogueService {
 
   /** The id defaults to the name and area as a slug ("metro-motors-miyapur"). */
   async createShowroom(input: NewShowroom, by: string): Promise<AdminShowroom> {
-    const showroom = { ...input, id: input.id ?? slugify(`${input.name} ${input.area}`) };
+    const showroom = newShowroom(input);
     return unwrap(await this.repository.createShowroom(showroom, by), showroom);
   }
 
@@ -53,7 +53,7 @@ export class CatalogueService {
 
   /** The id defaults to model and name as a slug ("thar-lx-4wd-at"). */
   async createVariant(input: NewVariantInput, by: string): Promise<NewVariant> {
-    const variant = { ...input, id: input.id ?? slugify(`${input.model} ${input.name}`) };
+    const variant = newCar(input);
     if (!(await this.repository.createVariant(variant, by))) {
       throw new VariantExistsError(variant.id);
     }
@@ -72,7 +72,16 @@ export class CatalogueService {
   }
 }
 
-function unwrap(result: ShowroomWriteResult, showroom: ShowroomRecord): AdminShowroom {
+export const newShowroom = (input: NewShowroom): ShowroomRecord => ({
+  ...input,
+  id: input.id ?? slugify(`${input.name} ${input.area}`),
+});
+export const newCar = (input: NewVariantInput): NewVariant => ({
+  ...input,
+  id: input.id ?? slugify(`${input.model} ${input.name}`),
+});
+
+export function unwrap(result: ShowroomWriteResult, showroom: ShowroomRecord): AdminShowroom {
   if (result.ok) return result.showroom;
   switch (result.reason) {
     case "exists":

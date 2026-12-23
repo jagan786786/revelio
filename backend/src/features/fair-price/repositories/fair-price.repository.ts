@@ -24,7 +24,10 @@ export interface FairPriceRepository {
     asOf: IsoDate,
   ): Promise<ExShowroomPrice | null>;
   /** Rules valid on `asOf` for the country, the location's state and its RTO. */
-  listTaxRules(location: Location, asOf: IsoDate): Promise<TaxRule[]>;
+  listTaxRules(
+    location: Pick<Location, "stateCode" | "rtoCode">,
+    asOf: IsoDate,
+  ): Promise<TaxRule[]>;
   findInsuranceBand(stateCode: string, asOf: IsoDate): Promise<InsuranceBand | null>;
   /**
    * Starts a new price version on `effectiveFrom` and ends the open one the day before,

@@ -30,6 +30,8 @@ export interface EnquiryRepository {
   listAll(filter: InboxFilter, after: string | null, limit: number): Promise<AdminEnquiry[]>;
   findForAdmin(enquiryId: string): Promise<AdminEnquiry | null>;
   findDetail(enquiryId: string): Promise<EnquiryDetail | null>;
+  /** The buyer's number; `by` having seen it is logged with it. Null when not found. */
+  viewPhone(enquiryId: string, by: string): Promise<string | null>;
   /** Null when there is no such enquiry. */
   addNote(enquiryId: string, body: string, by: string): Promise<EnquiryNote | null>;
   /**

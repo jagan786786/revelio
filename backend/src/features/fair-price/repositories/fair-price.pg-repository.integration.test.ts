@@ -78,8 +78,8 @@ describe("PostgresFairPriceRepository (real Postgres, migrated and seeded)", () 
     });
 
     expect(result.asOf).toBe("2026-12-11");
-    expect(result.fixedTotal).toBe(rupees(18_06_400));
-    expect(result.onRoad).toEqual({ low: rupees(18_44_373), high: rupees(18_50_473) });
+    expect(result.fixedTotal).toBe(rupees(18_21_650));
+    expect(result.onRoad).toEqual({ low: rupees(18_59_623), high: rupees(18_65_723) });
   });
 
   it("gives identical answers through the cache, and stays correct under 50 parallel requests", async () => {

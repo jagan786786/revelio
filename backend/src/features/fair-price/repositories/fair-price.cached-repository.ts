@@ -59,7 +59,10 @@ export class CachedFairPriceRepository implements FairPriceRepository {
     return this.locations.getOrLoad(pincode, () => this.inner.findLocation(pincode));
   }
 
-  listTaxRules(location: Location, asOf: IsoDate): Promise<TaxRule[]> {
+  listTaxRules(
+    location: Pick<Location, "stateCode" | "rtoCode">,
+    asOf: IsoDate,
+  ): Promise<TaxRule[]> {
     return this.inner.listTaxRules(location, asOf);
   }
 

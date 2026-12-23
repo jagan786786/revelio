@@ -59,7 +59,11 @@ const schema = z.object({
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(60),
   RATE_LIMIT_PER_IP_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(600),
 
-  // Optional: email the team about each new enquiry (needs all three with APP_URL).
+  // Days a CLOSED enquiry keeps the buyer's name, number and message. Unset or 0 = for ever.
+  ENQUIRY_KEEP_DAYS: z.coerce.number().int().min(0).max(3_650).default(0),
+
+  // Optional: with RESEND_API_KEY and EMAIL_FROM, buyers get an email when their enquiry moves
+  // on, and the team (ENQUIRY_ALERT_EMAILS) one for each new enquiry.
   ENQUIRY_ALERT_EMAILS: commaSeparated.pipe(z.array(z.email())),
   RESEND_API_KEY: optionalSecret.pipe(
     z.string().startsWith("re_", "must be a Resend API key (re_…)").optional(),
@@ -94,8 +98,10 @@ export type Config = {
   rateLimitPerMinute: number;
   /** Everyone behind one IP address together: flood protection, so set it well above that. */
   rateLimitPerIpPerMinute: number;
-  /** `null`: new enquiries are only shown in the inbox. */
-  enquiryAlerts: { recipients: string[]; apiKey: string; from: string; appUrl: string } | null;
+  /** `null`: no emails are sent; everything is still in the app. */
+  email: { apiKey: string; from: string; appUrl: string; enquiryAlertsTo: string[] } | null;
+  /** Days a closed enquiry keeps the buyer's details; null = for ever. */
+  enquiryKeepDays: number | null;
   /** `null` turns the admin routes off. */
   clerk: { secretKey: string; jwtKey: string | undefined; authorizedParties: string[] } | null;
 };
@@ -146,10 +152,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     trustedProxyHops: value.TRUSTED_PROXY_HOPS,
     rateLimitPerMinute: value.RATE_LIMIT_PER_MINUTE,
     rateLimitPerIpPerMinute: value.RATE_LIMIT_PER_IP_PER_MINUTE,
-    enquiryAlerts:
-      recipients.length > 0 && apiKey && from
-        ? { recipients, apiKey, from, appUrl: value.APP_URL.replace(/\/$/, "") }
+    email:
+      apiKey && from
+        ? { apiKey, from, appUrl: value.APP_URL.replace(/\/$/, ""), enquiryAlertsTo: recipients }
         : null,
+    enquiryKeepDays: value.ENQUIRY_KEEP_DAYS || null,
     clerk: value.CLERK_SECRET_KEY
       ? {
           secretKey: value.CLERK_SECRET_KEY,

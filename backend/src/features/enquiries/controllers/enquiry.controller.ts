@@ -75,6 +75,13 @@ export class EnquiryController {
     return ok(reply, { enquiry: toAdminEnquiryJson(enquiry), notes, events }, cacheControl.private);
   };
 
+  /** POST /v1/admin/enquiries/:enquiryId/contact: the buyer's number; who asked is logged */
+  viewContact = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { enquiryId } = parseOrThrow(enquiryIdParams, request.params);
+    const { userId } = principalOf(request);
+    return ok(reply, await this.service.viewContact(enquiryId, userId), cacheControl.noStore);
+  };
+
   /** POST /v1/admin/enquiries/:enquiryId/notes */
   addNote = async (request: FastifyRequest, reply: FastifyReply) => {
     const { enquiryId } = parseOrThrow(enquiryIdParams, request.params);
