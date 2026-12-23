@@ -52,9 +52,9 @@ export const sampleQuoteLines: PriceLine[] = [
   },
   {
     id: "road-tax",
-    label: "Road tax (17%)",
-    dealerAmount: 259_250,
-    fairAmount: 259_250,
+    label: "Road tax (18%)",
+    dealerAmount: 274_500,
+    fairAmount: 274_500,
     bucket: "fixed",
     source: "Telangana road tax slab · ₹10–20 lakh",
     explanation:
@@ -163,7 +163,7 @@ export const sampleQuoteLines: PriceLine[] = [
   },
 ];
 
-// Sample showroom totals, moved up by ₹25,900 from the app's copy so they sit above the fair
+// Sample showroom totals, moved up by ₹41,150 from the app's copy so they sit above the fair
 // price under the slab road tax and cess the website applies (see telangana-rules.ts).
 export const showrooms: Showroom[] = [
   {
@@ -171,7 +171,7 @@ export const showrooms: Showroom[] = [
     name: "Sri Venkateshwara Motors",
     area: "Kondapur",
     distanceKm: 2.4,
-    effectivePrice: 18_45_900,
+    effectivePrice: 18_61_150,
     confidence: "verified",
     verifiedDaysAgo: 4,
     highlights: [
@@ -179,9 +179,9 @@ export const showrooms: Showroom[] = [
       { label: "No handling charges", tone: "positive" },
     ],
     history: [
-      { label: "2 weeks ago", amount: 18_54_900 },
-      { label: "1 week ago", amount: 18_49_900 },
-      { label: "4 days ago", amount: 18_45_900 },
+      { label: "2 weeks ago", amount: 18_70_150 },
+      { label: "1 week ago", amount: 18_65_150 },
+      { label: "4 days ago", amount: 18_61_150 },
     ],
   },
   {
@@ -189,7 +189,7 @@ export const showrooms: Showroom[] = [
     name: "Deccan Auto",
     area: "Gachibowli",
     distanceKm: 4.8,
-    effectivePrice: 18_76_900,
+    effectivePrice: 18_92_150,
     confidence: "verified",
     verifiedDaysAgo: 6,
     highlights: [
@@ -197,9 +197,9 @@ export const showrooms: Showroom[] = [
       { label: "Insurance +35%", tone: "negative" },
     ],
     history: [
-      { label: "2 weeks ago", amount: 18_86_900 },
-      { label: "1 week ago", amount: 18_81_900 },
-      { label: "6 days ago", amount: 18_76_900 },
+      { label: "2 weeks ago", amount: 19_02_150 },
+      { label: "1 week ago", amount: 18_97_150 },
+      { label: "6 days ago", amount: 18_92_150 },
     ],
   },
   {
@@ -207,16 +207,16 @@ export const showrooms: Showroom[] = [
     name: "Metro Motors",
     area: "Miyapur",
     distanceKm: 7.1,
-    effectivePrice: 18_59_900,
+    effectivePrice: 18_75_150,
     confidence: "estimated",
     highlights: [
       { label: "No handling charges", tone: "positive" },
       { label: "Insurance +8%", tone: "negative" },
     ],
     history: [
-      { label: "2 weeks ago", amount: 18_68_900 },
-      { label: "1 week ago", amount: 18_64_900 },
-      { label: "Estimated today", amount: 18_59_900 },
+      { label: "2 weeks ago", amount: 18_84_150 },
+      { label: "1 week ago", amount: 18_80_150 },
+      { label: "Estimated today", amount: 18_75_150 },
     ],
   },
   {
@@ -224,7 +224,7 @@ export const showrooms: Showroom[] = [
     name: "Kukatpally Auto Hub",
     area: "Kukatpally",
     distanceKm: 9.6,
-    effectivePrice: 18_69_400,
+    effectivePrice: 18_84_650,
     confidence: "verified",
     verifiedDaysAgo: 3,
     highlights: [
@@ -232,9 +232,9 @@ export const showrooms: Showroom[] = [
       { label: "No forced add-ons", tone: "positive" },
     ],
     history: [
-      { label: "2 weeks ago", amount: 18_75_900 },
-      { label: "1 week ago", amount: 18_72_900 },
-      { label: "3 days ago", amount: 18_69_400 },
+      { label: "2 weeks ago", amount: 18_91_150 },
+      { label: "1 week ago", amount: 18_88_150 },
+      { label: "3 days ago", amount: 18_84_650 },
     ],
   },
   {
@@ -242,16 +242,16 @@ export const showrooms: Showroom[] = [
     name: "City Motors",
     area: "Madhapur",
     distanceKm: 10.8,
-    effectivePrice: 18_64_900,
+    effectivePrice: 18_80_150,
     confidence: "estimated",
     highlights: [
       { label: "Insurance +15%", tone: "negative" },
       { label: "Accessories optional", tone: "neutral" },
     ],
     history: [
-      { label: "2 weeks ago", amount: 18_73_900 },
-      { label: "1 week ago", amount: 18_68_900 },
-      { label: "Estimated today", amount: 18_64_900 },
+      { label: "2 weeks ago", amount: 18_89_150 },
+      { label: "1 week ago", amount: 18_84_150 },
+      { label: "Estimated today", amount: 18_80_150 },
     ],
   },
   {
@@ -259,7 +259,7 @@ export const showrooms: Showroom[] = [
     name: "Lakshmi Motors",
     area: "Hafeezpet",
     distanceKm: 14.2,
-    effectivePrice: 18_57_900,
+    effectivePrice: 18_73_150,
     confidence: "verified",
     verifiedDaysAgo: 8,
     highlights: [
@@ -267,9 +267,9 @@ export const showrooms: Showroom[] = [
       { label: "No handling charges", tone: "positive" },
     ],
     history: [
-      { label: "2 weeks ago", amount: 18_63_900 },
-      { label: "1 week ago", amount: 18_60_900 },
-      { label: "8 days ago", amount: 18_57_900 },
+      { label: "2 weeks ago", amount: 18_79_150 },
+      { label: "1 week ago", amount: 18_76_150 },
+      { label: "8 days ago", amount: 18_73_150 },
     ],
   },
 ];

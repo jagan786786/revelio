@@ -36,7 +36,7 @@ export function calculateFairPrice(input: Partial<FairPriceInput> = {}): FairPri
 
   const fixed = {
     "ex-showroom": exShowroom,
-    "road-tax": Math.round(exShowroom * roadTaxRate(exShowroom)),
+    "road-tax": Math.round(exShowroom * roadTaxRate(exShowroom, resolved.ownerType)),
     "road-safety-cess": rules.roadSafetyCess,
     registration: rules.registration,
     hsrp: rules.hsrp,
@@ -55,7 +55,7 @@ export function calculateFairPrice(input: Partial<FairPriceInput> = {}): FairPri
       const amount = fixed[line.id as keyof typeof fixed];
       const label =
         line.id === "road-tax"
-          ? `Road tax (${String(Math.round(roadTaxRate(exShowroom) * 100))}%)`
+          ? `Road tax (${String(Math.round(roadTaxRate(exShowroom, resolved.ownerType) * 100))}%)`
           : line.label;
       return { ...line, label, fairAmount: amount, dealerAmount: amount };
     }

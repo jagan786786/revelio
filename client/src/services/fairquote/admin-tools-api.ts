@@ -12,9 +12,12 @@ import type {
   Areas,
   CarChanges,
   EnquiryDetail,
+  ImportKind,
   ImportReport,
   InsuranceBand,
   NewInsuranceBand,
+  NewState,
+  NewTaxRule,
   Page,
   Pincode,
   PriceCorrection,
@@ -23,8 +26,10 @@ import type {
   QuoteRecord,
   Rto,
   RuleCharge,
+  RuleInForce,
   RulePreview,
   RuleReplacement,
+  RulesInForce,
   StaffRole,
   TaxRule,
   TeamMember,
@@ -43,12 +48,17 @@ type ApiQuote = Omit<QuoteRecord, "charges" | "benefits"> & {
   benefits: (Omit<QuoteRecord["benefits"][number], "valueRupees"> & { valuePaise: number })[];
 };
 type ApiCharge = { rateBps: number } | { amountPaise: number };
-type ApiRule = Omit<TaxRule, "charge" | "conditions"> & {
+type ApiRuleOf<T extends RuleInForce> = Omit<T, "charge" | "conditions"> & {
   charge: ApiCharge;
   conditions: Omit<TaxRule["conditions"], "priceMinRupees" | "priceMaxRupees"> & {
     priceMinPaise: number;
     priceMaxPaise: number | null;
   };
+};
+type ApiRule = ApiRuleOf<TaxRule>;
+export type ApiRulesInForce = {
+  rules: ApiRuleOf<RuleInForce>[];
+  insurance: { lowBps: number; highBps: number; source: string } | null;
 };
 type ApiBand = Omit<InsuranceBand, "lowPercent" | "highPercent"> & {
   lowBps: number;
@@ -63,6 +73,29 @@ const fromCharge = (charge: RuleCharge): ApiCharge =>
   charge.kind === "percent"
     ? { rateBps: toBps(charge.percent) }
     : { amountPaise: toPaise(charge.rupees) };
+
+function toRule<T extends RuleInForce>({ charge, conditions, ...rule }: ApiRuleOf<T>) {
+  const { priceMinPaise, priceMaxPaise, ...rest } = conditions;
+  return {
+    ...rule,
+    charge: toCharge(charge),
+    conditions: {
+      ...rest,
+      priceMinRupees: toRupees(priceMinPaise),
+      priceMaxRupees: priceMaxPaise === null ? null : toRupees(priceMaxPaise),
+    },
+  };
+}
+
+/** GET /v1/tax-rules: what today's prices are worked out from. */
+export const toRulesInForce = ({ rules, insurance }: ApiRulesInForce): RulesInForce => ({
+  rules: rules.map((rule) => toRule<RuleInForce>(rule)),
+  insurance: insurance && {
+    lowPercent: insurance.lowBps / 100,
+    highPercent: insurance.highBps / 100,
+    source: insurance.source,
+  },
+});
 
 /** A quote's own fields as the API takes them (shared by publishing, correcting, importing). */
 export const toApiQuoteFields = (
@@ -165,8 +198,18 @@ export function createAdminToolsApi(request: ApiRequest) {
     // --- Enquiries ---------------------------------------------------------------------------
     getEnquiryDetail: (id: string) =>
       request<EnquiryDetail>(`/v1/admin/enquiries/${encodeURIComponent(id)}`),
+    /** The buyer's number. The API logs who asked for it. */
+    viewContact: (id: string) =>
+      request<{ phone: string }>(`/v1/admin/enquiries/${encodeURIComponent(id)}/contact`, {}),
     addEnquiryNote: (id: string, body: string) =>
       request<{ id: number }>(`/v1/admin/enquiries/${encodeURIComponent(id)}/notes`, { body }),
+
+    /** Cars, showrooms, pincodes or prices from a file. Rows are as the API takes them. */
+    importRows: (
+      kind: ImportKind,
+      rows: object[],
+      { save, confirmUnusual }: { save: boolean; confirmUnusual: boolean },
+    ) => request<ImportReport>(`/v1/admin/imports/${kind}`, { rows, save, confirmUnusual }),
 
     // --- Cars and areas ----------------------------------------------------------------------
     listCars: async () => (await request<{ data: AdminCar[] }>("/v1/admin/variants")).data,
@@ -182,18 +225,7 @@ export function createAdminToolsApi(request: ApiRequest) {
     async listRules(): Promise<{ rules: TaxRule[]; insurance: InsuranceBand[] }> {
       const body = await request<{ rules: ApiRule[]; insurance: ApiBand[] }>(RULES);
       return {
-        rules: body.rules.map(({ charge, conditions, ...rule }) => {
-          const { priceMinPaise, priceMaxPaise, ...rest } = conditions;
-          return {
-            ...rule,
-            charge: toCharge(charge),
-            conditions: {
-              ...rest,
-              priceMinRupees: toRupees(priceMinPaise),
-              priceMaxRupees: priceMaxPaise === null ? null : toRupees(priceMaxPaise),
-            },
-          };
-        }),
+        rules: body.rules.map((rule) => toRule<TaxRule>(rule)),
         insurance: body.insurance.map(({ lowBps, highBps, ...band }) => ({
           ...band,
           lowPercent: lowBps / 100,
@@ -223,7 +255,25 @@ export function createAdminToolsApi(request: ApiRequest) {
     },
     replaceRule: (id: number, { charge, ...version }: RuleReplacement) =>
       request<{ id: number }>(`${RULES}/${id}/replace`, { ...version, charge: fromCharge(charge) }),
-    undoRule: (id: number) => request<{ reopenedId: number }>(`${RULES}/${id}/undo`, {}),
+    addRule: ({ charge, conditions, ...rule }: NewTaxRule) => {
+      const { priceMinRupees, priceMaxRupees, ...rest } = conditions;
+      return request<{ id: number }>(RULES, {
+        ...rule,
+        charge: fromCharge(charge),
+        conditions: {
+          ...rest,
+          priceMinPaise: toPaise(priceMinRupees),
+          priceMaxPaise: priceMaxRupees === null ? null : toPaise(priceMaxRupees),
+        },
+      });
+    },
+    addState: ({ lowPercent, highPercent, ...state }: NewState) =>
+      request<{ code: string }>("/v1/admin/states", {
+        ...state,
+        lowBps: toBps(lowPercent),
+        highBps: toBps(highPercent),
+      }),
+    undoRule: (id: number) => request<{ reopenedId: number | null }>(`${RULES}/${id}/undo`, {}),
     replaceInsurance: ({ lowPercent, highPercent, ...band }: NewInsuranceBand) =>
       request<{ id: number }>("/v1/admin/insurance-bands", {
         ...band,

@@ -3,6 +3,7 @@
 import { AdminPage } from "@/features/admin-shell";
 import { CarForm } from "./components/car-form";
 import { CarList } from "./components/car-list";
+import { ImportCatalogue } from "./components/import-catalogue";
 import { ShowroomForm } from "./components/showroom-form";
 import { ShowroomList } from "./components/showroom-list";
 import { useCatalogue } from "./hooks/use-catalogue";
@@ -15,6 +16,7 @@ function CatalogueScreen() {
       <ShowroomList state={state} />
       <CarList />
       <CarForm state={state} />
+      <ImportCatalogue />
     </>
   );
 }

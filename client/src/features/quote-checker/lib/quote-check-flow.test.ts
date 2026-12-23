@@ -46,4 +46,20 @@ describe("quote check flow", () => {
       liveTemplate.lines.find((l) => l.id === untouched?.id)?.dealerAmount,
     );
   });
+
+  it("keeps what the buyer typed when they say it is a second car, and raises the fair tax", () => {
+    const typed = reducer(initialState, {
+      type: "amountChanged",
+      lineId: "road-tax",
+      amount: 305_000,
+    });
+    const second = reducer(typed, { type: "ownerTypeChanged", ownerType: "individual_additional" });
+    expect(second.quote.fair.ownerType).toBe("individual_additional");
+    expect(second.quote.lines.find((line) => line.id === "road-tax")).toMatchObject({
+      dealerAmount: 305_000,
+      fairAmount: 305_000,
+    });
+    // A first-car answer that arrives late is for another question.
+    expect(reducer(second, { type: "templateLoaded", quote: getQuoteForVariant() })).toBe(second);
+  });
 });

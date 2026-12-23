@@ -21,7 +21,8 @@ export type CarVariant = {
  */
 export type ChargeBucket = "fixed" | "range" | "optional";
 
-export type OwnerType = "individual" | "company";
+export const OWNER_TYPES = ["individual", "individual_additional", "company"] as const;
+export type OwnerType = (typeof OWNER_TYPES)[number];
 
 export type PaymentMode = "cash" | "loan";
 

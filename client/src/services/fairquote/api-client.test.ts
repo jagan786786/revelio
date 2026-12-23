@@ -27,8 +27,8 @@ const tharResponse: ApiFairPrice = {
       {
         component: "road_tax",
         label: "Road tax",
-        amountPaise: 259_250_00,
-        basis: "17% of ex-showroom",
+        amountPaise: 274_500_00,
+        basis: "18% of ex-showroom",
         source: "Telangana MV Taxation Act",
       },
       {

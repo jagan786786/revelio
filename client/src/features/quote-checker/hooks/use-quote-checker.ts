@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useReducer } from "react";
 import { toast } from "sonner";
 
+import { useAccount } from "@/features/account";
 import { scrollBehavior } from "@/lib/motion";
 import { useQuoteCheck } from "@/providers/quote-check-provider";
 import {
@@ -13,7 +14,7 @@ import {
   quoteTemplateQuery,
   variantsQuery,
 } from "@/services/fairquote";
-import { initialState, reducer } from "../lib/quote-check-flow";
+import { initialState, reducer, sameQuestion } from "../lib/quote-check-flow";
 
 /**
  * State and handlers for <QuoteCheckerPage>. The flow itself is the pure state machine in
@@ -31,8 +32,18 @@ export function useQuoteChecker() {
   const { data: liveVariants } = useQuery({ ...variantsQuery(), enabled: live });
   const variants = liveVariants && liveVariants.length > 0 ? liveVariants : cars;
 
-  const variantId = state.quote.fair.variantId;
-  const { data: template } = useQuery({ ...quoteTemplateQuery(variantId), enabled: live });
+  // Starts from how the buyer said they buy, in their settings.
+  const { account } = useAccount();
+  const preferred = account?.preferences.buying.ownerType;
+  useEffect(() => {
+    if (preferred) dispatch({ type: "ownerTypeChanged", ownerType: preferred });
+  }, [preferred]);
+
+  const { variantId, ownerType } = state.quote.fair;
+  const { data: template } = useQuery({
+    ...quoteTemplateQuery(variantId, ownerType),
+    enabled: live,
+  });
   useEffect(() => {
     if (template) dispatch({ type: "templateLoaded", quote: template });
   }, [template]);
@@ -51,7 +62,7 @@ export function useQuoteChecker() {
 
   // With the API live, wait for its fair data before auditing, so the result never mixes
   // live line checks with the demo's fair range.
-  const waitingForLiveData = live && template?.fair.variantId !== variantId;
+  const waitingForLiveData = live && !(template && sameQuestion(template, state.quote));
 
   return {
     state,

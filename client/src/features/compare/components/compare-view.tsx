@@ -181,7 +181,7 @@ export function CompareView({ state }: { state: ComparePageState }) {
 
       <InfoNote icon={CircleHelp} className="mt-8">
         {state.live
-          ? "Prices come from showroom quotes we collected and date-stamp. Always confirm the final itemised proforma with each showroom."
+          ? "Prices come from showroom quotes we collected and date-stamp, for a first car. Always confirm the final itemised proforma with each showroom."
           : "Prices are demo estimates and sample proformas. Always confirm the final itemised proforma with each showroom."}
       </InfoNote>
     </>

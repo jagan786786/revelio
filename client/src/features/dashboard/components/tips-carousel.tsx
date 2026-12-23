@@ -52,7 +52,7 @@ const tips: Tip[] = [
   },
   {
     title: "TCS comes back to you",
-    body: "The 1% TCS on cars over ₹10 lakh counts against your income tax for the year.",
+    body: "The TCS charged on cars over ₹10 lakh counts against your income tax for the year.",
     icon: Receipt,
     tone: "bg-success-soft text-success",
   },

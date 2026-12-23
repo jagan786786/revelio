@@ -2,6 +2,7 @@
 
 import { ArrowRight, CarFront, Gauge, TriangleAlert } from "lucide-react";
 
+import { OwnerTypeField } from "@/components/shared/owner-type-field";
 import { PriceSplitBar } from "@/components/shared/price-split-bar";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
@@ -24,11 +25,13 @@ import {
   summarizeQuote,
   type QuoteCheck,
   type CarVariant,
+  type OwnerType,
 } from "@/services/fairquote";
 
 type QuoteEntryProps = {
   quote: QuoteCheck;
   onVariantChange: (variantId: string) => void;
+  onOwnerTypeChange: (ownerType: OwnerType) => void;
   onAmountChange: (lineId: string, amount: number) => void;
   onConfirm: () => void;
   /** The cars to choose from (the API's catalogue when live). */
@@ -44,6 +47,7 @@ type QuoteEntryProps = {
 export function QuoteEntry({
   quote,
   onVariantChange,
+  onOwnerTypeChange,
   onAmountChange,
   onConfirm,
   variants,
@@ -76,6 +80,9 @@ export function QuoteEntry({
               ))}
             </SelectContent>
           </Select>
+          <div className="mt-4">
+            <OwnerTypeField value={quote.fair.ownerType} onChange={onOwnerTypeChange} />
+          </div>
         </SectionCard>
 
         {groups.map(({ bucket, lines }) => {

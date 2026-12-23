@@ -29,6 +29,7 @@ export function QuoteCheckerPage() {
           variants={variants}
           confirming={confirming}
           onVariantChange={(variantId) => dispatch({ type: "variantChanged", variantId })}
+          onOwnerTypeChange={(ownerType) => dispatch({ type: "ownerTypeChanged", ownerType })}
           onAmountChange={(lineId, amount) => dispatch({ type: "amountChanged", lineId, amount })}
           onConfirm={handleConfirm}
         />

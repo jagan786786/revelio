@@ -156,7 +156,28 @@ export type TaxRule = {
   replacesId: number | null;
   /** A newer version takes over from it. */
   replaced: boolean;
+  /** Added on this page, so it can be taken back. */
+  added: boolean;
 };
+/** A rule as buyers may read it. */
+export type RuleInForce = Omit<TaxRule, "replacesId" | "replaced" | "added">;
+export type RulesInForce = {
+  rules: RuleInForce[];
+  insurance: { lowPercent: number; highPercent: number; source: string } | null;
+};
+export type NewTaxRule = Pick<
+  TaxRule,
+  "jurisdiction" | "component" | "conditions" | "charge" | "sourceReference" | "notes"
+> & { effectiveFrom: string; effectiveUntil: string | null; isException: boolean };
+export type NewState = {
+  code: string;
+  name: string;
+  lowPercent: number;
+  highPercent: number;
+  source: string;
+};
+/** Files with many rows; quotes have their own (see importQuotes). */
+export type ImportKind = "cars" | "showrooms" | "pincodes" | "ex-showroom-prices";
 export type InsuranceBand = {
   id: number;
   stateCode: string;

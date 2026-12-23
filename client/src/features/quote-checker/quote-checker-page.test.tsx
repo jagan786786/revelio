@@ -1,8 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { QuoteCheckProvider } from "@/providers/quote-check-provider";
+vi.mock("@/features/account", () => ({ useAccount: () => ({ account: null }) }));
+
 import { QuoteCheckerPage } from "./quote-checker-page";
 
 const renderPage = () =>

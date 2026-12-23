@@ -1,14 +1,7 @@
 "use client";
 
-import {
-  ArrowRight,
-  Banknote,
-  Building2,
-  CarFront,
-  Landmark,
-  Loader2,
-  UserRound,
-} from "lucide-react";
+import { OwnerTypeField } from "@/components/shared/owner-type-field";
+import { ArrowRight, Banknote, CarFront, Landmark, Loader2 } from "lucide-react";
 import { SectionCard } from "@/components/shared/section-card";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { Button } from "@/components/ui/button";
@@ -100,17 +93,7 @@ export function CalculatorForm({ onCalculate }: CalculatorFormProps) {
           <FormField
             control={form.control}
             name="ownerType"
-            render={({ field }) => (
-              <SegmentedControl
-                label="Buying as"
-                value={field.value}
-                onValueChange={field.onChange}
-                options={[
-                  { value: "individual", label: "Individual", icon: UserRound },
-                  { value: "company", label: "Company", icon: Building2 },
-                ]}
-              />
-            )}
+            render={({ field }) => <OwnerTypeField value={field.value} onChange={field.onChange} />}
           />
           <FormField
             control={form.control}

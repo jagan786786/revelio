@@ -6,7 +6,7 @@
  */
 import { getToken } from "@clerk/nextjs";
 
-import type { CloseReason, InboxQuery } from "./admin-models";
+import type { CloseReason, InboxQuery, RulesInForce } from "./admin-models";
 import type { AdminToolsApi } from "./admin-tools-api";
 import { apiBaseUrl } from "./config";
 import { createLiveApi, type ApiMe } from "./api-client";
@@ -31,6 +31,7 @@ import type {
   PublishedShowroomOffer,
   FairPrice,
   FairPriceInput,
+  OwnerType,
   QuoteCheck,
   Showroom,
   ShowroomComparison,
@@ -72,12 +73,21 @@ export async function listVariants(): Promise<CarVariant[]> {
   return liveVariants;
 }
 
+/** The tax rules in force today; only the live API has them. */
+export async function getRulesInForce(stateCode: string): Promise<RulesInForce> {
+  if (!liveApi) throw new Error("Connect the FairQuote API to read the rules.");
+  return liveApi.getRulesInForce(stateCode);
+}
+
 /**
  * A quote for the chosen car, pre-filled with typical Hyderabad dealer amounts. The buyer
  * replaces them with the numbers on their own dealer's paper before comparing.
  */
-export function getQuoteForVariant(variantId: string = defaultVariantId): QuoteCheck {
-  const fair = calculateFairPrice({ variantId });
+export function getQuoteForVariant(
+  variantId: string = defaultVariantId,
+  ownerType: OwnerType = "individual",
+): QuoteCheck {
+  const fair = calculateFairPrice({ variantId, ownerType });
   return { lines: fair.lines, fair };
 }
 
@@ -85,9 +95,12 @@ export function getQuoteForVariant(variantId: string = defaultVariantId): QuoteC
  * The starting quote for a car: with the API live, its fair price for the buyer's default
  * area, so the red-as-you-type check matches the audit; otherwise the demo quote.
  */
-export async function getQuoteTemplate(variantId: string): Promise<QuoteCheck> {
-  if (!liveApi) return getQuoteForVariant(variantId);
-  const fair = await liveApi.getFairPrice({ ...defaultFairPriceInput, variantId });
+export async function getQuoteTemplate(
+  variantId: string,
+  ownerType: OwnerType,
+): Promise<QuoteCheck> {
+  if (!liveApi) return getQuoteForVariant(variantId, ownerType);
+  const fair = await liveApi.getFairPrice({ ...defaultFairPriceInput, variantId, ownerType });
   return { lines: fair.lines, fair };
 }
 

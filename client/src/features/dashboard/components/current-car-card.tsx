@@ -1,3 +1,4 @@
+import { ownerTypeLabel } from "@/lib/owner-type";
 import { CarFront, IndianRupee, MapPin } from "lucide-react";
 import Link from "next/link";
 
@@ -44,7 +45,7 @@ export function CurrentCarCard({ latest }: { latest: PriceCheckRecord | undefine
       <h2 className="font-display mt-2 text-2xl leading-tight sm:text-3xl">{latest.variantName}</h2>
       <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
         <MapPin className="size-3.5" aria-hidden />
-        Pincode {latest.pincode} · {latest.ownerType === "company" ? "Company" : "Individual"} ·{" "}
+        Pincode {latest.pincode} · {ownerTypeLabel[latest.ownerType]} ·{" "}
         {latest.payment === "loan" ? "Loan" : "Cash"}
       </p>
       <p className="font-display mt-6 whitespace-nowrap text-[min(2.75rem,9cqi)] leading-none">

@@ -1,6 +1,6 @@
 "use client";
 
-import { Landmark } from "lucide-react";
+import { Landmark, Plus } from "lucide-react";
 
 import { SectionCard } from "@/components/shared/section-card";
 import { Badge } from "@/components/ui/badge";
@@ -9,7 +9,9 @@ import { ListState } from "@/features/admin-shell";
 import { addDays, formatPeriod, todayInIndia } from "@/lib/dates";
 import type { TaxRule } from "@/services/fairquote";
 import { useRules } from "../hooks/use-rules";
-import { componentLabel, describeCharge, describeConditions } from "../lib/describe-rule";
+import { componentLabel, describeCharge, describeConditions } from "@/lib/describe-tax-rule";
+import { AddRuleForm } from "./add-rule-form";
+import { AddStateForm } from "./add-state-form";
 import { InsuranceSection } from "./insurance-section";
 import { RuleChangeForm } from "./rule-change-form";
 
@@ -19,7 +21,7 @@ const ENDING_DAYS = 45;
 /** Every tax rule in force now or later, in words, and the insurance ranges. */
 export function RulesScreen() {
   const state = useRules();
-  const { rules, changingId, change } = state;
+  const { rules, changingId, change, adding, setAdding, states } = state;
   return (
     <>
       <SectionCard
@@ -27,7 +29,15 @@ export function RulesScreen() {
         title="Government charges"
         description="The most specific rule that fits a car and buyer is the one used."
         bodyClassName="p-0 sm:p-0"
+        aside={
+          !adding && (
+            <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+              <Plus /> Add rule
+            </Button>
+          )
+        }
       >
+        {adding && <AddRuleForm states={states} onDone={() => setAdding(false)} />}
         <ListState
           loading={state.loading}
           failed={state.failed}
@@ -55,6 +65,7 @@ export function RulesScreen() {
           onUndo={state.undoInsurance}
         />
       )}
+      <AddStateForm />
     </>
   );
 }
@@ -92,7 +103,7 @@ function RuleRow({
           <Button size="sm" variant="outline" onClick={onChange}>
             Change
           </Button>
-          {rule.replacesId !== null && (
+          {(rule.replacesId !== null || rule.added) && (
             <Button size="sm" variant="ghost" disabled={undoing} onClick={onUndo}>
               Undo
             </Button>

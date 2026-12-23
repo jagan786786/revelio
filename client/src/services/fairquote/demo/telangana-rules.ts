@@ -1,19 +1,30 @@
 /**
- * The Telangana rules the FairQuote API applies (revelio `backend/migrations/0003`), so the
+ * The Telangana rules the FairQuote API applies (revelio `backend/migrations/0003` and `0013`), so the
  * website's worked example and methodology match what the app calculates. Rates are a
- * secondary-source reading (April 2026) and fixed fees are indicative; both are being
+ * secondary-source reading (December 2026) and fixed fees are indicative; both are being
  * checked against official notifications.
  */
+import type { OwnerType } from "@/services/fairquote/models";
+
 export const LAKH = 100_000;
 
-export type RoadTaxSlab = { below: number | null; rate: number; label: string };
+export type RoadTaxSlab = {
+  below: number | null;
+  /** A person's first car. */
+  rate: number;
+  /** A person's second or later car, or a company's. */
+  otherRate: number;
+  label: string;
+};
 
 export const telanganaRules = {
-  /** Lifetime road tax on the ex-showroom price, for cars owned by an individual. */
+  /** Lifetime road tax on the ex-showroom price: a first car, and any other. */
   roadTaxSlabs: [
-    { below: 10 * LAKH, rate: 0.14, label: "Below ₹10 lakh" },
-    { below: 20 * LAKH, rate: 0.17, label: "₹10 lakh to ₹20 lakh" },
-    { below: null, rate: 0.18, label: "₹20 lakh and above" },
+    { below: 5 * LAKH, rate: 0.13, otherRate: 0.15, label: "Below ₹5 lakh" },
+    { below: 10 * LAKH, rate: 0.14, otherRate: 0.16, label: "₹5 lakh to ₹10 lakh" },
+    { below: 20 * LAKH, rate: 0.18, otherRate: 0.2, label: "₹10 lakh to ₹20 lakh" },
+    { below: 50 * LAKH, rate: 0.2, otherRate: 0.22, label: "₹20 lakh to ₹50 lakh" },
+    { below: null, rate: 0.21, otherRate: 0.25, label: "₹50 lakh and above" },
   ] satisfies RoadTaxSlab[],
   /** One-time cess on new cars at first registration, from 1 March 2026. */
   roadSafetyCess: 5_000,
@@ -33,7 +44,7 @@ export const telanganaRules = {
 } as const;
 
 export const sources = {
-  roadTax: 'Spinny, "Road Tax in Telangana", updated 24 Apr 2026',
+  roadTax: "G.O.Ms. No. 53, Transport Dept, 13 Aug 2025",
   roadSafetyCess: "Telangana Motor Vehicles Taxation (Amendment) Act, 2026",
   registration: "Central Motor Vehicles Rules fee for a new car (indicative)",
   hsrp: "High-security number plate, Telangana (indicative)",
@@ -44,9 +55,10 @@ export const sources = {
   evWaiver: "Telangana EV policy waiver, as reported by Spinny (Apr 2026)",
 } as const;
 
-export function roadTaxRate(exShowroom: number): number {
+export function roadTaxRate(exShowroom: number, ownerType: OwnerType = "individual"): number {
   const slab = telanganaRules.roadTaxSlabs.find(
     (candidate) => candidate.below === null || exShowroom < candidate.below,
   );
-  return slab?.rate ?? 0;
+  if (!slab) return 0;
+  return ownerType === "individual" ? slab.rate : slab.otherRate;
 }

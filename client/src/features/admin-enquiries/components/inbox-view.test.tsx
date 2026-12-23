@@ -1,7 +1,15 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { AdminEnquiry } from "@/services/fairquote";
+
+const viewContact = vi.hoisted(() => vi.fn());
+vi.mock("@/services/fairquote", async (original) => ({
+  ...(await original<object>()),
+  adminTools: () => ({ viewContact }),
+}));
+
 import { InboxView } from "./inbox-view";
 
 const base: AdminEnquiry = {
@@ -15,7 +23,7 @@ const base: AdminEnquiry = {
   status: "new",
   createdAt: "2026-12-22T10:00:00Z",
   buyerName: "Sai Krishna",
-  phone: "+919849012345",
+  phone: "+91••••••2345",
   consentedAt: "2026-12-22T10:00:00Z",
   statusChangedAt: null,
   closeReason: null,
@@ -37,17 +45,25 @@ function renderInbox(enquiries: AdminEnquiry[], paging = { hasMore: false }) {
     markSent: vi.fn(),
     close: vi.fn(),
   };
-  render(<InboxView state={state} />);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <InboxView state={state} />
+    </QueryClientProvider>,
+  );
   return state;
 }
 
 describe("InboxView", () => {
-  it("shows the buyer's consented contact and moves the enquiry on", () => {
+  it("shows the buyer's number only when asked, and moves the enquiry on", async () => {
+    viewContact.mockResolvedValue({ phone: "+919849012345" });
     const state = renderInbox([base]);
-    expect(screen.getByRole("link", { name: /\+919849012345/ })).toHaveAttribute(
+    expect(screen.queryByRole("link", { name: /\+919849012345/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show number" }));
+    expect(await screen.findByRole("link", { name: /\+919849012345/ })).toHaveAttribute(
       "href",
       "tel:+919849012345",
     );
+    expect(viewContact).toHaveBeenCalledWith(base.id);
     fireEvent.click(screen.getByRole("button", { name: "Mark passed to showroom" }));
     expect(state.markSent).toHaveBeenCalledWith(base.id);
     fireEvent.click(screen.getByRole("tab", { name: "Closed" }));

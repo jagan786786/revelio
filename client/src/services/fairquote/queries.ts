@@ -8,6 +8,7 @@ import { queryOptions } from "@tanstack/react-query";
 import {
   getApiMe,
   getQuoteTemplate,
+  getRulesInForce,
   getShowroomComparison,
   getNotificationSettings,
   listMyEnquiries,
@@ -15,14 +16,15 @@ import {
   listPriceChecks,
   listVariants,
 } from "./fairquote.service";
+import type { OwnerType } from "./models";
 
 export const fairquoteKeys = {
   all: ["fairquote"] as const,
   variants: () => [...fairquoteKeys.all, "variants"] as const,
   comparison: (params: ComparisonParams) => [...fairquoteKeys.all, "comparison", params] as const,
   /** Per Clerk session: a different session in the same tab never reuses this answer. */
-  quoteTemplate: (variantId: string) =>
-    [...fairquoteKeys.all, "quote-template", variantId] as const,
+  quoteTemplate: (variantId: string, ownerType: OwnerType) =>
+    [...fairquoteKeys.all, "quote-template", variantId, ownerType] as const,
   me: (sessionId: string | null | undefined) =>
     [...fairquoteKeys.all, "me", sessionId ?? null] as const,
   /** Per session, like `me`: one buyer's enquiries are never served to another. */
@@ -50,11 +52,18 @@ export const showroomComparisonQuery = (params: ComparisonParams) =>
     queryFn: () => getShowroomComparison(params),
   });
 
-/** The starting quote for a car (live fair prices when the API is configured). */
-export const quoteTemplateQuery = (variantId: string) =>
+/** The tax rules prices are worked out from today. Always asked for again: they can change. */
+export const rulesInForceQuery = (stateCode: string) =>
   queryOptions({
-    queryKey: fairquoteKeys.quoteTemplate(variantId),
-    queryFn: () => getQuoteTemplate(variantId),
+    queryKey: [...fairquoteKeys.all, "rules", stateCode] as const,
+    queryFn: () => getRulesInForce(stateCode),
+  });
+
+/** The starting quote for a car (live fair prices when the API is configured). */
+export const quoteTemplateQuery = (variantId: string, ownerType: OwnerType) =>
+  queryOptions({
+    queryKey: fairquoteKeys.quoteTemplate(variantId, ownerType),
+    queryFn: () => getQuoteTemplate(variantId, ownerType),
     staleTime: 5 * 60_000,
   });
 

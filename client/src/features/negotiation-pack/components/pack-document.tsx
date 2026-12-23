@@ -1,3 +1,4 @@
+import { boughtAs } from "@/lib/owner-type";
 import { ShieldCheck } from "lucide-react";
 
 import { FairMark, Struck } from "@/components/shared/pen-marks";
@@ -8,7 +9,6 @@ import { formatLakhRange, formatRupees } from "@/lib/format";
 import { overchargeFor } from "@/services/fairquote";
 import type { NegotiationPack } from "../lib/build-pack";
 
-const ownerLabel = { individual: "Individual", company: "Company" } as const;
 const paymentLabel = { cash: "Cash", loan: "Loan" } as const;
 
 export function PackDocument({ pack, sourceNote }: { pack: NegotiationPack; sourceNote: string }) {
@@ -22,7 +22,7 @@ export function PackDocument({ pack, sourceNote }: { pack: NegotiationPack; sour
         </p>
         <h2 className="font-display mt-2 text-2xl leading-tight">{fair.variant.name}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Pincode {fair.pincode}, {ownerLabel[fair.ownerType].toLowerCase()} buyer,{" "}
+          Pincode {fair.pincode}, bought {boughtAs[fair.ownerType]},{" "}
           {paymentLabel[fair.payment].toLowerCase()} purchase
         </p>
       </div>

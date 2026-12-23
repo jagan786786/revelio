@@ -22,7 +22,13 @@ import type {
   ShowroomComparison,
 } from "./models";
 import { createAdminApi } from "./admin-api";
-import { createAdminToolsApi, toApiQuoteFields } from "./admin-tools-api";
+import {
+  createAdminToolsApi,
+  toApiQuoteFields,
+  toRulesInForce,
+  type ApiRulesInForce,
+} from "./admin-tools-api";
+import type { RulesInForce } from "./admin-models";
 import { createMeApi } from "./me-api";
 import {
   toEnquiry,
@@ -274,6 +280,12 @@ export function createLiveApi(
     /** Who the API thinks the caller is. 401 when the session isn't accepted. */
     async getMe(): Promise<ApiMe> {
       return requestJson<ApiMe>(fetchImpl, `${baseUrl}/v1/me`, getToken);
+    },
+
+    /** What today's prices in a state are worked out from. */
+    async getRulesInForce(stateCode: string): Promise<RulesInForce> {
+      const url = `${baseUrl}/v1/tax-rules?stateCode=${encodeURIComponent(stateCode)}`;
+      return toRulesInForce(await requestJson<ApiRulesInForce>(fetchImpl, url, getToken));
     },
 
     async listVariants(): Promise<CarVariant[]> {

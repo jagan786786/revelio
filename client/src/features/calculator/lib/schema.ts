@@ -6,7 +6,7 @@ import { PINCODE_PATTERN } from "@/services/fairquote";
 export const calculatorSchema = z.object({
   variantId: z.string().check(z.minLength(1, "Choose a car and variant.")),
   pincode: z.string().check(z.regex(PINCODE_PATTERN, "Enter a valid 6-digit pincode.")),
-  ownerType: z.enum(["individual", "company"]),
+  ownerType: z.enum(["individual", "individual_additional", "company"]),
   payment: z.enum(["cash", "loan"]),
 });
 

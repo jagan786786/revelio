@@ -1,4 +1,4 @@
-import { getQuoteForVariant, type QuoteCheck } from "@/services/fairquote";
+import { getQuoteForVariant, type OwnerType, type QuoteCheck } from "@/services/fairquote";
 
 /**
  * The quote checker as a state machine: entry (typing amounts) → result (audited), and back.
@@ -13,6 +13,8 @@ export type State =
 
 export type Action =
   | { type: "variantChanged"; variantId: string }
+  /** A second car or a company pays more road tax: the fair amounts change, not the typed. */
+  | { type: "ownerTypeChanged"; ownerType: OwnerType }
   | { type: "amountChanged"; lineId: string; amount: number }
   /** Live fair data for the car on screen (the API's template). */
   | { type: "templateLoaded"; quote: QuoteCheck }
@@ -27,6 +29,10 @@ export const initialState: State = { stage: "entry", quote: getQuoteForVariant()
  * the API's are snake_case ("road_tax").
  */
 export const lineKey = (lineId: string) => lineId.replace(/-/g, "_");
+
+/** Whether two quotes are for the same car and kind of buyer. */
+export const sameQuestion = (a: QuoteCheck, b: QuoteCheck) =>
+  a.fair.variantId === b.fair.variantId && a.fair.ownerType === b.fair.ownerType;
 
 /** The template's lines and fair data, with the buyer's typed amounts laid over it. */
 export function mergeTyped(template: QuoteCheck, typed: Typed): QuoteCheck {
@@ -43,12 +49,21 @@ export function reducer(state: State, action: Action): State {
   switch (action.type) {
     case "variantChanged":
       // A different car has different charges, so start from that car's typical quote.
-      return { stage: "entry", quote: getQuoteForVariant(action.variantId), typed: {} };
+      return {
+        stage: "entry",
+        quote: getQuoteForVariant(action.variantId, state.quote.fair.ownerType),
+        typed: {},
+      };
+    case "ownerTypeChanged": {
+      if (state.stage !== "entry" || action.ownerType === state.quote.fair.ownerType) return state;
+      const quote = getQuoteForVariant(state.quote.fair.variantId, action.ownerType);
+      return { ...state, quote: mergeTyped(quote, state.typed) };
+    }
     case "templateLoaded":
       // Only for the car on screen. Live fair data replaces the demo's; amounts the buyer
       // already typed stay as typed.
       if (state.stage !== "entry") return state;
-      if (action.quote.fair.variantId !== state.quote.fair.variantId) return state;
+      if (!sameQuestion(action.quote, state.quote)) return state;
       return { ...state, quote: mergeTyped(action.quote, state.typed) };
     case "amountChanged":
       if (state.stage !== "entry") return state;

@@ -14,17 +14,27 @@ describe("calculateFairPrice", () => {
   it("matches the FairQuote API for the Thar in Kondapur on a loan", () => {
     // GET /v1/fair-price?variantId=thar-lx-4wd-at&pincode=500084&ownerType=individual&paymentMode=loan
     const price = calculateFairPrice({ variantId: "thar-lx-4wd-at", payment: "loan" });
-    expect(price.fixedTotal).toBe(1_807_900);
-    expect(price.fairLow).toBe(1_845_873);
-    expect(price.fairHigh).toBe(1_851_973);
+    expect(price.fixedTotal).toBe(1_823_150);
+    expect(price.fairLow).toBe(1_861_123);
+    expect(price.fairHigh).toBe(1_867_223);
   });
 
   it("applies the road-tax slab for the car's price", () => {
     const thar = calculateFairPrice({ variantId: "thar-lx-4wd-at" });
     expect(thar.lines.find((line) => line.id === "road-tax")).toMatchObject({
-      label: "Road tax (17%)",
-      fairAmount: 259_250,
+      label: "Road tax (18%)",
+      fairAmount: 274_500,
     });
+  });
+
+  it("charges a second car, or a company, more road tax", () => {
+    const taxFor = (ownerType: "individual_additional" | "company") =>
+      calculateFairPrice({ ownerType }).lines.find((line) => line.id === "road-tax");
+    expect(taxFor("individual_additional")).toMatchObject({
+      label: "Road tax (20%)",
+      fairAmount: 305_000,
+    });
+    expect(taxFor("company")?.fairAmount).toBe(305_000);
   });
 
   it("drops hypothecation for cash buyers", () => {
