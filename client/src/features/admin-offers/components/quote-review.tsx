@@ -57,7 +57,8 @@ export function QuoteReview({ quote, onDone }: { quote: QuoteRecord; onDone: () 
       >
         <p>
           Compare every line, the car, the showroom and the date with the paper itself. Once you
-          approve it, buyers see it, and those who priced this car nearby are told.
+          approve it, buyers see it, and those who priced this car nearby are told. A quote you
+          entered yourself has to be approved by somebody else.
         </p>
         <div className="space-y-1.5">
           <label htmlFor={`${id}-evidence`} className="font-medium">

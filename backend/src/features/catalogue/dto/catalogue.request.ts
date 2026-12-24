@@ -66,8 +66,8 @@ export const showroomBody = z.strictObject({
   version: z.number().int().positive().nullable().default(null),
 });
 
-/** POST /v1/admin/showrooms/:showroomId/email-check/confirm */
-export const emailCodeBody = z.strictObject({
+/** POST /v1/admin/showrooms/:showroomId/{email,whatsapp}-check/confirm */
+export const contactCodeBody = z.strictObject({
   code: z
     .string()
     .trim()

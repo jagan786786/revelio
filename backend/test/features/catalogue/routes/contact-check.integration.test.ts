@@ -1,4 +1,4 @@
-/** Confirming that a showroom's email address is really the showroom's. */
+/** Confirming that a showroom's email address or WhatsApp number is really the showroom's. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createIntegrationApp } from "../../../../src/testing/integration-app.js";
 
@@ -76,7 +76,7 @@ describe("a showroom's email address", () => {
     provider.mockImplementationOnce(() => Promise.resolve(new Response("", { status: 422 })));
     expect((await send()).body?.code).toBe("email_refused");
     await address(null);
-    expect((await send()).body?.code).toBe("no_email");
+    expect((await send()).body?.code).toBe("no_address");
     const stored = await api.pool.query("SELECT 1 FROM showroom_email_checks");
     expect(stored.rowCount).toBe(0);
   });
@@ -89,6 +89,60 @@ describe("a showroom's email address", () => {
     await send();
     const { rows } = await api.pool.query("SELECT * FROM showroom_email_checks");
     expect(JSON.stringify(rows)).not.toContain(codeSent());
+  });
+
+  it("a WhatsApp number works the same way, with the message written for the admin to send", async () => {
+    const path = "/v1/admin/showrooms/deccan-auto/whatsapp-check";
+    const written = await api.call<{ link: string }>("admin-token", "POST", path);
+    expect(written.status, JSON.stringify(written.body)).toBe(201);
+    const link = new URL(written.body.link);
+    expect(link.href).toMatch(/^https:\/\/wa\.me\/919849012302\?/);
+    const code = /Your code: (\d{6})/.exec(link.searchParams.get("text") ?? "")?.[1] ?? "";
+    // A code for one isn't a code for the other.
+    expect((await confirm(code)).body?.code).toBe("no_code");
+    expect((await post(`${path}/confirm`, { code })).status).toBe(204);
+    const state = async () => {
+      const list = await api.call<{ data: { id: string; whatsappConfirmed: boolean }[] }>(
+        "editor-token",
+        "GET",
+        "/v1/admin/showrooms",
+      );
+      return list.body.data.find(({ id }) => id === "deccan-auto")?.whatsappConfirmed;
+    };
+    expect(await state()).toBe(true);
+    expect(await confirmed()).toBe(false); // the email address
+    const change = (to: string) =>
+      api.pool.query("UPDATE showrooms SET whatsapp = $1 WHERE id = 'deccan-auto'", [to]);
+    await change("+919000000000");
+    await change("+919849012302");
+    expect(await state()).toBe(false);
+  });
+
+  it("whoever typed it can't confirm it; an unrelated edit doesn't change who that is", async () => {
+    type Listed = { id: string; emailConfirmed?: boolean; whatsappConfirmed?: boolean };
+    const save = async (token: string, over: object) => {
+      const list = await api.call<{ data: Listed[] }>(token, "GET", "/v1/admin/showrooms");
+      const found = list.body.data.find(({ id }) => id === "deccan-auto") ?? { id: "" };
+      const { id, emailConfirmed: _e, whatsappConfirmed: _w, ...showroom } = found;
+      const path = `/v1/admin/showrooms/${id}`;
+      const saved = await api.call(token, "PUT", path, { ...showroom, ...over });
+      expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    };
+    const as = (token: string) => post(PATH, undefined, token);
+    await save("admin-token", { email: "typed@deccan.example" });
+    expect((await as("admin-token")).body?.code).toBe("own_entry");
+    expect((await as("reviewer-token")).status).toBe(204);
+    const code = codeSent();
+    // Knowing the code doesn't help the one who typed the address.
+    expect((await confirm(code)).body?.code).toBe("own_entry");
+
+    await save("reviewer-token", { openingHours: "Daily 10:00–18:00" });
+    expect((await as("admin-token")).body?.code).toBe("own_entry");
+    expect((await post(`${PATH}/confirm`, { code }, "reviewer-token")).status).toBe(204);
+
+    await save("reviewer-token", { email: "newer@deccan.example" });
+    expect((await as("reviewer-token")).body?.code).toBe("own_entry");
+    expect((await as("admin-token")).status).toBe(204);
   });
 
   it("leaves no trace of an admin who closes their account while the code is being sent", async () => {

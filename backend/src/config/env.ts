@@ -62,6 +62,10 @@ const schema = z.object({
   // Days a CLOSED enquiry keeps the buyer's name, number and message. Unset or 0 = for ever.
   ENQUIRY_KEEP_DAYS: z.coerce.number().int().min(0).max(3_650).default(0),
 
+  // "required": nobody approves a quote, or confirms a showroom's email address or WhatsApp number,
+  // that they entered themselves. "off" only while one person does everything.
+  SECOND_PERSON: z.enum(["required", "off"]).default("required"),
+
   // Optional: with RESEND_API_KEY and EMAIL_FROM, buyers get an email when their enquiry moves
   // on, and the team (ENQUIRY_ALERT_EMAILS) one for each new enquiry.
   ENQUIRY_ALERT_EMAILS: commaSeparated.pipe(z.array(z.email())),
@@ -112,6 +116,8 @@ export type Config = {
   rateLimitPerMinute: number;
   /** Everyone behind one IP address together: flood protection, so set it well above that. */
   rateLimitPerIpPerMinute: number;
+  /** Nobody approves what they entered themselves. */
+  secondPerson: boolean;
   /** `null`: no emails are sent; everything is still in the app. */
   email: {
     apiKey: string;
@@ -190,6 +196,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     trustedProxyHops: value.TRUSTED_PROXY_HOPS,
     rateLimitPerMinute: value.RATE_LIMIT_PER_MINUTE,
     rateLimitPerIpPerMinute: value.RATE_LIMIT_PER_IP_PER_MINUTE,
+    secondPerson: value.SECOND_PERSON === "required",
     email:
       apiKey && from
         ? {

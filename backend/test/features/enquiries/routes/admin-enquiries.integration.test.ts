@@ -7,7 +7,7 @@ type Enquiry = {
   buyerName: string;
   status: string;
   closeReason: string | null;
-  showroomContact: { phone: string };
+  showroomContact: { phone: string; whatsapp: string | null; unconfirmed: string[] };
 };
 type Detail = {
   enquiry: Enquiry;
@@ -84,6 +84,9 @@ describe("one enquiry", () => {
 
     const { enquiry, notes, events } = await detail(id);
     expect(enquiry.showroomContact.phone).toMatch(/^\+91/);
+    // Held back: nobody has confirmed that these are the showroom's.
+    expect(enquiry.showroomContact).toMatchObject({ whatsapp: null, email: null });
+    expect(enquiry.showroomContact.unconfirmed).toContain("whatsapp");
     expect(notes).toMatchObject([{ body: "Wants a white one", by: "user_admin" }]);
     expect(events.map((event) => event.action)).toEqual([
       "enquiry.closed",

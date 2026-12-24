@@ -27,7 +27,12 @@ const base: AdminEnquiry = {
   consentedAt: "2026-12-22T10:00:00Z",
   statusChangedAt: null,
   closeReason: null,
-  showroomContact: { phone: "+914023456702", whatsapp: "+919849012302", email: null },
+  showroomContact: {
+    phone: "+914023456702",
+    whatsapp: "+919849012302",
+    email: null,
+    unconfirmed: [],
+  },
 };
 
 function renderInbox(enquiries: AdminEnquiry[], paging = { hasMore: false }) {

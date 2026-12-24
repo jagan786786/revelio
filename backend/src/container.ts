@@ -61,8 +61,8 @@ import {
   PostgresAreaRepository,
   PostgresCatalogueImporter,
   PostgresCatalogueRepository,
-  PostgresShowroomEmailCheckRepository,
-  ShowroomEmailCheckService,
+  PostgresContactCheckRepository,
+  ContactCheckService,
 } from "./features/catalogue/index.js";
 import { OverviewService, PostgresOverviewRepository } from "./features/overview/index.js";
 import {
@@ -256,7 +256,7 @@ export function createContainer(
       clock,
     ),
     offerReviewService: new OfferReviewService(
-      new PostgresOfferReviewRepository(database.pool),
+      new PostgresOfferReviewRepository(database.pool, config.secondPerson),
       offerRecords,
       showroomRepository,
       fairPriceService,
@@ -309,8 +309,8 @@ export function createContainer(
       new PostgresCatalogueRepository(database.pool, findRuleProblems),
       clock,
     ),
-    showroomEmailCheck: new ShowroomEmailCheckService(
-      new PostgresShowroomEmailCheckRepository(database.pool),
+    contactCheck: new ContactCheckService(
+      new PostgresContactCheckRepository(database.pool, config.secondPerson),
       sender,
     ),
     catalogueImporter: new PostgresCatalogueImporter(database.pool, findRuleProblems),

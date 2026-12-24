@@ -4,30 +4,43 @@ import { MailCheck, MailQuestion } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { AdminShowroom } from "@/services/fairquote";
-import { useEmailCheck } from "../hooks/use-email-check";
+import type { AdminShowroom, CheckedChannel } from "@/services/fairquote";
+import { useContactCheck } from "../hooks/use-contact-check";
 
-/** Whether the showroom's email address is really theirs, and how to find out. */
-export function EmailCheck({ showroom }: { showroom: AdminShowroom }) {
-  const { allowed, open, toggle, code, setCode, busy, send, confirm } = useEmailCheck(showroom);
-  if (!showroom.email) return null;
-  if (showroom.emailConfirmed) {
+type Props = { showroom: AdminShowroom; channel: CheckedChannel };
+
+const NOT_YET = {
+  email: "no enquiries are emailed there.",
+  whatsapp: "the inbox doesn’t offer it.",
+} as const;
+
+/** Whether the showroom's email address or WhatsApp number is really theirs, and how to find out. */
+export function ContactCheck({ showroom, channel }: Props) {
+  const { allowed, open, toggle, code, setCode, busy, send, confirm } = useContactCheck(
+    showroom,
+    channel,
+  );
+  const address = showroom[channel];
+  const shown = channel === "whatsapp" ? `WhatsApp ${address ?? ""}` : address;
+  const word = channel === "whatsapp" ? "WhatsApp" : "Email";
+  if (!address) return null;
+  if (channel === "whatsapp" ? showroom.whatsappConfirmed : showroom.emailConfirmed) {
     return (
       <p className="flex w-full items-center gap-1.5 text-xs text-muted-foreground">
-        <MailCheck className="size-3.5 text-success" aria-hidden /> {showroom.email}, confirmed
+        <MailCheck className="size-3.5 text-success" aria-hidden /> {shown}, confirmed
       </p>
     );
   }
   return (
     <div className="w-full space-y-2">
       <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-        <MailQuestion className="size-3.5" aria-hidden /> {showroom.email}, not confirmed: no
-        enquiries are emailed there.
+        <MailQuestion className="size-3.5" aria-hidden /> {shown}, not confirmed: {NOT_YET[channel]}
         {allowed ? (
           <button
             type="button"
             onClick={toggle}
             aria-expanded={open}
+            aria-label={`Confirm the ${channel === "whatsapp" ? "WhatsApp number" : "email address"} of ${showroom.name}`}
             className="font-semibold text-primary hover:underline"
           >
             Confirm it
@@ -51,7 +64,7 @@ export function EmailCheck({ showroom }: { showroom: AdminShowroom }) {
             Send code
           </Button>
           <Input
-            aria-label={`Code for ${showroom.name}`}
+            aria-label={`${word} code for ${showroom.name}`}
             inputMode="numeric"
             autoComplete="off"
             placeholder="123456"

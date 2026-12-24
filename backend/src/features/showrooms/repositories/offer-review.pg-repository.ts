@@ -4,7 +4,7 @@ import { quoteVersions } from "../../../shared/database/quote-versions.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import { AlreadyWithdrawnError, RecordNotFoundError } from "../../../shared/domain/admin-entry.js";
 import type { IsoDate } from "../../../shared/utils/types.js";
-import { OfferChangedError } from "../errors/showroom.errors.js";
+import { OfferChangedError, OwnQuoteError } from "../errors/showroom.errors.js";
 import { announceOffer, SQL_LOCK_SHOWROOM } from "./offer-store.js";
 import type { NewReview, OfferReview, OfferReviewRepository } from "./offer-review.repository.js";
 
@@ -16,7 +16,7 @@ const SQL_LIST = `${quoteVersions("$1")}
    ORDER BY r.id DESC`;
 
 const SQL_LOCK_OFFER = `
-  SELECT showroom_id, variant_id, lower(valid_during) AS valid_from, version,
+  SELECT showroom_id, variant_id, lower(valid_during) AS valid_from, version, created_by,
          withdrawn_at IS NOT NULL AS withdrawn
     FROM showroom_offers WHERE id = $1 FOR UPDATE`;
 
@@ -32,11 +32,16 @@ type LockedOffer = {
   variant_id: string;
   valid_from: IsoDate;
   version: number;
+  created_by: string;
   withdrawn: boolean;
 };
 
 export class PostgresOfferReviewRepository implements OfferReviewRepository {
-  constructor(private readonly pool: Pool) {}
+  constructor(
+    private readonly pool: Pool,
+    /** Whoever entered a quote can't approve it. (They can reject it: that shows buyers nothing.) */
+    private readonly secondPerson: boolean,
+  ) {}
 
   async list(offerId: number): Promise<OfferReview[]> {
     const { rows } = await this.pool.query<OfferReview>(SQL_LIST, [offerId]);
@@ -52,6 +57,9 @@ export class PostgresOfferReviewRepository implements OfferReviewRepository {
       if (!offer) throw new RecordNotFoundError("quote", offerId);
       if (offer.withdrawn) throw new AlreadyWithdrawnError("quote");
       if (offer.version !== review.version) throw new OfferChangedError();
+      if (this.secondPerson && review.decision === "approved" && offer.created_by === review.by) {
+        throw new OwnQuoteError();
+      }
 
       const saved = await client.query<{ id: number }>(SQL_INSERT, [
         offerId,

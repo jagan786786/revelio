@@ -18,7 +18,7 @@ export const PERMISSIONS = [
   "offers:publish", // POST /v1/admin/showroom-offers
   "offers:review", // /v1/admin/showroom-offers/:offerId/reviews: approve, and see the evidence
   "catalogue:manage", // /v1/admin/showrooms, /v1/admin/variants
-  "showroom-emails:confirm", // /v1/admin/showrooms/:showroomId/email-check: who gets buyers' numbers
+  "showroom-contacts:confirm", // /v1/admin/showrooms/:showroomId/{email,whatsapp}-check: who gets buyers' numbers
   "enquiries:manage", // /v1/admin/enquiries
   "rules:manage", // /v1/admin/tax-rules, /v1/admin/insurance-bands
   "team:manage", // /v1/admin/team
@@ -58,7 +58,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = O
     "offers:publish",
     "offers:review",
     "catalogue:manage",
-    "showroom-emails:confirm",
+    "showroom-contacts:confirm",
     "enquiries:manage",
     "rules:manage",
     "team:manage",

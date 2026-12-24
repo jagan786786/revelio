@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { CatalogueState } from "../hooks/use-catalogue";
-import { EmailCheck } from "./email-check";
+import { ContactCheck } from "./contact-check";
 
 /** Every showroom, with edit and list/hide actions (view). */
 export function ShowroomList({ state }: { state: CatalogueState }) {
@@ -79,7 +79,8 @@ export function ShowroomList({ state }: { state: CatalogueState }) {
                   {showroom.isActive ? "Hide" : "List"}
                 </Button>
               </div>
-              <EmailCheck showroom={showroom} />
+              <ContactCheck showroom={showroom} channel="email" />
+              <ContactCheck showroom={showroom} channel="whatsapp" />
             </li>
           ))}
         </ul>

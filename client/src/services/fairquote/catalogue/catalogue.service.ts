@@ -1,7 +1,13 @@
 import { cars } from "../demo/demo-data";
 import { needsApi } from "../http/request";
 import { liveApi } from "../session";
-import type { AdminShowroom, CarVariant, NewCar, ShowroomInput } from "./catalogue.types";
+import type {
+  AdminShowroom,
+  CheckedChannel,
+  CarVariant,
+  NewCar,
+  ShowroomInput,
+} from "./catalogue.types";
 
 let liveVariants: Promise<CarVariant[]> | null = null;
 
@@ -46,9 +52,18 @@ export async function sendShowroomEmailCode(id: string): Promise<void> {
   return liveApi.sendShowroomEmailCode(id);
 }
 
-export async function confirmShowroomEmail(id: string, code: string): Promise<void> {
+export async function writeShowroomWhatsAppCode(id: string): Promise<{ link: string }> {
+  if (!liveApi) throw needsApi("check showrooms' WhatsApp numbers");
+  return liveApi.writeShowroomWhatsAppCode(id);
+}
+
+export async function confirmShowroomContact(
+  id: string,
+  channel: CheckedChannel,
+  code: string,
+): Promise<void> {
   if (!liveApi) throw needsApi("check showrooms' email addresses");
-  return liveApi.confirmShowroomEmail(id, code);
+  return liveApi.confirmShowroomContact(id, channel, code);
 }
 
 export async function createCar(car: NewCar): Promise<NewCar & { id: string }> {

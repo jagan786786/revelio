@@ -6,7 +6,7 @@
  */
 import type { Pool, PoolClient } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
-import { emailConfirmed } from "../../../shared/database/confirmed-email.js";
+import { contactConfirmed } from "../../../shared/database/confirmed-contact.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import type {
   AdminCar,
@@ -41,12 +41,14 @@ type ShowroomRow = {
   is_active: boolean;
   version: number;
   email_confirmed: boolean;
+  whatsapp_confirmed: boolean;
 };
 
 const SQL_LIST = `
   SELECT s.id, b.name AS brand, s.name, s.address, s.area, s.pincode, s.latitude, s.longitude,
          s.phone, s.whatsapp, s.email, s.website, s.opening_hours, s.is_active, s.version,
-         ${emailConfirmed("s")} AS email_confirmed
+         ${contactConfirmed("email", "s")} AS email_confirmed,
+         ${contactConfirmed("whatsapp", "s")} AS whatsapp_confirmed
     FROM showrooms s JOIN brands b ON b.id = s.brand_id
    ORDER BY b.name, s.name`;
 
@@ -64,7 +66,8 @@ const SQL_INSERT_SHOWROOM = `
                          phone, whatsapp, email, website, opening_hours, is_active)
   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
   ON CONFLICT (id) DO NOTHING
-  RETURNING version, ${emailConfirmed("showrooms")} AS email_confirmed`;
+  RETURNING version, ${contactConfirmed("email", "showrooms")} AS email_confirmed,
+            ${contactConfirmed("whatsapp", "showrooms")} AS whatsapp_confirmed`;
 
 const SQL_UPDATE_SHOWROOM = `
   UPDATE showrooms
@@ -72,7 +75,11 @@ const SQL_UPDATE_SHOWROOM = `
          longitude = $8, phone = $9, whatsapp = $10, email = $11, website = $12,
          opening_hours = $13, is_active = $14, version = version + 1
    WHERE id = $1 AND ($15::int IS NULL OR version = $15)
-  RETURNING version, ${emailConfirmed("showrooms")} AS email_confirmed`;
+  RETURNING version, ${contactConfirmed("email", "showrooms")} AS email_confirmed,
+            ${contactConfirmed("whatsapp", "showrooms")} AS whatsapp_confirmed`;
+
+// Locked: of two saves at once, the second compares with what the first one left.
+const SQL_CONTACT_BEFORE = `SELECT email, whatsapp FROM showrooms WHERE id = $1 FOR UPDATE`;
 
 const SQL_SHOWROOM_EXISTS = `SELECT 1 FROM showrooms WHERE id = $1`;
 
@@ -269,7 +276,12 @@ async function writeShowroom(
   const located = await locate(client, showroom);
   if (!located.ok) return located;
   const brandId = await brandIdFor(client, showroom.brand);
-  const { rows } = await client.query<{ version: number; email_confirmed: boolean }>(sql, [
+  const before = await client.query<Pick<ShowroomRow, "email" | "whatsapp">>(SQL_CONTACT_BEFORE, [
+    showroom.id,
+  ]);
+  const { rows } = await client.query<
+    Pick<ShowroomRow, "version" | "email_confirmed" | "whatsapp_confirmed">
+  >(sql, [
     showroom.id,
     brandId,
     showroom.name,
@@ -294,12 +306,16 @@ async function writeShowroom(
     return { ok: false, reason: rowCount ? "changed" : "not_found" };
   }
   const { id, name, brand, area, pincode, isActive } = showroom;
+  const contact = (["email", "whatsapp"] as const).filter(
+    (channel) => showroom[channel] !== (before.rows[0]?.[channel] ?? null),
+  );
   await recordActivity(client, {
     by,
     action: isNew ? "showroom.added" : "showroom.updated",
     entity: "showroom",
     entityId: id,
-    details: { name, brand, area, pincode, isActive },
+    // `contact`: which of these this person typed. Somebody else has to confirm them.
+    details: { name, brand, area, pincode, isActive, contact },
   });
   return {
     ok: true,
@@ -309,6 +325,7 @@ async function writeShowroom(
       longitude: located.longitude,
       version,
       emailConfirmed: rows[0]?.email_confirmed ?? false,
+      whatsappConfirmed: rows[0]?.whatsapp_confirmed ?? false,
     },
   };
 }
@@ -358,5 +375,6 @@ function toShowroom(row: ShowroomRow): AdminShowroom {
     isActive: row.is_active,
     version: row.version,
     emailConfirmed: row.email_confirmed,
+    whatsappConfirmed: row.whatsapp_confirmed,
   };
 }

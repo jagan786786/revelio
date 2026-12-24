@@ -38,7 +38,7 @@ export async function createIntegrationApp(
   );
   const app = await buildApp({ config, logger, ...dependencies, verifier: fakeVerifier });
 
-  /** A reviewer approves a quote as it is now, so buyers see it. */
+  /** A second admin approves a quote as it is now, so buyers see it. */
   const approve = async (offerId: number) => {
     const { rows } = await database.pool.query<{ version: number }>(
       "SELECT version FROM showroom_offers WHERE id = $1",
@@ -47,7 +47,7 @@ export async function createIntegrationApp(
     const response = await app.inject({
       method: "POST",
       url: `/v1/admin/showroom-offers/${String(offerId)}/reviews`,
-      headers: bearer("admin-token"),
+      headers: bearer("reviewer-token"),
       payload: { decision: "approved", version: rows[0]?.version, evidenceRef: "proforma 1" },
     });
     if (response.statusCode !== 201) throw new Error(response.body);

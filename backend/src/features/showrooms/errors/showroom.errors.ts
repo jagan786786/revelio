@@ -54,3 +54,12 @@ export class OfferNotFoundError extends DomainError {
     super(`No quote #${offerId}.`);
   }
 }
+
+/** A second person has to look at the proforma. */
+export class OwnQuoteError extends DomainError {
+  readonly code = "own_entry";
+  readonly status = 409;
+  constructor() {
+    super("You entered this quote, so somebody else has to approve it.");
+  }
+}

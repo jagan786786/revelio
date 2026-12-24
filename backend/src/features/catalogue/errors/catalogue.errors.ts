@@ -102,11 +102,11 @@ export class UnknownStateError extends DomainError {
   }
 }
 
-/** A showroom's email address can't be checked, or the code isn't right. */
-export class EmailCheckError extends DomainError {
+/** A showroom's email address or WhatsApp number can't be checked, or the code isn't right. */
+export class ContactCheckError extends DomainError {
   readonly status = 409;
   constructor(
-    readonly code: "no_email" | "email_refused" | "wrong_code" | "no_code",
+    readonly code: "no_address" | "email_refused" | "own_entry" | "wrong_code" | "no_code",
     message: string,
   ) {
     super(message);

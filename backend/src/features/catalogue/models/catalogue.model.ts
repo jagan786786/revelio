@@ -31,6 +31,8 @@ export type AdminShowroom = ShowroomRecord & {
   version: number;
   /** The showroom read out the code we sent to this email address. */
   emailConfirmed: boolean;
+  /** The same for its WhatsApp number. */
+  whatsappConfirmed: boolean;
 };
 
 /** What can change about a car. A different brand or model is a different car. */

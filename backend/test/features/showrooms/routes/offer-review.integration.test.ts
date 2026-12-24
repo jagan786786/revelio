@@ -126,6 +126,17 @@ describe("reviewing a quote", () => {
     expect((await review(approval, "admin-token", newId)).status).toBe(201);
   });
 
+  it("nobody approves a quote they entered, but they may reject it", async () => {
+    await api.pool.query("UPDATE showroom_offers SET created_by = 'user_admin' WHERE id = $1", [
+      offerId,
+    ]);
+    expect((await review(approval)).body.code).toBe("own_entry");
+    expect(await decisions()).toBe(0);
+    expect((await review(approval, "reviewer-token")).status).toBe(201);
+    const rejection = { decision: "rejected", version: 2, reason: "My mistake" };
+    expect((await review(rejection)).status).toBe(201);
+  });
+
   it("only reviewers decide or open the evidence", async () => {
     await review(approval);
     for (const token of ["editor-token", "support-token", "user-token"]) {

@@ -49,6 +49,12 @@ export type AdminEnquiry = Enquiry & {
   consentedAt: string | null;
   statusChangedAt: string | null;
   closeReason: CloseReason | null;
-  /** How to pass it on. */
-  showroomContact: { phone: string; whatsapp: string | null; email: string | null };
+  /** How to pass it on: only what the showroom has confirmed. */
+  showroomContact: {
+    phone: string;
+    whatsapp: string | null;
+    email: string | null;
+    /** On file, but held back until an admin has confirmed it. */
+    unconfirmed: ("email" | "whatsapp")[];
+  };
 };

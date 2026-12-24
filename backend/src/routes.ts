@@ -24,7 +24,8 @@
  *   POST /v1/admin/showrooms             catalogue   admin: add a showroom
  *   PUT  /v1/admin/showrooms/:showroomId catalogue   admin: edit or deactivate a showroom
  *   POST /v1/admin/showrooms/:showroomId/email-check  catalogue  admin: send a code to its email
- *   POST /v1/admin/showrooms/:showroomId/email-check/confirm  catalogue  admin: the code it gave
+ *   POST /v1/admin/showrooms/:showroomId/whatsapp-check  catalogue  admin: write one for WhatsApp
+ *   POST /v1/admin/showrooms/:showroomId/{email,whatsapp}-check/confirm  catalogue  admin: the code
  *   GET  /v1/admin/variants              catalogue   admin: every car, offered or not
  *   POST /v1/admin/variants              catalogue   admin: add a car
  *   PUT  /v1/admin/variants/:variantId   catalogue   admin: edit or hide a car

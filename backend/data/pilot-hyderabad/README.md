@@ -22,7 +22,7 @@ nothing to be compared with: that is the moment to look at the manufacturer's ow
   January, so compare them again in the new year.
 - **Showrooms**: ring each number. The KUN Hyundai ones are on the dealer's own page; the other three
   come from ZigWheels' dealer list. Email and WhatsApp are empty: add what the
-  showroom tells you, then confirm the email address on the same page.
+  showroom tells you, then a second person confirms both on the same page.
 - **Left out**: Tata dealers that share the phone number +91 80452 48675 (it belongs to several
   companies, so probably to the directory), and the Mahindra Thar (ZigWheels says that the old one
   ended on 22 September 2026 and that a new one replaced it).

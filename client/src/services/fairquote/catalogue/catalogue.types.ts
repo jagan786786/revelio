@@ -27,6 +27,8 @@ export type AdminShowroom = {
   version: number;
   /** The showroom has read out the code we sent to `email`. */
   emailConfirmed: boolean;
+  /** The same for `whatsapp`. */
+  whatsappConfirmed: boolean;
 };
 
 /**
@@ -35,7 +37,7 @@ export type AdminShowroom = {
  */
 export type ShowroomInput = Omit<
   AdminShowroom,
-  "id" | "latitude" | "longitude" | "version" | "emailConfirmed"
+  "id" | "latitude" | "longitude" | "version" | "emailConfirmed" | "whatsappConfirmed"
 > & {
   id: string | null;
   latitude: number | null;
@@ -54,3 +56,6 @@ export type NewCar = {
   fuel: (typeof FUELS)[number];
   transmission: (typeof TRANSMISSIONS)[number];
 };
+
+/** How a showroom gets enquiries, once it has confirmed the address or number. */
+export type CheckedChannel = "email" | "whatsapp";
