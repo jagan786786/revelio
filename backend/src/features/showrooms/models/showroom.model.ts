@@ -77,6 +77,8 @@ export type ChargeDifference = {
   label: string;
   /** In paise; negative when the buyer pays less. */
   difference: number;
+  /** The other kind doesn't pay this at all, so their quote rightly leaves it out. */
+  onlyThisBuyer: boolean;
 };
 
 /** What was changed on a quote made for another kind of buyer. */

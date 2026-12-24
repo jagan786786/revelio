@@ -6,7 +6,7 @@
  *   TCS        1% of the whole price when it is above ₹10 lakh
  *   Fixed      cess ₹5,000 · registration ₹600 · number plate ₹1,100 · smart card ₹200
  *   Loan       hypothecation ₹1,500
- *   Insurance  2.49% to 2.89% of the ex-showroom price, to the nearest rupee (a sample band)
+ *   Insurance  3.5% to 5.5% of the ex-showroom price, to the nearest rupee (published estimates)
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import { createIntegrationApp } from "../../../../src/testing/integration-app.js";
@@ -52,17 +52,17 @@ const LOAN = { hypothecation: 1_500 };
 
 describe("prices against figures worked out by hand", () => {
   it.each([
-    ["individual", "cash", THAR, 18_21_650, [18_59_623, 18_65_723]],
-    ["individual", "loan", { ...THAR, ...LOAN }, 18_23_150, [18_61_123, 18_67_223]],
-    ["individual_additional", "cash", SECOND, 18_52_150, [18_90_123, 18_96_223]],
-    ["individual_additional", "loan", { ...SECOND, ...LOAN }, 18_53_650, [18_91_623, 18_97_723]],
-    ["company", "cash", SECOND, 18_52_150, [18_90_123, 18_96_223]],
-    ["company", "loan", { ...SECOND, ...LOAN }, 18_53_650, [18_91_623, 18_97_723]],
+    ["individual", "cash", THAR, 18_21_650, [18_75_025, 19_05_525]],
+    ["individual", "loan", { ...THAR, ...LOAN }, 18_23_150, [18_76_525, 19_07_025]],
+    ["individual_additional", "cash", SECOND, 18_52_150, [19_05_525, 19_36_025]],
+    ["individual_additional", "loan", { ...SECOND, ...LOAN }, 18_53_650, [19_07_025, 19_37_525]],
+    ["company", "cash", SECOND, 18_52_150, [19_05_525, 19_36_025]],
+    ["company", "loan", { ...SECOND, ...LOAN }, 18_53_650, [19_07_025, 19_37_525]],
   ])("Thar, %s, %s", async (buyer, payment, lines, total, onRoad) => {
     expect(inRupees(await priceFor("thar-lx-4wd-at", buyer, payment))).toEqual({
       lines,
       total,
-      insurance: [37_973, 44_073], // 37,972.50 and 44,072.50
+      insurance: [53_375, 83_875],
       onRoad,
     });
   });

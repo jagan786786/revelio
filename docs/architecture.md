@@ -99,6 +99,7 @@ backend/src/
 │   ├── overview/             GET /v1/admin/overview: what needs attention
 │   ├── team/                 /v1/admin/team: staff roles, kept in Clerk
 │   ├── price-checks/         a buyer's saved checks (idempotent upsert)
+│   ├── app-errors/           a page broke in a browser: log, count, alert
 │   ├── notifications/        in-app notifications + settings; listens to enquiries and showrooms
 │   └── health/               GET /healthz, /readyz, /metrics   index.ts, routes/, controllers/
 │
@@ -285,7 +286,7 @@ client/src/
 │   │   ├── hooks/
 │   │   └── lib/
 │   ├── auth/  account/  purchase/ (what is being bought, showrooms near it)  dashboard/  calculator/  compare/  quote-checker/
-│   ├── negotiation-pack/  settings/  how-we-calculate/  enquiries/  notifications/
+│   ├── negotiation-pack/  settings/  how-we-calculate/  enquiries/  notifications/  legal/
 │   └── admin-shell/ (shared by the admin pages)  admin-home/  admin-prices/  admin-offers/
 │       admin-enquiries/  admin-catalogue/  admin-areas/  admin-rules/  admin-team/  admin-activity/
 ├── services/fairquote/           data layer (import only from "@/services/fairquote")

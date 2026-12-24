@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 
+import { reportError } from "@/lib/report-error";
+
 /** What a route segment shows when it throws. Used by every error.tsx. */
 export function ErrorFallback({
   error,
@@ -12,6 +14,7 @@ export function ErrorFallback({
 }) {
   useEffect(() => {
     console.error(error);
+    reportError(error);
   }, [error]);
 
   return (

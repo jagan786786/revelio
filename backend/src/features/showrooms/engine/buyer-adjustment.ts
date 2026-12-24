@@ -28,10 +28,17 @@ export function chargeDifferences(fairs: FairByOwner, buyer: OwnerType): ChargeD
   return OWNER_TYPES.flatMap((quotedFor) => {
     const fair = fairs[quotedFor];
     if (!fair || quotedFor === buyer) return [];
-    return wanted.fixedLines.flatMap(({ component, label, amount }) => {
-      const theirs = fair.fixedLines.find((line) => line.component === component)?.amount ?? 0;
-      const difference = amount - theirs;
-      return difference === 0 ? [] : [{ quotedFor, code: component, label, difference }];
+    // Every charge either of them pays: a charge can exist for one kind of buyer only.
+    const labels = new Map(
+      [...fair.fixedLines, ...wanted.fixedLines].map((line) => [line.component, line.label]),
+    );
+    const amountIn = (price: FairPriceForShowrooms, code: string) =>
+      price.fixedLines.find((line) => line.component === code)?.amount ?? 0;
+    return [...labels].flatMap(([code, label]) => {
+      const theirs = amountIn(fair, code);
+      const difference = amountIn(wanted, code) - theirs;
+      if (difference === 0) return [];
+      return [{ quotedFor, code, label, difference, onlyThisBuyer: theirs === 0 }];
     });
   });
 }
@@ -42,15 +49,22 @@ export function adjustFor(
   differences: ChargeDifference[],
 ): { charges: OfferCharge[]; adjustment: OfferAdjustment | null } {
   const lines: OfferAdjustment["lines"] = [];
+  const ours = differences.filter((one) => one.quotedFor === offer.ownerType);
   const charges = offer.charges.map((charge) => {
-    const found = differences.find(
-      (one) => one.quotedFor === offer.ownerType && one.code === charge.code,
-    );
+    const found = ours.find((one) => one.code === charge.code);
     if (!found) return charge;
     const amount = paise(Math.max(0, charge.amount + found.difference));
     lines.push({ code: charge.code, label: found.label, quoted: charge.amount, amount });
     return { ...charge, amount };
   });
+  // The quote rightly leaves out what its own kind of buyer doesn't pay; this one does. A charge
+  // that both pay and the quote lacks stays missing: then the quote is incomplete.
+  for (const { code, label, difference, onlyThisBuyer } of ours) {
+    if (!onlyThisBuyer || offer.charges.some((charge) => charge.code === code)) continue;
+    const amount = paise(difference);
+    lines.push({ code, label, quoted: paise(0), amount });
+    charges.push({ code, amount });
+  }
   return {
     charges,
     adjustment: lines.length > 0 ? { quotedFor: offer.ownerType, lines } : null,

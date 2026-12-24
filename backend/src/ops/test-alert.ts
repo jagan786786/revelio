@@ -20,5 +20,6 @@ await onCall.notify({
   name: "test_alert",
   status: "test",
   message: "This is a test. All is well.",
+  at: new Date(),
 });
 console.log(`Sent to ${String(config.onCallEmails.length)} address(es). Check that it arrived.`);

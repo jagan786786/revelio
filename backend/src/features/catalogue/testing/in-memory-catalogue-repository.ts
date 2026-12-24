@@ -87,7 +87,7 @@ export class InMemoryCatalogueRepository implements CatalogueRepository {
     if (latitude === null || longitude === null) return { ok: false, reason: "location_required" };
     if (refusal) return { ok: false, reason: refusal };
     const version = (this.showrooms.get(showroom.id)?.version ?? 0) + 1;
-    const stored = { ...showroom, latitude, longitude, version };
+    const stored = { ...showroom, latitude, longitude, version, emailConfirmed: false };
     this.showrooms.set(showroom.id, stored);
     return { ok: true, showroom: stored };
   }

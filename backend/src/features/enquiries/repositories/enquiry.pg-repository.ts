@@ -8,6 +8,7 @@
  */
 import type { Pool, PoolClient } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
+import { emailConfirmed } from "../../../shared/database/confirmed-email.js";
 import { withOpenAccount } from "../../../shared/database/open-account.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import { addToOutbox } from "../../../shared/outbox/outbox.js";
@@ -25,6 +26,7 @@ import {
   type EnquiryStatusChange,
   type EnquiryStatusChanged,
   type EnquirySummary,
+  type ForwardingOutcome,
   type InboxFilter,
   type NewEnquiry,
   type StatusChangeResult,
@@ -63,6 +65,9 @@ type AdminEnquiryRow = EnquirySummaryRow & {
   consented_at: Date | null;
   status_changed_at: Date | null;
   close_reason: CloseReason | null;
+  showroom_email_failed: boolean;
+  left_to_team: boolean;
+  showroom_email_confirmed: boolean;
   showroom_phone: string;
   showroom_whatsapp: string | null;
   showroom_email: string | null;
@@ -73,6 +78,9 @@ const SQL_SUMMARIES = `
   SELECT e.id, e.showroom_id, e.variant_id, e.offer_id, e.buyer_name, e.phone,
          e.preferred_contact, e.message, e.status, e.created_at, e.user_id,
          e.consented_at, e.status_changed_at, e.close_reason,
+         e.showroom_email_bounced_at IS NOT NULL AS showroom_email_failed,
+         e.left_to_team_at IS NOT NULL AS left_to_team,
+         ${emailConfirmed("s")} AS showroom_email_confirmed,
          s.name AS showroom_name, s.phone AS showroom_phone, s.whatsapp AS showroom_whatsapp,
          s.email AS showroom_email,
          concat_ws(' ', b.name, m.name, v.name) AS variant_name
@@ -107,6 +115,30 @@ const SQL_CHANGE_STATUS = `
    WHERE id = $1 AND status = ANY($3::enquiry_status[]) AND deleted_at IS NULL
   RETURNING status_changed_at`;
 
+// Held until the email is on its way: see forward().
+const SQL_HOLD_WAITING = `
+  SELECT 1 FROM enquiries e JOIN showrooms s ON s.id = e.showroom_id
+   WHERE e.id = $1 AND e.status = 'new' AND e.deleted_at IS NULL
+     FOR UPDATE OF e FOR SHARE OF s`;
+
+const SQL_LEAVE_TO_TEAM = `
+  UPDATE enquiries SET left_to_team_at = coalesce(left_to_team_at, now()) WHERE id = $1`;
+
+// Once: a repeat matches nothing.
+const SQL_NOT_DELIVERED = `
+  UPDATE enquiries SET showroom_email_bounced_at = now()
+   WHERE id = $1 AND showroom_email_bounced_at IS NULL AND deleted_at IS NULL
+  RETURNING id`;
+
+// Only if our email is what passed it on: staff may have done it again by hand since.
+const SQL_BACK_TO_NEW = `
+  UPDATE enquiries SET status = 'new', status_changed_at = now(), close_reason = NULL
+   WHERE id = $1 AND status = 'sent'
+     AND (SELECT details->>'via' FROM admin_activity
+           WHERE entity_type = 'enquiry' AND entity_id = $1::text AND action = 'enquiry.sent'
+           ORDER BY id DESC LIMIT 1) = 'email'
+  RETURNING status_changed_at`;
+
 const SQL_PHONE = `SELECT phone FROM enquiries WHERE id = $1 AND deleted_at IS NULL`;
 
 const SQL_STATUS = `SELECT status FROM enquiries WHERE id = $1 AND deleted_at IS NULL`;
@@ -127,6 +159,9 @@ const SQL_ADD_NOTE = `
   INSERT INTO enquiry_notes (enquiry_id, body, created_by)
   SELECT id, $2, $3 FROM enquiries WHERE id = $1 AND deleted_at IS NULL FOR SHARE
   RETURNING id, body, created_by AS by, created_at AS at`;
+
+const NOT_DELIVERED_NOTE =
+  "The email to the showroom didn't arrive. Pass this on by hand, and check the showroom's address.";
 
 const SQL_STATUS_CHANGE = `
   SELECT x.user_id, x.showroom_name, x.variant_name, x.status_changed_at FROM (${SQL_ONE}) x`;
@@ -219,9 +254,11 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
     });
   }
 
-  async addNote(enquiryId: string, body: string, by: string): Promise<EnquiryNote | null> {
-    const { rows } = await this.pool.query<EnquiryNote>(SQL_ADD_NOTE, [enquiryId, body, by]);
-    return rows[0] ?? null;
+  addNote(enquiryId: string, body: string, by: string): Promise<EnquiryNote | null> {
+    return withOpenAccount(this.pool, by, async (client) => {
+      const { rows } = await client.query<EnquiryNote>(SQL_ADD_NOTE, [enquiryId, body, by]);
+      return rows[0] ?? null;
+    });
   }
 
   changeStatus(enquiryId: string, move: StatusMove): Promise<StatusChangeResult> {
@@ -261,6 +298,43 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
     return { outcome: "changed", enquiry: toAdminEnquiry(row), userId: row.user_id };
   }
 
+  forward(
+    enquiryId: string,
+    by: string,
+    send: (enquiry: AdminEnquiry) => Promise<ForwardingOutcome>,
+  ): Promise<{ enquiry: AdminEnquiry; outcome: ForwardingOutcome } | null> {
+    return withTransaction(this.pool, async (client) => {
+      const held = await client.query(SQL_HOLD_WAITING, [enquiryId]);
+      if (held.rowCount === 0) return null;
+      const { rows } = await client.query<AdminEnquiryRow>(SQL_ONE, [enquiryId]);
+      if (!rows[0]) return null;
+      const enquiry = toAdminEnquiry(rows[0]);
+      const outcome = await send(enquiry);
+      if (outcome === "sent") {
+        const move = { to: "sent", from: ["new"], closeReason: null, by, via: "email" } as const;
+        await this.moveOn(client, enquiryId, { ...move, from: [...move.from] });
+      }
+      if (outcome === "not_tried") await client.query(SQL_LEAVE_TO_TEAM, [enquiryId]);
+      if (outcome === "not_delivered") await noteNotDelivered(client, enquiryId, by);
+      return { enquiry, outcome };
+    });
+  }
+
+  recordBounce(enquiryId: string, by: string): Promise<void> {
+    return withTransaction(this.pool, async (client) => {
+      if (!(await noteNotDelivered(client, enquiryId, by))) return;
+      const back = await client.query<{ status_changed_at: Date }>(SQL_BACK_TO_NEW, [enquiryId]);
+      const changedAt = back.rows[0]?.status_changed_at.toISOString();
+      if (changedAt === undefined) return;
+      // The buyer was told that the showroom has it: that has to be put right.
+      const change = { enquiryId, status: "new", changedAt } satisfies EnquiryStatusChanged;
+      await addToOutbox(client, { kind: ENQUIRY_STATUS_CHANGED, payload: change });
+      // And the team has it to do, like a new one, except that it isn't emailed again.
+      const payload: EnquiryCreated = { enquiryId };
+      await addToOutbox(client, { kind: ENQUIRY_CREATED, payload });
+    });
+  }
+
   async findStatusChange({
     enquiryId,
     status,
@@ -288,6 +362,24 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
   }
 }
 
+/** Marks it and leaves the team a note, together and once. False when that was done before. */
+async function noteNotDelivered(
+  client: PoolClient,
+  enquiryId: string,
+  by: string,
+): Promise<boolean> {
+  const marked = await client.query(SQL_NOT_DELIVERED, [enquiryId]);
+  if (marked.rowCount === 0) return false;
+  await client.query(SQL_ADD_NOTE, [enquiryId, NOT_DELIVERED_NOTE, by]);
+  await recordActivity(client, {
+    by,
+    action: "enquiry.email_failed",
+    entity: "enquiry",
+    entityId: enquiryId,
+  });
+  return true;
+}
+
 /** [name, phone, reference] patterns; a part that can't match anything becomes "never". */
 function searchPatterns(search: string | null): [string | null, string | null, string | null] {
   if (search === null) return [null, null, null];
@@ -313,10 +405,13 @@ function toAdminEnquiry(row: AdminEnquiryRow): AdminEnquiry {
     consentedAt: row.consented_at?.toISOString() ?? null,
     statusChangedAt: row.status_changed_at?.toISOString() ?? null,
     closeReason: row.close_reason,
+    leftToTeam: row.left_to_team,
+    showroomEmailFailed: row.showroom_email_failed,
     showroomContact: {
       phone: row.showroom_phone,
       whatsapp: row.showroom_whatsapp,
       email: row.showroom_email,
+      emailConfirmed: row.showroom_email_confirmed,
     },
   };
 }

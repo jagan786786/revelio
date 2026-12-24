@@ -65,10 +65,11 @@ FairQuote splits every quote into three buckets:
 | `/`                    | **Dashboard**         | Greeting, four summary tiles (fair price, budget, above fair, best showroom), buying plan, recent checks, nearby showrooms                         |
 | `/quote-checker`       | **Quote audit**       | Enter the dealer’s amounts grouped by charge type with a live check → tiles, price split and line-by-line table                                    |
 | `/calculator`          | Fair price            | Tiles, a "where your money goes" bar and one card per charge type, from your saved preferences                                                     |
-| `/compare`             | Showroom comparison   | Nearby showrooms sorted by price, list or map view, verified vs estimated labels, price history                                                    |
+| `/compare`             | Showroom comparison   | Nearby showrooms sorted by price, verified vs estimated labels, price history                                                                      |
 | `/negotiation-pack`    | Negotiation pack      | Script and summary built from **your** checked quote; print, save as PDF, or share on WhatsApp                                                     |
 | `/sign-up`, `/sign-in` | **Sign up / sign in** | Name, email, password and confirm password with an email code, or Continue with Google; forgot password; two-step codes (Clerk)                    |
 | `/settings`            | Settings              | Account card with Sign out; Profile, Sign-in and security (Clerk), Buying preferences, Notifications, Privacy and data (`/profile` redirects here) |
+| `/privacy`, `/terms`   | Legal                 | Privacy policy and terms, open to everyone. They exist once the business details are set (`client/.env.example`)                                   |
 | `/how-we-calculate`    | How we calculate      | The three buckets, label meanings and data sources                                                                                                 |
 
 Across the app:
@@ -348,61 +349,61 @@ flowchart LR
 
 ## How prices are calculated
 
-Rates live in `telanganaRules` in [`telangana-rules.ts`](client/src/services/fairquote/telangana-rules.ts), the same rules the API applies (`backend/migrations/0003`), so demo and live prices agree:
+Rates live in `telanganaRules` in [`telangana-rules.ts`](client/src/services/fairquote/demo/telangana-rules.ts), the same rules the API applies (`backend/migrations/0003`, `0013`, `0017`), so demo and live prices agree:
 
-| Charge                                        | Rule (demo)                                                                    | Bucket     |
-| --------------------------------------------- | ------------------------------------------------------------------------------ | ---------- |
-| Ex-showroom                                   | Manufacturer price list                                                        | Fixed      |
-| Road tax                                      | 14% / 17% / 18% of ex-showroom by price slab (below ₹10 L / ₹10–20 L / ₹20 L+) | Fixed      |
-| Road safety cess, registration, HSRP, RC card | ₹5,000 + ₹600 + ₹1,100 + ₹200                                                  | Fixed      |
-| TCS                                           | 1% of ex-showroom, only above ₹10 lakh                                         | Fixed      |
-| Hypothecation                                 | ₹1,500, only when buying on loan                                               | Fixed      |
-| Insurance (zero-dep)                          | 2.49%–2.89% of ex-showroom (market range)                                      | Fair range |
-| Accessories, handling                         | Fair amount ₹0                                                                 | Optional   |
+| Charge                                        | Rule (demo)                                                                                                                                                                         | Bucket     |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Ex-showroom                                   | Manufacturer price list                                                                                                                                                             | Fixed      |
+| Road tax                                      | First car: 13% / 14% / 18% / 20% / 21% of ex-showroom, for prices below ₹5 L / ₹10 L / ₹20 L / ₹50 L and above. A second car: 2 points more. A company: 15% / 16% / 20% / 22% / 25% | Fixed      |
+| Road safety cess, registration, HSRP, RC card | ₹5,000 + ₹600 + ₹1,100 + ₹200                                                                                                                                                       | Fixed      |
+| TCS                                           | 1% of ex-showroom, only above ₹10 lakh                                                                                                                                              | Fixed      |
+| Hypothecation                                 | ₹1,500, only when buying on loan                                                                                                                                                    | Fixed      |
+| Insurance                                     | 3.5%–5.5% of ex-showroom (published estimates, December 2026)                                                                                                                       | Fair range |
+| Accessories, handling                         | Fair amount ₹0                                                                                                                                                                      | Optional   |
 
 **Fair on-road range** = sum of fixed charges + the insurance range.
 **Overcharge** = the sum, line by line, of how much the dealer's amount exceeds the fair amount.
 Differences under ₹500 are treated as rounding.
 
 > [!IMPORTANT]
-> These are simplified demo rates. Actual Telangana road tax depends on vehicle price slabs and
-> fuel type. Always confirm the final itemised proforma with the dealer.
+> Road tax and fees cite the order or rule they come from. The number plate's price and the insurance
+> range are estimates. Always confirm the final itemised proforma with the dealer.
 
 ## Testing and CI
 
 ```sh
-npm test            # 327 tests across 76 files
+npm test            # unit and component tests
 npm run check       # typecheck + lint + tests
 ```
 
 Paths below are relative to `client/test/`, which mirrors `client/src/`.
 
-| Test file                                                     | Covers                                                                                                 |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `services/fairquote/demo/demo-pricing.test.ts`                | Fixed charges, TCS threshold, cash vs loan, overcharge, grouping, showroom ranking, pincode validation |
-| `lib/format.test.ts`                                          | Indian rupee grouping and lakh formatting                                                              |
-| `features/negotiation-pack/lib/build-pack.test.ts`            | Script built from flagged lines, best showroom                                                         |
-| `features/quote-checker/components/comparison-table.test.tsx` | Overcharge display and expandable explanations                                                         |
-| `services/fairquote/pricing/` and `services/fairquote/http/` | Request parameters, currency conversion, add-ons, tokens and error messages |
-| `providers/workspace-store.test.ts`                           | Saved selection, de-duplicated and capped check history, persistence across reloads                    |
-| `lib/price-split.test.ts`                                     | Every rupee of a fair price or dealer quote lands in exactly one part of the split bar                 |
-| `features/account/lib/preferences.test.ts`                    | Saved preferences fall back to safe defaults, initials                                                 |
-| `features/auth/components/auth-forms.test.tsx`                | Sign-up and sign-in flows, Google, two-step, error messages                                            |
-| `features/auth/lib/auth-lib.test.ts`                          | Password rules, name split, safe redirects, Clerk errors                                               |
-| `components/shared/carousel.test.tsx`                         | Carousel labels, start state, dot navigation, autoplay pausing, reduced motion                         |
-| `features/dashboard/lib/journey.test.ts`                      | Buying plan: one "next" step, pack done only after the others                                          |
-| `features/calculator/lib/schema.test.ts`                      | Calculator validation (zod/mini)                                                                       |
-| `features/compare/compare-page.test.tsx`                      | Server-rendered list on first render, singular count                                                   |
-| `features/quote-checker/quote-checker-page.test.tsx`          | Amount entry (no upload), typed amounts reach the result, edit keeps them                              |
-| `lib/permissions.test.ts`                                     | Demo role table: buyers, editors, support and admins see exactly their own screens                     |
-| `lib/purchase-link.test.ts`                                   | A link carries the car, place, buyer and payment to the next page, escaped and back again              |
-| `lib/owner-type.test.ts`                                      | A label and a sentence for every buyer the API accepts                                                 |
-| `providers/ui-store.test.ts`                                  | Sidebar choice: remembered, shared between screens, and kept when storage is refused                   |
-| `services/fairquote/http/money.test.ts`                       | Rupees and paise round-trip, with no fraction of a paisa                                               |
+| Test file                                                     | Covers                                                                                                     |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `services/fairquote/demo/demo-pricing.test.ts`                | Fixed charges, TCS threshold, cash vs loan, overcharge, grouping, showroom ranking, pincode validation     |
+| `lib/format.test.ts`                                          | Indian rupee grouping and lakh formatting                                                                  |
+| `features/negotiation-pack/lib/build-pack.test.ts`            | Script built from flagged lines, best showroom                                                             |
+| `features/quote-checker/components/comparison-table.test.tsx` | Overcharge display and expandable explanations                                                             |
+| `services/fairquote/pricing/` and `services/fairquote/http/`  | Request parameters, currency conversion, add-ons, tokens and error messages                                |
+| `providers/workspace-store.test.ts`                           | Saved selection, de-duplicated and capped check history, persistence across reloads                        |
+| `lib/price-split.test.ts`                                     | Every rupee of a fair price or dealer quote lands in exactly one part of the split bar                     |
+| `features/account/lib/preferences.test.ts`                    | Saved preferences fall back to safe defaults, initials                                                     |
+| `features/auth/components/auth-forms.test.tsx`                | Sign-up and sign-in flows, Google, two-step, error messages                                                |
+| `features/auth/lib/auth-lib.test.ts`                          | Password rules, name split, safe redirects, Clerk errors                                                   |
+| `components/shared/carousel.test.tsx`                         | Carousel labels, start state, dot navigation, autoplay pausing, reduced motion                             |
+| `features/dashboard/lib/journey.test.ts`                      | Buying plan: one "next" step, pack done only after the others                                              |
+| `features/calculator/lib/schema.test.ts`                      | Calculator validation (zod/mini)                                                                           |
+| `features/compare/compare-page.test.tsx`                      | Server-rendered list on first render, singular count                                                       |
+| `features/quote-checker/quote-checker-page.test.tsx`          | Amount entry (no upload), typed amounts reach the result, edit keeps them                                  |
+| `lib/permissions.test.ts`                                     | Demo role table: buyers, editors, support and admins see exactly their own screens                         |
+| `lib/purchase-link.test.ts`                                   | A link carries the car, place, buyer and payment to the next page, escaped and back again                  |
+| `lib/owner-type.test.ts`                                      | A label and a sentence for every buyer the API accepts                                                     |
+| `providers/ui-store.test.ts`                                  | Sidebar choice: remembered, shared between screens, and kept when storage is refused                       |
+| `services/fairquote/http/money.test.ts`                       | Rupees and paise round-trip, with no fraction of a paisa                                                   |
 | `services/fairquote/quote-audit/quote-audit.mapper.test.ts`   | The audit's own fair price wins, typed amounts stay, charges that appeared or lapsed since the page loaded |
-| `services/fairquote/catalogue/catalogue.mapper.test.ts`       | The API's variant as the app's car, with no price until one is known                                   |
-| `features/admin-enquiries/lib/labels.test.ts`                 | Inbox filters, statuses, close reasons, and an unknown event shown rather than hidden                  |
-| `features/admin-catalogue/lib/options.test.ts`                | Fuel and gearbox options, CNG in capitals, unknown values shown as typed                               |
+| `services/fairquote/catalogue/catalogue.mapper.test.ts`       | The API's variant as the app's car, with no price until one is known                                       |
+| `features/admin-enquiries/lib/labels.test.ts`                 | Inbox filters, statuses, close reasons, and an unknown event shown rather than hidden                      |
+| `features/admin-catalogue/lib/options.test.ts`                | Fuel and gearbox options, CNG in capitals, unknown values shown as typed                                   |
 
 [GitHub Actions](.github/workflows/ci.yml) runs on every push to `main` and on every pull request:
 
@@ -434,14 +435,17 @@ image, environment and migrations. Backups and what to watch are in
 - [x] Backend: fair on-road price engine with versioned Telangana rules ([`backend/`](backend/README.md))
 - [x] App shell and dashboard; marketing pages moved to the product website (fairquote-app)
 - [x] Connect the fair-price calculator to the backend
-- [ ] Connect the quote checker and showroom comparison to the backend
-- [ ] Live dealer and showroom price data in place of the mock service
+- [x] Connect the quote checker and showroom comparison to the backend
+- [ ] Real cars, prices and approved showroom quotes for the pilot ([starting files](backend/data/pilot-hyderabad/README.md))
 - [x] Settings: profile, buying preferences, notifications, data export and sign-out
 - [x] Sign-up and sign-in with Clerk (email + password with email code, Google), protected pages, API session checks
-- [ ] Users table synced from Clerk webhooks; saved history and preferences on the server
+- [x] Saved history, enquiries and notifications on the server (accounts stay in Clerk)
+- [x] Admin: prices, quotes with review, catalogue, areas, rules, team, enquiries, activity
+- [x] Monitoring, alerts, backups and browser tests
 - [x] Per-user API rate limits
-- [ ] Content-Security-Policy
-- [ ] Interactive map for showroom comparison
+- [x] Content-Security-Policy
+- [ ] A real map for the showroom comparison (the drawn one was taken out)
+- [ ] Weekly summary by email and tips on WhatsApp
 - [ ] More cities and state-specific tax rules
 
 ## Contributing

@@ -4,7 +4,6 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { usePurchase } from "@/features/purchase";
-import { scrollBehavior } from "@/lib/motion";
 import { workspaceActions } from "@/providers/workspace-store";
 import {
   cars,
@@ -56,16 +55,6 @@ export function useComparePage(initialData: ShowroomComparison | null) {
   const data = query.data ?? initialData;
   const alerted = useAlertedOffer(filters.offerId, query.isPlaceholderData ? null : data);
 
-  const selectFromMap = (showroomId: string) => {
-    filters.setView("list");
-    setExpanded(showroomId);
-    requestAnimationFrame(() =>
-      document
-        .getElementById(`showroom-${showroomId}`)
-        ?.scrollIntoView({ behavior: scrollBehavior(), block: "center" }),
-    );
-  };
-
   return {
     filters: { ...filters, purchase },
     /** The cars to choose from: the API's catalogue when live. */
@@ -83,7 +72,6 @@ export function useComparePage(initialData: ShowroomComparison | null) {
     retry: () => void query.refetch(),
     expanded,
     toggle: (id: string) => setExpanded((current) => (current === id ? null : id)),
-    selectFromMap,
   };
 }
 

@@ -6,7 +6,7 @@
  * outside does that (docs/operations.md). Each replica watches itself.
  */
 import { p95Between, type Metrics } from "./metrics.js";
-import { POOL_WAIT_SECONDS, REQUEST_SECONDS, REQUESTS } from "./names.js";
+import { APP_ERRORS, POOL_WAIT_SECONDS, REQUEST_SECONDS, REQUESTS } from "./names.js";
 
 export type JobStats = {
   /** Stored events and alerts given up on after too many tries. */
@@ -15,7 +15,12 @@ export type JobStats = {
   oldestDueAt: Date | null;
 };
 
-export type Alert = { name: string; status: "firing" | "resolved" | "test"; message: string };
+export type Alert = {
+  name: string;
+  status: "firing" | "resolved" | "test";
+  message: string;
+  at: Date;
+};
 
 /** When to wake someone. Measured over the minute between two checks. */
 export const THRESHOLDS = {
@@ -26,9 +31,13 @@ export const THRESHOLDS = {
   requestP95Seconds: 1,
   poolWaitP95Seconds: 0.25,
   notificationLateMinutes: 10,
+  /** Broken pages in an hour: a pilot has too few buyers for them to come in one minute. */
+  appErrorsPerHour: 5,
 } as const;
 
 const REMIND_AFTER_MS = 60 * 60_000;
+/** Alerts kept while they can't be sent. Beyond this, the oldest say nothing new. */
+const MOST_UNSENT = 50;
 
 export type AlertMonitorOptions = {
   metrics: Metrics;
@@ -40,8 +49,13 @@ export type AlertMonitorOptions = {
 };
 
 export class AlertMonitor {
+  /** Raised but not sent yet, oldest first. Many problems are over a minute later; their alert isn't. */
+  private unsent: Alert[] = [];
+  private checking = false;
   private readonly firing = new Map<string, { message: string; toldAt: number }>();
   private last;
+  /** App errors in each of the last 60 checks. */
+  private readonly appErrors: number[] = [];
   private timer: NodeJS.Timeout | null = null;
 
   constructor(private readonly options: AlertMonitorOptions) {
@@ -59,25 +73,55 @@ export class AlertMonitor {
 
   /** Never throws: a broken alert must not take the API with it. */
   async check(): Promise<void> {
+    if (this.checking) return; // the last one still waits for the database or the email
+    this.checking = true;
     try {
       const problems = await this.problems();
-      for (const [name, message] of problems) await this.raise(name, message);
+      for (const [name, message] of problems) this.raise(name, message);
       for (const [name, { message }] of this.firing) {
         if (problems.has(name)) continue;
-        await this.options.notify({ name, status: "resolved", message: `Over: ${message}` });
+        this.add({ name, status: "resolved", message: `Over: ${message}` });
         this.firing.delete(name);
       }
+      await this.sendUnsent();
     } catch (error) {
-      this.options.onError?.(error); // the next check tries again
+      this.options.onError?.(error);
+    } finally {
+      this.checking = false;
     }
   }
 
-  private async raise(name: string, message: string): Promise<void> {
+  private raise(name: string, message: string): void {
     const now = this.now().getTime();
     const known = this.firing.get(name);
     if (known && now - known.toldAt < REMIND_AFTER_MS) return;
-    await this.options.notify({ name, status: "firing", message });
+    this.add({ name, status: "firing", message });
     this.firing.set(name, { message, toldAt: now });
+  }
+
+  private add(alert: Omit<Alert, "at">): void {
+    this.unsent = [...this.unsent, { ...alert, at: this.now() }].slice(-MOST_UNSENT);
+  }
+
+  /**
+   * One that fails is kept for the next check, with the later ones about the same problem: nobody
+   * should read that something is over before they heard of it. Other problems aren't held up.
+   */
+  private async sendUnsent(): Promise<void> {
+    const failed: Alert[] = [];
+    for (const alert of this.unsent) {
+      if (failed.some((earlier) => earlier.name === alert.name)) {
+        failed.push(alert);
+        continue;
+      }
+      try {
+        await this.options.notify(alert);
+      } catch (error) {
+        failed.push(alert);
+        this.options.onError?.(error);
+      }
+    }
+    this.unsent = failed;
   }
 
   private async problems(): Promise<Map<string, string>> {
@@ -104,6 +148,13 @@ export class AlertMonitor {
       );
     }
 
+    this.appErrors.push(now.appErrors - before.appErrors);
+    if (this.appErrors.length > 60) this.appErrors.shift();
+    const broken = this.appErrors.reduce((sum, count) => sum + count, 0);
+    if (broken >= THRESHOLDS.appErrorsPerHour) {
+      problems.set("app_errors", "Pages keep breaking in people's browsers.");
+    }
+
     try {
       const { failed, oldestDueAt } = await this.options.jobs();
       if (failed > 0) {
@@ -123,6 +174,7 @@ export class AlertMonitor {
     const { metrics } = this.options;
     return {
       errors: metrics.total(REQUESTS, ({ status }) => status === "5xx"),
+      appErrors: metrics.total(APP_ERRORS),
       requests: metrics.durations(REQUEST_SECONDS),
       pool: metrics.durations(POOL_WAIT_SECONDS),
     };

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { createIntegrationApp, inDays } from "../../../../src/testing/integration-app.js";
+import { createIntegrationApp } from "../../../../src/testing/integration-app.js";
+import { quoteForBuyerKind as quote } from "../../../../src/features/showrooms/testing/quote-body.js";
 import type { OwnerType } from "../../../../src/shared/domain/purchase.js";
 
 const QUOTES = "/v1/admin/showroom-offers";
 const CAR = "thar-lx-4wd-at";
-const lakh = (value: number) => Math.round(value * 1_00_000 * 100);
 
 /** A database for each test, so they pass alone and in any order. */
 let api: Awaited<ReturnType<typeof createIntegrationApp>>;
@@ -33,24 +33,6 @@ const board = async (ownerType: OwnerType, sort = "price") => {
 const at = (list: Board, showroomId: string) =>
   list.showrooms.find((row) => row.showroom.id === showroomId);
 
-const quote = (ownerType: OwnerType, exShowroom = 15.25, day = 0) => ({
-  showroomId: "deccan-auto",
-  variantId: CAR,
-  ownerType,
-  effectiveFrom: inDays(day),
-  collectedOn: inDays(0),
-  source: "dealer_quote",
-  charges: [
-    { code: "ex_showroom", amountPaise: lakh(exShowroom) },
-    { code: "road_tax", amountPaise: lakh(ownerType === "individual" ? 2.745 : 3.05) },
-    { code: "road_safety_cess", amountPaise: 5_000_00 },
-    { code: "registration", amountPaise: 600_00 },
-    { code: "hsrp", amountPaise: 1_100_00 },
-    { code: "smart_card", amountPaise: 200_00 },
-    { code: "tcs", amountPaise: 15_250_00 },
-    { code: "insurance", amountPaise: lakh(0.42) },
-  ],
-});
 const record = async (body: object) => {
   const saved = await api.call<{ id: number; supersededId: number | null }>(
     "admin-token",
@@ -130,6 +112,41 @@ describe("showroom prices for each kind of buyer", () => {
       adjustment: { quotedFor: "company" },
       pricing: { payablePaise: 18_63_650_00 }, // 18,21,650 fixed + 42,000 insurance
     });
+  });
+
+  it("adds a charge only this buyer pays, and takes out one only the others pay", async () => {
+    // As if the cess were for companies only.
+    await api.pool.query(
+      "UPDATE tax_rules SET owner_type = 'company' WHERE component = 'road_safety_cess'",
+    );
+    await api.pool.query(
+      "DELETE FROM showroom_offer_charges WHERE code = 'road_safety_cess'", // first-car quotes
+    );
+    const first = await board("individual");
+    const company = await board("company");
+    for (const row of company.showrooms) {
+      const same = at(first, row.showroom.id);
+      const extra = 30_500_00 + 5_000_00; // the higher road tax and the cess
+      expect(row.pricing.payablePaise).toBe((same?.pricing.payablePaise ?? 0) + extra);
+      expect(row.adjustment?.lines.map((line) => [line.code, line.quotedPaise])).toEqual([
+        ["road_tax", 2_74_500_00],
+        ["road_safety_cess", 0],
+      ]);
+      expect(row.history.at(-1)?.payablePaise).toBe(row.pricing.payablePaise);
+    }
+    // Complete in the database too, or these wouldn't count for the lowest price.
+    const paid = company.showrooms.map((row) => row.pricing.payablePaise);
+    expect(company.priceRange).toMatchObject({
+      lowestPaise: Math.min(...paid),
+      highestPaise: Math.max(...paid),
+    });
+
+    await api.pool.query(
+      `UPDATE showroom_offers SET withdrawn_at = now(), withdrawn_reason = 'test'
+        WHERE showroom_id = 'deccan-auto'`,
+    );
+    await api.approve((await record(quote("company"))).id);
+    expect(at(await board("individual"), "deccan-auto")?.pricing.payablePaise).toBe(18_58_650_00);
   });
 
   it("replaces and reopens quotes of the same kind only", async () => {

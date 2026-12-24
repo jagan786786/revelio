@@ -165,8 +165,13 @@ describe("notifications are not lost", () => {
         amountPaise: paise,
       })),
     });
-    /** Publishes and approves a quote, corrects it, approves that. Returns the right one's id. */
-    const correctedAfterApproval = async (showroomId: string, effectiveFrom: string) => {
+    beforeEach(() =>
+      database.pool.query(
+        `INSERT INTO price_checks (user_id, variant_id, pincode, owner_type, payment, fair_low_paise, fair_high_paise)
+         VALUES ('user_buyer', 'thar-lx-4wd-at', '500084', 'individual', 'cash', 100, 200)`,
+      ),
+    );
+    const publish = async (showroomId: string, effectiveFrom: string) => {
       const wrong = await as("admin-token", "POST", "/v1/admin/showroom-offers", {
         ...quote(100_000),
         showroomId,
@@ -176,6 +181,9 @@ describe("notifications are not lost", () => {
       expect(wrong.statusCode, wrong.body).toBe(201);
       const { id } = wrong.json<{ id: number }>();
       await database.approve(id);
+      return id;
+    };
+    const correct = async (id: number) => {
       const path = `/v1/admin/showroom-offers/${String(id)}/correct`;
       const right = await as("admin-token", "POST", path, { ...quote(200_000), reason: "Typo" });
       expect(right.statusCode, right.body).toBe(201);
@@ -183,20 +191,42 @@ describe("notifications are not lost", () => {
       await database.approve(corrected);
       return corrected;
     };
-    const announcements = async (offerId: number) =>
-      (
-        await database.pool.query(
-          "SELECT 1 FROM outbox_events WHERE (payload->>'offerId')::bigint = $1",
-          [offerId],
-        )
-      ).rowCount;
+    /** Which of these quotes the buyer was told about. */
+    const told = async (...ids: number[]) => {
+      const { rows } = await database.pool.query<{ key: string }>(
+        `SELECT dedupe_key AS key FROM notifications
+          WHERE user_id = 'user_buyer' AND dedupe_key = ANY($1::text[])`,
+        [ids.map((id) => `new_quote:${String(id)}`)],
+      );
+      return rows.map((row) => Number(row.key.split(":")[1]));
+    };
 
     it("one that hasn't started is announced on its day, in the wrong one's place", async () => {
-      expect(await announcements(await correctedAfterApproval("lakshmi-motors", tomorrow))).toBe(1);
+      const right = await correct(await publish("metro-motors", tomorrow));
+      const { rows } = await database.pool.query(
+        `SELECT to_char(due_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS day
+           FROM outbox_events WHERE (payload->>'offerId')::bigint = $1`,
+        [right],
+      );
+      expect(rows).toEqual([{ day: tomorrow }]);
     });
 
-    it("one buyers were already told about isn't announced twice", async () => {
-      expect(await announcements(await correctedAfterApproval("kukatpally-auto", today))).toBe(0);
+    it("a buyer who was told about the wrong one isn't told again", async () => {
+      const wrong = await publish("kukatpally-auto", today);
+      await deliver();
+      expect(await told(wrong)).toEqual([wrong]);
+      const right = await correct(wrong);
+      await deliver();
+      expect(await told(wrong, right)).toEqual([wrong]);
+    });
+
+    it("a buyer the wrong one never reached is told about the right one", async () => {
+      // Corrected before its alert went out: that finds the wrong one withdrawn and says nothing.
+      const wrong = await whileFailing(() => publish("lakshmi-motors", today));
+      const right = await correct(wrong);
+      await makeRetriesDue();
+      await deliver();
+      expect(await told(wrong, right)).toEqual([right]);
     });
   });
 

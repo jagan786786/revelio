@@ -66,10 +66,10 @@ describe("cars", () => {
 
 describe("showrooms", () => {
   it("refuses a save based on an old version", async () => {
-    type Showroom = { id: string; version: number };
+    type Showroom = { id: string; version: number; emailConfirmed?: boolean };
     const list = await admin<{ data: Showroom[] }>("GET", "/showrooms");
     const found = list.body.data.find(({ id }) => id === "city-motors");
-    const { id: _id, ...showroom } = found ?? { id: "", version: 0 };
+    const { id: _id, emailConfirmed: _is, ...showroom } = found ?? { id: "", version: 0 };
 
     const first = await admin("PUT", "/showrooms/city-motors", { ...showroom, area: "Hitec City" });
     expect(first.body).toMatchObject({ version: showroom.version + 1 });

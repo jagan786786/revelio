@@ -12,6 +12,9 @@ const PREFERS: Record<ContactChannel, string> = {
   email: "email (ask for the address when you call)",
 };
 
+/** The tag that says which enquiry a returned email was about. */
+export const ENQUIRY_TAG = "enquiry_id";
+
 export class ShowroomEmail {
   constructor(private readonly email: EmailSender) {}
 
@@ -36,6 +39,7 @@ export class ShowroomEmail {
       ].join("\n"),
       // Kept by the provider for a day, so a retry after a crash doesn't send it twice.
       idempotencyKey: `enquiry-to-showroom-${enquiry.id}`,
+      tags: { [ENQUIRY_TAG]: enquiry.id },
     });
   }
 }

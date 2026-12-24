@@ -58,6 +58,7 @@ describe("showroom form", () => {
       ...toShowroomInput(valid),
       id: "metro",
       version: 1,
+      emailConfirmed: false,
       latitude: 17.5,
       longitude: 78.36,
     });

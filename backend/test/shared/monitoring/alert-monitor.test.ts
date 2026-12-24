@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { AlertMonitor, type Alert } from "../../../src/shared/monitoring/alert-monitor.js";
 import { Metrics, p95Between } from "../../../src/shared/monitoring/metrics.js";
 import {
+  APP_ERRORS,
   POOL_WAIT_SECONDS,
   REQUEST_SECONDS,
   REQUESTS,
@@ -19,6 +20,9 @@ function setUp() {
     oldestDueAt: null as Date | null,
     databaseUp: true,
     emailUp: true,
+    /** The one alert that can't be sent. */
+    stuck: "",
+    failNext: 0,
   };
   const monitor = new AlertMonitor({
     metrics,
@@ -27,7 +31,8 @@ function setUp() {
         ? Promise.resolve({ failed: state.failed, oldestDueAt: state.oldestDueAt })
         : Promise.reject(new Error("ECONNREFUSED")),
     notify: (alert) => {
-      if (!state.emailUp) return Promise.reject(new Error("no email"));
+      if (!state.emailUp || alert.name === state.stuck || state.failNext-- > 0)
+        return Promise.reject(new Error("no email"));
       told.push(alert);
       return Promise.resolve();
     },
@@ -74,6 +79,18 @@ describe("AlertMonitor", () => {
     expect(await nextMinute()).toEqual(["server_errors resolved"]);
   });
 
+  it("adds up broken pages over an hour", async () => {
+    const { metrics, nextMinute } = setUp();
+    for (let minute = 0; minute < 4; minute++) {
+      metrics.count(APP_ERRORS, "");
+      expect(await nextMinute()).toEqual([]);
+    }
+    metrics.count(APP_ERRORS, "");
+    expect(await nextMinute()).toEqual(["app_errors firing"]);
+    for (let minute = 0; minute < 55; minute++) expect(await nextMinute()).toEqual([]);
+    expect(await nextMinute()).toEqual(["app_errors resolved"]);
+  });
+
   it("notices slow requests and waiting for a connection, not one slow request", async () => {
     const { metrics, nextMinute, requests } = setUp();
     requests(5, 3);
@@ -98,6 +115,35 @@ describe("AlertMonitor", () => {
     state.emailUp = false;
     expect(await nextMinute()).toEqual([]);
     state.emailUp = true;
+    expect(await nextMinute()).toEqual(["failed_jobs firing"]);
+  });
+
+  it("still tells about a problem that was over before the alert could be sent", async () => {
+    const { state, nextMinute, requests } = setUp();
+    requests(5, 0.02, "5xx");
+    state.emailUp = false;
+    expect(await nextMinute()).toEqual([]);
+    expect(await nextMinute()).toEqual([]);
+    state.emailUp = true;
+    expect(await nextMinute()).toEqual(["server_errors firing", "server_errors resolved"]);
+    expect(await nextMinute()).toEqual([]);
+  });
+
+  it("never says that something is over before saying what", async () => {
+    const { state, nextMinute, requests } = setUp();
+    requests(5, 0.02, "5xx");
+    state.failNext = 1;
+    expect(await nextMinute()).toEqual([]);
+    state.failNext = 1; // the alert fails again; "over" would get through
+    expect(await nextMinute()).toEqual([]);
+    expect(await nextMinute()).toEqual(["server_errors firing", "server_errors resolved"]);
+  });
+
+  it("one alert that can't be sent holds up no other", async () => {
+    const { state, nextMinute, requests } = setUp();
+    state.stuck = "server_errors";
+    state.failed = 1;
+    requests(5, 0.02, "5xx");
     expect(await nextMinute()).toEqual(["failed_jobs firing"]);
   });
 });

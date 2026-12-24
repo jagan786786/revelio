@@ -100,6 +100,7 @@ export async function createTestApp(
     ruleService: needsDatabase("ruleService"),
     teamService: needsDatabase("teamService"),
     activityService: needsDatabase("activityService"),
+    showroomEmailCheck: needsDatabase("showroomEmailCheck"),
     catalogueImporter: needsDatabase("catalogueImporter"),
     areaRepository: needsDatabase("areaRepository"),
     overviewService: needsDatabase("overviewService"),
@@ -110,6 +111,8 @@ export async function createTestApp(
       showroomService,
       notifier,
     ),
+    emailReports: { secret: null, emailBounced: () => Promise.resolve() },
+    countAppError: () => undefined,
     catalogueService: new CatalogueService(new InMemoryCatalogueRepository()),
     priceCheckService: new PriceCheckService(
       new InMemoryPriceCheckRepository({ "thar-lx-4wd-at": "Mahindra Thar LX 4WD AT" }),

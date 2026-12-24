@@ -101,3 +101,14 @@ export class UnknownStateError extends DomainError {
     super(`We don't cover state ${code} yet. Add it on the Tax and insurance page first.`);
   }
 }
+
+/** A showroom's email address can't be checked, or the code isn't right. */
+export class EmailCheckError extends DomainError {
+  readonly status = 409;
+  constructor(
+    readonly code: "no_email" | "email_refused" | "wrong_code" | "no_code",
+    message: string,
+  ) {
+    super(message);
+  }
+}

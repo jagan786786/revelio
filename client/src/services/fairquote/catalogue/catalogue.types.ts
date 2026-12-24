@@ -25,13 +25,18 @@ export type AdminShowroom = {
   isActive: boolean;
   /** Goes up with every save; sent back so an edit can't overwrite a newer one. */
   version: number;
+  /** The showroom has read out the code we sent to `email`. */
+  emailConfirmed: boolean;
 };
 
 /**
  * What an admin fills in. The id comes from the name and area when left empty; the map
  * position from the pincode's centre when left null (needed only if the pincode has none).
  */
-export type ShowroomInput = Omit<AdminShowroom, "id" | "latitude" | "longitude" | "version"> & {
+export type ShowroomInput = Omit<
+  AdminShowroom,
+  "id" | "latitude" | "longitude" | "version" | "emailConfirmed"
+> & {
   id: string | null;
   latitude: number | null;
   longitude: number | null;

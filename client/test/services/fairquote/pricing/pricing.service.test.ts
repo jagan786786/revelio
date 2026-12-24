@@ -17,7 +17,7 @@ it("rejects an invalid pincode", async () => {
 it("uses the demo calculation when the API is disconnected", async () => {
   expect(await getFairPrice(input)).toMatchObject({
     fixedTotal: 1_823_150,
-    fairLow: 1_861_123,
-    fairHigh: 1_867_223,
+    fairLow: 1_876_525,
+    fairHigh: 1_907_025,
   });
 });

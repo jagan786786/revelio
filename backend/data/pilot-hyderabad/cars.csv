@@ -1,0 +1,14 @@
+car_id,brand,model,variant,fuel,gearbox
+creta-e-petrol,Hyundai,Creta,E,petrol,manual
+creta-ex-o-petrol,Hyundai,Creta,EX(O),petrol,manual
+creta-sx-petrol,Hyundai,Creta,SX,petrol,manual
+creta-sx-premium-petrol-ivt,Hyundai,Creta,SX Premium iVT,petrol,automatic
+creta-king-diesel-at,Hyundai,Creta,King AT,diesel,automatic
+nexon-smart-petrol,Tata,Nexon,Smart,petrol,manual
+nexon-smart-cng,Tata,Nexon,Smart CNG,cng,manual
+nexon-creative-petrol,Tata,Nexon,Creative,petrol,manual
+nexon-creative-plus-s-petrol,Tata,Nexon,Creative+ S,petrol,manual
+nexon-fearless-plus-ps-diesel-amt,Tata,Nexon,Fearless+ PS DT AMT,diesel,automatic
+nexon-ev-creative-plus-mr,Tata,Nexon EV,Creative+ MR,electric,automatic
+nexon-ev-creative-45,Tata,Nexon EV,Creative 45,electric,automatic
+nexon-ev-empowered-plus-a-45,Tata,Nexon EV,Empowered+ A 45,electric,automatic

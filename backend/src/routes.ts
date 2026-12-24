@@ -5,6 +5,7 @@
  *   GET  /healthz                        health      liveness
  *   GET  /readyz                         health      readiness (database answers)
  *   GET  /metrics                        health      monitoring (needs METRICS_TOKEN)
+ *   POST /v1/app-errors                  app-errors  the app: a page broke in a browser
  *   GET  /v1/me                          account     signed-in user and permissions
  *   GET  /v1/me/data                     account     a copy of everything held about me
  *   DELETE /v1/me                        account     close my account (soft delete + lock sign-in)
@@ -22,6 +23,8 @@
  *   GET  /v1/admin/showrooms             catalogue   admin: every showroom, active or not
  *   POST /v1/admin/showrooms             catalogue   admin: add a showroom
  *   PUT  /v1/admin/showrooms/:showroomId catalogue   admin: edit or deactivate a showroom
+ *   POST /v1/admin/showrooms/:showroomId/email-check  catalogue  admin: send a code to its email
+ *   POST /v1/admin/showrooms/:showroomId/email-check/confirm  catalogue  admin: the code it gave
  *   GET  /v1/admin/variants              catalogue   admin: every car, offered or not
  *   POST /v1/admin/variants              catalogue   admin: add a car
  *   PUT  /v1/admin/variants/:variantId   catalogue   admin: edit or hide a car
@@ -60,6 +63,7 @@
  *   PATCH /v1/admin/enquiries/:enquiryId enquiries   admin: mark sent / closed, reopen
  *   POST /v1/admin/enquiries/:enquiryId/contact  enquiries  admin: a buyer's number (logged)
  *   POST /v1/admin/enquiries/:enquiryId/notes  enquiries  admin: add a note
+ *   POST /v1/webhooks/resend             enquiries   the email provider: an email came back
  *   PUT  /v1/price-checks                price-checks save a check (idempotent)
  *   GET  /v1/price-checks                price-checks my history
  *   DELETE /v1/price-checks              price-checks clear my history
@@ -72,6 +76,7 @@
  */
 import type { FastifyInstance } from "fastify";
 import { activityFeature, type ActivityDependencies } from "./features/activity/index.js";
+import { appErrorFeature, type AppErrorDependencies } from "./features/app-errors/index.js";
 import { accountFeature, type AccountDependencies } from "./features/account/index.js";
 import { catalogueFeature, type CatalogueDependencies } from "./features/catalogue/index.js";
 import { fairPriceFeature, type FairPriceDependencies } from "./features/fair-price/index.js";
@@ -95,6 +100,7 @@ import { showroomFeature, type ShowroomDependencies } from "./features/showrooms
 
 /** Everything the features need. Built by container.ts, or by tests with fakes. */
 export type RouteDependencies = HealthDependencies &
+  AppErrorDependencies &
   AccountDependencies &
   FairPriceDependencies &
   PriceManagementDependencies &
@@ -113,6 +119,7 @@ export type RouteDependencies = HealthDependencies &
 /** Every feature, in the order its routes are mounted. A new feature is one line here. */
 const features = [
   healthFeature,
+  appErrorFeature,
   accountFeature,
   fairPriceFeature,
   priceManagementFeature,

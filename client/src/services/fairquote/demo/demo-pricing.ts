@@ -10,7 +10,7 @@ import { roadTaxRate, telanganaRules } from "./telangana-rules";
  */
 
 /** Dealer amounts on the sample proforma, scaled to other cars by ex-showroom price. */
-const SAMPLE_DEALER_EXTRAS = { insurance: 55_200, accessories: 13_200, handling: 8_000 } as const;
+const SAMPLE_DEALER_EXTRAS = { insurance: 101_000, accessories: 13_200, handling: 8_000 } as const;
 
 export const defaultFairPriceInput: FairPriceInput = {
   variantId: defaultVariantId,

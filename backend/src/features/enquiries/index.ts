@@ -6,6 +6,7 @@
  *   ShowroomDirectory and EnquiryNotifier ports) · notifiers/ · errors/
  */
 import { defineFeature } from "../../shared/http/feature.js";
+import { EmailReportController, type EmailReports } from "./controllers/email-report.controller.js";
 import { EnquiryController } from "./controllers/enquiry.controller.js";
 import { enquiryRoutes } from "./routes/enquiry.routes.js";
 import type { EnquiryService } from "./services/enquiry.service.js";
@@ -29,11 +30,17 @@ export { PostgresEnquiryRepository } from "./repositories/enquiry.pg-repository.
 export { EnquiryForwarding } from "./services/enquiry-forwarding.js";
 export { EnquiryService } from "./services/enquiry.service.js";
 
-export type EnquiryDependencies = { enquiryService: EnquiryService };
+export type EnquiryDependencies = {
+  enquiryService: EnquiryService;
+  emailReports: EmailReports;
+};
 
 export const enquiryFeature = defineFeature<EnquiryDependencies>({
   name: "enquiries",
   register: (app, deps) => {
-    enquiryRoutes(app, { controller: new EnquiryController(deps.enquiryService) });
+    enquiryRoutes(app, {
+      controller: new EnquiryController(deps.enquiryService),
+      emailReports: new EmailReportController(deps.emailReports),
+    });
   },
 });

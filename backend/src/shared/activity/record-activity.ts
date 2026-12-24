@@ -10,6 +10,10 @@
  * at all. Put ids and business values in `details`, never a buyer's personal data.
  */
 import type { PoolClient } from "pg";
+import { AccountClosedError, lockOpenAccounts } from "../database/open-account.js";
+
+/** Who did it when nobody did: not an account. */
+export const AUTOMATIC = "fairquote";
 
 export const ACTIVITY_ENTITIES = [
   "price",
@@ -38,8 +42,17 @@ const SQL_RECORD = `
   INSERT INTO admin_activity (created_by, action, entity_type, entity_id, details)
   VALUES ($1, $2, $3, $4, $5::jsonb) RETURNING id`;
 
-/** Returns the entry's id, for a change whose end is written later (see the team feature). */
+/**
+ * Also makes the whole change safe against its author closing their account meanwhile: it is saved
+ * before that (and their id is swept from it), or refused.
+ *
+ * Returns the entry's id, for a change whose end is written later (see the team feature).
+ */
 export async function recordActivity(client: PoolClient, activity: Activity): Promise<number> {
+  if (activity.by !== AUTOMATIC) {
+    const open = await lockOpenAccounts(client, [activity.by]);
+    if (open.length === 0) throw new AccountClosedError();
+  }
   const { rows } = await client.query<{ id: number }>(SQL_RECORD, [
     activity.by,
     activity.action,

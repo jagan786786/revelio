@@ -3,6 +3,8 @@ import type { Coverage } from "./coverage";
 import { toVariant, type ApiVariant } from "./catalogue.mapper";
 import type { AdminShowroom, CarVariant, NewCar, ShowroomInput } from "./catalogue.types";
 
+const emailCheck = (id: string) => `/v1/admin/showrooms/${encodeURIComponent(id)}/email-check`;
+
 export function createCatalogueApi(request: ApiRequest) {
   return {
     async listVariants(): Promise<CarVariant[]> {
@@ -17,6 +19,15 @@ export function createCatalogueApi(request: ApiRequest) {
 
     createShowroom(showroom: ShowroomInput): Promise<AdminShowroom> {
       return request<AdminShowroom>("/v1/admin/showrooms", showroom);
+    },
+
+    /** Emails a code to the showroom's address, to be read out on the phone. */
+    sendShowroomEmailCode(id: string): Promise<void> {
+      return request<void>(emailCheck(id), undefined, { method: "POST" });
+    },
+
+    confirmShowroomEmail(id: string, code: string): Promise<void> {
+      return request<void>(`${emailCheck(id)}/confirm`, { code });
     },
 
     /** Replaces every editable field (PUT); refused if someone else saved since `version`. */

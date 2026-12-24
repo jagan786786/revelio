@@ -10,6 +10,7 @@ import { systemClock, todayInIndia, type Clock } from "../../../shared/utils/tim
 import { parseOrThrow } from "../../../shared/validation/parse.js";
 import {
   carBody,
+  emailCodeBody,
   newPincodeBody,
   newRtoBody,
   newShowroomBody,
@@ -22,6 +23,7 @@ import {
 } from "../dto/catalogue.request.js";
 import type { CatalogueImporter, ImportKind } from "../repositories/catalogue-import.repository.js";
 import type { AreaRepository } from "../repositories/area.repository.js";
+import type { ShowroomEmailCheckService } from "../services/showroom-email-check.service.js";
 import type { CatalogueService } from "../services/catalogue.service.js";
 
 export class CatalogueController {
@@ -29,6 +31,7 @@ export class CatalogueController {
     private readonly service: CatalogueService,
     private readonly areas: AreaRepository,
     private readonly importer: CatalogueImporter,
+    private readonly emailCheck: ShowroomEmailCheckService,
     private readonly clock: Clock = systemClock,
   ) {}
 
@@ -58,6 +61,21 @@ export class CatalogueController {
       reply,
       await this.service.replaceShowroom({ ...body, id: showroomId }, version, userId),
     );
+  };
+
+  /** POST /v1/admin/showrooms/:showroomId/email-check: send a code to its address. */
+  sendEmailCode = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { showroomId } = parseOrThrow(showroomIdParams, request.params);
+    await this.emailCheck.sendCode(showroomId, principalOf(request).userId);
+    return reply.code(204).send();
+  };
+
+  /** POST /v1/admin/showrooms/:showroomId/email-check/confirm { code } */
+  confirmEmail = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { showroomId } = parseOrThrow(showroomIdParams, request.params);
+    const { code } = parseOrThrow(emailCodeBody, request.body);
+    await this.emailCheck.confirm(showroomId, code, principalOf(request).userId);
+    return reply.code(204).send();
   };
 
   /** POST /v1/admin/variants */
