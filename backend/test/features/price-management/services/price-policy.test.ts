@@ -14,6 +14,7 @@ const TODAY = "2026-12-11";
 const lastPrice: NonNullable<PriceBefore> = {
   amount: rupees(15_25_000),
   validFrom: "2026-06-01",
+  version: "7",
 };
 
 /** Runs the check for a price against what came before it. */
@@ -132,7 +133,7 @@ describe("priceCheck confirmation", () => {
   });
 
   it("asks again when another price was published in between, so the warning now reads differently", () => {
-    const newerPrice = { amount: rupees(16_00_000), validFrom: "2026-12-05" };
+    const newerPrice = { amount: rupees(16_00_000), validFrom: "2026-12-05", version: "7" };
 
     expect(check(1_52_500, newerPrice, { confirmUnusual: true, reviewedWarning: unusual })).toThrow(
       UnusualAmountError,
@@ -140,7 +141,7 @@ describe("priceCheck confirmation", () => {
   });
 
   it("shows the warning as it reads now, not the one the admin answered", () => {
-    const newerPrice = { amount: rupees(16_00_000), validFrom: "2026-12-05" };
+    const newerPrice = { amount: rupees(16_00_000), validFrom: "2026-12-05", version: "7" };
 
     expect(
       warning(1_52_500, newerPrice, { confirmUnusual: true, reviewedWarning: unusual }),
@@ -150,7 +151,7 @@ describe("priceCheck confirmation", () => {
 
 describe("assertUsualCorrection", () => {
   const confirmation = { confirmUnusual: false };
-  const wrong = { amount: rupees(1_52_500), validFrom: TODAY };
+  const wrong = { amount: rupees(1_52_500), validFrom: TODAY, version: "8" };
 
   it("compares a correction with the price before the wrong one", () => {
     expect(() => {

@@ -16,6 +16,7 @@ export const PERMISSIONS = [
   "notifications:own", // /v1/notifications, /v1/me/notification-preferences
   "prices:publish", // POST /v1/admin/ex-showroom-prices
   "offers:publish", // POST /v1/admin/showroom-offers
+  "offers:review", // /v1/admin/showroom-offers/:offerId/reviews: approve, and see the evidence
   "catalogue:manage", // /v1/admin/showrooms, /v1/admin/variants
   "enquiries:manage", // /v1/admin/enquiries
   "rules:manage", // /v1/admin/tax-rules, /v1/admin/insurance-bands
@@ -54,6 +55,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = O
     ...BUYER,
     "prices:publish",
     "offers:publish",
+    "offers:review",
     "catalogue:manage",
     "enquiries:manage",
     "rules:manage",

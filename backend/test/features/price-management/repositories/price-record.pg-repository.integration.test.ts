@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { findRuleProblems } from "../../../../src/features/fair-price/index.js";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { rupees } from "../../../../src/shared/utils/money.js";
 import { createPool } from "../../../../src/shared/database/pool.js";
 import { createTestDatabase, type TestDatabase } from "../../../../src/shared/testing/database.js";
@@ -14,12 +15,13 @@ describe("PostgresPriceRecordRepository (real Postgres, migrated and seeded)", (
   let database: TestDatabase;
   let repository: PostgresPriceRecordRepository;
 
-  beforeAll(async () => {
+  /** A database for each test, so they pass alone and in any order. */
+  beforeEach(async () => {
     database = await createTestDatabase();
-    repository = new PostgresPriceRecordRepository(database.pool);
+    repository = new PostgresPriceRecordRepository(database.pool, findRuleProblems);
   });
 
-  afterAll(async () => {
+  afterEach(async () => {
     await database.drop();
   });
 
@@ -51,6 +53,7 @@ describe("PostgresPriceRecordRepository (real Postgres, migrated and seeded)", (
     });
 
     it("refuses a price that doesn't start after the current one", async () => {
+      await repository.publishExShowroomPrice(newPrice, anyAmount);
       await expect(repository.publishExShowroomPrice(newPrice, anyAmount)).rejects.toBeInstanceOf(
         PriceVersionConflictError,
       );
@@ -82,7 +85,7 @@ describe("PostgresPriceRecordRepository (real Postgres, migrated and seeded)", (
       // the data, never "published at the same time, retry".
       const url = database.url;
       const secondPool = createPool({ connectionString: url, max: 2 });
-      const otherProcess = new PostgresPriceRecordRepository(secondPool);
+      const otherProcess = new PostgresPriceRecordRepository(secondPool, findRuleProblems);
       try {
         for (let round = 0; round < 10; round += 1) {
           const month = String(round + 1).padStart(2, "0");

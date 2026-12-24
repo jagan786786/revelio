@@ -87,10 +87,10 @@ describe("notifications are not lost", () => {
         amountPaise: 100_000,
       })),
     };
-    const published = await whileFailing(() =>
-      as("admin-token", "POST", "/v1/admin/showroom-offers", quote),
-    );
+    const published = await as("admin-token", "POST", "/v1/admin/showroom-offers", quote);
     expect(published.statusCode, published.body).toBe(201);
+    const { id } = published.json<{ id: number }>();
+    await whileFailing(() => database.approve(id));
     expect(await count("new_quote")).toBe(0);
 
     // Held until its day begins in India, so a retry can't be due before that either.
@@ -110,7 +110,6 @@ describe("notifications are not lost", () => {
           AND valid_during @> $1::date`,
       [today],
     );
-    const { id } = published.json<{ id: number }>();
     const startOn = (from: string) =>
       database.pool.query(
         "UPDATE showroom_offers SET valid_during = daterange($2::date, NULL) WHERE id = $1",
@@ -140,7 +139,9 @@ describe("notifications are not lost", () => {
         })),
       });
       expect(response.statusCode, response.body).toBe(201);
-      return response.json<{ id: number }>().id;
+      const { id } = response.json<{ id: number }>();
+      await database.approve(id);
+      return id;
     };
     const before = await count("new_quote");
     await publishOne("city-motors"); // delivered early: not in force yet
@@ -154,31 +155,49 @@ describe("notifications are not lost", () => {
     expect(await count("new_quote")).toBe(before);
   });
 
-  it("a corrected quote that hasn't started is announced on its day, in the wrong one's place", async () => {
-    const quote = {
+  describe("corrections", () => {
+    const quote = (paise: number) => ({
       source: "dealer_quote",
       confirmUnusual: true,
       collectedOn: today,
       charges: ["ex_showroom", "road_tax", "registration", "insurance"].map((code) => ({
         code,
-        amountPaise: 200_000,
+        amountPaise: paise,
       })),
+    });
+    /** Publishes and approves a quote, corrects it, approves that. Returns the right one's id. */
+    const correctedAfterApproval = async (showroomId: string, effectiveFrom: string) => {
+      const wrong = await as("admin-token", "POST", "/v1/admin/showroom-offers", {
+        ...quote(100_000),
+        showroomId,
+        variantId: "thar-lx-4wd-at",
+        effectiveFrom,
+      });
+      expect(wrong.statusCode, wrong.body).toBe(201);
+      const { id } = wrong.json<{ id: number }>();
+      await database.approve(id);
+      const path = `/v1/admin/showroom-offers/${String(id)}/correct`;
+      const right = await as("admin-token", "POST", path, { ...quote(200_000), reason: "Typo" });
+      expect(right.statusCode, right.body).toBe(201);
+      const corrected = right.json<{ id: number }>().id;
+      await database.approve(corrected);
+      return corrected;
     };
-    const { rows } = await database.pool.query<{ id: number }>(
-      `SELECT id FROM showroom_offers WHERE showroom_id = 'city-motors' AND withdrawn_at IS NULL
-          AND lower(valid_during) = $1::date`,
-      [tomorrow],
-    );
-    const path = `/v1/admin/showroom-offers/${String(rows[0]?.id)}/correct`;
-    const corrected = await as("admin-token", "POST", path, { ...quote, reason: "Typo" });
-    expect(corrected.statusCode, corrected.body).toBeLessThan(300);
-    const { id } = corrected.json<{ id: number }>();
-    const waiting = await database.pool.query(
-      `SELECT 1 FROM outbox_events WHERE (payload->>'offerId')::bigint = $1
-          AND delivered_at IS NULL AND next_attempt_at > now()`,
-      [id],
-    );
-    expect(waiting.rowCount).toBe(1);
+    const announcements = async (offerId: number) =>
+      (
+        await database.pool.query(
+          "SELECT 1 FROM outbox_events WHERE (payload->>'offerId')::bigint = $1",
+          [offerId],
+        )
+      ).rowCount;
+
+    it("one that hasn't started is announced on its day, in the wrong one's place", async () => {
+      expect(await announcements(await correctedAfterApproval("lakshmi-motors", tomorrow))).toBe(1);
+    });
+
+    it("one buyers were already told about isn't announced twice", async () => {
+      expect(await announcements(await correctedAfterApproval("kukatpally-auto", today))).toBe(0);
+    });
   });
 
   it("a status change that is refused stores no event", async () => {

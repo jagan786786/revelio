@@ -16,13 +16,21 @@ import type {
   OfferRecordRepository,
 } from "../repositories/offer-record.repository.js";
 import type { NewShowroomOffer } from "../models/showroom.model.js";
+import { lastDayShown, offerVisibility, type OfferVisibility } from "../engine/offer-visibility.js";
 import type { OfferEntryCheck } from "./offer-entry-check.js";
 
 export const OFFER_PAGE_SIZE = 20;
 
 /** "old": time to collect a new one. "hidden": buyers no longer see it. */
 export type QuoteAge = "fresh" | "old" | "hidden";
-export type OfferRecordWithState = OfferRecord & { state: VersionState; age: QuoteAge };
+export type OfferRecordWithState = OfferRecord & {
+  state: VersionState;
+  age: QuoteAge;
+  /** Whether buyers see it, or why not. */
+  visibility: OfferVisibility;
+  /** The last day buyers see it, once approved. */
+  shownUntil: IsoDate;
+};
 
 /** A row of an import: the quote, or why the row couldn't be read. */
 export type ImportRow = { offer: NewShowroomOffer } | { problem: string };
@@ -41,8 +49,6 @@ export class OfferRecordService {
     private readonly entryCheck: Pick<OfferEntryCheck, "assertPlausible">,
     private readonly quoteAge: { oldAfterDays: number; hiddenAfterDays: number },
     private readonly clock: Clock = systemClock,
-    /** Buyers near a showroom are told about its new quote. */
-    private readonly onSaved: () => void = () => undefined,
   ) {}
 
   async list(filter: OfferRecordFilter, after: number | null): Promise<Page<OfferRecordWithState>> {
@@ -57,6 +63,8 @@ export class OfferRecordService {
         ...record,
         state: versionState(record, today),
         age: this.ageOf(record.collectedOn, today),
+        visibility: offerVisibility(record, today, this.quoteAge.hiddenAfterDays),
+        shownUntil: lastDayShown(record, this.quoteAge.hiddenAfterDays),
       })),
     };
   }
@@ -114,7 +122,6 @@ export class OfferRecordService {
       const row = report[readable[position]?.index ?? -1];
       if (row?.ok && problem !== null) Object.assign(row, { ok: false, problem });
     });
-    if (saved) this.onSaved();
     return { saved, rows: report };
   }
 

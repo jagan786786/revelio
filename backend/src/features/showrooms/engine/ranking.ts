@@ -4,8 +4,10 @@
  * STRATEGY pattern: one comparator per ranking the buyer can choose. Ties always fall back
  * to distance, then id, so the order is stable between requests.
  */
+import { paise } from "../../../shared/utils/money.js";
 import type {
   Badge,
+  Extremes,
   NearbyOffer,
   OfferEvaluation,
   RankedOffer,
@@ -35,29 +37,54 @@ const completeFirst =
   (a, b) =>
     Number(!a.evaluation.complete) - Number(!b.evaluation.complete) || comparator(a, b);
 
-function winners(offers: Evaluated[], comparator: Comparator): Set<string> {
-  const best = [...offers].sort(comparator)[0];
-  if (!best) return new Set();
-  return new Set(offers.filter((offer) => comparator(offer, best) <= 0).map((o) => o.showroom.id));
+export const NO_EXTREMES: Extremes = Object.freeze({
+  completeOffers: 0,
+  lowestPayable: null,
+  highestPayable: null,
+  lowestValuePrice: null,
+  nearestKm: null,
+  fewestWaitingDays: null,
+});
+
+/** The same extremes the database works out over every match, for a list held in memory. */
+export function extremesOf(offers: Evaluated[]): Extremes {
+  const complete = offers.filter((offer) => offer.evaluation.complete);
+  if (complete.length === 0) return NO_EXTREMES;
+  const payable = complete.map((offer) => offer.evaluation.payable);
+  const days = complete.flatMap((offer) => offer.offer.waitingDays ?? []);
+  return {
+    completeOffers: complete.length,
+    lowestPayable: paise(Math.min(...payable)),
+    highestPayable: paise(Math.max(...payable)),
+    lowestValuePrice: paise(Math.min(...complete.map((offer) => offer.evaluation.valuePrice))),
+    nearestKm: Math.min(...complete.map((offer) => offer.distanceKm)),
+    fewestWaitingDays: days.length > 0 ? Math.min(...days) : null,
+  };
 }
 
-export function rankOffers(offers: Evaluated[], ranking: Ranking): RankedOffer[] {
-  // Badges only among complete quotes: a partial quote must never look cheapest.
-  const complete = offers.filter((offer) => offer.evaluation.complete);
-  const badgeWinners: [Badge, Set<string>][] = [
-    ["best_value", winners(complete, (a, b) => a.evaluation.valuePrice - b.evaluation.valuePrice)],
-    ["lowest_price", winners(complete, (a, b) => a.evaluation.payable - b.evaluation.payable)],
-    ["nearest", winners(complete, byDistance)],
-    [
-      "fastest_delivery",
-      winners(
-        complete.filter((offer) => offer.offer.waitingDays !== null),
-        (a, b) => waiting(a) - waiting(b),
-      ),
-    ],
-  ];
-  return [...offers].sort(completeFirst(rankings[ranking])).map((offer) => ({
-    ...offer,
-    badges: badgeWinners.filter(([, ids]) => ids.has(offer.showroom.id)).map(([badge]) => badge),
-  }));
+/**
+ * Badges go to complete quotes that match the best of ALL complete ones (`extremes`), so
+ * "lowest price" on a list that was cut never points at the lowest of the part that is shown.
+ */
+export function rankOffers(
+  offers: Evaluated[],
+  ranking: Ranking,
+  extremes: Extremes = extremesOf(offers),
+): RankedOffer[] {
+  const badgesOf = ({ evaluation, distanceKm, offer }: Evaluated): Badge[] => {
+    if (!evaluation.complete) return [];
+    const earned: [Badge, boolean][] = [
+      ["best_value", evaluation.valuePrice === extremes.lowestValuePrice],
+      ["lowest_price", evaluation.payable === extremes.lowestPayable],
+      ["nearest", distanceKm === extremes.nearestKm],
+      [
+        "fastest_delivery",
+        offer.waitingDays !== null && offer.waitingDays === extremes.fewestWaitingDays,
+      ],
+    ];
+    return earned.filter(([, won]) => won).map(([badge]) => badge);
+  };
+  return [...offers]
+    .sort(completeFirst(rankings[ranking]))
+    .map((offer) => ({ ...offer, badges: badgesOf(offer) }));
 }

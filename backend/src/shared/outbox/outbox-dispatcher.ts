@@ -15,6 +15,7 @@ export type OutboxHandler = (payload: unknown) => Promise<unknown>;
 export type OutboxDispatcherOptions = {
   /** Event kind → what to do with it. */
   handlers: Readonly<Record<string, OutboxHandler>>;
+  onDelivered?: (event: Pick<ClaimedEvent, "id" | "kind">) => void;
   onError?: (error: unknown, event: Pick<ClaimedEvent, "id" | "kind" | "attempts"> | null) => void;
   pollMs?: number;
 };
@@ -24,6 +25,7 @@ const DEFAULT_POLL_MS = 15_000;
 export class OutboxDispatcher {
   private readonly handlers: ReadonlyMap<string, OutboxHandler>;
   private readonly onError: NonNullable<OutboxDispatcherOptions["onError"]>;
+  private readonly onDelivered: NonNullable<OutboxDispatcherOptions["onDelivered"]>;
   private readonly pollMs: number;
   private timer: NodeJS.Timeout | null = null;
   private running: Promise<void> | null = null;
@@ -36,6 +38,7 @@ export class OutboxDispatcher {
   ) {
     this.handlers = new Map(Object.entries(options.handlers));
     this.onError = options.onError ?? (() => undefined);
+    this.onDelivered = options.onDelivered ?? (() => undefined);
     this.pollMs = options.pollMs ?? DEFAULT_POLL_MS;
   }
 
@@ -91,6 +94,7 @@ export class OutboxDispatcher {
       if (!handler) throw new Error(`no handler for outbox event "${event.kind}"`);
       await handler(event.payload);
       await this.store.markDelivered(event.id);
+      this.onDelivered(event);
       return true;
     } catch (error) {
       this.onError(error, event && { id: event.id, kind: event.kind, attempts: event.attempts });

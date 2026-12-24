@@ -14,6 +14,11 @@ import type {
   NewVariant,
   ShowroomRecord,
 } from "../models/catalogue.model.js";
+import { findRuleGaps, SQL_SHARE_RULES } from "../../../shared/database/rule-coverage.js";
+import type { RuleProblemFinder } from "../../../shared/domain/pricing.js";
+import { RulesIncompleteError } from "../../../shared/domain/pricing.errors.js";
+import { todayInIndia } from "../../../shared/utils/time.js";
+import { VariantExistsError } from "../errors/catalogue.errors.js";
 import type { CatalogueRepository, ShowroomWriteResult } from "./catalogue.repository.js";
 
 const PG_UNIQUE_VIOLATION = "23505";
@@ -86,6 +91,15 @@ const SQL_UPDATE_CAR = `
    WHERE id = $1
   RETURNING id`;
 
+// `old` is the row before the update, to tell whether anything changed.
+const SQL_REIMPORT_CAR = `
+  UPDATE variants v SET name = $2, fuel = $3::fuel_type, transmission = $4::transmission_type
+    FROM variants old, models m, brands b
+   WHERE v.id = $1 AND old.id = v.id AND m.id = v.model_id AND b.id = m.brand_id
+     AND b.name = $5 AND m.name = $6
+  RETURNING (old.name, old.fuel, old.transmission) IS DISTINCT FROM (v.name, v.fuel, v.transmission)
+            AS changed`;
+
 const SQL_INSERT_VARIANT = `
   WITH model AS (
     INSERT INTO models (brand_id, name) VALUES ($2, $3)
@@ -98,7 +112,11 @@ const SQL_INSERT_VARIANT = `
   RETURNING id`;
 
 export class PostgresCatalogueRepository implements CatalogueRepository {
-  constructor(private readonly pool: Pool) {}
+  constructor(
+    private readonly pool: Pool,
+    /** A car is offered only where every kind of buyer can be priced (the pricing engine). */
+    private readonly findRuleProblems: RuleProblemFinder,
+  ) {}
 
   async listShowrooms(): Promise<AdminShowroom[]> {
     const { rows } = await this.pool.query<ShowroomRow>(SQL_LIST);
@@ -142,6 +160,7 @@ export class PostgresCatalogueRepository implements CatalogueRepository {
           car.isActive,
         ]);
         if (!rowCount) return "not_found";
+        await assertPriceable(client, this.findRuleProblems, car.id);
         const { id, ...details } = car;
         await recordActivity(client, {
           by,
@@ -166,6 +185,51 @@ export class PostgresCatalogueRepository implements CatalogueRepository {
       (created) => created,
     );
   }
+}
+
+/** After a car changes or is shown again: refuses it if our tax rules can't price it everywhere. */
+async function assertPriceable(
+  client: PoolClient,
+  findProblems: RuleProblemFinder,
+  variantId: string,
+): Promise<void> {
+  await client.query(SQL_SHARE_RULES);
+  const [gap] = await findRuleGaps(client, findProblems, todayInIndia(new Date()), { variantId });
+  if (gap) throw new RulesIncompleteError(`${gap.problem} Add the tax rule first.`);
+}
+
+/**
+ * Adds a car, or brings the one with this id up to date: the same file can be uploaded again
+ * after fixing a row. The id stays with its brand and model; for another model it is refused, as
+ * is a second id for a car we have.
+ */
+export async function upsertCar(
+  client: PoolClient,
+  findProblems: RuleProblemFinder,
+  variant: NewVariant,
+  by: string,
+): Promise<void> {
+  if (await insertCar(client, variant, by)) return;
+  const { id, brand, model, name, fuel, transmission } = variant;
+  try {
+    const values = [id, name, fuel, transmission, brand, model];
+    const { rows } = await client.query<{ changed: boolean }>(SQL_REIMPORT_CAR, values);
+    if (!rows[0]) throw new VariantExistsError(id);
+    if (!rows[0].changed) return;
+  } catch (error) {
+    if ((error as { code?: unknown } | null)?.code === PG_UNIQUE_VIOLATION) {
+      throw new VariantExistsError(id);
+    }
+    throw error;
+  }
+  await assertPriceable(client, findProblems, id);
+  await recordActivity(client, {
+    by,
+    action: "car.updated",
+    entity: "car",
+    entityId: id,
+    details: { name, fuel, transmission },
+  });
 }
 
 /** False when it exists already. On the caller's transaction, so an import can use it too. */

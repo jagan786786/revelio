@@ -1,3 +1,4 @@
+import { findRuleProblems } from "../../../../src/features/fair-price/index.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PostgresCatalogueRepository } from "../../../../src/features/catalogue/repositories/catalogue.pg-repository.js";
 import { createPool } from "../../../../src/shared/database/pool.js";
@@ -36,8 +37,11 @@ describe("catalogue persistence", () => {
     const second = createPool({ connectionString: url });
     try {
       const [a, b] = await Promise.all([
-        new PostgresCatalogueRepository(database.pool).createShowroom(showroom, "admin"),
-        new PostgresCatalogueRepository(second).createShowroom(showroom, "admin"),
+        new PostgresCatalogueRepository(database.pool, findRuleProblems).createShowroom(
+          showroom,
+          "admin",
+        ),
+        new PostgresCatalogueRepository(second, findRuleProblems).createShowroom(showroom, "admin"),
       ]);
       const outcomes = [a, b].map((r) => (r.ok ? "created" : r.reason)).sort();
       expect(outcomes).toEqual(["created", "exists"]);
@@ -46,7 +50,7 @@ describe("catalogue persistence", () => {
     } finally {
       await second.end();
     }
-    const catalogue = new PostgresCatalogueRepository(database.pool);
+    const catalogue = new PostgresCatalogueRepository(database.pool, findRuleProblems);
     expect(
       await catalogue.replaceShowroom({ ...showroom, isActive: false }, null, "admin"),
     ).toMatchObject({
@@ -63,7 +67,7 @@ describe("catalogue persistence", () => {
   });
 
   it("catalogue: adds a car, creating its brand and model, and refuses a duplicate", async () => {
-    const catalogue = new PostgresCatalogueRepository(database.pool);
+    const catalogue = new PostgresCatalogueRepository(database.pool, findRuleProblems);
     const car = {
       id: "roxx-mx1",
       brand: "Mahindra",

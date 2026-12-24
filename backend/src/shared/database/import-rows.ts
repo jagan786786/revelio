@@ -16,15 +16,21 @@ export const IMPORT_BODY_LIMIT = 512 * 1024;
 export const importBody = z.strictObject({
   rows: z.array(z.unknown()).min(1).max(MAX_IMPORT_ROWS),
   save: z.boolean(),
-  confirmUnusual: z.boolean().default(false),
-  /** By row: the warning the admin said yes to (null = that row had none). */
-  reviewedWarnings: z.array(z.string().max(1_000).nullable()).max(MAX_IMPORT_ROWS).optional(),
+  /** Sent by older versions of the app. One yes for every row is no longer enough: ignored. */
+  confirmUnusual: z.unknown().optional(),
+  /**
+   * By row: the `approval` of the warning the admin said yes to (null = that row had none). A
+   * row that warns without one is asked about, whatever was said about the others.
+   */
+  approvals: z.array(z.string().max(300).nullable()).max(MAX_IMPORT_ROWS).default([]),
 });
 
 export type RowReport = {
   ok: boolean;
   problem: string | null;
   /** Looks wrong, but the admin may say it is right. */ unusual: boolean;
+  /** Send this back in `approvals` to say so. It stops fitting when the comparison changes. */
+  approval: string | null;
 };
 export type ImportReport = { saved: boolean; rows: RowReport[] };
 
@@ -40,16 +46,18 @@ export function importRows<T>(
 ): Promise<ImportReport> {
   const writeOne = async (client: PoolClient, raw: unknown, index: number): Promise<RowReport> => {
     const parsed = options.schema.safeParse(raw);
-    if (!parsed.success) return { ok: false, problem: describe(parsed.error), unusual: false };
+    if (!parsed.success)
+      return { ok: false, problem: describe(parsed.error), unusual: false, approval: null };
     await client.query("SAVEPOINT one_row");
     try {
       await options.write(client, parsed.data, index);
-      return { ok: true, problem: null, unusual: false };
+      return { ok: true, problem: null, unusual: false, approval: null };
     } catch (error) {
       if (!(error instanceof DomainError)) throw error;
       await client.query("ROLLBACK TO SAVEPOINT one_row");
       const unusual = error instanceof UnusualAmountError;
-      return { ok: false, problem: error.message, unusual };
+      const approval = unusual ? error.approval : null;
+      return { ok: false, problem: error.message, unusual, approval };
     }
   };
   const writeAll = async (client: PoolClient): Promise<ImportReport> => {

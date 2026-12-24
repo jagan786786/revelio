@@ -36,7 +36,9 @@ export class InMemoryPublisher implements PricePublisher {
         new PriceVersionConflictError(`The current price already starts on ${open.validFrom}.`),
       );
     }
-    check(open ? { amount: open.amount, validFrom: open.validFrom } : null);
+    check(
+      open ? { amount: open.amount, validFrom: open.validFrom, version: String(open.id) } : null,
+    );
     if (open) open.validTo = input.effectiveFrom;
     const created = {
       id: this.data.prices.length + 1,

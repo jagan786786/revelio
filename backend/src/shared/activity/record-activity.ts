@@ -36,14 +36,18 @@ export type Activity = {
 
 const SQL_RECORD = `
   INSERT INTO admin_activity (created_by, action, entity_type, entity_id, details)
-  VALUES ($1, $2, $3, $4, $5::jsonb)`;
+  VALUES ($1, $2, $3, $4, $5::jsonb) RETURNING id`;
 
-export async function recordActivity(client: PoolClient, activity: Activity): Promise<void> {
-  await client.query(SQL_RECORD, [
+/** Returns the entry's id, for a change whose end is written later (see the team feature). */
+export async function recordActivity(client: PoolClient, activity: Activity): Promise<number> {
+  const { rows } = await client.query<{ id: number }>(SQL_RECORD, [
     activity.by,
     activity.action,
     activity.entity,
     String(activity.entityId),
     JSON.stringify(activity.details ?? {}),
   ]);
+  const id = rows[0]?.id;
+  if (id === undefined) throw new Error("INSERT … RETURNING returned no row");
+  return id;
 }

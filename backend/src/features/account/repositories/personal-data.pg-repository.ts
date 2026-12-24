@@ -70,6 +70,15 @@ const SQL_BLANK_NOTES_ABOUT = `
 const SQL_UNLINK_TEAM_MEMBER = `
   UPDATE admin_activity SET entity_id = $2 WHERE entity_type = 'team_member' AND entity_id = $1`;
 
+/**
+ * Reviews an admin made: the decision stays with the quote or rule, the person's id goes. Table →
+ * the column that names them, and what they get in their export (never the evidence itself).
+ */
+export const REVIEWED_TABLES = Object.freeze({
+  offer_reviews: { by: "reviewer_id", columns: `id, offer_id, decision, reason, reviewed_at` },
+  tax_rules: { by: "reviewed_by", columns: `id, component, issuing_authority, reviewed_at` },
+} as const);
+
 /** What `created_by` becomes once the person's account is closed. */
 export const ERASED_AUTHOR = "erased";
 
@@ -111,6 +120,17 @@ const SQL_UNLINK_AUTHORED = sqlFor(
   (t) => `UPDATE ${t} SET created_by = $2 WHERE created_by = $1`,
 );
 
+type ReviewedTable = keyof typeof REVIEWED_TABLES;
+const REVIEWED = Object.keys(REVIEWED_TABLES) as ReviewedTable[];
+const SQL_EXPORT_REVIEWED = sqlFor(REVIEWED, (t) => {
+  const { by, columns } = REVIEWED_TABLES[t];
+  return `SELECT ${columns} FROM ${t} WHERE ${by} = $1`;
+});
+const SQL_UNLINK_REVIEWED = sqlFor(REVIEWED, (t) => {
+  const { by } = REVIEWED_TABLES[t];
+  return `UPDATE ${t} SET ${by} = $2 WHERE ${by} = $1`;
+});
+
 // Every table is read as it was at one moment, even if the person is using the app meanwhile.
 const SQL_SNAPSHOT = `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`;
 
@@ -138,6 +158,9 @@ export class PostgresPersonalDataStore implements PersonalDataStore, ClosedAccou
       for (const table of AUTHORED) {
         records[`${table}_entered_by_you`] = await read(SQL_EXPORT_AUTHORED[table]);
       }
+      for (const table of REVIEWED) {
+        records[`${table}_reviewed_by_you`] = await read(SQL_EXPORT_REVIEWED[table]);
+      }
       records.notes_about_your_enquiries = await read(SQL_EXPORT_NOTES_ABOUT);
       return records;
     });
@@ -159,6 +182,9 @@ export class PostgresPersonalDataStore implements PersonalDataStore, ClosedAccou
           ERASED_AUTHOR,
         ]);
         changed[`${table}_unlinked`] = rowCount ?? 0;
+      }
+      for (const table of REVIEWED) {
+        await client.query(SQL_UNLINK_REVIEWED[table], [userId, ERASED_AUTHOR]);
       }
       await client.query(SQL_UNLINK_TEAM_MEMBER, [userId, ERASED_AUTHOR]);
       const notes = await client.query(SQL_BLANK_NOTES_ABOUT, [userId]);

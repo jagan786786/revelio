@@ -16,6 +16,7 @@ import { Database } from "./shared/database/database.js";
 import { createLogger } from "./shared/logging/logger.js";
 
 const SHUTDOWN_GRACE_MS = 10_000;
+const SETTLE_ROLES_MS = 5 * 60 * 1_000;
 const DAY_MS = 24 * 60 * 60 * 1_000;
 
 const config = loadConfig();
@@ -23,7 +24,10 @@ const config = loadConfig();
 const logger = createLogger(config);
 
 // Creates the Database and Clerk singletons, then every service from them.
-const { outbox, blankOldEnquiries, ...dependencies } = createContainer(config, logger);
+const { outbox, alerts, blankOldEnquiries, settleRoleChanges, ...dependencies } = createContainer(
+  config,
+  logger,
+);
 const app = await buildApp({ config, logger, ...dependencies });
 
 // Attached once the logger exists. The pool already ignores these errors safely until then.
@@ -37,6 +41,14 @@ async function applyRetention(): Promise<void> {
     if (blanked > 0) app.log.info({ blanked }, "blanked buyers' details in old enquiries");
   } catch (error) {
     app.log.error({ err: error }, "blanking old enquiries failed; it runs again tomorrow");
+  }
+}
+
+async function settleRoles(): Promise<void> {
+  try {
+    await settleRoleChanges();
+  } catch (error) {
+    app.log.warn({ err: error }, "settling interrupted role changes failed; it runs again soon");
   }
 }
 
@@ -55,6 +67,7 @@ async function shutdown(signal: string): Promise<void> {
 
   try {
     await app.close(); // stop accepting connections, finish in-flight requests
+    alerts.stop();
     await outbox.stop(); // finish the event in hand; the rest are stored for the next start
     await Database.disconnect();
     process.exit(0);
@@ -84,6 +97,12 @@ process.on("unhandledRejection", (reason) => {
 try {
   await app.listen({ host: config.host, port: config.port });
   outbox.start();
+  alerts.start();
+  if (config.env === "production" && config.onCallEmails.length === 0) {
+    app.log.warn("ON_CALL_EMAILS is not set: nobody is told when the API is in trouble");
+  }
+  void settleRoles();
+  setInterval(() => void settleRoles(), SETTLE_ROLES_MS).unref();
   void applyRetention();
   setInterval(() => void applyRetention(), DAY_MS).unref();
 } catch (error) {

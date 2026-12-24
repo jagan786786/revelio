@@ -2,6 +2,7 @@
  * DTO (in): valid queries and bodies for the showrooms endpoints.
  */
 import { z } from "zod";
+import { NEARBY_RADIUS_KM } from "../../../shared/domain/nearby.js";
 import { paise } from "../../../shared/utils/money.js";
 import { OWNER_TYPES, PAYMENT_MODES } from "../../../shared/domain/purchase.js";
 import {
@@ -19,7 +20,7 @@ const isoDate = z.iso.date("must be a date like 2026-12-11");
 export const comparisonQuery = z.strictObject({
   variantId: slug("variant"),
   pincode: z.string().regex(/^[1-9][0-9]{5}$/, "must be a 6-digit Indian pincode"),
-  radiusKm: z.coerce.number().int().min(1).max(50).default(20),
+  radiusKm: z.coerce.number().int().min(1).max(50).default(NEARBY_RADIUS_KM),
   sort: z.enum(RANKINGS).default("value"),
   ownerType: z.enum(OWNER_TYPES).default("individual"),
   paymentMode: z.enum(PAYMENT_MODES).default("cash"),
@@ -102,6 +103,8 @@ export const newOfferBody = z.strictObject({
 export const offerListQuery = z.object({
   showroomId: slug("showroom").optional(),
   variantId: slug("variant").optional(),
+  /** "waiting": only quotes nobody has decided on. */
+  review: z.literal("waiting").optional(),
   after: z.coerce.number().int().positive().optional(),
 });
 
@@ -112,6 +115,25 @@ export const correctOfferBody = z.strictObject({ ...quoteFields, reason, confirm
 
 /** POST /v1/admin/showroom-offers/:offerId/withdraw */
 export const withdrawOfferBody = z.strictObject({ reason });
+
+const evidenceRef = z.string().trim().min(3).max(500);
+
+/** POST /v1/admin/showroom-offers/:offerId/reviews */
+export const reviewBody = z.discriminatedUnion("decision", [
+  z.strictObject({
+    decision: z.literal("approved"),
+    /** The quote's version when the reviewer opened it. */
+    version: z.number().int().positive(),
+    evidenceRef,
+    reason: reason.nullable().default(null),
+  }),
+  z.strictObject({
+    decision: z.literal("rejected"),
+    version: z.number().int().positive(),
+    evidenceRef: evidenceRef.nullable().default(null),
+    reason,
+  }),
+]);
 
 /** Rows in one import. Each is checked on its own, so one bad row is reported, not a 400. */
 export const MAX_IMPORT_ROWS = 100;

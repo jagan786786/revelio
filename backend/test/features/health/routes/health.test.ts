@@ -16,4 +16,9 @@ describe("health probes", () => {
     expect(response.statusCode).toBe(503);
     expect(response.json()).toMatchObject({ code: "not_ready" });
   });
+
+  it("has no /metrics until a token is set", async () => {
+    const app = await start();
+    expect((await app.inject({ url: "/metrics" })).statusCode).toBe(404);
+  });
 });

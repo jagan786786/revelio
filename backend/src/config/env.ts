@@ -72,6 +72,13 @@ const schema = z.object({
   /** Where the app is, for links in emails. */
   APP_URL: z.url().default("http://localhost:3000"),
 
+  // Optional: GET /metrics answers only with this token. Unset = the endpoint is off.
+  METRICS_TOKEN: optionalSecret.pipe(
+    z.string().min(16, "use at least 16 random characters").optional(),
+  ),
+  // Who is told when the API is in trouble (needs RESEND_API_KEY and EMAIL_FROM).
+  ON_CALL_EMAILS: commaSeparated.pipe(z.array(z.email())),
+
   CLERK_SECRET_KEY: optionalSecret.pipe(
     z.string().startsWith("sk_", "must be a Clerk secret key (sk_…)").optional(),
   ),
@@ -100,6 +107,9 @@ export type Config = {
   rateLimitPerIpPerMinute: number;
   /** `null`: no emails are sent; everything is still in the app. */
   email: { apiKey: string; from: string; appUrl: string; enquiryAlertsTo: string[] } | null;
+  metricsToken: string | null;
+  /** Empty: problems are only logged. */
+  onCallEmails: string[];
   /** Days a closed enquiry keeps the buyer's details; null = for ever. */
   enquiryKeepDays: number | null;
   /** `null` turns the admin routes off. */
@@ -126,6 +136,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (recipients.length > 0 && (!apiKey || !from)) {
     throw new Error(
       "Invalid configuration:\n  ENQUIRY_ALERT_EMAILS: needs RESEND_API_KEY and EMAIL_FROM too",
+    );
+  }
+
+  if (value.ON_CALL_EMAILS.length > 0 && (!apiKey || !from)) {
+    throw new Error(
+      "Invalid configuration:\n  ON_CALL_EMAILS: needs RESEND_API_KEY and EMAIL_FROM too",
     );
   }
 
@@ -156,6 +172,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       apiKey && from
         ? { apiKey, from, appUrl: value.APP_URL.replace(/\/$/, ""), enquiryAlertsTo: recipients }
         : null,
+    metricsToken: value.METRICS_TOKEN ?? null,
+    onCallEmails: value.ON_CALL_EMAILS,
     enquiryKeepDays: value.ENQUIRY_KEEP_DAYS || null,
     clerk: value.CLERK_SECRET_KEY
       ? {

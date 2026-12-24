@@ -14,6 +14,7 @@ import {
   newOfferBody,
   offerIdParams,
   offerListQuery,
+  reviewBody,
   showroomParams,
   showroomQuery,
   toLines,
@@ -26,6 +27,7 @@ import {
   toShowroomJson,
 } from "../dto/showroom.response.js";
 import type { ImportRow, OfferRecordService } from "../services/offer-record.service.js";
+import type { OfferReviewService } from "../services/offer-review.service.js";
 import type { ShowroomUseCases } from "../services/showroom.service.js";
 
 /** Offers change during the day (admins publish them), so cache comparisons briefly. */
@@ -35,6 +37,7 @@ export class ShowroomController {
   constructor(
     private readonly service: ShowroomUseCases,
     private readonly records: OfferRecordService,
+    private readonly reviews: OfferReviewService,
     private readonly clock: Clock = systemClock,
   ) {}
 
@@ -68,6 +71,26 @@ export class ShowroomController {
     );
   };
 
+  /** GET /v1/showroom-offers/:offerId: can the quote an alert was about still be had? */
+  getOfferStatus = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { offerId } = parseOrThrow(offerIdParams, request.params);
+    return ok(reply, await this.service.getOfferStatus(offerId), cacheControl.noStore);
+  };
+
+  /** GET /v1/admin/showroom-offers/:offerId/reviews (reviewers): decisions and evidence */
+  listReviews = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { offerId } = parseOrThrow(offerIdParams, request.params);
+    return ok(reply, { data: await this.reviews.list(offerId) }, cacheControl.private);
+  };
+
+  /** POST /v1/admin/showroom-offers/:offerId/reviews (reviewers) */
+  reviewOffer = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { offerId } = parseOrThrow(offerIdParams, request.params);
+    const review = parseOrThrow(reviewBody, request.body);
+    const { userId } = principalOf(request);
+    return created(reply, await this.reviews.review(offerId, { ...review, by: userId }));
+  };
+
   /** POST /v1/admin/showroom-offers (admin) */
   publishOffer = async (request: FastifyRequest, reply: FastifyReply) => {
     const { confirmUnusual, ...body } = parseOrThrow(newOfferBody, request.body);
@@ -85,9 +108,13 @@ export class ShowroomController {
 
   /** GET /v1/admin/showroom-offers: every quote, newest first */
   listOffers = async (request: FastifyRequest, reply: FastifyReply) => {
-    const { showroomId, variantId, after } = parseOrThrow(offerListQuery, request.query);
+    const { showroomId, variantId, review, after } = parseOrThrow(offerListQuery, request.query);
     const page = await this.records.list(
-      { showroomId: showroomId ?? null, variantId: variantId ?? null },
+      {
+        showroomId: showroomId ?? null,
+        variantId: variantId ?? null,
+        toReview: review === "waiting",
+      },
       after ?? null,
     );
     return ok(

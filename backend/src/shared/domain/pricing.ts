@@ -98,3 +98,17 @@ export type InsuranceVersion = {
   validUntil: IsoDate | null;
   source: string;
 };
+
+/** A car at its price in one state on one day, with the rules in force there. */
+export type RuleCheckInput = {
+  variant: Variant;
+  amount: Paise;
+  location: Pick<Location, "stateCode" | "stateName" | "rtoCode">;
+  rules: readonly TaxRule[];
+  asOf: IsoDate;
+};
+/**
+ * What stops us pricing the car for some kind of buyer: a charge with no rule, or two rules that
+ * both fit. Empty = every buyer gets a price. Met by the fair-price engine.
+ */
+export type RuleProblemFinder = (input: RuleCheckInput) => string[];

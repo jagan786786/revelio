@@ -12,6 +12,8 @@ const isoDate = z.iso.date("must be a date like 2026-12-11");
 const stateCode = z.string().regex(/^[A-Z]{2}$/, "must be a 2-letter state code like TG");
 const bandBps = z.number().int().min(1).max(2_000);
 const source = z.string().trim().min(3).max(300);
+/** "Transport Department, Government of Telangana" */
+const issuingAuthority = z.string().trim().min(3).max(200);
 
 /** Exactly one of the two: a share of the ex-showroom price, or a fixed amount. */
 const charge = z
@@ -36,9 +38,13 @@ export const replaceRuleBody = z.strictObject({
   effectiveFrom: isoDate,
   /** Left out: ends when the replaced version would have. null: never ends. */
   effectiveUntil: isoDate.nullable().optional(),
+  issuingAuthority,
   sourceReference: source,
   notes: z.string().trim().max(500).nullable().default(null),
 });
+
+/** POST /v1/admin/tax-rules/:id/review: compared with what the authority published */
+export const reviewRuleBody = z.strictObject({ issuingAuthority });
 
 /** POST /v1/admin/tax-rules */
 export const newRuleBody = z
@@ -72,6 +78,7 @@ export const newRuleBody = z
     charge,
     effectiveFrom: isoDate,
     effectiveUntil: isoDate.nullable().default(null),
+    issuingAuthority,
     sourceReference: source,
     notes: z.string().trim().max(500).nullable().default(null),
     isException: z.boolean().default(false),

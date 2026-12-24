@@ -3,14 +3,12 @@ import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import { AlreadyWithdrawnError, RecordNotFoundError } from "../../../shared/domain/admin-entry.js";
 import { DomainError } from "../../../shared/errors/problem.js";
-import { todayInIndia } from "../../../shared/utils/time.js";
-import type { IsoDate } from "../../../shared/utils/types.js";
-import type { NewShowroomOffer, ShowroomOffer } from "../models/showroom.model.js";
+import type { NewShowroomOffer, ReviewDecision, ShowroomOffer } from "../models/showroom.model.js";
 import {
-  announceOffer,
   insertLines,
   OFFER_COLUMNS,
   publishOffer,
+  SQL_LOCK_SHOWROOM,
   totalOf,
   withLines,
   type OfferRow,
@@ -30,12 +28,16 @@ type RecordRow = OfferRow & {
   created_at: Date;
   withdrawn_at: Date | null;
   withdrawn_reason: string | null;
+  version: number;
+  review: ReviewDecision | null;
+  replaces_id: number | null;
 };
 
 const SQL_SELECT = `
   SELECT ${OFFER_COLUMNS}, s.name AS showroom_name,
          concat_ws(' ', b.name, m.name, v.name) AS variant_name,
-         o.notes, o.created_at, o.withdrawn_at, o.withdrawn_reason
+         o.notes, o.created_at, o.withdrawn_at, o.withdrawn_reason, o.version, o.review,
+         o.replaces_id
     FROM showroom_offers o
     JOIN showrooms s ON s.id = o.showroom_id
     JOIN variants v ON v.id = o.variant_id
@@ -46,20 +48,16 @@ const SQL_LIST = `${SQL_SELECT}
    WHERE ($1::text IS NULL OR o.showroom_id = $1)
      AND ($2::text IS NULL OR o.variant_id = $2)
      AND ($3::bigint IS NULL OR o.id < $3)
+     AND (NOT $5::boolean OR (o.review IS NULL AND o.withdrawn_at IS NULL
+                              AND (upper_inf(o.valid_during) OR upper(o.valid_during) > CURRENT_DATE)))
    ORDER BY o.id DESC
    LIMIT $4`;
 
 const SQL_FIND = `${SQL_SELECT} WHERE o.id = $1`;
 
-const SQL_LOCK_SHOWROOM = `
-  SELECT 1 FROM showrooms
-   WHERE id = (SELECT showroom_id FROM showroom_offers WHERE id = $1)
-     FOR NO KEY UPDATE`;
-
 // Read after the lock is held, so it sees what the previous holder committed.
 const SQL_LOCK_VERSION = `
-  SELECT showroom_id, variant_id, lower(valid_during) AS valid_from,
-         withdrawn_at IS NOT NULL AS withdrawn
+  SELECT showroom_id, variant_id, withdrawn_at IS NOT NULL AS withdrawn
     FROM showroom_offers WHERE id = $1 FOR UPDATE`;
 
 const SQL_WITHDRAW = `
@@ -67,8 +65,9 @@ const SQL_WITHDRAW = `
 
 const SQL_INSERT_CORRECTED = `
   INSERT INTO showroom_offers
-    (showroom_id, variant_id, valid_during, waiting_days, source, collected_on, notes, created_by)
-  SELECT showroom_id, variant_id, valid_during, $2, $3::offer_source, $4::date, $5, $6
+    (showroom_id, variant_id, valid_during, waiting_days, source, collected_on, notes, created_by,
+     replaces_id)
+  SELECT showroom_id, variant_id, valid_during, $2, $3::offer_source, $4::date, $5, $6, id
     FROM showroom_offers WHERE id = $1
   RETURNING id`;
 
@@ -84,7 +83,6 @@ const SQL_EXTEND_PREVIOUS = `
 type LockedVersion = {
   showroom_id: string;
   variant_id: string;
-  valid_from: IsoDate;
   withdrawn: boolean;
 };
 
@@ -97,6 +95,7 @@ export class PostgresOfferRecordRepository implements OfferRecordRepository {
       filter.variantId,
       after,
       limit,
+      filter.toReview,
     ]);
     return this.toRecords(rows);
   }
@@ -120,12 +119,6 @@ export class PostgresOfferRecordRepository implements OfferRecordRepository {
       const newId = rows[0]?.id;
       if (newId === undefined) throw new Error("INSERT … RETURNING returned no row");
       await insertLines(client, newId, correction);
-      // Buyers already know about a quote that has started. One that hasn't was going to be
-      // announced on its day; that alert finds it withdrawn, so the right version gets its own.
-      if (wrong.valid_from > todayInIndia(new Date())) {
-        const { showroom_id: showroomId, variant_id: variantId } = wrong;
-        await announceOffer(client, { offerId: newId, showroomId, variantId }, wrong.valid_from);
-      }
       await recordActivity(client, {
         by: correction.createdBy,
         action: "quote.corrected",
@@ -191,6 +184,9 @@ export class PostgresOfferRecordRepository implements OfferRecordRepository {
       createdAt: row.created_at,
       withdrawnAt: row.withdrawn_at,
       withdrawnReason: row.withdrawn_reason,
+      version: row.version,
+      review: row.review,
+      replacesId: row.replaces_id,
     }));
   }
 }

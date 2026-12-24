@@ -11,8 +11,14 @@ type Named = {
   total: number;
   items: { id: string | number; name?: string; showroomId?: string }[];
 };
-type Overview = Record<
-  "oldQuotes" | "hiddenQuotes" | "showroomsWithoutQuote" | "carsWithoutPrice",
+type Overview = { oldestPendingAt: string | null } & Record<
+  | "oldQuotes"
+  | "hiddenQuotes"
+  | "showroomsWithoutQuote"
+  | "carsWithoutPrice"
+  | "quotesToReview"
+  | "casesWithoutRule"
+  | "unreviewedRules",
   Named
 >;
 // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
@@ -37,5 +43,26 @@ describe("admin home", () => {
     const after = await overview();
     expect(after.carsWithoutPrice.total).toBe(before.carsWithoutPrice.total + 1);
     expect(after.carsWithoutPrice.items.map((i) => i.id)).toContain("safari-pure");
+  });
+
+  it("lists what buyers can't rely on yet: quotes, rules, late notifications", async () => {
+    const before = await overview();
+    expect(before.casesWithoutRule.total).toBe(0);
+    expect(before.oldestPendingAt).toBeNull();
+    await api.pool.query(
+      "UPDATE showroom_offers SET review = NULL WHERE showroom_id = 'city-motors'",
+    );
+    // A rule changed behind the API's back: the site can't price a car, so the home page says so.
+    await api.pool.query(
+      "UPDATE tax_rules SET withdrawn_at = now() WHERE component = 'registration'",
+    );
+    await api.pool.query(
+      `INSERT INTO outbox_events (kind, payload, due_at) VALUES ('quote.published', '{}', now() - interval '1 hour')`,
+    );
+    const after = await overview();
+    expect(after.quotesToReview.total).toBeGreaterThan(before.quotesToReview.total);
+    expect(after.casesWithoutRule.total).toBeGreaterThan(0);
+    expect(after.unreviewedRules.total).toBeGreaterThan(0);
+    expect(after.oldestPendingAt).not.toBeNull();
   });
 });

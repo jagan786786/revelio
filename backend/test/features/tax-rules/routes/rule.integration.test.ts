@@ -9,6 +9,9 @@ type Rule = {
   validFrom: string;
   validUntil: string | null;
   replaced: boolean;
+  issuingAuthority: string | null;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
 };
 type Listed = {
   rules: Rule[];
@@ -26,6 +29,7 @@ beforeAll(async () => {
 });
 
 const RULES = "/v1/admin/tax-rules";
+const issuingAuthority = "Transport Department, Government of Telangana";
 const post = (path: string, body: object = {}) =>
   api.call<{ id: number; code: string; reopenedId: number }>("admin-token", "POST", path, body);
 const list = async () => (await api.call<Listed>("admin-token", "GET", RULES)).body;
@@ -51,7 +55,7 @@ describe("tax rules", () => {
     expect((thar?.afterPaise ?? 0) - (thar?.beforePaise ?? 0)).toBe(40_000);
     expect(await line("registration", inDays(5))).toBe(before); // nothing saved
 
-    const body = { ...change, sourceReference: "G.O. 12, Transport Dept" };
+    const body = { ...change, issuingAuthority, sourceReference: "G.O. 12, Transport Dept" };
     const saved = await post(`${path}/replace`, body);
     expect(saved.status, JSON.stringify(saved.body)).toBe(201);
     expect(await line("registration", inDays(2))).toBe(before);
@@ -79,6 +83,7 @@ describe("tax rules", () => {
       charge: ending?.charge,
       effectiveFrom: inDays(1),
       effectiveUntil: null,
+      issuingAuthority,
       sourceReference: "EV policy extended",
     });
     expect(saved.status, JSON.stringify(saved.body)).toBe(201);
@@ -92,6 +97,7 @@ describe("tax rules", () => {
     const body = {
       charge: { amountPaise: 120_000 },
       effectiveFrom: inDays(4),
+      issuingAuthority,
       sourceReference: "Notification 7",
     };
     const path = `${RULES}/${rule?.id ?? 0}/replace`;
@@ -104,8 +110,44 @@ describe("tax rules", () => {
     const body = {
       charge: { rateBps: 100, amountPaise: 100 },
       effectiveFrom: inDays(1),
+      issuingAuthority,
       sourceReference: "Both",
     };
     expect((await post(`${RULES}/${rule?.id ?? 0}/replace`, body)).status).toBe(400);
+  });
+
+  it("records who compared a rule with the order, once with its new version again", async () => {
+    const cess = async () => (await list()).rules.find((r) => r.component === "road_safety_cess");
+    const rule = await cess();
+    expect(rule).toMatchObject({ issuingAuthority: null, reviewedBy: null, reviewedAt: null });
+    expect((await post(`${RULES}/${rule?.id ?? 0}/review`)).status).toBe(400);
+    expect((await post(`${RULES}/${rule?.id ?? 0}/review`, { issuingAuthority })).status).toBe(200);
+    expect(await cess()).toMatchObject({ issuingAuthority, reviewedBy: "user_admin" });
+
+    const body = { charge: { amountPaise: 6_000_00 }, effectiveFrom: inDays(2), issuingAuthority };
+    const next = await post(`${RULES}/${rule?.id ?? 0}/replace`, {
+      ...body,
+      sourceReference: "Act 9",
+    });
+    const { rules } = await list();
+    expect(rules.find((r) => r.id === next.body.id)).toMatchObject({ reviewedBy: null });
+    expect(rules.find((r) => r.id === rule?.id)).toMatchObject({ reviewedBy: "user_admin" });
+  });
+
+  it("won't end a rule that cars on sale still need", async () => {
+    const rule = (await list()).rules.find(
+      (r) => r.component === "registration" && r.conditions.fuels === null && !r.replaced,
+    );
+    const ends = {
+      charge: rule?.charge,
+      effectiveFrom: inDays(1),
+      effectiveUntil: inDays(20),
+      issuingAuthority,
+      sourceReference: "Ends without a successor",
+    };
+    const refused = await post(`${RULES}/${rule?.id ?? 0}/replace`, ends);
+    expect(refused.body.code).toBe("rule_gap");
+    expect(JSON.stringify(refused.body)).toContain("registration");
+    expect((await list()).rules.find((r) => r.id === rule?.id)?.validUntil).toBe(rule?.validUntil);
   });
 });

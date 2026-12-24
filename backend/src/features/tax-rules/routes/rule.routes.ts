@@ -6,6 +6,7 @@
  *   GET  /v1/admin/tax-rules                  rules and insurance ranges, now and coming
  *   POST /v1/admin/tax-rules/:id/preview      what a change would do to buyers' prices
  *   POST /v1/admin/tax-rules/:id/replace      a new version from a date
+ *   POST /v1/admin/tax-rules/:id/review       compared with the authority's own text
  *   POST /v1/admin/tax-rules/:id/undo         take the latest version back
  */
 import type { FastifyInstance } from "fastify";
@@ -22,5 +23,6 @@ export function ruleRoutes(app: FastifyInstance, controller: RuleController): vo
   app.get("/v1/admin/tax-rules", { config: ACCESS }, controller.list);
   app.post("/v1/admin/tax-rules/:id/preview", { config: WRITE }, controller.preview);
   app.post("/v1/admin/tax-rules/:id/replace", { config: WRITE }, controller.replaceRule);
+  app.post("/v1/admin/tax-rules/:id/review", { config: WRITE }, controller.reviewRule);
   app.post("/v1/admin/tax-rules/:id/undo", { config: WRITE }, controller.undoRule);
 }

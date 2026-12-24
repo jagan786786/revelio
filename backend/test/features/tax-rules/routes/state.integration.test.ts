@@ -42,6 +42,7 @@ describe("adding rules and states", () => {
     conditions: { ...usual, fuels: ["diesel"], ownerType: "individual", paymentMode: null },
     charge: { rateBps: 900 },
     effectiveFrom: inDays(0),
+    issuingAuthority: "Test Transport Department",
     sourceReference: "Test waiver",
   };
 
@@ -77,16 +78,20 @@ describe("adding rules and states", () => {
     ).toBe(201);
     const pincode = { pincode: "560034", rtoCode: "KA-01", locality: "Koramangala" };
     await post("pincodes", { ...pincode, latitude: 12.93, longitude: 77.62 });
-    await post("ex-showroom-prices", {
+    const price = {
       variantId: "thar-lx-4wd-at",
       stateCode: "KA",
       amountPaise: rupees(15_40_000),
       effectiveFrom: inDays(0),
       source: "Price list",
       confirmUnusual: true,
-    });
+    };
+    // No price before there are rules to complete it with.
+    const early = await post("ex-showroom-prices", price);
+    expect(early.body.code).toBe("rules_incomplete");
+    expect(early.body.detail).toContain("road tax");
     const place = "variantId=thar-lx-4wd-at&pincode=560034";
-    expect((await priceFor(place)).code).toBe("rule_not_available");
+    expect((await priceFor(place)).code).toBe("price_not_available");
 
     for (const [component, charge] of [
       ["road_tax", { rateBps: 1_700 }],
@@ -96,6 +101,38 @@ describe("adding rules and states", () => {
       const added = await post("tax-rules", { ...rule, conditions: usual });
       expect(added.status, JSON.stringify(added.body)).toBe(201);
     }
+    expect((await post("ex-showroom-prices", price)).status).toBe(201);
     expect(await roadTax(place)).toBe(rupees(2_61_800));
+
+    // Now a car on sale depends on them.
+    const { rows } = await api.pool.query<{ id: number }>(
+      "SELECT id FROM tax_rules WHERE jurisdiction_code = 'KA' AND component = 'road_tax'",
+    );
+    const undone = await post(`tax-rules/${String(rows[0]?.id)}/undo`);
+    expect(undone.body.code).toBe("rule_gap");
+    expect(await roadTax(place)).toBe(rupees(2_61_800));
+  });
+
+  it("refuses a price some kinds of buyer would get an error for", async () => {
+    const state = { code: "GA", name: "Goa", lowBps: 250, highBps: 300, source: "Test band" };
+    await post("states", state);
+    const goa = { ...hybrid, jurisdiction: { level: "state", code: "GA" } };
+    await post("tax-rules", {
+      ...goa,
+      component: "registration",
+      charge: { amountPaise: rupees(600) },
+      conditions: usual,
+    });
+    await post("tax-rules", { ...goa, conditions: { ...usual, ownerType: "individual" } });
+    const refused = await post("ex-showroom-prices", {
+      variantId: "creta-sx-o",
+      stateCode: "GA",
+      amountPaise: rupees(16_00_000),
+      effectiveFrom: inDays(0),
+      source: "Price list",
+      confirmUnusual: true,
+    });
+    expect(refused.body).toMatchObject({ code: "rules_incomplete" });
+    expect(refused.body.detail).toMatch(/second car|company/);
   });
 });

@@ -4,8 +4,9 @@
  * with fakes and call it in memory.
  */
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from "fastify";
-import { REDACTED_PATHS } from "./shared/logging/logger.js";
+import { LOG_OPTIONS } from "./shared/logging/logger.js";
 import type { Config } from "./config/env.js";
+import { watchRequests } from "./shared/monitoring/watch-requests.js";
 import { registerRoutes, type RouteDependencies } from "./routes.js";
 import { registerErrorHandling } from "./shared/plugins/error-handler.js";
 import { registerSecurity, requestId } from "./shared/plugins/security.js";
@@ -39,7 +40,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
       ? { logger: false as const }
       : typeof deps.logger === "object"
         ? { loggerInstance: deps.logger }
-        : { logger: { level: config.logLevel, redact: REDACTED_PATHS } }; // never log credentials
+        : { logger: { level: config.logLevel, ...LOG_OPTIONS } };
 
   const app = Fastify({
     ...logging,
@@ -58,6 +59,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     return503OnClosing: true,
   });
 
+  watchRequests(app, deps.metricsSource.metrics);
   await registerSecurity(app, config);
   registerErrorHandling(app);
   // Before the routes: it checks each route declares an access policy as it is added.

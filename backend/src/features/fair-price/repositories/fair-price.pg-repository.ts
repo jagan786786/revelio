@@ -36,7 +36,8 @@ const SQL_TAX_RULES = `${SELECT_TAX_RULE}
  * transaction on a single connection (withTransaction).
  */
 export class PostgresFairPriceRepository implements FairPriceRepository {
-  constructor(private readonly pool: Pool) {}
+  /** A pool, or one connection when everything must come from one snapshot. */
+  constructor(private readonly pool: Pick<Pool, "query">) {}
 
   async listActiveVariants(): Promise<Variant[]> {
     const { rows } = await this.pool.query<VariantRow>(SQL_ACTIVE_VARIANTS);

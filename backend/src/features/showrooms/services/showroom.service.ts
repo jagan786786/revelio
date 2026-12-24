@@ -12,15 +12,18 @@ import type { IsoDate } from "../../../shared/utils/types.js";
 import { evaluateOffer, requiredCharges } from "../engine/offer-evaluator.js";
 import { rankOffers } from "../engine/ranking.js";
 import { OfferEntryCheck } from "./offer-entry-check.js";
-import { PincodeNotLocatedError, ShowroomNotFoundError } from "../errors/showroom.errors.js";
 import {
-  NO_OFFER_LISTENER,
+  OfferNotFoundError,
+  PincodeNotLocatedError,
+  ShowroomNotFoundError,
+} from "../errors/showroom.errors.js";
+import {
   type ComparisonRequest,
   type FairPriceForShowrooms,
   type FairPriceSource,
   type LineAuditor,
   type NewShowroomOffer,
-  type OfferListener,
+  type OfferStatus,
   type PublishedOffer,
   type Showroom,
   type ShowroomComparison,
@@ -40,6 +43,8 @@ export interface ShowroomUseCases {
     asOf?: IsoDate,
   ): Promise<{ showroom: Showroom; offers: ShowroomOffer[]; asOf: IsoDate }>;
   findContact(showroomId: string, variantId: string): Promise<ShowroomContact | null>;
+  /** Whether a quote a buyer was told about can still be had. */
+  getOfferStatus(offerId: number): Promise<OfferStatus>;
   publishOffer(
     offer: NewShowroomOffer,
     options?: { confirmUnusual?: boolean },
@@ -59,8 +64,6 @@ export class ShowroomService<
     private readonly fairPrices: FairPriceSource<Fair>,
     private readonly auditLines: LineAuditor<Fair>,
     private readonly clock: Clock = systemClock,
-    private readonly listener: OfferListener = NO_OFFER_LISTENER,
-    private readonly onListenerError: (error: unknown) => void = () => undefined,
   ) {
     this.entryCheck = new OfferEntryCheck(repository, fairPrices, auditLines, clock);
   }
@@ -73,7 +76,11 @@ export class ShowroomService<
     ]);
     if (!origin) throw new PincodeNotLocatedError(request.pincode);
 
-    const { offers: nearby, total } = await this.repository.findOffersNear({
+    const {
+      offers: nearby,
+      total,
+      extremes,
+    } = await this.repository.findOffersNear({
       variantId: request.variantId,
       origin,
       radiusKm: request.radiusKm,
@@ -103,8 +110,9 @@ export class ShowroomService<
         onRoadLow: fair.onRoad.low,
         onRoadHigh: fair.onRoad.high,
       },
-      offers: rankOffers(evaluated, request.ranking),
+      offers: rankOffers(evaluated, request.ranking, extremes),
       total,
+      extremes,
     };
   }
 
@@ -119,25 +127,23 @@ export class ShowroomService<
     return { showroom, offers, asOf: date };
   }
 
+  async getOfferStatus(offerId: number): Promise<OfferStatus> {
+    const status = await this.repository.findOfferStatus(offerId, todayInIndia(this.clock()));
+    if (!status) throw new OfferNotFoundError(offerId);
+    return status;
+  }
+
   /** For the enquiries feature (through its port): how to reach a showroom about a car. */
   async findContact(showroomId: string, variantId: string): Promise<ShowroomContact | null> {
     return this.repository.findContact(showroomId, variantId);
   }
 
-  /** Records the quote, then tells the listener; a listener failure never fails the publish. */
+  /** Records the quote. Buyers see it, and are told about it, once a reviewer approves it. */
   async publishOffer(
     offer: NewShowroomOffer,
     options: { confirmUnusual?: boolean } = {},
   ): Promise<PublishedOffer> {
     await this.entryCheck.assertPlausible(offer, options.confirmUnusual ?? false);
-    const published = await this.repository.publishOffer(offer);
-    await this.listener
-      .offerPublished({
-        offerId: published.id,
-        showroomId: offer.showroomId,
-        variantId: offer.variantId,
-      })
-      .catch(this.onListenerError);
-    return published;
+    return this.repository.publishOffer(offer);
   }
 }

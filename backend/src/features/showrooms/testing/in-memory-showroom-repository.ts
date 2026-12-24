@@ -9,11 +9,15 @@ import {
   ShowroomNotFoundError,
   VariantNotSoldHereError,
 } from "../errors/showroom.errors.js";
+import { NO_EXTREMES } from "../engine/ranking.js";
+import { MONEY_OFF_KINDS } from "../models/showroom.model.js";
 import type {
+  Extremes,
   GeoPoint,
   NearbyOffer,
   NewShowroomOffer,
   OfferCharge,
+  OfferStatus,
   PublishedOffer,
   Showroom,
   ShowroomContact,
@@ -123,9 +127,36 @@ function distanceKm(a: GeoPoint, b: GeoPoint): number {
 const covers = (offer: ShowroomOffer, date: IsoDate) =>
   offer.validFrom <= date && (offer.validUntil === null || date < offer.validUntil);
 
+/** As the database's window functions: over complete quotes only. */
+function extremesWithin(found: NearbyOffer[], required: string[]): Extremes {
+  const amounts = found
+    .filter(({ offer }) => required.every((code) => offer.charges.some((c) => c.code === code)))
+    .map((entry) => {
+      const sumOf = (moneyOff: boolean) =>
+        entry.offer.benefits
+          .filter((b) => b.conditions === null && MONEY_OFF_KINDS.includes(b.kind) === moneyOff)
+          .reduce((sum, b) => sum + b.value, 0);
+      const quoted = entry.offer.charges.reduce((sum, charge) => sum + charge.amount, 0);
+      const payable = quoted - sumOf(true);
+      return { entry, payable, value: payable - sumOf(false) };
+    });
+  if (amounts.length === 0) return NO_EXTREMES;
+  const days = amounts.flatMap(({ entry }) => entry.offer.waitingDays ?? []);
+  return {
+    completeOffers: amounts.length,
+    lowestPayable: paise(Math.min(...amounts.map((a) => a.payable))),
+    highestPayable: paise(Math.max(...amounts.map((a) => a.payable))),
+    lowestValuePrice: paise(Math.min(...amounts.map((a) => a.value))),
+    nearestKm: Math.min(...amounts.map(({ entry }) => entry.distanceKm)),
+    fewestWaitingDays: days.length > 0 ? Math.min(...days) : null,
+  };
+}
+
 export class InMemoryShowroomRepository implements ShowroomRepository {
   readonly showrooms: Showroom[];
   readonly offers: ShowroomOffer[];
+  /** Recorded but not approved: buyers don't see these. */
+  readonly waiting = new Set<number>();
   private nextId = 100;
 
   constructor(
@@ -145,8 +176,9 @@ export class InMemoryShowroomRepository implements ShowroomRepository {
     origin: GeoPoint;
     radiusKm: number;
     asOf: IsoDate;
+    required: string[];
     limit: number;
-  }): Promise<{ offers: NearbyOffer[]; total: number }> {
+  }): Promise<{ offers: NearbyOffer[]; total: number; extremes: Extremes }> {
     const found = this.showrooms
       .map((showroom) => ({ showroom, km: distanceKm(query.origin, showroom.location) }))
       .filter(({ km }) => km <= query.radiusKm)
@@ -155,6 +187,7 @@ export class InMemoryShowroomRepository implements ShowroomRepository {
           (o) =>
             o.showroomId === showroom.id &&
             o.variantId === query.variantId &&
+            !this.waiting.has(o.id) &&
             covers(o, query.asOf),
         );
         return offer
@@ -163,7 +196,11 @@ export class InMemoryShowroomRepository implements ShowroomRepository {
       })
       .sort((a, b) => a.distanceKm - b.distanceKm);
     // The service re-ranks; tests here stay well under the limit.
-    return Promise.resolve({ offers: found.slice(0, query.limit), total: found.length });
+    return Promise.resolve({
+      offers: found.slice(0, query.limit),
+      total: found.length,
+      extremes: extremesWithin(found, query.required),
+    });
   }
 
   findShowroom(showroomId: string): Promise<Showroom | null> {
@@ -172,8 +209,19 @@ export class InMemoryShowroomRepository implements ShowroomRepository {
 
   findCurrentOffers(showroomId: string, asOf: IsoDate): Promise<ShowroomOffer[]> {
     return Promise.resolve(
-      this.offers.filter((o) => o.showroomId === showroomId && covers(o, asOf)),
+      this.offers.filter(
+        (o) => o.showroomId === showroomId && !this.waiting.has(o.id) && covers(o, asOf),
+      ),
     );
+  }
+
+  findOfferStatus(offerId: number, today: IsoDate): Promise<OfferStatus | null> {
+    const offer = this.offers.find((o) => o.id === offerId && !this.waiting.has(o.id));
+    const showroom = this.showrooms.find((s) => s.id === offer?.showroomId);
+    if (!offer || !showroom) return Promise.resolve(null);
+    const status = covers(offer, today) ? "available" : "expired";
+    const { variantId } = offer;
+    return Promise.resolve({ offerId, variantId, showroomName: showroom.name, status });
   }
 
   findContact(showroomId: string, variantId: string): Promise<ShowroomContact | null> {
@@ -207,6 +255,7 @@ export class InMemoryShowroomRepository implements ShowroomRepository {
     }
     if (open) open.validUntil = offer.effectiveFrom;
     const id = this.nextId++;
+    this.waiting.add(id);
     this.offers.push({
       id,
       showroomId: offer.showroomId,
