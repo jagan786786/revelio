@@ -43,7 +43,10 @@ function ContactForm({ showroom, variant }: ContactShowroomProps) {
       <div className="space-y-3 rounded-lg border bg-card p-4">
         <p className="flex items-center gap-2 text-sm font-semibold">
           <CheckCircle2 className="size-4 text-success" aria-hidden />
-          Sent to {receipt.showroomName}. Your reference is {receipt.reference}.
+          We have your enquiry for {receipt.showroomName}. Your reference is {receipt.reference}.
+        </p>
+        <p className="text-sm text-muted-foreground">
+          We’ll tell you when we’ve passed it on. In a hurry? Contact them yourself:
         </p>
         <ContactLinks links={receipt.links} />
       </div>

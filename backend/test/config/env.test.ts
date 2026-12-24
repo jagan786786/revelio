@@ -60,6 +60,8 @@ describe("loadConfig", () => {
     [{ ...minimal, CORS_ALLOWED_ORIGINS: "not a url" }, "CORS_ALLOWED_ORIGINS"],
     [{ ...minimal, CLERK_SECRET_KEY: "pk_test_abc" }, "CLERK_SECRET_KEY"],
     [{ ...minimal, CLERK_SECRET_KEY: "sk_test_abc" }, "CLERK_AUTHORIZED_PARTIES"],
+    [{ ...minimal, SHOWROOM_ENQUIRY_EMAILS: "on" }, "SHOWROOM_ENQUIRY_EMAILS"], // no provider
+    [{ ...minimal, SHOWROOM_ENQUIRY_EMAILS: "true" }, "SHOWROOM_ENQUIRY_EMAILS"],
   ])("rejects bad input and names the variable (%#)", (env, variable) => {
     expect(() => loadConfig(env)).toThrow(variable);
   });

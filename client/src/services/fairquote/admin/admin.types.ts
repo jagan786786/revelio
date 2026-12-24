@@ -214,7 +214,13 @@ export type InboxQuery = {
 export type EnquiryDetail = {
   enquiry: AdminEnquiry;
   notes: { id: number; body: string; by: string; at: string }[];
-  events: { id: number; action: string; by: string; at: string }[];
+  events: {
+    id: number;
+    action: string;
+    by: string;
+    at: string;
+    details: Record<string, unknown>;
+  }[];
 };
 
 type Attention<T> = { total: number; items: T[] };

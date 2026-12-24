@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ResendEmailSender } from "../../../src/shared/email/email-sender.js";
+import { EmailRefusedError, ResendEmailSender } from "../../../src/shared/email/email-sender.js";
 
 const email = { to: ["a@fairquote.in"], subject: "Hi", text: "Hello", idempotencyKey: "k1" };
 
@@ -22,5 +22,15 @@ describe("ResendEmailSender", () => {
       email,
     );
     await expect(sending).rejects.toThrow(/^email provider answered 422$/);
+    await expect(sending).rejects.toBeInstanceOf(EmailRefusedError);
   });
+
+  it.each([401, 403, 429, 500])(
+    "%i is our problem or theirs: worth trying again",
+    async (status) => {
+      const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response("", { status }));
+      const sender = new ResendEmailSender({ apiKey: "re_x", from: "F", fetch: fetchImpl });
+      await expect(sender.send(email)).rejects.not.toBeInstanceOf(EmailRefusedError);
+    },
+  );
 });

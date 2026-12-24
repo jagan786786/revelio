@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { AdminEnquiry } from "@/services/fairquote";
@@ -68,6 +68,36 @@ describe("InboxView", () => {
     expect(state.markSent).toHaveBeenCalledWith(base.id);
     fireEvent.click(screen.getByRole("tab", { name: "Closed" }));
     expect(state.setFilter).toHaveBeenCalledWith("closed");
+  });
+
+  it("writes the enquiry to the showroom on WhatsApp, in a tab the click opened", async () => {
+    viewContact.mockResolvedValue({ phone: "+919849012345" });
+    const tab = { location: { replace: vi.fn() }, close: vi.fn(), opener: {} };
+    const open = vi.spyOn(window, "open").mockReturnValue(tab as never);
+    renderInbox([base]);
+    fireEvent.click(screen.getByRole("button", { name: "Send on WhatsApp" }));
+    expect(open).toHaveBeenCalledOnce(); // before any answer, or the browser blocks it
+    await waitFor(() => expect(tab.location.replace).toHaveBeenCalledOnce());
+    const url = new URL(tab.location.replace.mock.calls[0]?.[0] as string);
+    expect(url.origin + url.pathname).toBe("https://wa.me/919849012302");
+    const text = url.searchParams.get("text");
+    for (const part of ["Sai Krishna", "+919849012345", "Delivery this month?", "AB12CD34"]) {
+      expect(text).toContain(part);
+    }
+    expect(tab.opener).toBeNull();
+
+    viewContact.mockRejectedValue(new Error("down"));
+    fireEvent.click(screen.getByRole("button", { name: "Send on WhatsApp" }));
+    await waitFor(() => expect(tab.close).toHaveBeenCalledOnce()); // no empty tab left behind
+    open.mockRestore();
+  });
+
+  it("offers no WhatsApp without the showroom's number, and no sharing without consent", () => {
+    renderInbox([{ ...base, showroomContact: { ...base.showroomContact, whatsapp: null } }]);
+    expect(screen.queryByRole("button", { name: "Send on WhatsApp" })).toBeNull();
+    cleanup();
+    renderInbox([{ ...base, consentedAt: null }]);
+    expect(screen.getByRole("button", { name: "Send on WhatsApp" })).toBeDisabled();
   });
 
   it("offers older enquiries only while there are more", () => {

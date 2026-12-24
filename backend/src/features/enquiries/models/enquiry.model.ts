@@ -76,6 +76,8 @@ export type StatusMove = {
   closeReason: CloseReason | null;
   /** The staff member: a Clerk user id. */
   by: string;
+  /** Set when it was passed on without anyone doing it. */
+  via?: "email";
 };
 
 export type EnquiryNote = { id: number; body: string; by: string; at: Date };

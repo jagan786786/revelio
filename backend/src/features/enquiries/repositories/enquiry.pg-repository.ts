@@ -231,7 +231,7 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
   private async moveOn(
     client: PoolClient,
     enquiryId: string,
-    { to, from, closeReason, by }: StatusMove,
+    { to, from, closeReason, by, via }: StatusMove,
   ): Promise<StatusChangeResult> {
     const changed = await client.query<{ status_changed_at: Date }>(SQL_CHANGE_STATUS, [
       enquiryId,
@@ -256,7 +256,7 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
       action: to === "new" ? "enquiry.reopened" : `enquiry.${to}`,
       entity: "enquiry",
       entityId: enquiryId,
-      details: closeReason ? { reason: closeReason } : {},
+      details: { ...(closeReason && { reason: closeReason }), ...(via && { via }) },
     });
     return { outcome: "changed", enquiry: toAdminEnquiry(row), userId: row.user_id };
   }

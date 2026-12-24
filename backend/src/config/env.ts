@@ -65,6 +65,9 @@ const schema = z.object({
   // Optional: with RESEND_API_KEY and EMAIL_FROM, buyers get an email when their enquiry moves
   // on, and the team (ENQUIRY_ALERT_EMAILS) one for each new enquiry.
   ENQUIRY_ALERT_EMAILS: commaSeparated.pipe(z.array(z.email())),
+  // "on": each new enquiry is emailed to its showroom, with the buyer's name and number. Turn it on
+  // once the addresses on Showrooms and cars have been checked (needs the two below).
+  SHOWROOM_ENQUIRY_EMAILS: z.enum(["on", "off"]).default("off"),
   RESEND_API_KEY: optionalSecret.pipe(
     z.string().startsWith("re_", "must be a Resend API key (re_…)").optional(),
   ),
@@ -106,7 +109,13 @@ export type Config = {
   /** Everyone behind one IP address together: flood protection, so set it well above that. */
   rateLimitPerIpPerMinute: number;
   /** `null`: no emails are sent; everything is still in the app. */
-  email: { apiKey: string; from: string; appUrl: string; enquiryAlertsTo: string[] } | null;
+  email: {
+    apiKey: string;
+    from: string;
+    appUrl: string;
+    enquiryAlertsTo: string[];
+    toShowrooms: boolean;
+  } | null;
   metricsToken: string | null;
   /** Empty: problems are only logged. */
   onCallEmails: string[];
@@ -136,6 +145,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (recipients.length > 0 && (!apiKey || !from)) {
     throw new Error(
       "Invalid configuration:\n  ENQUIRY_ALERT_EMAILS: needs RESEND_API_KEY and EMAIL_FROM too",
+    );
+  }
+
+  const toShowrooms = value.SHOWROOM_ENQUIRY_EMAILS === "on";
+  if (toShowrooms && (!apiKey || !from)) {
+    throw new Error(
+      "Invalid configuration:\n  SHOWROOM_ENQUIRY_EMAILS: needs RESEND_API_KEY and EMAIL_FROM too",
     );
   }
 
@@ -170,7 +186,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     rateLimitPerIpPerMinute: value.RATE_LIMIT_PER_IP_PER_MINUTE,
     email:
       apiKey && from
-        ? { apiKey, from, appUrl: value.APP_URL.replace(/\/$/, ""), enquiryAlertsTo: recipients }
+        ? {
+            apiKey,
+            from,
+            appUrl: value.APP_URL.replace(/\/$/, ""),
+            enquiryAlertsTo: recipients,
+            toShowrooms,
+          }
         : null,
     metricsToken: value.METRICS_TOKEN ?? null,
     onCallEmails: value.ON_CALL_EMAILS,

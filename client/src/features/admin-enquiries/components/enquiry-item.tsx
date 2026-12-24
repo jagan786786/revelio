@@ -17,6 +17,7 @@ import { CLOSE_REASONS, type AdminEnquiry, type CloseReason } from "@/services/f
 import type { InboxState } from "../hooks/use-inbox";
 import { closeReasonLabel, statusLabel } from "../lib/labels";
 import { BuyerPhone } from "./buyer-phone";
+import { SendOnWhatsApp } from "./send-on-whatsapp";
 import { EnquiryDetail } from "./enquiry-detail";
 
 type Props = { enquiry: AdminEnquiry; state: InboxState };
@@ -140,7 +141,8 @@ function Actions({ enquiry, state }: Props) {
     );
   }
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
+      {enquiry.status === "new" && <SendOnWhatsApp enquiry={enquiry} />}
       {enquiry.status === "new" && (
         <Button
           size="sm"

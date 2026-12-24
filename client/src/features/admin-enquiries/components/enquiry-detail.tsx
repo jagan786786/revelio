@@ -23,7 +23,7 @@ export function EnquiryDetail({ id }: { id: string }) {
             <li key={`${entry.kind}-${String(entry.id)}`}>
               <span className="text-xs text-muted-foreground">{formatMoment(entry.at)}</span>
               <p className={entry.kind === "event" ? "font-medium" : "whitespace-pre-wrap"}>
-                {entry.kind === "event" ? eventText(entry.action) : entry.body}
+                {entry.kind === "event" ? eventText(entry.action, entry.details) : entry.body}
               </p>
             </li>
           ))}

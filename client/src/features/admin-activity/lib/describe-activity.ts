@@ -61,7 +61,10 @@ export function describeDetails({ entity, entityId, details }: ActivityEntry): s
     quote: [text("showroomId"), text("variantId"), rupees("totalPaise")],
     showroom: [text("name") ?? entityId, text("area")],
     car: [text("brand"), text("model"), text("name") ?? entityId],
-    enquiry: [`ref ${entityId.slice(0, 8).toUpperCase()}`],
+    enquiry: [
+      `ref ${entityId.slice(0, 8).toUpperCase()}`,
+      text("via") === "email" && "by automatic email",
+    ],
     area: [entityId, text("locality") ?? text("name")],
     tax_rule: [text("component")?.replaceAll("_", " "), text("source")],
     insurance_band: [text("stateCode"), text("source")],

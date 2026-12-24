@@ -25,4 +25,7 @@ const eventLabel: Record<string, string> = {
   "enquiry.reopened": "Reopened",
   "enquiry.contact_viewed": "Buyer’s number viewed",
 };
-export const eventText = (action: string) => eventLabel[action] ?? action;
+export const eventText = (action: string, details: Record<string, unknown> = {}) =>
+  action === "enquiry.sent" && details.via === "email"
+    ? "Emailed to the showroom automatically"
+    : (eventLabel[action] ?? action);
