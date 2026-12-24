@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { createPool } from "../../../../src/shared/database/pool.js";
 import { PostgresOutboxStore } from "../../../../src/shared/outbox/outbox.js";
 import { todayInIndia } from "../../../../src/shared/utils/time.js";
@@ -6,7 +6,7 @@ import { bearer } from "../../../../src/testing/test-app.js";
 import { createIntegrationApp } from "../../../../src/testing/integration-app.js";
 
 let database: Awaited<ReturnType<typeof createIntegrationApp>>;
-beforeAll(async () => {
+beforeEach(async () => {
   database = await createIntegrationApp();
   return database.close;
 });

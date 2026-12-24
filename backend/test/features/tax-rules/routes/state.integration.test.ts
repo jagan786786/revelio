@@ -1,8 +1,8 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { createIntegrationApp, inDays } from "../../../../src/testing/integration-app.js";
 
 let api: Awaited<ReturnType<typeof createIntegrationApp>>;
-beforeAll(async () => {
+beforeEach(async () => {
   api = await createIntegrationApp();
   return api.close;
 });

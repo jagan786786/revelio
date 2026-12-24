@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createPool } from "../../../../src/shared/database/pool.js";
 import { createTestDatabase, type TestDatabase } from "../../../../src/shared/testing/database.js";
 import { rupees } from "../../../../src/shared/utils/money.js";
@@ -20,12 +20,12 @@ describe("showrooms on real Postgres (migrated and seeded)", () => {
   let repository: PostgresShowroomRepository;
   let url: string;
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     database = await createTestDatabase();
     repository = new PostgresShowroomRepository(database.pool, 3_650);
     url = database.url;
   });
-  afterAll(async () => {
+  afterEach(async () => {
     await database.drop();
   });
 

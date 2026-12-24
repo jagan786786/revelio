@@ -1,10 +1,11 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { createIntegrationApp } from "../../../src/testing/integration-app.js";
 
 /** Buyers' contact details stay out of the log, also when saving them goes wrong. */
 let api: Awaited<ReturnType<typeof createIntegrationApp>>;
 const lines: string[] = [];
-beforeAll(async () => {
+beforeEach(async () => {
+  lines.length = 0;
   api = await createIntegrationApp({}, (line) => lines.push(line));
   return api.close;
 });
