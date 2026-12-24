@@ -70,7 +70,7 @@ export function useContactShowroom(showroom: Showroom, variant: CarVariant) {
       form.reset();
       setIdempotencyKey(newKey());
       void queryClient.invalidateQueries({ queryKey: fairquoteKeys.myEnquiries(sessionId) });
-      toast.success(`Enquiry sent to ${sent.showroomName}`);
+      toast.success(`We have your enquiry for ${sent.showroomName}`);
     },
     onError: (error) => toast.error(error.message),
   });

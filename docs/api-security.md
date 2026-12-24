@@ -104,6 +104,10 @@ sign-out: that protects a shared computer and deletes nothing on the server.)
 - **Consent:** `POST /v1/enquiries` needs `consent: true` (the buyer ticks a box naming the
   showroom); the time is stored as `consented_at`, and the admin inbox won't pass on an
   enquiry without it.
+- **Passing it on:** the buyer's name, number and message go to the showroom they chose, and nowhere
+  else: by hand from the inbox (WhatsApp, after a logged look at the number), or by email when
+  `SHOWROOM_ENQUIRY_EMAILS` is on. That is the only email with a buyer's details in it, and never in its
+  subject.
 - **Access:** `GET /v1/me/data` returns every row held about the caller.
 - **Closing an account:** `DELETE /v1/me`, in one transaction, sets `deleted_at` on every row
   of the person, blanks their name, phone and messages, and unlinks records they entered as

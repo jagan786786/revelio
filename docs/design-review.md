@@ -213,6 +213,15 @@ Tests (under `backend/test/`): `features/notifications/services/delivery.integra
 | Which quote a buyer sees is one SQL fragment (`quote-for-buyer.ts`), also used for alerts                            | An alert about a company quote would open a page that shows a first-car buyer another one |
 | The price history uses today's difference for older quotes                                                           | It compares like with like. After a tax change, an old point can be off by the change     |
 
+### 12. Passing enquiries on (December 2026)
+
+| Decision                                                                                            | Why                                                                                                                             |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| With `SHOWROOM_ENQUIRY_EMAILS=on`, a new enquiry is emailed to its showroom and marked as passed on | Nobody has to be at the inbox. Off until the addresses have been checked: a wrong one would send a buyer's number to a stranger |
+| It hangs on the event stored with the enquiry                                                       | A provider that is down for hours delays the email; it doesn't lose it                                                          |
+| An address the provider refuses goes to the team at once, with a note; other failures are retried   | Trying a bad address for 15 hours helps nobody                                                                                  |
+| "Send on WhatsApp" writes the message, and a person sends it and marks the enquiry                  | We can't know that it was sent. Automatic WhatsApp needs a Meta business account                                                |
+
 ## Checklist for new backend code
 
 Ask these before opening a PR:

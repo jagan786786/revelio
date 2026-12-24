@@ -75,6 +75,19 @@ Only against a copy with its own database, started with `TRUSTED_PROXY_HOPS=1`, 
 counts as another visitor's and the rate limits don't get in the way. Results so far are in
 [release-checklist.md](release-checklist.md).
 
+## Enquiries
+
+Without `SHOWROOM_ENQUIRY_EMAILS`, someone has to pass each enquiry on from the inbox ("Send on
+WhatsApp", then "Mark passed to showroom"). To let the API email the showrooms:
+
+1. Set up Resend with your own domain (`RESEND_API_KEY`, `EMAIL_FROM`).
+2. Check every showroom's email address on Showrooms and cars, by writing to it. Leave it empty if you
+   aren't sure: those enquiries stay in the inbox.
+3. Set `SHOWROOM_ENQUIRY_EMAILS=on` and `ENQUIRY_ALERT_EMAILS` (told only about the ones left for you).
+
+"Emailed" means that Resend accepted it. One that **bounces** later still shows as passed on, so look
+at Bounced in Resend's dashboard every week. Enquiries made before you switched it on aren't emailed.
+
 ## Check by hand
 
 - **Showroom quotes** are hidden from buyers until a reviewer has compared them with the proforma and

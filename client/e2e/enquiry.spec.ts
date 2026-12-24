@@ -23,6 +23,15 @@ test("an enquiry reaches the inbox, with the buyer's number covered until it is 
   const item = support.getByRole("listitem").filter({ hasText: reference });
   await expect(item).toContainText("Ravi Teja");
   await expect(item).not.toContainText("9849012345");
+
+  // One click: WhatsApp opens with the enquiry written out. (Not the real one: a page of ours.)
+  await support.context().route("https://wa.me/**", (route) => route.fulfill({ body: "chat" }));
+  const popup = support.waitForEvent("popup");
+  await item.getByRole("button", { name: "Send on WhatsApp" }).click();
+  const chat = await popup;
+  await chat.waitForURL(/^https:\/\/wa\.me\/\d+\?text=/);
+  expect(new URL(chat.url()).searchParams.get("text")).toContain("Mobile: +919849012345");
+
   await item.getByRole("button", { name: "Show number" }).click();
   await expect(item).toContainText("9849012345");
 });

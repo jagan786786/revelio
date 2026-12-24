@@ -10,6 +10,9 @@ export type Email = {
   idempotencyKey: string;
 };
 
+/** This email will never be accepted (a bad address, say): trying again is pointless. */
+export class EmailRefusedError extends Error {}
+
 export interface EmailSender {
   send(email: Email): Promise<void>;
 }
@@ -34,6 +37,10 @@ export class ResendEmailSender implements EmailSender {
       body: JSON.stringify({ from: this.options.from, to, subject, text }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!response.ok) throw new Error(`email provider answered ${response.status}`);
+    if (response.ok) return;
+    const problem = `email provider answered ${response.status}`;
+    throw [400, 422].includes(response.status)
+      ? new EmailRefusedError(problem)
+      : new Error(problem);
   }
 }

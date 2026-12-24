@@ -70,10 +70,12 @@ import {
   createdEvent,
   ENQUIRY_CREATED,
   ENQUIRY_STATUS_CHANGED,
+  EnquiryForwarding,
   EnquiryService,
   LoggingEnquiryNotifier,
   NewEnquiryAlert,
   PostgresEnquiryRepository,
+  ShowroomEmail,
   statusChangedEvent,
 } from "./features/enquiries/index.js";
 import {
@@ -146,6 +148,11 @@ export function createContainer(
     sender && alertsTo.length > 0
       ? new NewEnquiryAlert(sender, { recipients: alertsTo, appUrl })
       : null;
+  const forwarding = new EnquiryForwarding(
+    enquiryRepository,
+    sender && config.email?.toShowrooms ? new ShowroomEmail(sender) : null,
+    newEnquiryAlert,
+  );
   const wantsUpdates = async (userId: string) =>
     (await notificationService.getPreferences(userId)).enquiryUpdates;
   const buyerEmail =
@@ -161,9 +168,7 @@ export function createContainer(
       [OFFER_PUBLISHED]: (payload) =>
         notificationService.quotePublished(offerPublishedEvent.parse(payload)),
       [ENQUIRY_CREATED]: async (payload) => {
-        if (!newEnquiryAlert) return;
-        const enquiry = await enquiryRepository.findForAdmin(createdEvent.parse(payload).enquiryId);
-        if (enquiry) await newEnquiryAlert.send(enquiry);
+        await forwarding.handle(createdEvent.parse(payload).enquiryId);
       },
       [ENQUIRY_STATUS_CHANGED]: async (payload) => {
         const change = await enquiryRepository.findStatusChange(statusChangedEvent.parse(payload));

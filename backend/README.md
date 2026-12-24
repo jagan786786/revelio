@@ -327,6 +327,7 @@ For each charge (road tax, cess, registration, HSRP, smart card, TCS, hypothecat
 | Variable                  | Purpose                                                                                                |
 | ------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `ENQUIRY_ALERT_EMAILS`    | Who gets an email for each new enquiry (comma-separated). Unset: nobody                                |
+| `SHOWROOM_ENQUIRY_EMAILS` | `on`: email each new enquiry to its showroom, with the buyer's name and number. Default `off`          |
 | `ENQUIRY_KEEP_DAYS`       | Days a closed enquiry keeps the buyer's name, number and message. Default 0: for ever                  |
 | `RESEND_API_KEY`          | A [Resend](https://resend.com) key. With `EMAIL_FROM`, buyers get an email when their enquiry moves on |
 | `EMAIL_FROM`              | The sender, on a domain verified with Resend                                                           |
