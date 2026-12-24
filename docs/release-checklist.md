@@ -16,7 +16,9 @@ else stays searchable and says that we don't cover it, without an amount.
    it arrive.
 5. **Review**: after migration 0014 no showroom quote is shown to buyers until a reviewer has
    approved it. Admin home → "Quotes to review".
-6. **Privacy policy and terms**: a lawyer reads `client/src/features/legal`, then set the four
+6. **Two people**: an editor and an admin, or two admins, or `SECOND_PERSON=off` for now
+   ([operations.md](operations.md#two-people)). Confirm the showrooms' WhatsApp numbers.
+7. **Privacy policy and terms**: a lawyer reads `client/src/features/legal`, then set the four
    `NEXT_PUBLIC_BUSINESS_*` and `NEXT_PUBLIC_GRIEVANCE_*` values and build the app. Until then the pages
    and their links don't exist. Don't open to buyers without them: the app collects names and numbers.
 

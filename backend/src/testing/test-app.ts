@@ -29,6 +29,8 @@ export const fakeVerifier: TokenVerifier = {
   verify: (token) => {
     const principals: Record<string, Principal> = {
       "admin-token": { userId: "user_admin", role: "admin", sessionId: "sess_admin" },
+      // A second admin: nobody approves their own quotes.
+      "reviewer-token": { userId: "user_reviewer", role: "admin", sessionId: "sess_reviewer" },
       "editor-token": { userId: "user_editor", role: "editor", sessionId: "sess_editor" },
       "support-token": { userId: "user_support", role: "support", sessionId: "sess_support" },
       "user-token": { userId: "user_buyer", role: "user", sessionId: "sess_buyer" },
@@ -100,7 +102,7 @@ export async function createTestApp(
     ruleService: needsDatabase("ruleService"),
     teamService: needsDatabase("teamService"),
     activityService: needsDatabase("activityService"),
-    showroomEmailCheck: needsDatabase("showroomEmailCheck"),
+    contactCheck: needsDatabase("contactCheck"),
     catalogueImporter: needsDatabase("catalogueImporter"),
     areaRepository: needsDatabase("areaRepository"),
     overviewService: needsDatabase("overviewService"),

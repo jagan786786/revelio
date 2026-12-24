@@ -35,7 +35,24 @@ export function toAdminEnquiryJson(enquiry: AdminEnquiry) {
     statusChangedAt: enquiry.statusChangedAt,
     closeReason: enquiry.closeReason,
     showroomEmailFailed: enquiry.showroomEmailFailed,
-    showroomContact: enquiry.showroomContact,
+    showroomContact: toContactJson(enquiry.showroomContact),
+  };
+}
+
+/**
+ * Staff send the buyer's details to what they find here, so it holds only what the showroom has
+ * confirmed. `unconfirmed` says what is on file but held back.
+ */
+function toContactJson(contact: AdminEnquiry["showroomContact"]) {
+  const { phone, email, whatsapp, emailConfirmed, whatsappConfirmed } = contact;
+  return {
+    phone,
+    email: emailConfirmed ? email : null,
+    whatsapp: whatsappConfirmed ? whatsapp : null,
+    unconfirmed: [
+      ...(email && !emailConfirmed ? ["email"] : []),
+      ...(whatsapp && !whatsappConfirmed ? ["whatsapp"] : []),
+    ],
   };
 }
 

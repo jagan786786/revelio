@@ -85,7 +85,7 @@ Without `SHOWROOM_ENQUIRY_EMAILS`, someone has to pass each enquiry on from the 
 WhatsApp", then "Mark passed to showroom"). To let the API email the showrooms:
 
 1. Set up Resend with your own domain (`RESEND_API_KEY`, `EMAIL_FROM`).
-2. An admin confirms each showroom's address on Showrooms and cars: "Confirm it", "Send code", then ring the
+2. An admin who didn't type it confirms each showroom's address on Showrooms and cars: "Confirm it", "Send code", then ring the
    showroom on a number you trust (not one from the same email) and enter the code it reads out.
    Enquiries for the others stay in the inbox. A changed address has to be confirmed again.
 3. Set `SHOWROOM_ENQUIRY_EMAILS=on` and `ENQUIRY_ALERT_EMAILS` (told only about the ones left for you).
@@ -95,6 +95,17 @@ WhatsApp", then "Mark passed to showroom"). To let the API email the showrooms:
 
 An email that comes back later returns its enquiry to the inbox as new, with a note, and tells
 `ENQUIRY_ALERT_EMAILS` and the buyer, who had read that the showroom has it. Without step 4 it looks passed on. Enquiries made before you switched it on aren't emailed.
+
+## Two people
+
+Nobody approves a quote, or confirms a showroom's email address or WhatsApp number, that they entered
+themselves. So you need two accounts of two people: an editor who enters and an admin who approves, or
+two admins. While one person really does everything, set `SECOND_PERSON=off` on the API (it warns at
+start), and set it back as soon as there are two.
+
+The inbox offers a showroom's WhatsApp number only once it is confirmed, on Showrooms and cars:
+"Confirm it", "Send code" (you send the message in WhatsApp), then ring the showroom and enter the code.
+After migration 0019 none is confirmed yet.
 
 ## Check by hand
 

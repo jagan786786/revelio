@@ -175,6 +175,7 @@ export class InMemoryEnquiryRepository implements EnquiryRepository {
         whatsapp: null,
         email: null,
         emailConfirmed: false,
+        whatsappConfirmed: false,
       },
     };
   }

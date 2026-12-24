@@ -8,7 +8,7 @@
  */
 import type { Pool, PoolClient } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
-import { emailConfirmed } from "../../../shared/database/confirmed-email.js";
+import { contactConfirmed } from "../../../shared/database/confirmed-contact.js";
 import { withOpenAccount } from "../../../shared/database/open-account.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import { addToOutbox } from "../../../shared/outbox/outbox.js";
@@ -68,6 +68,7 @@ type AdminEnquiryRow = EnquirySummaryRow & {
   showroom_email_failed: boolean;
   left_to_team: boolean;
   showroom_email_confirmed: boolean;
+  showroom_whatsapp_confirmed: boolean;
   showroom_phone: string;
   showroom_whatsapp: string | null;
   showroom_email: string | null;
@@ -80,7 +81,8 @@ const SQL_SUMMARIES = `
          e.consented_at, e.status_changed_at, e.close_reason,
          e.showroom_email_bounced_at IS NOT NULL AS showroom_email_failed,
          e.left_to_team_at IS NOT NULL AS left_to_team,
-         ${emailConfirmed("s")} AS showroom_email_confirmed,
+         ${contactConfirmed("email", "s")} AS showroom_email_confirmed,
+         ${contactConfirmed("whatsapp", "s")} AS showroom_whatsapp_confirmed,
          s.name AS showroom_name, s.phone AS showroom_phone, s.whatsapp AS showroom_whatsapp,
          s.email AS showroom_email,
          concat_ws(' ', b.name, m.name, v.name) AS variant_name
@@ -412,6 +414,7 @@ function toAdminEnquiry(row: AdminEnquiryRow): AdminEnquiry {
       whatsapp: row.showroom_whatsapp,
       email: row.showroom_email,
       emailConfirmed: row.showroom_email_confirmed,
+      whatsappConfirmed: row.showroom_whatsapp_confirmed,
     },
   };
 }

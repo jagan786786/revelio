@@ -22,6 +22,7 @@ import { EnquiryDetail } from "./enquiry-detail";
 
 type Props = { enquiry: AdminEnquiry; state: InboxState };
 
+const channelName = { email: "Email", whatsapp: "WhatsApp" } as const;
 const linkClass = "inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline";
 /** After this many days without being passed on, the buyer has waited too long. */
 const LATE_DAYS = 2;
@@ -94,6 +95,12 @@ function ShowroomLine({ contact }: { contact: AdminEnquiry["showroomContact"] })
         <a className={linkClass} href={`mailto:${contact.email}`}>
           {contact.email}
         </a>
+      )}
+      {contact.unconfirmed.length > 0 && (
+        <span className="text-xs">
+          {contact.unconfirmed.map((one) => channelName[one]).join(" and ")} not confirmed yet: an
+          admin does that on Showrooms and cars.
+        </span>
       )}
     </p>
   );

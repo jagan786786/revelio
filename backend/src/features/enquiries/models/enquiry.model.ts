@@ -70,6 +70,7 @@ export type AdminEnquiry = EnquirySummary & {
     email: string | null;
     /** The showroom has read out the code we sent to that address. */
     emailConfirmed: boolean;
+    whatsappConfirmed: boolean;
   };
 };
 

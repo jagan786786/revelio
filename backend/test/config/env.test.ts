@@ -20,6 +20,7 @@ describe("loadConfig", () => {
       rateLimitPerIpPerMinute: 600,
       email: null,
       emailWebhookSecret: null,
+      secondPerson: true,
       enquiryKeepDays: null,
       metricsToken: null,
       onCallEmails: [],

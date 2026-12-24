@@ -4,8 +4,10 @@
  *   GET  /v1/admin/showrooms               every showroom, active or not
  *   POST /v1/admin/showrooms               add a showroom
  *   PUT  /v1/admin/showrooms/:showroomId   edit (or deactivate) a showroom
- *   POST /v1/admin/showrooms/:showroomId/email-check          send a code to its address
- *   POST /v1/admin/showrooms/:showroomId/email-check/confirm  the code it read out (both showroom-emails:confirm)
+ *   POST /v1/admin/showrooms/:showroomId/email-check             send a code to its address
+ *   POST /v1/admin/showrooms/:showroomId/whatsapp-check          write one for its WhatsApp
+ *   POST /v1/admin/showrooms/:showroomId/{email,whatsapp}-check/confirm   the code it read out
+ *        (these need showroom-contacts:confirm)
  *   GET  /v1/admin/variants                every car, offered or not
  *   POST /v1/admin/variants                add a car we can price
  *   PUT  /v1/admin/variants/:variantId     edit or hide a car
@@ -33,14 +35,18 @@ export function catalogueRoutes(
   app.get("/v1/admin/showrooms", { config: ADMIN }, controller.listShowrooms);
   app.post("/v1/admin/showrooms", { config: WRITE }, controller.createShowroom);
   app.put("/v1/admin/showrooms/:showroomId", { config: WRITE }, controller.replaceShowroom);
-  const emailCheck = "/v1/admin/showrooms/:showroomId/email-check";
+  const showroom = "/v1/admin/showrooms/:showroomId";
   // Not catalogue:manage: whoever types an address must not be the one who lets buyers' numbers go there.
   const checking = {
-    access: { permission: "showroom-emails:confirm", network: "admin" },
+    access: { permission: "showroom-contacts:confirm", network: "admin" },
     rateLimit: { max: 10, timeWindow: "1 minute" },
   } as const;
-  app.post(emailCheck, { config: checking }, controller.sendEmailCode);
-  app.post(`${emailCheck}/confirm`, { config: checking }, controller.confirmEmail);
+  app.post(`${showroom}/email-check`, { config: checking }, controller.sendEmailCode);
+  app.post(`${showroom}/whatsapp-check`, { config: checking }, controller.writeWhatsAppCode);
+  for (const channel of ["email", "whatsapp"] as const) {
+    const path = `${showroom}/${channel}-check/confirm`;
+    app.post(path, { config: checking }, controller.confirmContact(channel));
+  }
   app.get("/v1/admin/variants", { config: ADMIN }, controller.listCars);
   app.post("/v1/admin/variants", { config: WRITE }, controller.createVariant);
   app.put("/v1/admin/variants/:variantId", { config: WRITE }, controller.updateCar);

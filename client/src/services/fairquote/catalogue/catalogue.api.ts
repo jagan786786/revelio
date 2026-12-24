@@ -1,9 +1,16 @@
 import type { ApiRequest } from "../http/request";
 import type { Coverage } from "./coverage";
 import { toVariant, type ApiVariant } from "./catalogue.mapper";
-import type { AdminShowroom, CarVariant, NewCar, ShowroomInput } from "./catalogue.types";
+import type {
+  AdminShowroom,
+  CarVariant,
+  CheckedChannel,
+  NewCar,
+  ShowroomInput,
+} from "./catalogue.types";
 
-const emailCheck = (id: string) => `/v1/admin/showrooms/${encodeURIComponent(id)}/email-check`;
+const contactCheck = (id: string, channel: CheckedChannel) =>
+  `/v1/admin/showrooms/${encodeURIComponent(id)}/${channel}-check`;
 
 export function createCatalogueApi(request: ApiRequest) {
   return {
@@ -23,11 +30,16 @@ export function createCatalogueApi(request: ApiRequest) {
 
     /** Emails a code to the showroom's address, to be read out on the phone. */
     sendShowroomEmailCode(id: string): Promise<void> {
-      return request<void>(emailCheck(id), undefined, { method: "POST" });
+      return request<void>(contactCheck(id, "email"), undefined, { method: "POST" });
     },
 
-    confirmShowroomEmail(id: string, code: string): Promise<void> {
-      return request<void>(`${emailCheck(id)}/confirm`, { code });
+    /** A WhatsApp chat with a code written out, to be sent by the admin. */
+    writeShowroomWhatsAppCode(id: string): Promise<{ link: string }> {
+      return request<{ link: string }>(contactCheck(id, "whatsapp"), undefined, { method: "POST" });
+    },
+
+    confirmShowroomContact(id: string, channel: CheckedChannel, code: string): Promise<void> {
+      return request<void>(`${contactCheck(id, channel)}/confirm`, { code });
     },
 
     /** Replaces every editable field (PUT); refused if someone else saved since `version`. */

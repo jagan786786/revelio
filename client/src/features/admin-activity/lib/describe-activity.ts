@@ -24,6 +24,7 @@ const ACTION: Record<string, string> = {
   "quote.approved": "Approved a quote",
   "quote.rejected": "Rejected a quote",
   "showroom.added": "Added a showroom",
+  "showroom.whatsapp_confirmed": "Confirmed a showroom’s WhatsApp number",
   "showroom.email_confirmed": "Confirmed a showroom’s email address",
   "showroom.updated": "Changed a showroom",
   "car.added": "Added a car",

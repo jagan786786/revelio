@@ -53,6 +53,7 @@ export const AUTHORED_TABLES = Object.freeze({
                     collected_on, created_at`,
   enquiry_notes: `id, enquiry_id, created_at`,
   showroom_email_checks: `id, showroom_id, created_at, confirmed_at`,
+  showroom_whatsapp_checks: `id, showroom_id, created_at, confirmed_at`,
   admin_activity: `id, action, entity_type, entity_id, details, created_at`,
 } as const);
 
