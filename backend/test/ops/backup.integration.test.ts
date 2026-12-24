@@ -11,12 +11,12 @@ import {
   type TestDatabase,
 } from "../../src/shared/testing/database.js";
 
-/** The tools must be at least as new as the server, or pg_dump refuses. */
-const version = (command: string) =>
-  Number(/\d+/.exec(spawnSync(command, ["--version"]).stdout.toString())?.[0] ?? 0);
-const hasTools = version("pg_dump") >= 16 && version("pg_restore") >= 16;
+/** On a machine without Postgres's tools this is skipped; CI has them and never skips. */
+const hasTools = ["pg_dump", "pg_restore"].every(
+  (command) => spawnSync(command, ["--version"]).status === 0,
+);
 
-describe.skipIf(!hasTools)("backup and restore", () => {
+describe.skipIf(!hasTools && !process.env.CI)("backup and restore", () => {
   let live: TestDatabase;
   let copy: TestDatabase;
   let folder = "";

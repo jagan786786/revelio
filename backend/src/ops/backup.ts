@@ -7,10 +7,12 @@
  *       restores it into the EMPTY database RESTORE_DATABASE_URL and compares. Exit code 1 if
  *       anything differs.
  *
- * Needs pg_dump and pg_restore of the server's version (or newer) on this machine.
+ * Needs pg_dump and pg_restore of the server's major version on this machine: an older pg_dump
+ * refuses, and a newer pg_restore sends settings the server doesn't know.
  */
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
+import { promisify } from "node:util";
 import type { PoolClient } from "pg";
 import { createPool } from "../shared/database/pool.js";
 import { compareManifests, takeManifest, type Manifest } from "./manifest.js";
@@ -28,6 +30,21 @@ function run(command: string, args: string[], databaseUrl: string): Promise<void
       else reject(new Error(`${command} failed (exit code ${String(code)})`));
     });
   });
+}
+
+/** Says so before anything is written, instead of failing halfway through a restore. */
+async function assertSameVersion(command: string, client: PoolClient): Promise<void> {
+  const { stdout } = await promisify(execFile)(command, ["--version"]);
+  const { rows } = await client.query<{ major: number }>(
+    "SELECT current_setting('server_version_num')::int / 10000 AS major",
+  );
+  const [ours, servers] = [Number(/\d+/.exec(stdout)?.[0]), rows[0]?.major];
+  if (ours !== servers) {
+    throw new Error(
+      `${command} is version ${String(ours)} and the server ${String(servers)}. ` +
+        `Install PostgreSQL ${String(servers)}'s client tools and put them first in PATH.`,
+    );
+  }
 }
 
 function connectionEnv(databaseUrl: string): Record<string, string> {
@@ -63,6 +80,7 @@ async function onSnapshot<T>(url: string, work: (client: PoolClient) => Promise<
 
 export async function backup(databaseUrl: string, file: string): Promise<Manifest> {
   return onSnapshot(databaseUrl, async (client) => {
+    await assertSameVersion("pg_dump", client);
     // pg_dump reads the very snapshot the manifest is taken from, whatever is saved meanwhile.
     const { rows } = await client.query<{ id: string }>("SELECT pg_export_snapshot() AS id");
     const manifest = await takeManifest(client);
@@ -81,6 +99,7 @@ export async function backup(databaseUrl: string, file: string): Promise<Manifes
 export async function verifyRestore(restoreUrl: string, file: string): Promise<string[]> {
   const manifest = JSON.parse(await readFile(`${file}.json`, "utf8")) as Manifest;
   const tables = await onSnapshot(restoreUrl, async (client) => {
+    await assertSameVersion("pg_restore", client);
     const { rowCount } = await client.query(
       "SELECT 1 FROM information_schema.tables WHERE table_schema = 'public'",
     );

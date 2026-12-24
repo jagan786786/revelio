@@ -18,7 +18,8 @@ createdb fairquote_restore
 RESTORE_DATABASE_URL=… npm run db:verify-restore -- fairquote-2026-12-24.dump
 ```
 
-- Both need `pg_dump` and `pg_restore` of the server's version or newer. Keep the `.json` with its
+- Both need `pg_dump` and `pg_restore` of the server's **major version** (16 for 16) and say so if
+  yours differ. Keep the `.json` with its
   dump.
 - `db:verify-restore` ends with an error and says what differs if the copy isn't the backup. A
   backup nobody has restored is a guess.

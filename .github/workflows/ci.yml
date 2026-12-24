@@ -59,6 +59,15 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm run test
+      # The backup test needs pg_dump and pg_restore of the server's version, whatever the runner has.
+      - name: PostgreSQL 16 client tools
+        run: |
+          mkdir -p "$RUNNER_TEMP/pg"
+          for tool in pg_dump pg_restore; do
+            printf '#!/bin/sh\nexec docker run --rm --network host -v /tmp:/tmp -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGDATABASE postgres:16-alpine %s "$@"\n' "$tool" > "$RUNNER_TEMP/pg/$tool"
+            chmod +x "$RUNNER_TEMP/pg/$tool"
+          done
+          echo "$RUNNER_TEMP/pg" >> "$GITHUB_PATH"
       - run: npm run test:integration
       - run: npm run build
       - run: docker build --tag fairquote-api:ci .
