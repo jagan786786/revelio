@@ -34,6 +34,20 @@ Live or demo:
   fill in only the rest (`use-quote-checker`, `use-calculator-form`).
 - Totals and ranges over a list come from the API (`total`, `priceRange`): a page of it can't know.
 
+Browser tests (`e2e/`, Playwright):
+
+```sh
+cd backend && npm ci && cd ../client
+TEST_DATABASE_URL=postgres://user:pass@localhost:5432/postgres npm run e2e   # needs Chrome
+```
+
+- They run the built app against the real API on a throwaway database, on every pull request. Only the
+  sign-in is replaced (`e2e/stand-in/`), so real Clerk sign-in still has to be tried by hand.
+- The stand-in gets into a build only with `FAIRQUOTE_E2E=true`, which stops unless the API is on
+  `localhost`; it goes to `.next/e2e`, never where a normal build goes.
+- Write one for a path that loses a buyer or shows a wrong price when it breaks. Everything smaller is
+  faster and clearer as a component test. `role` says who is signed in, `openAs()` opens another person.
+
 Reference implementations:
 
 - **Hook + view + URL state:** compare (`use-compare-filters`, `use-compare-page`, `CompareView`,

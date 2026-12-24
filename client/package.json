@@ -15,6 +15,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "e2e": "playwright test",
     "check": "npm run typecheck && npm run lint && npm run test"
   },
   "dependencies": {
@@ -42,6 +43,7 @@
     "@eslint/js": "^10.0.1",
     "@fontsource-variable/archivo": "^5.3.0",
     "@fontsource/kalam": "^5.3.0",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.2.1",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
