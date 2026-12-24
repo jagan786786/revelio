@@ -59,6 +59,24 @@ describe("a quote made for another kind of buyer", () => {
     expect(taxOf(adjustFor(quoted(10_000), differences).charges)).toBe(0);
   });
 
+  it("adds what only this buyer pays, but not what the quote should have had", () => {
+    const code = "road_safety_cess";
+    const withoutCess = {
+      ...fairs.individual,
+      fixedLines: fairs.individual.fixedLines.filter((line) => line.component !== code),
+    };
+    const cessOf = (theirs: typeof withoutCess) => {
+      const differences = chargeDifferences(
+        { ...fairs, individual: theirs },
+        "individual_additional",
+      );
+      const quote = { ownerType: "individual" as const, charges: charges({ [code]: null }) };
+      return adjustFor(quote, differences).charges.find((line) => line.code === code)?.amount;
+    };
+    expect(cessOf(withoutCess)).toBe(rupees(5_000));
+    expect(cessOf(fairs.individual)).toBeUndefined();
+  });
+
   it("leaves a quote for this very buyer alone, and one without the charge incomplete", () => {
     const differences = chargeDifferences(fairs, "individual_additional");
     const own = { ownerType: "individual_additional" as const, charges: charges() };

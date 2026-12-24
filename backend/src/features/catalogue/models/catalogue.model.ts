@@ -29,6 +29,8 @@ export type AdminShowroom = ShowroomRecord & {
   longitude: number;
   /** Goes up with every save; send it back so an edit can't overwrite a newer one. */
   version: number;
+  /** The showroom read out the code we sent to this email address. */
+  emailConfirmed: boolean;
 };
 
 /** What can change about a car. A different brand or model is a different car. */

@@ -66,6 +66,14 @@ export const showroomBody = z.strictObject({
   version: z.number().int().positive().nullable().default(null),
 });
 
+/** POST /v1/admin/showrooms/:showroomId/email-check/confirm */
+export const emailCodeBody = z.strictObject({
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, "must be the 6-digit code"),
+});
+
 export const variantIdParams = z.object({
   variantId: z.string().regex(SLUG, "must be a car id"),
 });

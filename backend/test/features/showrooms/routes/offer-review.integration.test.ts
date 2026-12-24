@@ -126,6 +126,41 @@ describe("reviewing a quote", () => {
     expect((await review(approval, "admin-token", newId)).status).toBe(201);
   });
 
+  it("announces a correction when the deal it corrects never reached buyers", async () => {
+    const announced = async (id: number) =>
+      (
+        await api.pool.query(
+          "SELECT 1 FROM outbox_events WHERE kind = 'showroom.offer_published' AND payload->>'offerId' = $1",
+          [String(id)],
+        )
+      ).rowCount;
+    const correct = async () => {
+      const { showroomId: _s, variantId: _v, effectiveFrom: _e, ...right } = quoteFor(showroomId);
+      const path = `${QUOTES}/${String(offerId)}/correct`;
+      const saved = await api.call<Saved>("editor-token", "POST", path, {
+        ...right,
+        reason: "Typo",
+      });
+      expect(saved.status, JSON.stringify(saved.body)).toBe(201);
+      return saved.body.id;
+    };
+    await review(approval);
+    const corrected = await correct();
+    // Taken back the day before it started; the correction is approved once it has.
+    await api.pool.query("UPDATE showroom_offers SET withdrawn_at = $2::date WHERE id = $1", [
+      offerId,
+      inDays(-1),
+    ]);
+    await review(approval, "admin-token", corrected);
+    expect(await announced(corrected)).toBe(1);
+
+    // This one was seen by buyers, so its correction isn't news.
+    offerId = corrected;
+    const again = await correct();
+    await review(approval, "admin-token", again);
+    expect(await announced(again)).toBe(0);
+  });
+
   it("only reviewers decide or open the evidence", async () => {
     await review(approval);
     for (const token of ["editor-token", "support-token", "user-token"]) {

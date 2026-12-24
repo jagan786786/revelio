@@ -2,7 +2,6 @@ import type { Pool } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import { AlreadyWithdrawnError, RecordNotFoundError } from "../../../shared/domain/admin-entry.js";
-import { todayInIndia } from "../../../shared/utils/time.js";
 import type { IsoDate } from "../../../shared/utils/types.js";
 import { OfferChangedError } from "../errors/showroom.errors.js";
 import { announceOffer, SQL_LOCK_SHOWROOM } from "./offer-store.js";
@@ -23,11 +22,15 @@ const SQL_LIST = `${VERSIONS}
     FROM offer_reviews r JOIN versions v ON v.id = r.offer_id
    ORDER BY r.id DESC`;
 
-// Buyers were already told about this deal: a version of it was approved and had started. (One
-// that hadn't started was never announced: its alert finds it withdrawn.)
+// Buyers were already told about this deal: this version was approved before, or an earlier one was
+// and buyers could see it. (One taken back before its first day was never announced: its alert finds
+// it withdrawn.)
 const SQL_ALREADY_ANNOUNCED = `${VERSIONS}
   SELECT 1 FROM offer_reviews r JOIN versions v ON v.id = r.offer_id
-   WHERE r.decision = 'approved' AND (r.offer_id = $1 OR $2::boolean)
+                                JOIN showroom_offers o ON o.id = v.id
+   WHERE r.decision = 'approved'
+     AND (o.withdrawn_at IS NULL
+          OR o.withdrawn_at >= lower(o.valid_during)::timestamp AT TIME ZONE 'Asia/Kolkata')
    LIMIT 1`;
 
 const SQL_LOCK_OFFER = `
@@ -68,8 +71,7 @@ export class PostgresOfferReviewRepository implements OfferReviewRepository {
       if (offer.withdrawn) throw new AlreadyWithdrawnError("quote");
       if (offer.version !== review.version) throw new OfferChangedError();
 
-      const started = offer.valid_from <= todayInIndia(new Date());
-      const announced = await client.query(SQL_ALREADY_ANNOUNCED, [offerId, started]);
+      const announced = await client.query(SQL_ALREADY_ANNOUNCED, [offerId]);
       const saved = await client.query<{ id: number }>(SQL_INSERT, [
         offerId,
         review.version,

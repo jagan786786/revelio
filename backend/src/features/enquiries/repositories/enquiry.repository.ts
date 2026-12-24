@@ -11,6 +11,7 @@ import type {
   EnquiryStatusChange,
   EnquiryStatusChanged,
   EnquirySummary,
+  ForwardingOutcome,
   NewEnquiry,
   StatusChangeResult,
 } from "../models/enquiry.model.js";
@@ -41,8 +42,20 @@ export interface EnquiryRepository {
    */
   changeStatus(enquiryId: string, move: StatusMove): Promise<StatusChangeResult>;
   /**
-   * The email to the showroom came back. If that email is why the enquiry counts as passed on, it
-   * is new again and the event that alerts the team is stored with it. Repeating it does nothing.
+   * Emails an enquiry that is still waiting, holding it (and the showroom's address) meanwhile:
+   * staff who pass it on, a buyer who closes their account and a report that the email came back
+   * all take their turn. The outcome is stored in the same transaction; if `send` throws, nothing
+   * is. Null when nobody is waiting.
+   */
+  forward(
+    enquiryId: string,
+    by: string,
+    send: (enquiry: AdminEnquiry) => Promise<ForwardingOutcome>,
+  ): Promise<{ enquiry: AdminEnquiry; outcome: ForwardingOutcome } | null>;
+  /**
+   * The email to the showroom came back. The first report leaves a note, and if that email is why
+   * the enquiry counts as passed on, makes it new again, with the events that tell the buyer and
+   * the team. Repeating it does nothing.
    */
   recordBounce(enquiryId: string, by: string): Promise<void>;
   /**

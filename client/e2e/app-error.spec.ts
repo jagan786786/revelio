@@ -15,7 +15,7 @@ base("an error in the browser reaches the API", async ({ page }) => {
   const response = await answered;
   expect(response.status()).toBe(204);
   expect(response.request().postDataJSON()).toMatchObject({
-    message: "Error: broken on purpose",
-    path: "/privacy",
+    kind: "Error",
+    page: "/privacy",
   });
 });

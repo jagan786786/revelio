@@ -41,6 +41,16 @@ export async function updateShowroom(
   return liveApi.updateShowroom(id, showroom, version);
 }
 
+export async function sendShowroomEmailCode(id: string): Promise<void> {
+  if (!liveApi) throw needsApi("check showrooms' email addresses");
+  return liveApi.sendShowroomEmailCode(id);
+}
+
+export async function confirmShowroomEmail(id: string, code: string): Promise<void> {
+  if (!liveApi) throw needsApi("check showrooms' email addresses");
+  return liveApi.confirmShowroomEmail(id, code);
+}
+
 export async function createCar(car: NewCar): Promise<NewCar & { id: string }> {
   if (!liveApi) throw needsApi("add cars");
   return liveApi.createCar(car);

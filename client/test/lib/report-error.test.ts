@@ -19,11 +19,24 @@ describe("reportError", () => {
     window.history.pushState(null, "", "/compare?pincode=500084");
     reportError(Object.assign(new TypeError("x is undefined"), { digest: "42" }));
     expect(send.mock.calls[0]?.[0]).toBe("https://api.test/v1/app-errors");
-    expect(sent()[0]).toMatchObject({
-      message: "TypeError: x is undefined",
-      path: "/compare",
-      digest: "42",
+    expect(sent()[0]).toMatchObject({ kind: "TypeError", page: "/compare", digest: "42" });
+  });
+
+  it("keeps what the error says to itself, and sends the places in our code", () => {
+    const error = new Error("Ravi Teja, 98490 12345, isn't a number");
+    error.stack = `${error.message}\n at ravi (https://fairquote.in/_next/static/chunks/0a-b.js:1:23)`;
+    window.history.pushState(null, "", "/ravi-teja");
+    reportError(error);
+    expect(sent()[0]).toEqual({
+      kind: "Error",
+      page: "other",
+      places: ["_next/static/chunks/0a-b.js:1:23"],
     });
+  });
+
+  it("sends React's number for an error, which its built version has instead of a text", () => {
+    reportError(new Error("Minified React error #418; visit https://react.dev/errors/418"));
+    expect(sent()[0]).toMatchObject({ reactCode: 418 });
   });
 
   it("sends an error once, and stops after five", () => {

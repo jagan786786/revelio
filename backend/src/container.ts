@@ -61,6 +61,8 @@ import {
   PostgresAreaRepository,
   PostgresCatalogueImporter,
   PostgresCatalogueRepository,
+  PostgresShowroomEmailCheckRepository,
+  ShowroomEmailCheckService,
 } from "./features/catalogue/index.js";
 import { OverviewService, PostgresOverviewRepository } from "./features/overview/index.js";
 import {
@@ -306,6 +308,10 @@ export function createContainer(
     catalogueService: new CatalogueService(
       new PostgresCatalogueRepository(database.pool, findRuleProblems),
       clock,
+    ),
+    showroomEmailCheck: new ShowroomEmailCheckService(
+      new PostgresShowroomEmailCheckRepository(database.pool),
+      sender,
     ),
     catalogueImporter: new PostgresCatalogueImporter(database.pool, findRuleProblems),
     areaRepository: new PostgresAreaRepository(database.pool, config.quoteAge.hiddenAfterDays),

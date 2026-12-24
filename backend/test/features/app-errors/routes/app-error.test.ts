@@ -1,5 +1,7 @@
+import { pino } from "pino";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { appErrorBody } from "../../../../src/features/app-errors/dto/app-error.request.js";
+import { LOG_OPTIONS } from "../../../../src/shared/logging/logger.js";
 import { createTestApp } from "../../../../src/testing/test-app.js";
 
 let api: Awaited<ReturnType<typeof createTestApp>>;
@@ -11,7 +13,7 @@ describe("POST /v1/app-errors", () => {
   it("counts a broken page, from someone not signed in too", async () => {
     const countAppError = vi.fn();
     api = await createTestApp({ countAppError });
-    const response = await report({ message: "x is undefined", path: "/sign-in" });
+    const response = await report({ kind: "TypeError", page: "/sign-in" });
     expect(response.statusCode).toBe(204);
     expect(countAppError).toHaveBeenCalledOnce();
   });
@@ -19,23 +21,32 @@ describe("POST /v1/app-errors", () => {
   it("refuses something else, and too many", async () => {
     const countAppError = vi.fn();
     api = await createTestApp({ countAppError });
-    expect((await report({ hello: 1 })).statusCode).toBe(400);
+    expect((await report([1])).statusCode).toBe(400);
     expect(countAppError).not.toHaveBeenCalled();
-    const answers = await Promise.all(
-      Array.from({ length: 11 }, () => report({ message: "again" })),
-    );
+    const answers = await Promise.all(Array.from({ length: 11 }, () => report({ kind: "Error" })));
     expect(answers.at(-1)?.statusCode).toBe(429);
   });
 
-  it("keeps personal data out of the log", () => {
-    const parsed = appErrorBody.parse({
-      message: 'No user ravi.teja@gmail.com, "+91 98490 12345"',
-      path: "/admin/enquiries?q=Ravi",
-      stack: "at a (https://fairquote.in/_next/x.js?name=Ravi:10:5)",
-      buyerName: "Ravi",
+  it("takes no free text, wherever someone puts it", async () => {
+    const lines: string[] = [];
+    const logger = pino({ ...LOG_OPTIONS }, { write: (line: string) => lines.push(line) });
+    api = await createTestApp({ logger });
+    const secret = "Ravi Teja, +91 (984) 901-2345: please ring after six";
+    const response = await report({
+      ...{ kind: secret, page: secret, message: secret, stack: secret, note: secret },
+      ...{ digest: "9849012345", reactCode: 98490, places: [secret, `/_next/${secret}.js:1:1`] },
     });
-    expect(JSON.stringify(parsed)).not.toMatch(/ravi|98490|12345/i);
-    expect(parsed.path).toBe("/admin/enquiries");
-    expect(parsed.stack).toContain("/_next/x.js:10:5");
+    expect(response.statusCode).toBe(204);
+    const log = lines.join("");
+    expect(log).toContain("a page broke");
+    expect(log).not.toMatch(/ravi|teja|984|2345|ring|after/i);
+  });
+
+  it("keeps what says where it broke", () => {
+    const place = "_next/static/chunks/0ab-1c.js:1:2345";
+    const known = { kind: "TypeError", page: "/admin/offers", digest: "42", reactCode: 418 };
+    const report = { ...known, places: ["chrome-extension://x/a.js:1:1", place] };
+    expect(appErrorBody.parse(report)).toEqual({ ...known, places: [place] });
+    expect(appErrorBody.parse({ page: "/admin/enquiries?q=ravi" }).page).toBe("other");
   });
 });

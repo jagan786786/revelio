@@ -6,6 +6,7 @@
  */
 import type { Pool, PoolClient } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
+import { emailConfirmed } from "../../../shared/database/confirmed-email.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import type {
   AdminCar,
@@ -39,11 +40,13 @@ type ShowroomRow = {
   opening_hours: string | null;
   is_active: boolean;
   version: number;
+  email_confirmed: boolean;
 };
 
 const SQL_LIST = `
   SELECT s.id, b.name AS brand, s.name, s.address, s.area, s.pincode, s.latitude, s.longitude,
-         s.phone, s.whatsapp, s.email, s.website, s.opening_hours, s.is_active, s.version
+         s.phone, s.whatsapp, s.email, s.website, s.opening_hours, s.is_active, s.version,
+         ${emailConfirmed("s")} AS email_confirmed
     FROM showrooms s JOIN brands b ON b.id = s.brand_id
    ORDER BY b.name, s.name`;
 
@@ -61,7 +64,7 @@ const SQL_INSERT_SHOWROOM = `
                          phone, whatsapp, email, website, opening_hours, is_active)
   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
   ON CONFLICT (id) DO NOTHING
-  RETURNING version`;
+  RETURNING version, ${emailConfirmed("showrooms")} AS email_confirmed`;
 
 const SQL_UPDATE_SHOWROOM = `
   UPDATE showrooms
@@ -69,7 +72,7 @@ const SQL_UPDATE_SHOWROOM = `
          longitude = $8, phone = $9, whatsapp = $10, email = $11, website = $12,
          opening_hours = $13, is_active = $14, version = version + 1
    WHERE id = $1 AND ($15::int IS NULL OR version = $15)
-  RETURNING version`;
+  RETURNING version, ${emailConfirmed("showrooms")} AS email_confirmed`;
 
 const SQL_SHOWROOM_EXISTS = `SELECT 1 FROM showrooms WHERE id = $1`;
 
@@ -266,7 +269,7 @@ async function writeShowroom(
   const located = await locate(client, showroom);
   if (!located.ok) return located;
   const brandId = await brandIdFor(client, showroom.brand);
-  const { rows } = await client.query<{ version: number }>(sql, [
+  const { rows } = await client.query<{ version: number; email_confirmed: boolean }>(sql, [
     showroom.id,
     brandId,
     showroom.name,
@@ -305,6 +308,7 @@ async function writeShowroom(
       latitude: located.latitude,
       longitude: located.longitude,
       version,
+      emailConfirmed: rows[0]?.email_confirmed ?? false,
     },
   };
 }
@@ -353,5 +357,6 @@ function toShowroom(row: ShowroomRow): AdminShowroom {
     openingHours: row.opening_hours,
     isActive: row.is_active,
     version: row.version,
+    emailConfirmed: row.email_confirmed,
   };
 }

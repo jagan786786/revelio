@@ -37,6 +37,7 @@ startup. Keep this table in step with the routes.
 | `POST /v1/admin/imports/ex-showroom-prices` (up to 200 rows)                               | staff                    | `prices:publish`                     | yes           | 10/min               |
 | `POST /v1/admin/imports/cars`, `…/showrooms`, `…/pincodes` (up to 200 rows)                | staff                    | `catalogue:manage`                   | yes           | 30/min               |
 | `GET /v1/admin/showrooms`, `POST`, `PUT …/:showroomId`                                     | staff                    | `catalogue:manage`                   | yes           | writes 30/min        |
+| `POST /v1/admin/showrooms/:showroomId/email-check`, `…/confirm` (is this address theirs?)  | staff                    | `catalogue:manage`                   | yes           | 10/min               |
 | `GET /v1/admin/variants`, `POST`, `PUT …/:variantId`                                       | staff                    | `catalogue:manage`                   | yes           | writes 30/min        |
 | `GET /v1/admin/areas`, `POST /v1/admin/rtos`, `POST /v1/admin/pincodes`, `PUT …/:pincode`  | staff                    | `catalogue:manage`                   | yes           | writes 30/min        |
 | `GET /v1/admin/enquiries`, `GET …/:enquiryId`, `PATCH`, `POST …/:enquiryId/notes`          | staff                    | `enquiries:manage`                   | yes           | writes 60/min        |
@@ -108,10 +109,12 @@ sign-out: that protects a shared computer and deletes nothing on the server.)
   enquiry without it.
 - **Passing it on:** the buyer's name, number and message go to the showroom they chose, and nowhere
   else: by hand from the inbox (WhatsApp, after a logged look at the number), or by email when
-  `SHOWROOM_ENQUIRY_EMAILS` is on. That is the only email with a buyer's details in it, and never in its
+  `SHOWROOM_ENQUIRY_EMAILS` is on and the showroom has confirmed its address (a code sent there, which
+  it reads out on the phone; valid a day, five tries, stored as a hash). That is the only email with a buyer's details in it, and never in its
   subject.
-- **Broken pages:** the app reports the error, the page's path and nothing about the person. Email
-  addresses, long numbers and queries are taken out before it is logged (`app-errors/dto`).
+- **Broken pages:** the app reports the kind of error, which of our pages, and places in our own code.
+  No text of the error: it can quote a buyer's name, and no filter finds every one. The API drops
+  anything that hasn't the exact form (`app-errors/dto`).
 - **What buyers are told:** `client/src/features/legal`. Change it when what we store or send changes.
 - **Access:** `GET /v1/me/data` returns every row held about the caller.
 - **Closing an account:** `DELETE /v1/me`, in one transaction, sets `deleted_at` on every row

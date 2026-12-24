@@ -59,10 +59,16 @@ export type AdminEnquiry = EnquirySummary & {
   consentedAt: string | null;
   statusChangedAt: string | null;
   closeReason: CloseReason | null;
-  /** We emailed it to the showroom and the email came back. */
-  showroomEmailBounced: boolean;
+  /** We tried to email it to the showroom and it didn't arrive. It isn't tried again. */
+  showroomEmailFailed: boolean;
   /** How to pass it on, without leaving the inbox. */
-  showroomContact: { phone: string; whatsapp: string | null; email: string | null };
+  showroomContact: {
+    phone: string;
+    whatsapp: string | null;
+    email: string | null;
+    /** The showroom has read out the code we sent to that address. */
+    emailConfirmed: boolean;
+  };
 };
 
 export type InboxFilter = {
@@ -78,9 +84,12 @@ export type StatusMove = {
   closeReason: CloseReason | null;
   /** The staff member: a Clerk user id. */
   by: string;
-  /** Set when it was passed on without anyone doing it. Refused once that email came back. */
+  /** Set when it was passed on without anyone doing it. */
   via?: "email";
 };
+
+/** What came of trying to email an enquiry to its showroom. */
+export type ForwardingOutcome = "sent" | "not_delivered" | "not_tried";
 
 export type EnquiryNote = { id: number; body: string; by: string; at: Date };
 export type EnquiryEvent = {

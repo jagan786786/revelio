@@ -100,6 +100,7 @@ export async function createTestApp(
     ruleService: needsDatabase("ruleService"),
     teamService: needsDatabase("teamService"),
     activityService: needsDatabase("activityService"),
+    showroomEmailCheck: needsDatabase("showroomEmailCheck"),
     catalogueImporter: needsDatabase("catalogueImporter"),
     areaRepository: needsDatabase("areaRepository"),
     overviewService: needsDatabase("overviewService"),

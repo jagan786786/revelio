@@ -57,7 +57,9 @@ Prometheus's text format. Scrape each replica by itself; the numbers are per pro
 
 The API checks itself every minute and emails `ON_CALL_EMAILS` (needs `RESEND_API_KEY` and
 `EMAIL_FROM`) when something breaks, again every hour while it lasts, and when it is over. The same
-goes to the log. After setting it, and whenever that person changes: `npm run alerts:test`, and
+goes to the log. An alert that can't be sent is tried again every minute, even if the problem is over
+by then; a restart forgets it, the log doesn't. Each address gets its own email, so a mistyped one
+keeps it from nobody else. After setting it, and whenever that person changes: `npm run alerts:test`, and
 check that it arrived.
 
 | Alert                  | When                                       | What to do                                                                                                                                                                        |
@@ -83,15 +85,16 @@ Without `SHOWROOM_ENQUIRY_EMAILS`, someone has to pass each enquiry on from the 
 WhatsApp", then "Mark passed to showroom"). To let the API email the showrooms:
 
 1. Set up Resend with your own domain (`RESEND_API_KEY`, `EMAIL_FROM`).
-2. Check every showroom's email address on Showrooms and cars, by writing to it. Leave it empty if you
-   aren't sure: those enquiries stay in the inbox.
+2. Confirm each showroom's address on Showrooms and cars: "Confirm it", "Send code", then ring the
+   showroom on a number you trust (not one from the same email) and enter the code it reads out.
+   Enquiries for the others stay in the inbox. A changed address has to be confirmed again.
 3. Set `SHOWROOM_ENQUIRY_EMAILS=on` and `ENQUIRY_ALERT_EMAILS` (told only about the ones left for you).
 
 4. In Resend, Webhooks: add `https://<the API>/v1/webhooks/resend` with the events `email.bounced`,
    `email.failed` and `email.suppressed`, and set its signing secret as `RESEND_WEBHOOK_SECRET`.
 
 An email that comes back later returns its enquiry to the inbox as new, with a note, and tells
-`ENQUIRY_ALERT_EMAILS`. Without step 4 it looks passed on. Enquiries made before you switched it on aren't emailed.
+`ENQUIRY_ALERT_EMAILS` and the buyer, who had read that the showroom has it. Without step 4 it looks passed on. Enquiries made before you switched it on aren't emailed.
 
 ## Check by hand
 

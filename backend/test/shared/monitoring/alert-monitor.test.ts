@@ -20,6 +20,8 @@ function setUp() {
     oldestDueAt: null as Date | null,
     databaseUp: true,
     emailUp: true,
+    /** The one alert that can't be sent. */
+    stuck: "",
   };
   const monitor = new AlertMonitor({
     metrics,
@@ -28,7 +30,8 @@ function setUp() {
         ? Promise.resolve({ failed: state.failed, oldestDueAt: state.oldestDueAt })
         : Promise.reject(new Error("ECONNREFUSED")),
     notify: (alert) => {
-      if (!state.emailUp) return Promise.reject(new Error("no email"));
+      if (!state.emailUp || alert.name === state.stuck)
+        return Promise.reject(new Error("no email"));
       told.push(alert);
       return Promise.resolve();
     },
@@ -111,6 +114,25 @@ describe("AlertMonitor", () => {
     state.emailUp = false;
     expect(await nextMinute()).toEqual([]);
     state.emailUp = true;
+    expect(await nextMinute()).toEqual(["failed_jobs firing"]);
+  });
+
+  it("still tells about a problem that was over before the alert could be sent", async () => {
+    const { state, nextMinute, requests } = setUp();
+    requests(5, 0.02, "5xx");
+    state.emailUp = false;
+    expect(await nextMinute()).toEqual([]);
+    expect(await nextMinute()).toEqual([]);
+    state.emailUp = true;
+    expect(await nextMinute()).toEqual(["server_errors firing", "server_errors resolved"]);
+    expect(await nextMinute()).toEqual([]);
+  });
+
+  it("one alert that can't be sent holds up no other", async () => {
+    const { state, nextMinute, requests } = setUp();
+    state.stuck = "server_errors";
+    state.failed = 1;
+    requests(5, 0.02, "5xx");
     expect(await nextMinute()).toEqual(["failed_jobs firing"]);
   });
 });

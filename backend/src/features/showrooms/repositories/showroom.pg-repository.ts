@@ -70,19 +70,32 @@ const DISTANCE_KM = `
     + cos(radians($2)) * cos(radians(s.latitude)) * power(sin(radians(s.longitude - $3) / 2), 2)
   ))`;
 
+/** Placeholders of the four lists in one query. */
+type AdjustmentLists = [string, string, string, string];
+const CANDIDATE_LISTS: AdjustmentLists = ["$12", "$13", "$14", "$15"];
+
 // What everyone pays (charges − unconditional money-off) and what included extras are worth,
 // in SQL, so the candidates can be ordered by the buyer's ranking BEFORE the limit. $7 is the
 // list of money-off benefit kinds (MONEY_OFF_KINDS), the same list the evaluator uses.
 // `kinds` is the placeholder that carries that list in each query ("$7", "$4"): fixed text. So is
-// `differences`: three lists of one length, what this buyer pays differently on a quote made for
+// `differences`: four lists of one length, what this buyer pays differently on a quote made for
 // another kind of buyer, as adjustFor() does it (engine/buyer-adjustment.ts).
-const payableSql = (kinds: string, differences: [string, string, string]) => `
+const adjustmentsSql = ([quotedFor, code, difference, onlyThisBuyer]: AdjustmentLists) => `
+  unnest(${quotedFor}::text[], ${code}::text[], ${difference}::bigint[], ${onlyThisBuyer}::boolean[])
+    AS adj (quoted_for, code, difference, only_this_buyer)`;
+// Charges the quote rightly leaves out, because its own kind of buyer doesn't pay them.
+const addedSql = (differences: AdjustmentLists) => `
+  ${adjustmentsSql(differences)}
+   WHERE adj.quoted_for = o.owner_type::text AND adj.only_this_buyer
+     AND NOT EXISTS (SELECT 1 FROM showroom_offer_charges c
+                      WHERE c.offer_id = o.id AND c.code = adj.code)`;
+const payableSql = (kinds: string, differences: AdjustmentLists) => `
   (SELECT coalesce(sum(greatest(0, c.amount_paise + coalesce(adj.difference, 0))), 0)
      FROM showroom_offer_charges c
-     LEFT JOIN unnest(${differences[0]}::text[], ${differences[1]}::text[], ${differences[2]}::bigint[])
-               AS adj (quoted_for, code, difference)
+     LEFT JOIN ${adjustmentsSql(differences)}
             ON adj.quoted_for = o.owner_type::text AND adj.code = c.code
     WHERE c.offer_id = o.id)
+  + (SELECT coalesce(sum(adj.difference), 0) FROM ${addedSql(differences)})
   - (SELECT coalesce(sum(x.value_paise), 0) FROM showroom_offer_benefits x
       WHERE x.offer_id = o.id AND x.conditions IS NULL AND x.kind::text = ANY(${kinds}::text[]))`;
 const INCLUDED = `
@@ -92,12 +105,14 @@ const INCLUDED = `
 // Has every charge a buyer will pay ($10), as the evaluator judges it.
 const COMPLETE = `
   (SELECT count(DISTINCT c.code) FROM showroom_offer_charges c
-    WHERE c.offer_id = o.id AND c.code = ANY($10::text[])) = cardinality($10::text[])`;
+    WHERE c.offer_id = o.id AND c.code = ANY($10::text[]))
+  + (SELECT count(*) FROM ${addedSql(CANDIDATE_LISTS)} AND adj.code = ANY($10::text[]))
+  = cardinality($10::text[])`;
 
 // A latitude band first (cheap), then the exact distance. One quote per showroom.
 const SQL_CANDIDATES = `
   SELECT DISTINCT ON (s.id) ${SHOWROOM_COLUMNS}, ${OFFER_COLUMNS}, d.km,
-         ${payableSql("$7", ["$12", "$13", "$14"])} AS payable, ${INCLUDED} AS included,
+         ${payableSql("$7", CANDIDATE_LISTS)} AS payable, ${INCLUDED} AS included,
          round(d.km::numeric, 1) AS shown_km, ${COMPLETE} AS complete
     FROM showroom_offers o
     JOIN showrooms s ON s.id = o.showroom_id AND s.is_active
@@ -107,7 +122,7 @@ const SQL_CANDIDATES = `
      AND ${visibleOffer("$5", "$9")}
      AND s.latitude BETWEEN $2 - $6::numeric AND $2 + $6::numeric
      AND d.km <= $4
-     AND o.owner_type = ANY($15::owner_type[])
+     AND o.owner_type = ANY($16::owner_type[])
    ORDER BY s.id, ${quoteForBuyer("o", "$11")}`;
 
 // One fixed query per ranking (chosen by the validated enum, never built from input).
@@ -156,7 +171,7 @@ const SQL_CURRENT_OFFERS = `
 const SQL_HISTORY = `
   SELECT showroom_id, valid_from, payable FROM (
     SELECT o.showroom_id, lower(o.valid_during) AS valid_from,
-           ${payableSql("$4", ["$5", "$6", "$7"])} AS payable,
+           ${payableSql("$4", ["$5", "$6", "$7", "$8"])} AS payable,
            row_number() OVER (PARTITION BY o.showroom_id ORDER BY lower(o.valid_during) DESC) AS n
       FROM showroom_offers shown
       JOIN showroom_offers o ON o.showroom_id = shown.showroom_id
@@ -213,6 +228,7 @@ export class PostgresShowroomRepository implements ShowroomRepository {
       differences.map((one) => one.quotedFor),
       differences.map((one) => one.code),
       differences.map((one) => one.difference),
+      differences.map((one) => one.onlyThisBuyer),
     ];
     const { rows } = await this.pool.query<
       ShowroomRow & OfferRow & ExtremesRow & { km: number; total: number }

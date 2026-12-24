@@ -22,7 +22,8 @@ export interface EmailSender {
 export type ResendOptions = { apiKey: string; from: string; fetch?: typeof fetch };
 
 const ENDPOINT = "https://api.resend.com/emails";
-const TIMEOUT_MS = 10_000;
+// Shorter than the 5 s a request waits for a row (pool.ts): an enquiry is held while it is emailed.
+const TIMEOUT_MS = 4_000;
 
 export class ResendEmailSender implements EmailSender {
   constructor(private readonly options: ResendOptions) {}
