@@ -63,6 +63,7 @@ type AdminEnquiryRow = EnquirySummaryRow & {
   consented_at: Date | null;
   status_changed_at: Date | null;
   close_reason: CloseReason | null;
+  showroom_email_bounced: boolean;
   showroom_phone: string;
   showroom_whatsapp: string | null;
   showroom_email: string | null;
@@ -73,6 +74,7 @@ const SQL_SUMMARIES = `
   SELECT e.id, e.showroom_id, e.variant_id, e.offer_id, e.buyer_name, e.phone,
          e.preferred_contact, e.message, e.status, e.created_at, e.user_id,
          e.consented_at, e.status_changed_at, e.close_reason,
+         e.showroom_email_bounced_at IS NOT NULL AS showroom_email_bounced,
          s.name AS showroom_name, s.phone AS showroom_phone, s.whatsapp AS showroom_whatsapp,
          s.email AS showroom_email,
          concat_ws(' ', b.name, m.name, v.name) AS variant_name
@@ -105,7 +107,24 @@ const SQL_ALL = `${SQL_SUMMARIES}
 const SQL_CHANGE_STATUS = `
   UPDATE enquiries SET status = $2, status_changed_at = now(), close_reason = $4
    WHERE id = $1 AND status = ANY($3::enquiry_status[]) AND deleted_at IS NULL
+     -- The report that the email came back can be faster than we are.
+     AND NOT ($5::boolean AND showroom_email_bounced_at IS NOT NULL)
   RETURNING status_changed_at`;
+
+// Locks the enquiry; a repeated report matches nothing.
+const SQL_BOUNCED = `
+  UPDATE enquiries SET showroom_email_bounced_at = now()
+   WHERE id = $1 AND showroom_email_bounced_at IS NULL AND deleted_at IS NULL
+  RETURNING id`;
+
+// Only if our email is what passed it on: staff may have done it again by hand since.
+const SQL_BACK_TO_NEW = `
+  UPDATE enquiries SET status = 'new', status_changed_at = now()
+   WHERE id = $1 AND status = 'sent'
+     AND (SELECT details->>'via' FROM admin_activity
+           WHERE entity_type = 'enquiry' AND entity_id = $1::text AND action = 'enquiry.sent'
+           ORDER BY id DESC LIMIT 1) = 'email'
+  RETURNING id`;
 
 const SQL_PHONE = `SELECT phone FROM enquiries WHERE id = $1 AND deleted_at IS NULL`;
 
@@ -238,6 +257,7 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
       to,
       from,
       closeReason,
+      via === "email",
     ]);
     const changedAt = changed.rows[0]?.status_changed_at.toISOString();
     if (changedAt === undefined) {
@@ -259,6 +279,24 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
       details: { ...(closeReason && { reason: closeReason }), ...(via && { via }) },
     });
     return { outcome: "changed", enquiry: toAdminEnquiry(row), userId: row.user_id };
+  }
+
+  recordBounce(enquiryId: string, by: string): Promise<void> {
+    return withTransaction(this.pool, async (client) => {
+      const bounced = await client.query(SQL_BOUNCED, [enquiryId]);
+      if (bounced.rowCount === 0) return;
+      const back = await client.query(SQL_BACK_TO_NEW, [enquiryId]);
+      await recordActivity(client, {
+        by,
+        action: "enquiry.email_bounced",
+        entity: "enquiry",
+        entityId: enquiryId,
+      });
+      if (back.rowCount === 0) return;
+      // Handled like a new one, except that it isn't emailed again.
+      const payload: EnquiryCreated = { enquiryId };
+      await addToOutbox(client, { kind: ENQUIRY_CREATED, payload });
+    });
   }
 
   async findStatusChange({
@@ -313,6 +351,7 @@ function toAdminEnquiry(row: AdminEnquiryRow): AdminEnquiry {
     consentedAt: row.consented_at?.toISOString() ?? null,
     statusChangedAt: row.status_changed_at?.toISOString() ?? null,
     closeReason: row.close_reason,
+    showroomEmailBounced: row.showroom_email_bounced,
     showroomContact: {
       phone: row.showroom_phone,
       whatsapp: row.showroom_whatsapp,

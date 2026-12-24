@@ -1,7 +1,9 @@
 /** Passing a new enquiry on to its showroom, from the buyer's request to the emails sent. */
+import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createIntegrationApp } from "../../../../src/testing/integration-app.js";
 
+const KEY = Buffer.from("the-webhook-key");
 type Sent = { to: string[]; subject: string; text: string; key: string | null };
 
 const provider = vi.fn<typeof fetch>();
@@ -11,6 +13,7 @@ const start = async (showroomEmails: "on" | "off") => {
     SHOWROOM_ENQUIRY_EMAILS: showroomEmails,
     ENQUIRY_ALERT_EMAILS: "team@fairquote.example",
     RESEND_API_KEY: "re_test",
+    RESEND_WEBHOOK_SECRET: `whsec_${KEY.toString("base64")}`,
     EMAIL_FROM: "FairQuote <hello@fairquote.example>",
   });
   await api.pool.query(
@@ -70,6 +73,24 @@ const detail = async (id: string) =>
 const buyerWasTold = async () =>
   (await api.pool.query("SELECT 1 FROM notifications WHERE user_id = 'user_buyer'")).rowCount;
 
+/** The provider's report about one enquiry's email. */
+const reported = async (enquiryId: string, type = "email.bounced", key = KEY) => {
+  const payload = JSON.stringify({ type, data: { tags: { enquiry_id: enquiryId } } });
+  const at = String(Math.floor(Date.now() / 1_000));
+  const signature = createHmac("sha256", key).update(`msg.${at}.${payload}`).digest("base64");
+  const response = await api.app.inject({
+    method: "POST",
+    url: "/v1/webhooks/resend",
+    headers: {
+      "content-type": "application/json",
+      ...{ "svix-id": "msg", "svix-timestamp": at, "svix-signature": `v1,${signature}` },
+    },
+    payload,
+  });
+  await settle();
+  return response.statusCode;
+};
+
 describe("with showroom emails on", () => {
   beforeEach(() => start("on"));
 
@@ -109,7 +130,7 @@ describe("with showroom emails on", () => {
     ]);
     const after = await detail(id);
     expect(after.enquiry.status).toBe("new");
-    expect(after.notes[0]?.body).toContain("refused");
+    expect(after.notes[0]?.body).toContain("didn't arrive");
     await retryNow();
     expect(sent()).toHaveLength(2); // it isn't tried for ever
   });
@@ -136,6 +157,64 @@ describe("with showroom emails on", () => {
     await retryNow();
     expect(sent()).toHaveLength(1);
     expect((await detail(id)).enquiry.status).toBe("closed");
+  });
+});
+
+describe("when the email comes back", () => {
+  beforeEach(() => start("on"));
+
+  it("puts the enquiry back in the inbox and tells the team, once", async () => {
+    const id = await enquire();
+    expect((await detail(id)).enquiry.status).toBe("sent");
+    expect(await reported(id)).toBe(204);
+    expect(await reported(id)).toBe(204);
+    const after = await detail(id);
+    expect(after.enquiry).toMatchObject({ status: "new", showroomEmailBounced: true });
+    expect(after.notes.map((note) => note.body)).toEqual([
+      expect.stringContaining("didn't arrive"),
+    ]);
+    expect(after.events.map((event) => event.action)).toEqual([
+      "enquiry.sent",
+      "enquiry.email_bounced",
+    ]);
+    // The showroom isn't tried again.
+    expect(sent().map((email) => email.to[0])).toEqual([
+      "sales@deccan.example",
+      "team@fairquote.example",
+    ]);
+  });
+
+  it("leaves it alone when staff have passed it on themselves since", async () => {
+    const id = await enquire();
+    const path = `/v1/admin/enquiries/${id}`;
+    await api.call("support-token", "PATCH", path, { status: "closed", reason: "other" });
+    await api.call("support-token", "PATCH", path, { status: "new" });
+    await api.call("support-token", "PATCH", path, { status: "sent" });
+    await reported(id);
+    expect((await detail(id)).enquiry.status).toBe("sent");
+  });
+
+  it("isn't marked as passed on when the report is faster than we are", async () => {
+    provider.mockImplementationOnce(async (_url, init) => {
+      const { tags } = JSON.parse(init?.body as string) as { tags: { value: string }[] };
+      await api.pool.query("UPDATE enquiries SET showroom_email_bounced_at = now() WHERE id = $1", [
+        tags[0]?.value,
+      ]);
+      return new Response("{}");
+    });
+    const id = await enquire();
+    const after = await detail(id);
+    expect(after.enquiry.status).toBe("new");
+    expect(after.notes).toHaveLength(1);
+    expect(await buyerWasTold()).toBe(0);
+  });
+
+  it("ignores a forged report, and one that says it arrived", async () => {
+    const id = await enquire();
+    expect(await reported(id, "email.bounced", Buffer.from("guess"))).toBe(401);
+    expect(await reported(id, "email.delivered")).toBe(204);
+    expect(await reported("not-an-enquiry")).toBe(204);
+    expect((await detail(id)).enquiry.status).toBe("sent");
   });
 });
 

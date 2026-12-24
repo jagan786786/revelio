@@ -101,6 +101,9 @@ try {
   if (config.env === "production" && config.onCallEmails.length === 0) {
     app.log.warn("ON_CALL_EMAILS is not set: nobody is told when the API is in trouble");
   }
+  if (config.email?.toShowrooms && config.emailWebhookSecret === null) {
+    app.log.warn("RESEND_WEBHOOK_SECRET is not set: enquiry emails that bounce look delivered");
+  }
   void settleRoles();
   setInterval(() => void settleRoles(), SETTLE_ROLES_MS).unref();
   void applyRetention();

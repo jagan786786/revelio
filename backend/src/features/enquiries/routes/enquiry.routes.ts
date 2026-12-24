@@ -6,13 +6,16 @@
  *   GET   /v1/admin/enquiries/:enquiryId    enquiries:manage (admin network) notes and history
  *   PATCH /v1/admin/enquiries/:enquiryId    enquiries:manage (admin network) move it on
  *   POST  /v1/admin/enquiries/:enquiryId/notes  enquiries:manage (admin network) add a note
+ *   POST  /v1/webhooks/resend              the email provider, by its signature
  */
 import type { FastifyInstance } from "fastify";
+import { PUBLIC } from "../../../shared/security/access-control.js";
+import type { EmailReportController } from "../controllers/email-report.controller.js";
 import type { EnquiryController } from "../controllers/enquiry.controller.js";
 
 export function enquiryRoutes(
   app: FastifyInstance,
-  options: { controller: EnquiryController },
+  options: { controller: EnquiryController; emailReports: EmailReportController },
 ): void {
   const { controller } = options;
   app.post(
@@ -38,4 +41,22 @@ export function enquiryRoutes(
   app.patch(one, { config: write }, controller.changeStatus);
   app.post(`${one}/contact`, { config: write }, controller.viewContact);
   app.post(`${one}/notes`, { config: write }, controller.addNote);
+
+  // On its own instance: the signature is over the body as it was sent, so it isn't parsed here.
+  app.register((webhooks, _options, done) => {
+    webhooks.removeContentTypeParser("application/json");
+    webhooks.addContentTypeParser(
+      "application/json",
+      { parseAs: "string" },
+      (_request, body, parsed) => {
+        parsed(null, body);
+      },
+    );
+    webhooks.post(
+      "/v1/webhooks/resend",
+      { config: { access: PUBLIC, rateLimit: { max: 300, timeWindow: "1 minute" } } },
+      options.emailReports.receive,
+    );
+    done();
+  });
 }

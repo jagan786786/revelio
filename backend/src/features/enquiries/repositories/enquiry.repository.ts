@@ -41,6 +41,11 @@ export interface EnquiryRepository {
    */
   changeStatus(enquiryId: string, move: StatusMove): Promise<StatusChangeResult>;
   /**
+   * The email to the showroom came back. If that email is why the enquiry counts as passed on, it
+   * is new again and the event that alerts the team is stored with it. Repeating it does nothing.
+   */
+  recordBounce(enquiryId: string, by: string): Promise<void>;
+  /**
    * What to tell the buyer about a stored event; null if the enquiry has moved
    * on (the later event tells them) or been deleted since.
    */

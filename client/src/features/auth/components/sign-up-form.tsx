@@ -2,6 +2,7 @@
 
 import { ArrowLeft, Loader2, MailCheck } from "lucide-react";
 import Link from "next/link";
+import { LegalLinks } from "@/components/shared/legal-links";
 import { Button } from "@/components/ui/button";
 import { authRoutes } from "@/config/clerk";
 import {
@@ -161,7 +162,8 @@ export function SignUpForm() {
           Create account
         </Button>
         <p className="text-center text-xs leading-5 text-muted-foreground">
-          We never share your details with dealers.
+          A showroom gets your details only when you ask us to pass them on.
+          <LegalLinks className="block" />
         </p>
       </form>
     </AuthCard>

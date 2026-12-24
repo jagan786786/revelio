@@ -32,7 +32,7 @@ it("shows buyers the rules prices are worked out from, without signing in", asyn
   expect(usualTax).toHaveLength(15);
   // Notes are written by staff for staff.
   expect(body.rules.some((rule) => "notes" in rule)).toBe(false);
-  expect(body.insurance).toMatchObject({ lowBps: 249, highBps: 289 });
+  expect(body.insurance).toMatchObject({ lowBps: 350, highBps: 550 });
 });
 
 describe("adding rules and states", () => {

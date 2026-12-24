@@ -28,6 +28,7 @@ const ACTION: Record<string, string> = {
   "car.added": "Added a car",
   "car.updated": "Changed a car",
   "enquiry.sent": "Passed an enquiry to its showroom",
+  "enquiry.email_bounced": "An enquiry email to a showroom came back",
   "enquiry.closed": "Closed an enquiry",
   "enquiry.reopened": "Reopened an enquiry",
   "enquiry.contact_viewed": "Viewed a buyer’s number",

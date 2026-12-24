@@ -70,7 +70,7 @@ export const sampleQuoteLines: PriceLine[] = [
     dealerAmount: 600,
     fairAmount: 600,
     bucket: "fixed",
-    source: "Central Motor Vehicles Rules · indicative",
+    source: "Central Motor Vehicles Rules, rule 81",
     explanation: "The RTO's fee to register a new car. Ask for the receipt.",
   },
   {
@@ -88,7 +88,7 @@ export const sampleQuoteLines: PriceLine[] = [
     dealerAmount: 200,
     fairAmount: 200,
     bucket: "fixed",
-    source: "RC smart card fee · indicative",
+    source: "Central Motor Vehicles Rules, rule 81",
     explanation: "The registration certificate printed as a card.",
   },
   {
@@ -97,7 +97,7 @@ export const sampleQuoteLines: PriceLine[] = [
     dealerAmount: 15_250,
     fairAmount: 15_250,
     bucket: "fixed",
-    source: "Income-tax Act s. 206C(1F) · 1%",
+    source: "Income-tax Act, 2025, s. 394(1) · 1%",
     explanation:
       "Tax collected at source on a vehicle sale above ₹10 lakh. It is creditable in your tax return.",
   },
@@ -113,8 +113,8 @@ export const sampleQuoteLines: PriceLine[] = [
   {
     id: "insurance",
     label: "Insurance · zero-dep",
-    dealerAmount: 55_200,
-    fairAmount: 38_000,
+    dealerAmount: 101_000,
+    fairAmount: 53_375,
     bucket: "range",
     source: "Hyderabad market estimate · checked today",
     explanation:

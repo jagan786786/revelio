@@ -72,6 +72,10 @@ const schema = z.object({
     z.string().startsWith("re_", "must be a Resend API key (re_…)").optional(),
   ),
   EMAIL_FROM: optionalSecret,
+  // Resend's signing secret (Webhooks page): enquiry emails that come back return to the inbox.
+  RESEND_WEBHOOK_SECRET: optionalSecret.pipe(
+    z.string().startsWith("whsec_", "must be a Resend signing secret (whsec_…)").optional(),
+  ),
   /** Where the app is, for links in emails. */
   APP_URL: z.url().default("http://localhost:3000"),
 
@@ -116,6 +120,8 @@ export type Config = {
     enquiryAlertsTo: string[];
     toShowrooms: boolean;
   } | null;
+  /** `null`: POST /v1/webhooks/resend is off. */
+  emailWebhookSecret: string | null;
   metricsToken: string | null;
   /** Empty: problems are only logged. */
   onCallEmails: string[];
@@ -194,6 +200,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
             toShowrooms,
           }
         : null,
+    emailWebhookSecret: value.RESEND_WEBHOOK_SECRET ?? null,
     metricsToken: value.METRICS_TOKEN ?? null,
     onCallEmails: value.ON_CALL_EMAILS,
     enquiryKeepDays: value.ENQUIRY_KEEP_DAYS || null,

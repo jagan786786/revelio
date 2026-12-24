@@ -6,7 +6,7 @@
  * outside does that (docs/operations.md). Each replica watches itself.
  */
 import { p95Between, type Metrics } from "./metrics.js";
-import { POOL_WAIT_SECONDS, REQUEST_SECONDS, REQUESTS } from "./names.js";
+import { APP_ERRORS, POOL_WAIT_SECONDS, REQUEST_SECONDS, REQUESTS } from "./names.js";
 
 export type JobStats = {
   /** Stored events and alerts given up on after too many tries. */
@@ -26,6 +26,8 @@ export const THRESHOLDS = {
   requestP95Seconds: 1,
   poolWaitP95Seconds: 0.25,
   notificationLateMinutes: 10,
+  /** Broken pages in an hour: a pilot has too few buyers for them to come in one minute. */
+  appErrorsPerHour: 5,
 } as const;
 
 const REMIND_AFTER_MS = 60 * 60_000;
@@ -42,6 +44,8 @@ export type AlertMonitorOptions = {
 export class AlertMonitor {
   private readonly firing = new Map<string, { message: string; toldAt: number }>();
   private last;
+  /** App errors in each of the last 60 checks. */
+  private readonly appErrors: number[] = [];
   private timer: NodeJS.Timeout | null = null;
 
   constructor(private readonly options: AlertMonitorOptions) {
@@ -104,6 +108,13 @@ export class AlertMonitor {
       );
     }
 
+    this.appErrors.push(now.appErrors - before.appErrors);
+    if (this.appErrors.length > 60) this.appErrors.shift();
+    const broken = this.appErrors.reduce((sum, count) => sum + count, 0);
+    if (broken >= THRESHOLDS.appErrorsPerHour) {
+      problems.set("app_errors", "Pages keep breaking in people's browsers.");
+    }
+
     try {
       const { failed, oldestDueAt } = await this.options.jobs();
       if (failed > 0) {
@@ -123,6 +134,7 @@ export class AlertMonitor {
     const { metrics } = this.options;
     return {
       errors: metrics.total(REQUESTS, ({ status }) => status === "5xx"),
+      appErrors: metrics.total(APP_ERRORS),
       requests: metrics.durations(REQUEST_SECONDS),
       pool: metrics.durations(POOL_WAIT_SECONDS),
     };

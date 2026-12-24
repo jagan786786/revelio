@@ -1,10 +1,9 @@
 import type { OwnerType } from "../pricing/pricing.types";
 
 /**
- * The Telangana rules the FairQuote API applies (revelio `backend/migrations/0003` and `0013`), so the
- * website's worked example and methodology match what the app calculates. Rates are a
- * secondary-source reading (December 2026) and fixed fees are indicative; both are being
- * checked against official notifications.
+ * The Telangana rules the FairQuote API applies (revelio `backend/migrations/0003`, `0013` and `0017`), so the
+ * website's worked example and methodology match what the app calculates. The
+ * number plate's price and the insurance range are estimates; the rest cites the law.
  */
 
 export const LAKH = 100_000;
@@ -34,12 +33,12 @@ export const telanganaRules = {
   smartCard: 200,
   /** Only when the car is bought on a loan. */
   hypothecation: 1_500,
-  /** Income-tax Act s. 206C(1F): 1% when the sale value is above ₹10 lakh. */
+  /** Income-tax Act, 2025, s. 394(1): 1% when the sale value is above ₹10 lakh. */
   tcsRate: 0.01,
   tcsAbove: 10 * LAKH,
-  /** Comprehensive cover with zero-dep, as a share of ex-showroom (Hyderabad sample). */
-  insuranceLow: 0.0249,
-  insuranceHigh: 0.0289,
+  /** First-year cover as a share of ex-showroom: published estimates for Hyderabad, Dec 2026. */
+  insuranceLow: 0.035,
+  insuranceHigh: 0.055,
   /** Road tax and registration are waived for electric cars registered up to this date. */
   evWaiverUntil: "2026-12-31",
 } as const;
@@ -47,13 +46,13 @@ export const telanganaRules = {
 export const sources = {
   roadTax: "G.O.Ms. No. 53, Transport Dept, 13 Aug 2025",
   roadSafetyCess: "Telangana Motor Vehicles Taxation (Amendment) Act, 2026",
-  registration: "Central Motor Vehicles Rules fee for a new car (indicative)",
+  registration: "Central Motor Vehicles Rules, 1989, rule 81",
   hsrp: "High-security number plate, Telangana (indicative)",
-  smartCard: "RC smart card fee (indicative)",
-  hypothecation: "Hypothecation endorsement on the RC (indicative)",
-  tcs: "Income-tax Act, section 206C(1F)",
-  insurance: "FairQuote sample of comprehensive + zero-dep premiums, Hyderabad",
-  evWaiver: "Telangana EV policy waiver, as reported by Spinny (Apr 2026)",
+  smartCard: "Central Motor Vehicles Rules, 1989, rule 81",
+  hypothecation: "Central Motor Vehicles Rules, 1989, rule 81",
+  tcs: "Income-tax Act, 2025, section 394(1)",
+  insurance: "Published estimates for Hyderabad, December 2026",
+  evWaiver: "G.O.Ms. No. 41, Transport Dept, 16 Nov 2024",
 } as const;
 
 export function roadTaxRate(exShowroom: number, ownerType: OwnerType = "individual"): number {

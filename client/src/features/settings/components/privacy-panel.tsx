@@ -3,8 +3,10 @@
 import { Download, History, ShieldCheck, Trash2, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
+import { LegalLinks } from "@/components/shared/legal-links";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
+import { business } from "@/config/business";
 import type { Account } from "@/features/account";
 import { usePrivacyActions } from "../hooks/use-privacy-actions";
 
@@ -47,6 +49,11 @@ export function PrivacyPanel({ account }: { account: Account }) {
       description="Your account is held by Clerk. Your price checks and enquiries are kept for your account only. A showroom gets your name and number only when you contact it and agree to share them."
       bodyClassName="p-0 sm:p-0"
     >
+      {business && (
+        <p className="border-b px-5 py-3 text-sm sm:px-6">
+          <LegalLinks />
+        </p>
+      )}
       <ul className="divide-y">
         <Row
           icon={Download}

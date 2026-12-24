@@ -1,6 +1,5 @@
 "use client";
 
-import { List, Map } from "lucide-react";
 import { useState } from "react";
 
 import { OwnerTypeField } from "@/components/shared/owner-type-field";
@@ -17,7 +16,6 @@ import {
 import { PINCODE_PATTERN, type CarVariant, type FairPriceInput } from "@/services/fairquote";
 
 export const RADIUS_OPTIONS = [5, 10, 20] as const;
-export type ViewMode = "list" | "map";
 
 type CompareFiltersProps = {
   /** The cars to choose from; empty while the catalogue loads. */
@@ -26,10 +24,8 @@ type CompareFiltersProps = {
   /** The demo's showrooms are all in one place, so the pincode can't change. */
   fixedPlace: boolean;
   radiusKm: number;
-  view: ViewMode;
   onPurchaseChange: (change: Partial<FairPriceInput>) => void;
   onRadiusChange: (radiusKm: number) => void;
-  onViewChange: (view: ViewMode) => void;
 };
 
 export function CompareFilters(props: CompareFiltersProps) {
@@ -80,17 +76,6 @@ export function CompareFilters(props: CompareFiltersProps) {
             </SelectContent>
           </Select>
         </div>
-        <SegmentedControl
-          label="Display"
-          hideLabel
-          value={props.view}
-          onValueChange={props.onViewChange}
-          className="sm:w-48"
-          options={[
-            { value: "list", label: "List", icon: List },
-            { value: "map", label: "Map", icon: Map },
-          ]}
-        />
       </div>
       <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
         <OwnerTypeField

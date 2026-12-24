@@ -59,6 +59,8 @@ export type AdminEnquiry = EnquirySummary & {
   consentedAt: string | null;
   statusChangedAt: string | null;
   closeReason: CloseReason | null;
+  /** We emailed it to the showroom and the email came back. */
+  showroomEmailBounced: boolean;
   /** How to pass it on, without leaving the inbox. */
   showroomContact: { phone: string; whatsapp: string | null; email: string | null };
 };
@@ -76,7 +78,7 @@ export type StatusMove = {
   closeReason: CloseReason | null;
   /** The staff member: a Clerk user id. */
   by: string;
-  /** Set when it was passed on without anyone doing it. */
+  /** Set when it was passed on without anyone doing it. Refused once that email came back. */
   via?: "email";
 };
 

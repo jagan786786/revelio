@@ -34,7 +34,7 @@ import { OutboxDispatcher } from "./shared/outbox/outbox-dispatcher.js";
 import { PostgresOutboxStore } from "./shared/outbox/outbox.js";
 import { AlertMonitor } from "./shared/monitoring/alert-monitor.js";
 import { Metrics } from "./shared/monitoring/metrics.js";
-import { JOBS, POOL_WAIT_SECONDS } from "./shared/monitoring/names.js";
+import { APP_ERRORS, JOBS, POOL_WAIT_SECONDS } from "./shared/monitoring/names.js";
 import { OnCall } from "./shared/monitoring/on-call.js";
 import { systemClock } from "./shared/utils/time.js";
 import {
@@ -293,6 +293,16 @@ export function createContainer(
     quoteAuditService: new QuoteAuditService(fairPriceService, toFairPriceJson),
     showroomService,
     enquiryService,
+    emailReports: {
+      secret: config.emailWebhookSecret,
+      emailBounced: async (enquiryId) => {
+        await forwarding.emailBounced(enquiryId);
+        outbox.wake();
+      },
+    },
+    countAppError: () => {
+      metrics.count(APP_ERRORS, "Pages that broke in a browser");
+    },
     catalogueService: new CatalogueService(
       new PostgresCatalogueRepository(database.pool, findRuleProblems),
       clock,

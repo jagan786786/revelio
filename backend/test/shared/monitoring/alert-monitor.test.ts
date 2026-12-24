@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { AlertMonitor, type Alert } from "../../../src/shared/monitoring/alert-monitor.js";
 import { Metrics, p95Between } from "../../../src/shared/monitoring/metrics.js";
 import {
+  APP_ERRORS,
   POOL_WAIT_SECONDS,
   REQUEST_SECONDS,
   REQUESTS,
@@ -72,6 +73,18 @@ describe("AlertMonitor", () => {
     requests(5, 0.02, "5xx");
     expect(await nextMinute()).toEqual(["server_errors firing"]);
     expect(await nextMinute()).toEqual(["server_errors resolved"]);
+  });
+
+  it("adds up broken pages over an hour", async () => {
+    const { metrics, nextMinute } = setUp();
+    for (let minute = 0; minute < 4; minute++) {
+      metrics.count(APP_ERRORS, "");
+      expect(await nextMinute()).toEqual([]);
+    }
+    metrics.count(APP_ERRORS, "");
+    expect(await nextMinute()).toEqual(["app_errors firing"]);
+    for (let minute = 0; minute < 55; minute++) expect(await nextMinute()).toEqual([]);
+    expect(await nextMinute()).toEqual(["app_errors resolved"]);
   });
 
   it("notices slow requests and waiting for a connection, not one slow request", async () => {

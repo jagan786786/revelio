@@ -42,15 +42,16 @@ line is JSON.
 Set `METRICS_TOKEN` and `GET /metrics` answers a request with `Authorization: Bearer <token>` in
 Prometheus's text format. Scrape each replica by itself; the numbers are per process.
 
-| Name                                                 | What                                                |
-| ---------------------------------------------------- | --------------------------------------------------- |
-| `fairquote_http_requests_total{method,route,status}` | Requests; `status="5xx"` are errors                 |
-| `fairquote_http_request_seconds`                     | How long they took (histogram)                      |
-| `fairquote_db_pool_wait_seconds`                     | How long queries waited for a database connection   |
-| `fairquote_db_pool_{connections,idle,waiting}`       | The pool right now                                  |
-| `fairquote_db_up`                                    | 1 if the database answers                           |
-| `fairquote_jobs_failed`                              | Notifications and alerts given up on after 20 tries |
-| `fairquote_oldest_pending_notification_seconds`      | How late the oldest undelivered one is              |
+| Name                                                 | What                                                    |
+| ---------------------------------------------------- | ------------------------------------------------------- |
+| `fairquote_http_requests_total{method,route,status}` | Requests; `status="5xx"` are errors                     |
+| `fairquote_http_request_seconds`                     | How long they took (histogram)                          |
+| `fairquote_db_pool_wait_seconds`                     | How long queries waited for a database connection       |
+| `fairquote_db_pool_{connections,idle,waiting}`       | The pool right now                                      |
+| `fairquote_db_up`                                    | 1 if the database answers                               |
+| `fairquote_jobs_failed`                              | Notifications and alerts given up on after 20 tries     |
+| `fairquote_app_errors_total`                         | Pages that broke in a browser, as the app reported them |
+| `fairquote_oldest_pending_notification_seconds`      | How late the oldest undelivered one is                  |
 
 ### Alerts
 
@@ -63,6 +64,7 @@ check that it arrived.
 | ---------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `database_down`        | It doesn't answer                          | Look at the host. The API recovers by itself once it is back                                                                                                                      |
 | `server_errors`        | 5 or more in a minute                      | Error lines in the log, by request id. Just released? Go back ([release-checklist.md](release-checklist.md))                                                                      |
+| `app_errors`           | 5 or more broken pages in an hour          | Log lines "a page broke in someone's browser": what, and on which page. Anyone can send these, so look before you act                                                             |
 | `slow_requests`        | Over 1 s for the slowest 5% (20+ requests) | Which route, in the metrics. Then the database's slow queries                                                                                                                     |
 | `database_connections` | Over 0.25 s wait for the slowest 5%        | Raise `DATABASE_POOL_MAX`, keeping replicas × that under Postgres's `max_connections`                                                                                             |
 | `late_notifications`   | The oldest is over 10 minutes late         | Usually the database or Resend. They go out by themselves afterwards                                                                                                              |
@@ -85,18 +87,24 @@ WhatsApp", then "Mark passed to showroom"). To let the API email the showrooms:
    aren't sure: those enquiries stay in the inbox.
 3. Set `SHOWROOM_ENQUIRY_EMAILS=on` and `ENQUIRY_ALERT_EMAILS` (told only about the ones left for you).
 
-"Emailed" means that Resend accepted it. One that **bounces** later still shows as passed on, so look
-at Bounced in Resend's dashboard every week. Enquiries made before you switched it on aren't emailed.
+4. In Resend, Webhooks: add `https://<the API>/v1/webhooks/resend` with the events `email.bounced`,
+   `email.failed` and `email.suppressed`, and set its signing secret as `RESEND_WEBHOOK_SECRET`.
+
+An email that comes back later returns its enquiry to the inbox as new, with a note, and tells
+`ENQUIRY_ALERT_EMAILS`. Without step 4 it looks passed on. Enquiries made before you switched it on aren't emailed.
 
 ## Check by hand
 
 - **Showroom quotes** are hidden from buyers until a reviewer has compared them with the proforma and
   approved them: "Quotes to review" on the admin home. The proforma stays where you keep it (a private
   folder); the review stores only where that is.
-- **Tax rules** partly come from secondary sources. "Tax rules to check" on the admin home lists those
+- **Tax rules** cite their order or Act, but a person still has to compare them. "Tax rules to check" on the admin home lists those
   nobody has compared with the government order yet. Look at the "Ends soon" badges every month.
 - **"Buyers without a price"** on the admin home should be empty: those cars miss a rule for some
   buyers, or have two.
 - **Role changes** that show "check what they have now" in the activity log were interrupted: open the
   Team page and set the role again if it isn't right.
-- **Insurance range and fixed fees** are indicative until replaced with real figures.
+- **The insurance range and the number plate's price** are estimates. Replace them on Tax and insurance
+  once you have insurers' quotes and an invoice.
+- **The electric car waiver** ends on 31 December 2026 (G.O.Ms. No. 41). Change its end date only when
+  the government has issued an order.

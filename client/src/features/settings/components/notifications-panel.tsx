@@ -8,6 +8,10 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import type { NotificationSettings } from "@/services/fairquote";
 
+/**
+ * Only what is really sent. The API also stores `weeklyDigest` and `whatsappTips`; their switches
+ * come back together with the messages.
+ */
 const options: { key: keyof NotificationSettings; title: string; detail: string }[] = [
   {
     key: "priceDrops",
@@ -19,16 +23,6 @@ const options: { key: keyof NotificationSettings; title: string; detail: string 
     title: "Enquiry updates",
     detail: "When we pass your enquiry to a showroom, or close it.",
   },
-  {
-    key: "weeklyDigest",
-    title: "Weekly summary",
-    detail: "A short email with price changes for the cars you’ve checked.",
-  },
-  {
-    key: "whatsappTips",
-    title: "Tips on WhatsApp",
-    detail: "Negotiation reminders before your showroom visit.",
-  },
 ];
 
 export function NotificationsPanel({
@@ -38,7 +32,7 @@ export function NotificationsPanel({
 }: {
   notifications: NotificationSettings;
   onSave: (notifications: NotificationSettings) => Promise<void>;
-  /** With the live API, in-app notifications are sent; email and WhatsApp aren't yet. */
+  /** False on demo data, where nothing is sent. */
   live: boolean;
 }) {
   const toggle = async (key: keyof NotificationSettings, value: boolean) => {
@@ -87,7 +81,7 @@ export function NotificationsPanel({
       </ul>
       <p className="border-t bg-muted/30 px-5 py-3 text-xs text-muted-foreground sm:px-6">
         {live
-          ? "New quotes and enquiry updates appear under the bell at the top. The weekly email and WhatsApp tips aren’t sent yet; your choice is saved for when they are."
+          ? "New quotes and enquiry updates appear under the bell at the top."
           : "Your choices are saved now. Alerts start once live prices are available for your area."}
       </p>
     </SectionCard>

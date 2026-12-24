@@ -110,6 +110,8 @@ export async function createTestApp(
       showroomService,
       notifier,
     ),
+    emailReports: { secret: null, emailBounced: () => Promise.resolve() },
+    countAppError: () => undefined,
     catalogueService: new CatalogueService(new InMemoryCatalogueRepository()),
     priceCheckService: new PriceCheckService(
       new InMemoryPriceCheckRepository({ "thar-lx-4wd-at": "Mahindra Thar LX 4WD AT" }),

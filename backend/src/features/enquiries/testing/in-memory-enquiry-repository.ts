@@ -168,8 +168,14 @@ export class InMemoryEnquiryRepository implements EnquiryRepository {
       consentedAt: entry.consentedAt,
       statusChangedAt: entry.statusChangedAt,
       closeReason: entry.closeReason,
+      showroomEmailBounced: false,
       showroomContact: { phone: "+914023456700", whatsapp: null, email: null },
     };
+  }
+
+  /** Tested on Postgres (enquiry-forwarding.integration.test.ts). */
+  recordBounce(): Promise<void> {
+    return Promise.reject(new Error("recordBounce needs a database"));
   }
 
   offerMatches(offerId: number, showroomId: string, variantId: string): Promise<boolean> {

@@ -14,8 +14,8 @@ describe("calculateFairPrice", () => {
     // GET /v1/fair-price?variantId=thar-lx-4wd-at&pincode=500084&ownerType=individual&paymentMode=loan
     const price = calculateFairPrice({ variantId: "thar-lx-4wd-at", payment: "loan" });
     expect(price.fixedTotal).toBe(1_823_150);
-    expect(price.fairLow).toBe(1_861_123);
-    expect(price.fairHigh).toBe(1_867_223);
+    expect(price.fairLow).toBe(1_876_525);
+    expect(price.fairHigh).toBe(1_907_025);
   });
 
   it("applies the road-tax slab for the car's price", () => {

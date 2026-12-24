@@ -36,7 +36,14 @@ export default defineConfig({
     {
       command: "npx next build && npx next start -p 3199",
       url: `${APP}/sign-in`,
-      env: { FAIRQUOTE_E2E: "true", NEXT_PUBLIC_FAIRQUOTE_API_URL: API },
+      env: {
+        FAIRQUOTE_E2E: "true",
+        NEXT_PUBLIC_FAIRQUOTE_API_URL: API,
+        NEXT_PUBLIC_BUSINESS_NAME: "Example Motors Pvt Ltd",
+        NEXT_PUBLIC_BUSINESS_ADDRESS: "1 Example Road, Hyderabad",
+        NEXT_PUBLIC_GRIEVANCE_OFFICER: "A. Person",
+        NEXT_PUBLIC_GRIEVANCE_EMAIL: "privacy@example.com",
+      },
       timeout: 240_000,
       gracefulShutdown: stop,
     },

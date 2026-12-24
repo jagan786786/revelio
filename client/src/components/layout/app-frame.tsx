@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { LegalLinks } from "@/components/shared/legal-links";
 import { siteConfig } from "@/config/site";
 import { cn } from "@/lib/utils";
 import { useSidebarCollapsed } from "@/providers/ui-store";
@@ -35,7 +36,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
       <footer className="border-t bg-card/60 print:hidden">
         <p className="mx-auto w-full max-w-6xl px-4 pb-24 pt-4 text-xs text-muted-foreground sm:px-6 md:pb-4 lg:px-8">
           Estimates for {siteConfig.region}, {siteConfig.state}. Confirm the final proforma with
-          your dealer.
+          your dealer. <LegalLinks className="whitespace-nowrap" />
         </p>
       </footer>
     </div>

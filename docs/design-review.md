@@ -221,6 +221,16 @@ Tests (under `backend/test/`): `features/notifications/services/delivery.integra
 | It hangs on the event stored with the enquiry                                                       | A provider that is down for hours delays the email; it doesn't lose it                                                          |
 | An address the provider refuses goes to the team at once, with a note; other failures are retried   | Trying a bad address for 15 hours helps nobody                                                                                  |
 | "Send on WhatsApp" writes the message, and a person sends it and marks the enquiry                  | We can't know that it was sent. Automatic WhatsApp needs a Meta business account                                                |
+| A returned email makes the enquiry new again, unless staff passed it on themselves since            | The buyer is waiting whatever our status says. The report is found by a tag on the email, so nothing extra is stored            |
+| The bounce is kept on the enquiry, not the showroom                                                 | A full mailbox isn't a wrong address; the note asks a person to look                                                            |
+
+### 13. Broken pages (December 2026)
+
+| Decision                                                     | Why                                                                                                                                                            |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The app reports to our own API, not to a service like Sentry | No other company gets our buyers' data, no key and no cost. If a stack trace isn't enough one day, `client/src/lib/report-error.ts` is the one place to change |
+| Public, limited and never stored                             | The sign-in page can break too. A forged report costs a log line                                                                                               |
+| Alert on 5 in an hour, not in a minute                       | A pilot has too few buyers for a minute                                                                                                                        |
 
 ## Checklist for new backend code
 

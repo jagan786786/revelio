@@ -3,7 +3,7 @@
  *
  * With showroom emails on and an address on file, it goes to the showroom and is marked as passed
  * on, which tells the buyer. Otherwise, or when the address is refused, it stays new and the team
- * is told that someone is waiting.
+ * is told that someone is waiting. An email that comes back later makes it new again.
  */
 import { EmailRefusedError } from "../../../shared/email/email-sender.js";
 import type { NewEnquiryAlert } from "../alerts/new-enquiry-alert.js";
@@ -18,7 +18,7 @@ export class EnquiryForwarding {
   constructor(
     private readonly enquiries: Pick<
       EnquiryRepository,
-      "findForAdmin" | "changeStatus" | "addNote"
+      "findForAdmin" | "changeStatus" | "addNote" | "recordBounce"
     >,
     /** null = switched off: the team passes every enquiry on. */
     private readonly showroomEmail: Pick<ShowroomEmail, "send"> | null,
@@ -34,13 +34,19 @@ export class EnquiryForwarding {
     if (outcome === "sent") return;
     await this.teamAlert?.send(enquiry);
     if (outcome === "refused") {
-      const note = `The email to the showroom was refused. Pass this on by hand, and check the showroom's address.`;
+      const note = `The email to the showroom didn't arrive. Pass this on by hand, and check the showroom's address.`;
       await this.enquiries.addNote(enquiryId, note, AUTOMATIC);
     }
   }
 
+  /** The provider says that the email to the showroom never arrived. */
+  emailBounced(enquiryId: string): Promise<void> {
+    return this.enquiries.recordBounce(enquiryId, AUTOMATIC);
+  }
+
   private async emailShowroom(enquiry: AdminEnquiry): Promise<"sent" | "refused" | "not_tried"> {
     const address = enquiry.showroomContact.email;
+    if (enquiry.showroomEmailBounced) return "refused";
     if (!this.showroomEmail || !address || !enquiry.consentedAt) return "not_tried";
     try {
       await this.showroomEmail.send(enquiry, address);
@@ -49,13 +55,14 @@ export class EnquiryForwarding {
       throw error; // the provider is down: tried again later
     }
     // Someone may have passed it on by hand meanwhile; then it is already where it should be.
-    await this.enquiries.changeStatus(enquiry.id, {
+    const moved = await this.enquiries.changeStatus(enquiry.id, {
       to: "sent",
       from: statusesBefore("sent"),
       closeReason: null,
       by: AUTOMATIC,
       via: "email",
     });
-    return "sent";
+    const cameBack = moved.outcome === "not_allowed" && moved.current === "new";
+    return cameBack ? "refused" : "sent";
   }
 }

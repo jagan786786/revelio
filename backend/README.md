@@ -106,17 +106,17 @@ serves it stale: a CDN can't hand out yesterday's rules after a waiver or rate c
       {
         "component": "road_tax",
         "label": "Road tax (lifetime)",
-        "amountPaise": 25925000,
-        "basis": "17% of ex-showroom ₹15,25,000",
-        "source": "Spinny, \"Road Tax in Telangana\", updated 24 Apr 2026",
+        "amountPaise": 27450000,
+        "basis": "18% of ex-showroom ₹15,25,000",
+        "source": "G.O.Ms. No. 53, Transport Dept, 13 Aug 2025 (Sixth Schedule)",
         "ruleId": 2
       },
       … road safety cess, registration, HSRP, smart card, TCS, hypothecation
     ],
-    "totalPaise": 180790000
+    "totalPaise": 182315000
   },
-  "insurance": { "lowPaise": 3797300, "highPaise": 4407300, "source": "…" },
-  "onRoad": { "lowPaise": 184587300, "highPaise": 185197300 },
+  "insurance": { "lowPaise": 5337500, "highPaise": 8387500, "source": "…" },
+  "onRoad": { "lowPaise": 187652500, "highPaise": 190702500 },
   "disclaimer": "…"
 }
 ```
@@ -324,18 +324,19 @@ For each charge (road tax, cess, registration, HSRP, smart card, TCS, hypothecat
 
 ### Email, quote age and data retention (optional)
 
-| Variable                  | Purpose                                                                                                |
-| ------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `ENQUIRY_ALERT_EMAILS`    | Who gets an email for each new enquiry (comma-separated). Unset: nobody                                |
-| `SHOWROOM_ENQUIRY_EMAILS` | `on`: email each new enquiry to its showroom, with the buyer's name and number. Default `off`          |
-| `ENQUIRY_KEEP_DAYS`       | Days a closed enquiry keeps the buyer's name, number and message. Default 0: for ever                  |
-| `RESEND_API_KEY`          | A [Resend](https://resend.com) key. With `EMAIL_FROM`, buyers get an email when their enquiry moves on |
-| `EMAIL_FROM`              | The sender, on a domain verified with Resend                                                           |
-| `APP_URL`                 | The app's address, for the links in emails                                                             |
-| `QUOTE_OLD_AFTER_DAYS`    | From this age a quote is listed as "getting old" on the admin home. Default 15                         |
-| `QUOTE_HIDDEN_AFTER_DAYS` | From this age buyers don't see it. Default 45                                                          |
-| `ON_CALL_EMAILS`          | Who is emailed when the API is in trouble (needs the Resend variables)                                 |
-| `METRICS_TOKEN`           | Turns `GET /metrics` on                                                                                |
+| Variable                  | Purpose                                                                                                                          |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `ENQUIRY_ALERT_EMAILS`    | Who gets an email for each new enquiry (comma-separated). Unset: nobody                                                          |
+| `SHOWROOM_ENQUIRY_EMAILS` | `on`: email each new enquiry to its showroom, with the buyer's name and number. Default `off`                                    |
+| `ENQUIRY_KEEP_DAYS`       | Days a closed enquiry keeps the buyer's name, number and message. Default 0: for ever                                            |
+| `RESEND_API_KEY`          | A [Resend](https://resend.com) key. With `EMAIL_FROM`, buyers get an email when their enquiry moves on                           |
+| `EMAIL_FROM`              | The sender, on a domain verified with Resend                                                                                     |
+| `RESEND_WEBHOOK_SECRET`   | Resend's signing secret (`whsec_…`). Turns on `POST /v1/webhooks/resend`: an enquiry whose email comes back returns to the inbox |
+| `APP_URL`                 | The app's address, for the links in emails                                                                                       |
+| `QUOTE_OLD_AFTER_DAYS`    | From this age a quote is listed as "getting old" on the admin home. Default 15                                                   |
+| `QUOTE_HIDDEN_AFTER_DAYS` | From this age buyers don't see it. Default 45                                                                                    |
+| `ON_CALL_EMAILS`          | Who is emailed when the API is in trouble (needs the Resend variables)                                                           |
+| `METRICS_TOKEN`           | Turns `GET /metrics` on                                                                                                          |
 
 ### Setting up Clerk for the admin route
 
@@ -402,11 +403,13 @@ after, so they never touch your data. CI runs both suites against `postgres:16`.
 
 ## Known limits
 
-- **Some rates are indicative.** Road tax follows G.O.Ms. No. 53, but registration, HSRP, smart card and
-  hypothecation fees and the electric waiver cite secondary sources. The admin home lists every rule
-  nobody has compared with the authority's text. Every rule cites its source; verify against Telangana Transport Department
-  notifications before launch.
-- **Telangana only**, four demo cars and four Hyderabad pincodes.
+- **Two figures are estimates**: the number plate's price and the insurance range (car websites, December
+  2026). The other rules cite the order or Act they come from. The admin home lists every rule nobody
+  has compared with that text yet; do it before launch.
+- **Small department charges aren't counted**: receipts also show a service charge (about ₹400), postage
+  (₹35) and temporary registration. We found no official list of them.
+- **Telangana only.** The seed is a made-up demo; [`data/pilot-hyderabad`](data/pilot-hyderabad/README.md)
+  has real cars, prices and showrooms to start from.
 - **Rate limits are per instance.** With more than one instance, point `@fastify/rate-limit`
   at Redis so the limit is shared.
 - No response cache beyond HTTP `Cache-Control`; add one if `/v1/fair-price` gets hot.

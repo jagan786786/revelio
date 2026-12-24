@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 const points = [
   { icon: BadgeCheck, text: "The fair on-road price for your car and pincode" },
   { icon: FileCheck2, text: "Every line of a dealer’s quote checked" },
-  { icon: ShieldCheck, text: "Never shared with dealers" },
+  { icon: ShieldCheck, text: "Shared with a showroom only when you ask" },
 ];
 
 /** Sign-in and sign-up: the brand on the left (desktop), the form on the desk background. */

@@ -46,6 +46,8 @@ export const routes = {
   negotiationPack: "/negotiation-pack",
   settings: "/settings",
   howWeCalculate: "/how-we-calculate",
+  privacy: "/privacy",
+  terms: "/terms",
 } as const;
 
 /** The buying workflow, in the order a buyer moves through it. */

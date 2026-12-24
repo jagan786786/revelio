@@ -22,6 +22,7 @@ export const closeReasonLabel: Record<CloseReason, string> = {
 const eventLabel: Record<string, string> = {
   "enquiry.sent": "Passed to the showroom",
   "enquiry.closed": "Closed",
+  "enquiry.email_bounced": "The email to the showroom came back",
   "enquiry.reopened": "Reopened",
   "enquiry.contact_viewed": "Buyer’s number viewed",
 };

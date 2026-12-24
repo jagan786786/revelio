@@ -49,10 +49,8 @@ export function staticState(data: ShowroomComparison | null): ComparePageState {
     filters: {
       purchase: { ...defaultFairPriceInput, ...(data && { variantId: data.variant.id }) },
       radiusKm: data?.radiusKm || DEFAULT_RADIUS_KM,
-      view: "list",
       setPurchase: noop,
       setRadiusKm: noop,
-      setView: noop,
       offerId: null,
     },
     variants: isLiveApi() ? [] : cars,
@@ -67,6 +65,5 @@ export function staticState(data: ShowroomComparison | null): ComparePageState {
     retry: noop,
     expanded: null,
     toggle: noop,
-    selectFromMap: noop,
   };
 }

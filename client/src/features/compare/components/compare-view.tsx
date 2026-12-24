@@ -30,7 +30,6 @@ import { BoardSkeleton } from "./board-skeleton";
 import { CompareFilters } from "./compare-filters";
 
 import { ShowroomRow } from "./showroom-row";
-import { ShowroomMap } from "./showroom-map";
 import { DEFAULT_RADIUS_KM } from "../hooks/use-compare-filters";
 import type { ComparePageState } from "../hooks/use-compare-page";
 
@@ -40,7 +39,6 @@ import type { ComparePageState } from "../hooks/use-compare-page";
  */
 export function CompareView({ state }: { state: ComparePageState }) {
   const { filters, data, origin, summary, problem, refreshing, retry, expanded, toggle } = state;
-  const { selectFromMap } = state;
   const showrooms = data?.showrooms ?? [];
   const { range, verifiedCount, nearest, notListed } = summary;
   const { purchase } = filters;
@@ -87,10 +85,8 @@ export function CompareView({ state }: { state: ComparePageState }) {
         purchase={purchase}
         fixedPlace={!state.live}
         radiusKm={filters.radiusKm}
-        view={filters.view}
         onPurchaseChange={filters.setPurchase}
         onRadiusChange={filters.setRadiusKm}
-        onViewChange={filters.setView}
       />
 
       <AlertNotice alerted={state.alerted} />
@@ -133,42 +129,32 @@ export function CompareView({ state }: { state: ComparePageState }) {
             refreshing && "opacity-60",
           )}
         >
-          {filters.view === "list" ? (
-            <SectionCard
-              id="showroom-board"
-              icon={Store}
-              title={`${String(data.total)} ${data.total === 1 ? "showroom" : "showrooms"} near you`}
-              description={`${data.variant.name} · lowest price first${notListed > 0 ? ` · the first ${String(showrooms.length)} of ${String(data.total)}` : ""}`}
-              bodyClassName="p-0 sm:p-0"
-            >
-              <ol className="divide-y">
-                {showrooms.map((showroom, index) => (
-                  <ShowroomRow
-                    key={showroom.id}
-                    rank={index + 1}
-                    showroom={showroom}
-                    range={range}
-                    fromAlert={
-                      showroom.offerId !== undefined && showroom.offerId === filters.offerId
-                    }
-                    expanded={expanded === showroom.id}
-                    onToggle={() => toggle(showroom.id)}
-                    contact={
-                      showroom.contact && (
-                        <ContactShowroom showroom={showroom} variant={data.variant} />
-                      )
-                    }
-                  />
-                ))}
-              </ol>
-            </SectionCard>
-          ) : (
-            <ShowroomMap
-              showrooms={showrooms}
-              radiusKm={filters.radiusKm}
-              onSelect={selectFromMap}
-            />
-          )}
+          <SectionCard
+            id="showroom-board"
+            icon={Store}
+            title={`${String(data.total)} ${data.total === 1 ? "showroom" : "showrooms"} near you`}
+            description={`${data.variant.name} · lowest price first${notListed > 0 ? ` · the first ${String(showrooms.length)} of ${String(data.total)}` : ""}`}
+            bodyClassName="p-0 sm:p-0"
+          >
+            <ol className="divide-y">
+              {showrooms.map((showroom, index) => (
+                <ShowroomRow
+                  key={showroom.id}
+                  rank={index + 1}
+                  showroom={showroom}
+                  range={range}
+                  fromAlert={showroom.offerId !== undefined && showroom.offerId === filters.offerId}
+                  expanded={expanded === showroom.id}
+                  onToggle={() => toggle(showroom.id)}
+                  contact={
+                    showroom.contact && (
+                      <ContactShowroom showroom={showroom} variant={data.variant} />
+                    )
+                  }
+                />
+              ))}
+            </ol>
+          </SectionCard>
           <aside className="lg:sticky lg:top-24">
             <SectionCard
               id="about-prices"

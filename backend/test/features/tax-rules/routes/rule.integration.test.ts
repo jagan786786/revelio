@@ -118,6 +118,10 @@ describe("tax rules", () => {
 
   it("records who compared a rule with the order, once with its new version again", async () => {
     const cess = async () => (await list()).rules.find((r) => r.component === "road_safety_cess");
+    // As a rule from before anyone looked for the original.
+    await api.pool.query(
+      "UPDATE tax_rules SET issuing_authority = NULL WHERE component = 'road_safety_cess'",
+    );
     const rule = await cess();
     expect(rule).toMatchObject({ issuingAuthority: null, reviewedBy: null, reviewedAt: null });
     expect((await post(`${RULES}/${rule?.id ?? 0}/review`)).status).toBe(400);
