@@ -23,9 +23,18 @@ export type Overview = {
   hiddenQuotes: Attention<OldQuote>;
   showroomsWithoutQuote: Attention<{ id: string; name: string; area: string }>;
   carsWithoutPrice: Attention<{ id: string; name: string }>;
+  /** Quotes nobody has approved or rejected: buyers don't see them. */
+  quotesToReview: Attention<OldQuote>;
+  /** Tax rules in force that nobody has compared with the authority's own text. */
+  unreviewedRules: Attention<{ id: number; component: string; place: string; source: string }>;
+  /** Since when the oldest undelivered notification is due; null = none is waiting. */
+  oldestPendingAt: Date | null;
   /** Stored notifications and alerts that kept failing. */
   undelivered: number;
 };
+
+/** A car on sale that some buyers would get an error for instead of a price. */
+export type UnpricedCase = { variantId: string; name: string; stateCode: string; problem: string };
 
 export interface OverviewRepository {
   get(today: IsoDate, age: { oldAfterDays: number; hiddenAfterDays: number }): Promise<Overview>;

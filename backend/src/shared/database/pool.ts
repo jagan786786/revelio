@@ -19,6 +19,8 @@ export type DatabaseOptions = {
    * the event as an uncaught error and the process crashes.
    */
   onIdleClientError?: (error: Error) => void;
+  /** Told how long each query or transaction waited for a connection. */
+  onWait?: ((seconds: number) => void) | undefined;
 };
 
 /** Connections per process when DATABASE_POOL_MAX isn't set. */
@@ -28,6 +30,7 @@ export function createPool({
   connectionString,
   max = DEFAULT_POOL_MAX,
   onIdleClientError = () => undefined,
+  onWait,
 }: DatabaseOptions): pg.Pool {
   const pool = new pg.Pool({
     connectionString,
@@ -39,5 +42,28 @@ export function createPool({
     application_name: "fairquote-api",
   });
   pool.on("error", onIdleClientError);
+  if (onWait) timeConnect(pool, onWait);
   return pool;
+}
+
+type ConnectCallback = Parameters<pg.Pool["connect"]>[0];
+
+/** Every query goes through connect(), pool.query() included, so timing it times them all. */
+function timeConnect(pool: pg.Pool, onWait: (seconds: number) => void): void {
+  const connect = pool.connect.bind(pool) as {
+    (): Promise<pg.PoolClient>;
+    (callback: ConnectCallback): void;
+  };
+  const timed = (callback?: ConnectCallback) => {
+    const start = performance.now();
+    const done = () => {
+      onWait((performance.now() - start) / 1_000);
+    };
+    if (!callback) return connect().finally(done);
+    connect((...result) => {
+      done();
+      callback(...result);
+    });
+  };
+  pool.connect = timed as pg.Pool["connect"];
 }

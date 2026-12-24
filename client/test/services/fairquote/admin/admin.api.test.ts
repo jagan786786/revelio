@@ -70,3 +70,31 @@ it("posts a showroom offer in paise", async () => {
     benefits: [{ kind: "cash_discount", valuePaise: 20_000_00 }],
   });
 });
+
+it("reviews a quote by version, and lists what waits for one", async () => {
+  const { calls, fetchImpl } = recordingFetch({ data: [], nextAfter: null, id: 7, version: 4 });
+  const api = createLiveApi("https://api.test", fetchImpl);
+  await api.reviewQuote(7, 3, { decision: "rejected", evidenceRef: null, reason: "Wrong car" });
+  await api.listQuotes({ showroomId: null, toReview: true }, null);
+  expect(calls[0]?.url).toBe("https://api.test/v1/admin/showroom-offers/7/reviews");
+  expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({
+    version: 3,
+    decision: "rejected",
+    evidenceRef: null,
+    reason: "Wrong car",
+  });
+  expect(calls[1]?.url).toBe("https://api.test/v1/admin/showroom-offers?review=waiting");
+});
+
+it("sends the approvals of a file only where the API takes them", async () => {
+  const { calls, fetchImpl } = recordingFetch({ saved: true, rows: [] });
+  const api = createLiveApi("https://api.test", fetchImpl);
+  const step = { save: true, confirmUnusual: true };
+  await api.importRows("ex-showroom-prices", [{}], { ...step, approvals: ["a", null] });
+  await api.importRows("cars", [{}], step);
+  const bodies = calls.map((call) => JSON.parse(String(call.init?.body)) as object);
+  expect(bodies).toEqual([
+    { rows: [{}], save: true, approvals: ["a", null] },
+    { rows: [{}], save: true },
+  ]);
+});

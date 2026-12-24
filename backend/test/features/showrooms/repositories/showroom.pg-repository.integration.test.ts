@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createPool } from "../../../../src/shared/database/pool.js";
 import { createTestDatabase, type TestDatabase } from "../../../../src/shared/testing/database.js";
 import { rupees } from "../../../../src/shared/utils/money.js";
@@ -8,6 +8,7 @@ import {
   OfferVersionConflictError,
   VariantNotSoldHereError,
 } from "../../../../src/features/showrooms/errors/showroom.errors.js";
+import { offerVisibility } from "../../../../src/features/showrooms/engine/offer-visibility.js";
 import { ShowroomService } from "../../../../src/features/showrooms/services/showroom.service.js";
 import { PostgresShowroomRepository } from "../../../../src/features/showrooms/repositories/showroom.pg-repository.js";
 
@@ -19,12 +20,12 @@ describe("showrooms on real Postgres (migrated and seeded)", () => {
   let repository: PostgresShowroomRepository;
   let url: string;
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     database = await createTestDatabase();
     repository = new PostgresShowroomRepository(database.pool, 3_650);
     url = database.url;
   });
-  afterAll(async () => {
+  afterEach(async () => {
     await database.drop();
   });
 
@@ -181,8 +182,9 @@ describe("showrooms on real Postgres (migrated and seeded)", () => {
          RETURNING id),
        o AS (
          INSERT INTO showroom_offers (showroom_id, variant_id, valid_during, waiting_days, source,
-                                      collected_on, created_by)
-         SELECT id, 'thar-lx-4wd-at', daterange($2::date, NULL), 0, 'dealer_quote', $2::date, 'x'
+                                      collected_on, created_by, review)
+         SELECT id, 'thar-lx-4wd-at', daterange($2::date, NULL), 0, 'dealer_quote', $2::date, 'x',
+                'approved'
            FROM s RETURNING id)
        INSERT INTO showroom_offer_charges (offer_id, code, amount_paise)
        SELECT o.id, c.code, 100000 FROM o, unnest(ARRAY['ex_showroom', 'insurance']) AS c (code)`,
@@ -210,6 +212,110 @@ describe("showrooms on real Postgres (migrated and seeded)", () => {
     }
   });
 
+  it("the range is over every complete quote, also when the dearest is on no page", async () => {
+    // 51 complete quotes, each ₹1,000 dearer than the last, for a car nobody else quotes.
+    await database.pool.query(
+      `WITH s AS (
+         INSERT INTO showrooms (id, brand_id, name, address, area, pincode, latitude, longitude, phone)
+         SELECT 'range-' || lpad(g::text, 2, '0'), (SELECT id FROM brands WHERE name = 'Hyundai'),
+                'Range ' || g, 'Kondapur road', 'Kondapur', '500084', 17.4645, 78.364, '+914023456700'
+           FROM generate_series(1, 51) g
+         RETURNING id),
+       o AS (
+         INSERT INTO showroom_offers (showroom_id, variant_id, valid_during, source, collected_on,
+                                      created_by, review)
+         SELECT id, 'creta-sx-o', daterange($1::date, NULL), 'dealer_quote', $1::date, 'x', 'approved'
+           FROM s RETURNING id, right(showroom_id, 2)::int AS n)
+       INSERT INTO showroom_offer_charges (offer_id, code, amount_paise)
+       SELECT o.id, c.code, CASE c.code WHEN 'ex_showroom' THEN 161800000 + o.n * 100000 ELSE 100000 END
+         FROM o, unnest(ARRAY['ex_showroom', 'road_tax', 'road_safety_cess', 'registration', 'hsrp',
+                              'smart_card', 'tcs', 'insurance']) AS c (code)`,
+      [today],
+    );
+    const service = new ShowroomService(repository, databasePricing(database.pool), auditLines);
+    const compare = (ranking: "price" | "distance", radiusKm = 20) =>
+      service.compare({
+        variantId: "creta-sx-o",
+        pincode: "500084",
+        radiusKm,
+        ranking,
+        ownerType: "individual",
+        paymentMode: "cash",
+      });
+    const total = (n: number) => 161800000 + n * 100000 + 7 * 100000;
+    const { offers, extremes, total: matched } = await compare("price");
+    expect([matched, offers.length]).toEqual([51, 50]);
+    expect(offers.map((entry) => entry.showroom.id)).not.toContain("range-51");
+    expect(extremes).toMatchObject({
+      completeOffers: 51,
+      lowestPayable: total(1),
+      highestPayable: total(51),
+    });
+    expect(offers.filter((entry) => entry.badges.includes("lowest_price"))).toHaveLength(1);
+
+    // Make the one that is cut from the distance list (last by id) the cheapest: nobody on the
+    // list may wear its badge.
+    await database.pool.query(
+      `UPDATE showroom_offer_charges c SET amount_paise = 100000000 FROM showroom_offers o
+        WHERE o.id = c.offer_id AND o.showroom_id = 'range-51' AND c.code = 'ex_showroom'`,
+    );
+    const near = await compare("distance");
+    expect(near.extremes.lowestPayable).toBe(100000000 + 7 * 100000);
+    expect(near.offers.some((entry) => entry.badges.includes("lowest_price"))).toBe(false);
+  });
+
+  it("the database and the engine agree on which quotes buyers may see", async () => {
+    const day = (n: number) => todayInIndia(new Date(Date.now() + n * 86_400_000));
+    await database.pool.query(
+      `INSERT INTO showrooms (id, brand_id, name, address, area, pincode, latitude, longitude, phone)
+       SELECT 'parity', brand_id, 'Parity', address, area, pincode, latitude, longitude, phone
+         FROM showrooms WHERE id = 'lakshmi-motors'`,
+    );
+    const { rows: ids } = await database.pool.query<{ id: number }>(
+      `INSERT INTO showroom_offers (showroom_id, variant_id, valid_during, source, collected_on, created_by)
+       VALUES ('parity', 'thar-lx-4wd-at', daterange($1::date, NULL), 'dealer_quote', $1::date, 'x')
+       RETURNING id`,
+      [today],
+    );
+    const id = ids[0]?.id ?? 0;
+    const strict = new PostgresShowroomRepository(database.pool, 45);
+    const seen = new Set<string>();
+    for (const review of [null, "approved", "rejected"] as const) {
+      for (const [from, until] of [
+        [-5, null],
+        [-5, 0],
+        [-5, 1],
+        [0, null],
+        [1, null],
+      ] as const) {
+        for (const collected of [0, -45, -46]) {
+          for (const withdrawnAt of [null, new Date()]) {
+            const offer = {
+              review,
+              validFrom: day(from),
+              validUntil: until === null ? null : day(until),
+              collectedOn: day(collected),
+              withdrawnAt,
+            };
+            await database.pool.query(
+              `UPDATE showroom_offers SET review = $2, valid_during = daterange($3::date, $4::date),
+                      collected_on = $5, withdrawn_at = $6,
+                      withdrawn_reason = CASE WHEN $6::timestamptz IS NULL THEN NULL ELSE 'test' END
+                WHERE id = $1`,
+              [id, review, offer.validFrom, offer.validUntil, offer.collectedOn, withdrawnAt],
+            );
+            const listed = await strict.findCurrentOffers("parity", today);
+            const visibility = offerVisibility(offer, today, 45);
+            seen.add(visibility);
+            const same = listed.some((entry) => entry.id === id) === (visibility === "visible");
+            expect(same, JSON.stringify({ ...offer, visibility })).toBe(true);
+          }
+        }
+      }
+    }
+    expect(seen.size).toBe(7); // every reason came up
+  });
+
   it("enforces the rules in the database too", async () => {
     // A bad phone number, overlapping offers: refused by constraints, whatever the code path.
     await expect(
@@ -224,7 +330,7 @@ describe("showrooms on real Postgres (migrated and seeded)", () => {
   });
 
   it("history counts every unconditional money-off benefit, like the comparison", async () => {
-    await repository.publishOffer({
+    const { id } = await repository.publishOffer({
       showroomId: "city-motors",
       variantId: "thar-lx-4wd-at",
       effectiveFrom: today,
@@ -248,6 +354,7 @@ describe("showrooms on real Postgres (migrated and seeded)", () => {
       ],
       createdBy: "test",
     });
+    await database.pool.query("UPDATE showroom_offers SET review = 'approved' WHERE id = $1", [id]);
     const fair = databasePricing(database.pool);
     const service = new ShowroomService(repository, fair, auditLines);
     const result = await service.compare({

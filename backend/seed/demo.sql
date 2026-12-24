@@ -176,3 +176,14 @@ SELECT o.id, 'exchange_bonus', 'Exchange bonus', 2000000, 'When you trade in a c
 WHERE o.showroom_id = 'lakshmi-motors' AND o.variant_id = 'thar-lx-4wd-at' AND lower(o.valid_during) = CURRENT_DATE - 2
   AND NOT EXISTS (SELECT 1 FROM showroom_offer_benefits x WHERE x.offer_id = o.id AND x.description = 'Exchange bonus');
 
+
+-- Buyers see reviewed quotes only, so the demo's are approved. (Real quotes are approved on the
+-- Showroom quotes page, by someone who has looked at the proforma.)
+WITH seeded AS (
+  UPDATE showroom_offers SET review = 'approved', version = version + 1
+   WHERE created_by = 'seed' AND review IS NULL AND version = 1
+  RETURNING id
+)
+INSERT INTO offer_reviews (offer_id, reviewed_version, decision, reviewer_id, evidence_ref, reason)
+SELECT id, 1, 'approved', 'seed', 'demo data: no proforma exists', 'Fictional quote for the demo'
+  FROM seeded;

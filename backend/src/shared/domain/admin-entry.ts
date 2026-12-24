@@ -22,6 +22,13 @@ export class EntryDateError extends DomainError {
 export class UnusualAmountError extends DomainError {
   readonly code = "unusual_amount";
   readonly status = 422;
+  constructor(
+    message: string,
+    /** In a file: what a yes to this row must quote (see price-policy). */
+    readonly approval: string | null = null,
+  ) {
+    super(message);
+  }
 }
 
 /** Only one correction or withdrawal of a version wins; the other sees this. */

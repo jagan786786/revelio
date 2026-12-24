@@ -1,8 +1,8 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { createIntegrationApp } from "../../../../src/testing/integration-app.js";
 
 let api: Awaited<ReturnType<typeof createIntegrationApp>>;
-beforeAll(async () => {
+beforeEach(async () => {
   api = await createIntegrationApp();
   return api.close;
 });
@@ -32,7 +32,8 @@ describe("areas", () => {
   });
 
   it("refuses a second copy and a state without tax rules", async () => {
-    expect((await admin("POST", "/pincodes", { pincode: "500003", ...place })).status).toBe(409);
+    const taken = { pincode: "500084", ...place, rtoCode: "TG-07" };
+    expect((await admin("POST", "/pincodes", taken)).status).toBe(409);
     const karnataka = { code: "KA-01", name: "Koramangala", district: "Bengaluru" };
     expect((await admin("POST", "/rtos", karnataka)).body.code).toBe("unknown_state");
   });

@@ -25,6 +25,23 @@ describe("readCsvTable", () => {
     expect(problemOf('car_id,ex_showroom\na,"950000\nb,1100000\n')).toMatch(/never closed/);
   });
 
+  it.each([
+    ["in the middle of a value", 'a,9"50000'],
+    ["at its end", 'a,950000"'],
+    ["around part of it", 'a,"950"000'],
+    ["pairs of them", 'a,95""0000'],
+  ])("refuses a quote mark %s, and names the line", (_, row) => {
+    expect(problemOf(`car_id,ex_showroom\nb,900000\n${row}\nc,700000\n`)).toBe(
+      'Line 3 has a quote mark (") out of place.',
+    );
+  });
+
+  it("allows quotes where they belong: around a cell, and doubled inside one", () => {
+    const result = read('car_id,ex_showroom\n"a ""LX""", "9,50,000" \n');
+    expect(result.ok && result.rows[0]?.value("car_id")).toBe('a "LX"');
+    expect(result.ok && result.rows[0]?.value("ex_showroom")).toBe("9,50,000");
+  });
+
   it("keeps a quoted amount with commas whole", () => {
     const result = read('car_id,ex_showroom\na,"9,50,000"\n');
     expect(result.ok && result.rows[0]?.value("ex_showroom")).toBe("9,50,000");

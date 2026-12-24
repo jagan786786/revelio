@@ -1,8 +1,9 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { createIntegrationApp, inDays } from "../../../../src/testing/integration-app.js";
 
 let api: Awaited<ReturnType<typeof createIntegrationApp>>;
-beforeAll(async () => {
+/** A database for each test, so they pass alone and in any order. */
+beforeEach(async () => {
   api = await createIntegrationApp();
   return api.close;
 });

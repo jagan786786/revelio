@@ -16,7 +16,7 @@ const row: ApiRankedShowroom = {
     contact: { phone: "+914012345678", whatsapp: "+919849012345", email: null, website: null },
   },
   distanceKm: 3.2,
-  offer: { id: 42, collectedOn: "2026-12-10" },
+  offer: { id: 42, collectedOn: "2026-12-10", source: "dealer_quote" },
   pricing: { payablePaise: 18_36_600_00, valuePricePaise: 18_23_400_00 },
   reasons: [{ tone: "positive", text: "₹13,200 of accessories included" }],
   complete: true,
@@ -46,6 +46,8 @@ describe("toShowroom", () => {
       badges: ["best_value"],
       verifiedDaysAgo: 2,
       offerId: 42,
+      source: "dealer_quote",
+      collectedOn: "2026-12-10",
       contact: { phone: "+914012345678", whatsapp: "+919849012345", email: null },
       highlights: [{ label: "₹13,200 of accessories included", tone: "positive" }],
     });
@@ -57,9 +59,25 @@ describe("toShowroom", () => {
     expect(showroom.highlights[0]).toEqual({ label: "Leaves out insurance", tone: "negative" });
   });
 
+  it("keeps the API's own total and price range, not those of the page it sent", () => {
+    const priceRange = { completeQuotes: 51, lowestPaise: 100, highestPaise: 25_00_000_00 };
+    const api = { variantId: thar.id, asOf: "2026-12-21", radiusKm: 20, showrooms: [row] };
+    expect(toShowroomComparison({ ...api, total: 51, priceRange }, thar)).toMatchObject({
+      total: 51,
+      priceRange: { completeQuotes: 51, lowest: 1, highest: 25_00_000 },
+    });
+  });
+
   it("builds the comparison with the API's date in the source note", () => {
     const comparison = toShowroomComparison(
-      { variantId: thar.id, asOf: "2026-12-21", radiusKm: 20, total: 1, showrooms: [row] },
+      {
+        variantId: thar.id,
+        asOf: "2026-12-21",
+        radiusKm: 20,
+        total: 1,
+        priceRange: null,
+        showrooms: [row],
+      },
       thar,
     );
     expect(comparison.showrooms).toHaveLength(1);

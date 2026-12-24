@@ -2,7 +2,7 @@
 import { versionState, type VersionState } from "../../../shared/domain/admin-entry.js";
 import { toPage, type Page } from "../../../shared/http/paging.js";
 import { systemClock, todayInIndia, type Clock } from "../../../shared/utils/time.js";
-import { assertUsualCorrection, priceCheck, type Confirmation } from "./price-policy.js";
+import { assertUsualCorrection, importedPriceCheck, type Confirmation } from "./price-policy.js";
 import type {
   PriceCorrection,
   PriceRecord,
@@ -17,9 +17,8 @@ export type PriceRecordWithState = PriceRecord & { state: VersionState };
 type ImportInput = {
   save: boolean;
   by: string;
-  confirmUnusual: boolean;
-  /** By row: the warning the admin said yes to. */
-  reviewedWarnings?: (string | null)[] | undefined;
+  /** By row: what the admin said yes to (importedPriceCheck). */
+  approvals: (string | null)[];
 };
 
 export class PriceRecordService {
@@ -50,11 +49,11 @@ export class PriceRecordService {
   /** Many prices from one file: all saved, or none (see importRows). */
   import(rows: unknown[], options: ImportInput) {
     const now = this.clock();
-    const { confirmUnusual, reviewedWarnings, ...rest } = options;
+    const { approvals, ...rest } = options;
     return this.repository.importPrices(rows, {
       ...rest,
       checkFor: (price, index) =>
-        priceCheck(price, { now, confirmUnusual, reviewedWarning: reviewedWarnings?.[index] }),
+        importedPriceCheck(price, { now, index, approval: approvals[index] }),
     });
   }
 

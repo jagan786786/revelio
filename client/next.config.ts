@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 
+import { resolveApiUrl } from "./src/config/api-url";
 import { buildCsp } from "./src/config/csp";
 
 /**
@@ -51,4 +53,15 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+/** Checked while building only: the address is part of the build, so a server start needs none. */
+export default function config(phase: string): NextConfig {
+  // `next typegen` (part of `npm run check`) runs in the same phase, but builds nothing.
+  if (phase === PHASE_PRODUCTION_BUILD && !process.argv.includes("typegen")) {
+    resolveApiUrl({
+      url: process.env.NEXT_PUBLIC_FAIRQUOTE_API_URL,
+      demo: process.env.NEXT_PUBLIC_FAIRQUOTE_DEMO,
+      production: true,
+    });
+  }
+  return nextConfig;
+}

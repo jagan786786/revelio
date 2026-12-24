@@ -8,39 +8,43 @@ sessions, passwords) is in [auth.md](auth.md).
 Every route declares its access in code (`config.access`); a route without one fails at
 startup. Keep this table in step with the routes.
 
-| Endpoint                                                                                  | Access    | Permission                           | Admin network | Rate limit           |
-| ----------------------------------------------------------------------------------------- | --------- | ------------------------------------ | ------------- | -------------------- |
-| `GET /healthz`, `GET /readyz`                                                             | public    | —                                    | —             | none (load balancer) |
-| `GET /v1/variants`                                                                        | public    | —                                    | —             | global               |
-| `GET /v1/fair-price`                                                                      | public    | —                                    | —             | global               |
-| `GET /v1/tax-rules?stateCode=` (the rules prices use today)                               | public    | —                                    | —             | global               |
-| `POST /v1/quote-audits`                                                                   | public    | —                                    | —             | 30/min               |
-| `GET /v1/showrooms`                                                                       | public    | —                                    | —             | global               |
-| `GET /v1/showrooms/:showroomId`                                                           | public    | —                                    | —             | global               |
-| `GET /v1/me`                                                                              | signed in | `account:read-own`                   | —             | 60/min               |
-| `GET /v1/me/data` (a copy of everything held about me)                                    | signed in | `account:read-own` (own rows only)   | —             | 5/min                |
-| `DELETE /v1/me` (close my account: soft delete + lock sign-in)                            | signed in | `account:delete-own` (own rows only) | —             | 3/min                |
-| `POST /v1/enquiries` (consent required)                                                   | signed in | `enquiries:create`                   | —             | 10/min               |
-| `GET /v1/enquiries` (own only, with showroom and car names)                               | signed in | `enquiries:read-own` (own rows only) | —             | global               |
-| `PUT /v1/price-checks`, `GET`, `DELETE`                                                   | signed in | `price-checks:own` (own rows only)   | —             | PUT 60/min           |
-| `GET /v1/notifications`, `POST /v1/notifications/read`                                    | signed in | `notifications:own` (own rows only)  | —             | POST 60/min          |
-| `GET /v1/me/notification-preferences`, `PUT`                                              | signed in | `notifications:own`                  | —             | PUT 60/min           |
-| `GET /v1/admin/ex-showroom-prices`, `POST`, `POST …/:priceId/correct`, `…/withdraw`       | staff     | `prices:publish`                     | yes           | writes 10/min        |
-| `GET /v1/admin/showroom-offers`, `POST`, `POST …/:offerId/correct`, `…/withdraw`          | staff     | `offers:publish`                     | yes           | writes 10/min        |
-| `POST /v1/admin/imports/showroom-offers` (up to 100 quotes, 512 KB)                       | staff     | `offers:publish`                     | yes           | 10/min               |
-| `POST /v1/admin/imports/ex-showroom-prices` (up to 200 rows)                              | staff     | `prices:publish`                     | yes           | 10/min               |
-| `POST /v1/admin/imports/cars`, `…/showrooms`, `…/pincodes` (up to 200 rows)               | staff     | `catalogue:manage`                   | yes           | 30/min               |
-| `GET /v1/admin/showrooms`, `POST`, `PUT …/:showroomId`                                    | staff     | `catalogue:manage`                   | yes           | writes 30/min        |
-| `GET /v1/admin/variants`, `POST`, `PUT …/:variantId`                                      | staff     | `catalogue:manage`                   | yes           | writes 30/min        |
-| `GET /v1/admin/areas`, `POST /v1/admin/rtos`, `POST /v1/admin/pincodes`, `PUT …/:pincode` | staff     | `catalogue:manage`                   | yes           | writes 30/min        |
-| `GET /v1/admin/enquiries`, `GET …/:enquiryId`, `PATCH`, `POST …/:enquiryId/notes`         | staff     | `enquiries:manage`                   | yes           | writes 60/min        |
-| `POST /v1/admin/enquiries/:enquiryId/contact` (the buyer's number; logged)                | staff     | `enquiries:manage`                   | yes           | 60/min               |
-| `GET /v1/admin/tax-rules`, `POST`, `POST …/:id/preview`, `…/replace`, `…/undo`            | staff     | `rules:manage`                       | yes           | writes 20/min        |
-| `POST /v1/admin/states`                                                                   | staff     | `rules:manage`                       | yes           | 20/min               |
-| `POST /v1/admin/insurance-bands`, `…/:id/undo`                                            | staff     | `rules:manage`                       | yes           | 20/min               |
-| `GET /v1/admin/team`, `POST`, `PUT …/:userId`                                             | staff     | `team:manage`                        | yes           | writes 20/min        |
-| `GET /v1/admin/overview`                                                                  | staff     | `overview:read`                      | yes           | global               |
-| `GET /v1/admin/activity`                                                                  | staff     | `activity:read`                      | yes           | global               |
+| Endpoint                                                                                   | Access               | Permission                           | Admin network | Rate limit           |
+| ------------------------------------------------------------------------------------------ | -------------------- | ------------------------------------ | ------------- | -------------------- |
+| `GET /healthz`, `GET /readyz`                                                              | public               | —                                    | —             | none (load balancer) |
+| `GET /metrics` (404 unless `METRICS_TOKEN` is set)                                         | its own bearer token | —                                    | —             | none                 |
+| `GET /v1/variants`                                                                         | public               | —                                    | —             | global               |
+| `GET /v1/fair-price`                                                                       | public               | —                                    | —             | global               |
+| `GET /v1/tax-rules?stateCode=` (the rules prices use today)                                | public               | —                                    | —             | global               |
+| `POST /v1/quote-audits`                                                                    | public               | —                                    | —             | 30/min               |
+| `GET /v1/showrooms`                                                                        | public               | —                                    | —             | global               |
+| `GET /v1/showrooms/:showroomId`                                                            | public               | —                                    | —             | global               |
+| `GET /v1/showroom-offers/:offerId` (can an alert's quote still be had)                     | public               | —                                    | —             | global               |
+| `GET /v1/coverage` (where we have prices, for which cars)                                  | public               | —                                    | —             | global               |
+| `GET /v1/me`                                                                               | signed in            | `account:read-own`                   | —             | 60/min               |
+| `GET /v1/me/data` (a copy of everything held about me)                                     | signed in            | `account:read-own` (own rows only)   | —             | 5/min                |
+| `DELETE /v1/me` (close my account: soft delete + lock sign-in)                             | signed in            | `account:delete-own` (own rows only) | —             | 3/min                |
+| `POST /v1/enquiries` (consent required)                                                    | signed in            | `enquiries:create`                   | —             | 10/min               |
+| `GET /v1/enquiries` (own only, with showroom and car names)                                | signed in            | `enquiries:read-own` (own rows only) | —             | global               |
+| `PUT /v1/price-checks`, `GET`, `DELETE`                                                    | signed in            | `price-checks:own` (own rows only)   | —             | PUT 60/min           |
+| `GET /v1/notifications`, `POST /v1/notifications/read`                                     | signed in            | `notifications:own` (own rows only)  | —             | POST 60/min          |
+| `GET /v1/me/notification-preferences`, `PUT`                                               | signed in            | `notifications:own`                  | —             | PUT 60/min           |
+| `GET /v1/admin/ex-showroom-prices`, `POST`, `POST …/:priceId/correct`, `…/withdraw`        | staff                | `prices:publish`                     | yes           | writes 10/min        |
+| `GET /v1/admin/showroom-offers`, `POST`, `POST …/:offerId/correct`, `…/withdraw`           | staff                | `offers:publish`                     | yes           | writes 10/min        |
+| `GET /v1/admin/showroom-offers/:offerId/reviews`, `POST` (approve or reject; the evidence) | staff                | `offers:review`                      | yes           | writes 10/min        |
+| `POST /v1/admin/imports/showroom-offers` (up to 100 quotes, 512 KB)                        | staff                | `offers:publish`                     | yes           | 10/min               |
+| `POST /v1/admin/imports/ex-showroom-prices` (up to 200 rows)                               | staff                | `prices:publish`                     | yes           | 10/min               |
+| `POST /v1/admin/imports/cars`, `…/showrooms`, `…/pincodes` (up to 200 rows)                | staff                | `catalogue:manage`                   | yes           | 30/min               |
+| `GET /v1/admin/showrooms`, `POST`, `PUT …/:showroomId`                                     | staff                | `catalogue:manage`                   | yes           | writes 30/min        |
+| `GET /v1/admin/variants`, `POST`, `PUT …/:variantId`                                       | staff                | `catalogue:manage`                   | yes           | writes 30/min        |
+| `GET /v1/admin/areas`, `POST /v1/admin/rtos`, `POST /v1/admin/pincodes`, `PUT …/:pincode`  | staff                | `catalogue:manage`                   | yes           | writes 30/min        |
+| `GET /v1/admin/enquiries`, `GET …/:enquiryId`, `PATCH`, `POST …/:enquiryId/notes`          | staff                | `enquiries:manage`                   | yes           | writes 60/min        |
+| `POST /v1/admin/enquiries/:enquiryId/contact` (the buyer's number; logged)                 | staff                | `enquiries:manage`                   | yes           | 60/min               |
+| `GET /v1/admin/tax-rules`, `POST`, `POST …/:id/preview`, `…/replace`, `…/review`, `…/undo` | staff                | `rules:manage`                       | yes           | writes 20/min        |
+| `POST /v1/admin/states`                                                                    | staff                | `rules:manage`                       | yes           | 20/min               |
+| `POST /v1/admin/insurance-bands`, `…/:id/undo`                                             | staff                | `rules:manage`                       | yes           | 20/min               |
+| `GET /v1/admin/team`, `POST`, `PUT …/:userId`                                              | staff                | `team:manage`                        | yes           | writes 20/min        |
+| `GET /v1/admin/overview`                                                                   | staff                | `overview:read`                      | yes           | global               |
+| `GET /v1/admin/activity`                                                                   | staff                | `activity:read`                      | yes           | global               |
 
 "Global" is `RATE_LIMIT_PER_MINUTE`. Every limit counts **each signed-in buyer separately**, by
 the user id in their verified token; someone not signed in is counted by IP address. On top,
@@ -58,7 +62,7 @@ Routes ask for a **permission**; roles are bundles of permissions
 | `user` (every signed-in buyer) | `account:read-own`, `account:delete-own`, `enquiries:create`, `enquiries:read-own`, `price-checks:own`, `notifications:own` |
 | `editor`                       | the buyer's, `prices:publish`, `offers:publish`, `catalogue:manage`, `overview:read`. No buyer details                      |
 | `support`                      | the buyer's, `enquiries:manage`, `overview:read`. Changes no prices                                                         |
-| `admin`                        | all of the above, `rules:manage`, `team:manage`, `activity:read`                                                            |
+| `admin`                        | all of the above, `offers:review`, `rules:manage`, `team:manage`, `activity:read`                                           |
 
 - A user's role is Clerk **public metadata** `{ "role": "admin" }`, which only the server or
   the Clerk dashboard can set. Anything else, or nothing, is `user`. Admins set it on the Team
@@ -66,6 +70,10 @@ Routes ask for a **permission**; roles are bundles of permissions
   A new role works once the person's token refreshes, within a minute.
 - Another role (say a dealer who may publish only their own showroom's offers) is a new line in
   `ROLE_PERMISSIONS` plus, if needed, a new permission. No route changes.
+- Whoever records quotes (`offers:publish`) can't approve them: that needs `offers:review`, which
+  only admins have. An admin can do both; the activity log shows when one person did.
+- **Evidence** for a quote (`offer_reviews.evidence_ref`) is returned by the reviews endpoint only.
+  It isn't in the quote list, the activity log, a data export or anything buyers get.
 - Buyers' phone numbers are masked in the inbox. Showing one is a request of its own, and the
   activity log keeps who asked.
 - "Own" permissions are enforced in the service and SQL too (`WHERE user_id = $1`).
@@ -87,7 +95,8 @@ Nothing is ever removed from the database. A delete sets `deleted_at`, and every
 rows that have one (partial indexes keep this fast). `test/shared/database/no-hard-delete.test.ts` fails the
 build if `DELETE FROM` or `TRUNCATE` appears in the API's code, and a Postgres test fails if a
 table with a `user_id` has no `deleted_at`. Showrooms are hidden with `is_active`; quotes and
-prices are versioned by date, never removed. (The app still wipes its own browser storage on
+prices are versioned by date, never removed. The test first checks that it really reads the production
+code and that a forbidden statement fails. (The app still wipes its own browser storage on
 sign-out: that protects a shared computer and deletes nothing on the server.)
 
 ## Personal data (DPDP)
@@ -111,6 +120,11 @@ sign-out: that protects a shared computer and deletes nothing on the server.)
   blanks identifying columns) and keeps the second but sets `created_by` to `erased`; the
   export includes both (live rows only). A Postgres test fails if a table
   with either column isn't listed.
+- **Reviewers:** `REVIEWED_TABLES` does the same for `reviewer_id` and `reviewed_by`: kept, set to
+  `erased` when the account closes.
+- **Logs** hold no contact details: request addresses are written without their query (staff
+  search enquiries by name and number), and Postgres's copy of a refused row is left out of errors
+  (`shared/logging/logger.ts`, tested in `test/shared/logging/`).
 - Notification links are in-app paths only (database `CHECK`, and `inAppPath` in the app).
 
 ## How a request is checked
@@ -160,4 +174,5 @@ the rate limits keep that slow, and nothing private is public.
 | `TRUSTED_PROXY_HOPS`           | How many proxies to trust for the client IP (rate limits and the admin network depend on it) |
 | `RATE_LIMIT_PER_MINUTE`        | Requests per minute for each signed-in buyer, or each IP address when not signed in          |
 | `RATE_LIMIT_PER_IP_PER_MINUTE` | Requests per minute from one IP address in total                                             |
+| `METRICS_TOKEN`                | Turns `GET /metrics` on, and is the only thing that opens it                                 |
 | `CLERK_AUTHORIZED_PARTIES`     | Origins whose session tokens the API accepts                                                 |

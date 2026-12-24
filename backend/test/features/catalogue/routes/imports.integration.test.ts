@@ -32,6 +32,47 @@ describe("imports", () => {
     expect((await post<Report>("imports/cars", { rows: cars, save: true })).body.saved).toBe(true);
   });
 
+  it("uploading a car again updates it, and never makes a second one", async () => {
+    const car = {
+      brand: "MG",
+      model: "Hector",
+      name: "Style",
+      fuel: "petrol",
+      transmission: "manual",
+    };
+    const save = (rows: object[]) => post<Report>("imports/cars", { rows, save: true });
+    expect((await save([car])).body.saved).toBe(true);
+    const fixed = { ...car, id: "hector-style", name: "Style+", fuel: "diesel" };
+    expect((await save([fixed])).body.saved).toBe(true);
+    expect((await save([fixed])).body.saved).toBe(true);
+    const stored = await api.pool.query(
+      `SELECT v.id, v.name, v.fuel, v.transmission FROM variants v JOIN models m ON m.id = v.model_id
+        WHERE m.name = 'Hector'`,
+    );
+    expect(stored.rows).toEqual([
+      { id: "hector-style", name: "Style+", fuel: "diesel", transmission: "manual" },
+    ]);
+    // The third upload changed nothing, so it isn't in the log.
+    const log = await api.pool.query(
+      "SELECT 1 FROM admin_activity WHERE entity_id = 'hector-style'",
+    );
+    expect(log.rowCount).toBe(2);
+
+    // An id stays with its brand and model, and a car with its id.
+    expect((await save([{ ...fixed, model: "Astor" }])).body.saved).toBe(false);
+    expect((await save([{ ...fixed, id: "hector-two" }])).body.saved).toBe(false);
+  });
+
+  it("a car needs a name, fuel and gearbox", async () => {
+    const car = { brand: "MG", model: "Comet", name: "Excite", fuel: "electric" };
+    const rows = [car, { ...car, transmission: "automatic", name: "  " }];
+    const { body } = await post<Report>("imports/cars", { rows, save: true });
+    expect(body.rows.map((r) => r.ok)).toEqual([false, false]);
+    await expect(
+      api.pool.query("UPDATE variants SET name = ' ' WHERE id = 'creta-sx-o'"),
+    ).rejects.toMatchObject({ code: "23514" });
+  });
+
   it("saves pincodes and showrooms", async () => {
     const pincode = { pincode: "500003", rtoCode: "TG-09", locality: "Secunderabad" };
     const rows = [{ ...pincode, latitude: 17.44, longitude: 78.5 }];

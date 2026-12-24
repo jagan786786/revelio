@@ -49,6 +49,29 @@ export function priceCheck(
 }
 
 /**
+ * The same check for a row of a file. One "yes" there covers many rows, so it is given row by
+ * row: `approval` names the row, what it says and the version it was compared with. Change any
+ * of those (someone publishes a price, the file is edited) and the row is asked about again.
+ */
+export function importedPriceCheck(
+  price: Pick<NewExShowroomPrice, "variantId" | "stateCode" | "amount" | "effectiveFrom">,
+  { now, index, approval }: { now: Date; index: number; approval: string | null | undefined },
+): PriceCheck {
+  const ask = priceCheck(price, { now, confirmUnusual: false });
+  return (before) => {
+    try {
+      ask(before);
+    } catch (error) {
+      if (!(error instanceof UnusualAmountError)) throw error;
+      const { variantId, stateCode, amount, effectiveFrom } = price;
+      const baseline = before ? `${before.version}:${before.amount}` : "none";
+      const needed = [index, variantId, stateCode, amount, effectiveFrom, baseline].join("|");
+      if (approval !== needed) throw new UnusualAmountError(error.message, needed);
+    }
+  };
+}
+
+/**
  * A corrected amount is compared with the price BEFORE the wrong one: the wrong amount itself
  * says nothing about what is normal. A car's first price has nothing before it, so there the
  * wrong one is all we have, and a second look costs one click.

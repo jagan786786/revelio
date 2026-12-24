@@ -83,10 +83,18 @@ export type TaxRule = {
   isException: boolean;
   /** Added on this page, so it can be taken back. */
   added: boolean;
+  /** Who published it; null = nobody has recorded that yet. */
+  issuingAuthority: string | null;
+  /** Who compared it with the authority's text, and when. */
+  reviewedBy: string | null;
+  reviewedAt: string | null;
 };
 
 /** A rule as buyers may read it. */
-export type RuleInForce = Omit<TaxRule, "replacesId" | "replaced" | "added" | "notes">;
+export type RuleInForce = Omit<
+  TaxRule,
+  "replacesId" | "replaced" | "added" | "notes" | "issuingAuthority" | "reviewedBy" | "reviewedAt"
+>;
 export type RulesInForce = {
   rules: RuleInForce[];
   insurance: { lowPercent: number; highPercent: number; source: string } | null;

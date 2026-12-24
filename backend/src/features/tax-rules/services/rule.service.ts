@@ -128,6 +128,10 @@ export class RuleService {
     return this.rules.addState({ ...state, validFrom: todayInIndia(this.clock()) });
   }
 
+  reviewRule(id: number, issuingAuthority: string, by: string) {
+    return this.rules.reviewRule(id, issuingAuthority, by);
+  }
+
   undoRule(id: number, by: string) {
     return this.rules.undoRule(id, by);
   }

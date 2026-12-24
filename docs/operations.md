@@ -8,31 +8,82 @@ Postgres holds everything except accounts (Clerk). Use your host's automatic bac
 point-in-time recovery if it has them, and also keep a copy somewhere else.
 
 ```sh
-# Every night, to storage outside the database's host.
-pg_dump --format=custom --no-owner --file=fairquote-$(date +%F).dump "$DATABASE_URL"
+cd backend
+# Every night, to storage outside the database's host. Writes the dump and, next to it, a .json
+# with what it holds: rows per table, a fingerprint of the price history, a few known prices.
+DATABASE_URL=… npm run db:backup -- fairquote-$(date +%F).dump
 
-# Restore into an EMPTY database, never over the live one.
+# Every month, and before a release: restore into an EMPTY database, never over the live one.
 createdb fairquote_restore
-pg_restore --no-owner --exit-on-error --dbname=fairquote_restore fairquote-2026-12-24.dump
+RESTORE_DATABASE_URL=… npm run db:verify-restore -- fairquote-2026-12-24.dump
 ```
 
+- Both need `pg_dump` and `pg_restore` of the server's **major version** (16 for 16) and say so if
+  yours differ. Keep the `.json` with its
+  dump.
+- `db:verify-restore` ends with an error and says what differs if the copy isn't the backup. A
+  backup nobody has restored is a guess.
 - The file holds buyers' names and numbers: encrypt it, limit who can read it, and delete old
-  copies on the same schedule as `ENQUIRY_KEEP_DAYS`.
-- Restore one every month and open the app on it. A backup nobody has restored is a guess.
+  copies on the same schedule as `ENQUIRY_KEEP_DAYS`. Drop the restored database afterwards.
 
 ## Watching the API
 
-| Watch                                          | Means                                                           |
-| ---------------------------------------------- | --------------------------------------------------------------- |
-| `GET /healthz` fails                           | The process is down                                             |
-| `GET /readyz` fails                            | The database can't be reached                                   |
-| Log lines with `level` 50 or 60 (error, fatal) | A bug or an outage. Each has the request id the user saw        |
-| "Couldn't be delivered" on the admin home      | A notification or email failed 20 times; see the `outbox` table |
+| Watch                                          | Means                                                    |
+| ---------------------------------------------- | -------------------------------------------------------- |
+| `GET /healthz` fails                           | The process is down                                      |
+| `GET /readyz` fails                            | The database can't be reached                            |
+| Log lines with `level` 50 or 60 (error, fatal) | A bug or an outage. Each has the request id the user saw |
 
-Point an uptime checker at `/readyz` and an alert at error-level logs; every log line is JSON.
+Point an uptime checker **from outside** at `/readyz`: the API can't report its own death. Every log
+line is JSON.
+
+### Metrics
+
+Set `METRICS_TOKEN` and `GET /metrics` answers a request with `Authorization: Bearer <token>` in
+Prometheus's text format. Scrape each replica by itself; the numbers are per process.
+
+| Name                                                 | What                                                |
+| ---------------------------------------------------- | --------------------------------------------------- |
+| `fairquote_http_requests_total{method,route,status}` | Requests; `status="5xx"` are errors                 |
+| `fairquote_http_request_seconds`                     | How long they took (histogram)                      |
+| `fairquote_db_pool_wait_seconds`                     | How long queries waited for a database connection   |
+| `fairquote_db_pool_{connections,idle,waiting}`       | The pool right now                                  |
+| `fairquote_db_up`                                    | 1 if the database answers                           |
+| `fairquote_jobs_failed`                              | Notifications and alerts given up on after 20 tries |
+| `fairquote_oldest_pending_notification_seconds`      | How late the oldest undelivered one is              |
+
+### Alerts
+
+The API checks itself every minute and emails `ON_CALL_EMAILS` (needs `RESEND_API_KEY` and
+`EMAIL_FROM`) when something breaks, again every hour while it lasts, and when it is over. The same
+goes to the log. After setting it, and whenever that person changes: `npm run alerts:test`, and
+check that it arrived.
+
+| Alert                  | When                                       | What to do                                                                                                                                                                        |
+| ---------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `database_down`        | It doesn't answer                          | Look at the host. The API recovers by itself once it is back                                                                                                                      |
+| `server_errors`        | 5 or more in a minute                      | Error lines in the log, by request id. Just released? Go back ([release-checklist.md](release-checklist.md))                                                                      |
+| `slow_requests`        | Over 1 s for the slowest 5% (20+ requests) | Which route, in the metrics. Then the database's slow queries                                                                                                                     |
+| `database_connections` | Over 0.25 s wait for the slowest 5%        | Raise `DATABASE_POOL_MAX`, keeping replicas × that under Postgres's `max_connections`                                                                                             |
+| `late_notifications`   | The oldest is over 10 minutes late         | Usually the database or Resend. They go out by themselves afterwards                                                                                                              |
+| `failed_jobs`          | Any given up on                            | `SELECT id, kind, last_error FROM outbox_events WHERE delivered_at IS NULL AND attempts >= 20`. Fix the cause, then `UPDATE … SET attempts = 0, next_attempt_at = now()` for them |
+
+## How fast is it?
+
+`npm run load:test -- http://localhost:8080 20 30` plays 20 buyers for 30 seconds and prints the p95.
+Only against a copy with its own database, started with `TRUSTED_PROXY_HOPS=1`, so each request
+counts as another visitor's and the rate limits don't get in the way. Results so far are in
+[release-checklist.md](release-checklist.md).
 
 ## Check by hand
 
-- **Tax rules** come from secondary sources. Compare them with the government order, and look at
-  the "Ends soon" badges on Tax and insurance every month.
+- **Showroom quotes** are hidden from buyers until a reviewer has compared them with the proforma and
+  approved them: "Quotes to review" on the admin home. The proforma stays where you keep it (a private
+  folder); the review stores only where that is.
+- **Tax rules** partly come from secondary sources. "Tax rules to check" on the admin home lists those
+  nobody has compared with the government order yet. Look at the "Ends soon" badges every month.
+- **"Buyers without a price"** on the admin home should be empty: those cars miss a rule for some
+  buyers, or have two.
+- **Role changes** that show "check what they have now" in the activity log were interrupted: open the
+  Team page and set the role again if it isn't right.
 - **Insurance range and fixed fees** are indicative until replaced with real figures.

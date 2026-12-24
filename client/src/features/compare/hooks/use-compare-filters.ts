@@ -19,6 +19,8 @@ export function useCompareFilters(fallback: FairPriceInput) {
   const [filters, setFilters] = useQueryStates(
     {
       radius: parseAsInteger.withDefault(DEFAULT_RADIUS_KM),
+      /** The quote an alert was about. */
+      offer: parseAsInteger,
       view: parseAsStringLiteral(["list", "map"] as const).withDefault("list"),
     },
     { history: "replace", scroll: false, startTransition },
@@ -27,7 +29,12 @@ export function useCompareFilters(fallback: FairPriceInput) {
     purchase: { ...fallback, ...fromAddress },
     radiusKm: filters.radius,
     view: filters.view as ViewMode,
-    setPurchase,
+    offerId: filters.offer,
+    // Once they look at something else, the alert's quote is no longer what the page is about.
+    setPurchase: (change: Partial<FairPriceInput>) => {
+      setPurchase(change);
+      void setFilters({ offer: null });
+    },
     setRadiusKm: (radius: number) => void setFilters({ radius }),
     setView: (view: ViewMode) => void setFilters({ view }),
   };

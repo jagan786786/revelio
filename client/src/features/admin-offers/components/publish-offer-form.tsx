@@ -45,7 +45,7 @@ export function PublishOfferForm({
       description={
         correcting
           ? `${correcting.showroomName}, ${correcting.variantName}. The dates stay the same. Wrong showroom, car or date? Withdraw it and record it again.`
-          : "Every line of the showroom's proforma, in rupees. A new quote replaces the showroom's current one from its start date."
+          : "Every line of the showroom's proforma, in rupees. A new quote replaces the showroom's current one from its start date, and stays hidden from buyers until it is approved."
       }
     >
       <Form {...form}>

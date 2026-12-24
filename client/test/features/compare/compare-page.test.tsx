@@ -2,7 +2,12 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { getShowroomComparison, type Showroom } from "@/services/fairquote";
+import {
+  getShowroomComparison,
+  priceRangeOf,
+  type Showroom,
+  type ShowroomComparison,
+} from "@/services/fairquote";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 
@@ -14,6 +19,14 @@ vi.mock("@/features/account", () => ({
   useAccount: () => ({ isLoaded: true, account: null }),
   RequirePermission: ({ children }: { children: ReactNode }) => children,
 }));
+
+/** The same board with other showrooms, and totals to match. */
+const withShowrooms = (data: ShowroomComparison, showrooms: Showroom[]): ShowroomComparison => ({
+  ...data,
+  showrooms,
+  total: showrooms.length,
+  priceRange: priceRangeOf(showrooms),
+});
 
 describe("ComparePage", () => {
   it("shows a loading skeleton, not an empty board, before live prices arrive", () => {
@@ -49,7 +62,7 @@ describe("ComparePage", () => {
 
   it("uses the singular for a single showroom", async () => {
     const data = await getShowroomComparison();
-    render(<CompareView state={staticState({ ...data, showrooms: data.showrooms.slice(0, 1) })} />);
+    render(<CompareView state={staticState(withShowrooms(data, data.showrooms.slice(0, 1)))} />);
     expect(screen.getByText("1 showroom near you")).toBeInTheDocument();
   });
 
@@ -106,7 +119,7 @@ describe("ComparePage", () => {
 
     it("say who asks for the least, who is the best value, and which quote isn't whole", async () => {
       const showrooms = await board();
-      const data = { ...(await getShowroomComparison()), showrooms };
+      const data = withShowrooms(await getShowroomComparison(), showrooms);
       render(<CompareView state={staticState(data)} />);
 
       expect(within(row("Kukatpally Auto")).getByText("LOWEST PRICE")).toBeInTheDocument();
@@ -119,7 +132,7 @@ describe("ComparePage", () => {
     });
 
     it("say that the quotes were for a first car when this isn't one", async () => {
-      const state = staticState({ ...(await getShowroomComparison()), showrooms: await board() });
+      const state = staticState(withShowrooms(await getShowroomComparison(), await board()));
       const { purchase } = state.filters;
       const view = (ownerType: "individual" | "company") => (
         <CompareView
@@ -136,9 +149,32 @@ describe("ComparePage", () => {
       expect(screen.queryByText(/quoted these prices for a first car/)).not.toBeInTheDocument();
     });
 
+    it("say that the list is cut, and give the range over all of it", async () => {
+      const data = {
+        ...withShowrooms(await getShowroomComparison(), await board()),
+        total: 51,
+        priceRange: { completeQuotes: 50, lowest: 18_36_600, highest: 20_36_600 },
+      };
+      render(<CompareView state={staticState(data)} />);
+      expect(screen.getByText("51 showrooms near you")).toBeInTheDocument();
+      expect(screen.getByText(/the first 3 of 51/)).toBeInTheDocument();
+      expect(screen.getByText("₹2,00,000")).toBeInTheDocument(); // the dearest isn't listed
+      expect(screen.getByText("Lowest to highest of 50 complete quotes")).toBeInTheDocument();
+    });
+
+    it("say where a quote came from and when it was collected", async () => {
+      const [one] = await board();
+      const sourced = { ...one!, source: "mystery_shop", collectedOn: "2026-12-20" } as const;
+      const data = withShowrooms(await getShowroomComparison(), [sourced]);
+      render(<CompareView state={staticState(data)} />);
+      expect(
+        screen.getByText("Price given to our visitor, collected 20 Dec 2026"),
+      ).toBeInTheDocument();
+    });
+
     it("say so when no quote is complete", async () => {
       const showrooms = (await board()).slice(2);
-      const data = { ...(await getShowroomComparison()), showrooms };
+      const data = withShowrooms(await getShowroomComparison(), showrooms);
       render(<CompareView state={staticState(data)} />);
       expect(screen.getByText("No complete quote yet")).toBeInTheDocument();
       expect(screen.queryByText("LOWEST PRICE")).not.toBeInTheDocument();

@@ -40,6 +40,8 @@ describe("can", () => {
   it("lets an editor enter data but never see a buyer's details", () => {
     expect(can("editor", "prices:publish")).toBe(true);
     expect(can("editor", "offers:publish")).toBe(true);
+    // Whoever enters a quote isn't the one who vouches for it.
+    expect(can("editor", "offers:review")).toBe(false);
     expect(can("editor", "catalogue:manage")).toBe(true);
     expect(can("editor", "enquiries:manage")).toBe(false);
   });

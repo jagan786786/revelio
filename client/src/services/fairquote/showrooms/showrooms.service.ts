@@ -1,9 +1,11 @@
 import { listVariants } from "../catalogue/catalogue.service";
 import { showrooms } from "../demo/demo-data";
 import { calculateFairPrice, defaultFairPriceInput, findVariant } from "../demo/demo-pricing";
+import { FairQuoteApiError } from "../http/request";
 import type { FairPriceInput } from "../pricing/pricing.types";
 import { liveApi } from "../session";
-import type { Showroom, ShowroomComparison } from "./showrooms.types";
+import { priceRangeOf } from "./showroom-prices";
+import type { OfferStatus, Showroom, ShowroomComparison } from "./showrooms.types";
 
 /** Demo: the sample showrooms within `radiusKm`, priced for this purchase, lowest price first. */
 function demoShowrooms({ radiusKm, ...purchase }: FairPriceInput & { radiusKm: number }) {
@@ -36,13 +38,29 @@ export async function getShowroomComparison({
   const purchase = { ...defaultFairPriceInput, ...rest };
   if (liveApi) {
     const variant = (await listVariants()).find((car) => car.id === purchase.variantId);
-    if (!variant) throw new Error("We don’t price this car yet.");
+    if (!variant) {
+      throw new FairQuoteApiError("We don’t price this car yet.", 404, "variant_not_found");
+    }
     return liveApi.compareShowrooms({ ...purchase, radiusKm }, variant);
   }
+  const showrooms = demoShowrooms({ ...purchase, radiusKm });
   return {
     variant: findVariant(purchase.variantId),
     radiusKm,
-    showrooms: demoShowrooms({ ...purchase, radiusKm }),
+    showrooms,
+    total: showrooms.length,
+    priceRange: priceRangeOf(showrooms),
     sourceNote: "Showroom quotes · updated today",
   };
+}
+
+/** What became of the quote an alert was about. Null: we don't know this quote. */
+export async function getOfferStatus(offerId: number): Promise<OfferStatus | null> {
+  if (!liveApi) return null;
+  try {
+    return await liveApi.getOfferStatus(offerId);
+  } catch (error) {
+    if (error instanceof FairQuoteApiError && error.status === 404) return null;
+    throw error;
+  }
 }

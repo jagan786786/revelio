@@ -51,8 +51,8 @@ const SQL_BENEFITS = `
 
 /**
  * Close the showroom's open offer for this car the day before the new one starts, then
- * insert the new one with its charges and benefits, and the event that announces it, all in
- * one transaction.
+ * insert the new one with its charges and benefits, all in one transaction. Buyers see it once
+ * it is approved (offer-review).
  */
 export async function publishOffer(
   client: PoolClient,
@@ -127,10 +127,14 @@ export async function publishOffer(
       totalPaise: totalOf(offer),
     },
   });
-  const { showroomId, variantId, effectiveFrom } = offer;
-  await announceOffer(client, { offerId: id, showroomId, variantId }, effectiveFrom);
   return { id, supersededId: current?.id ?? null };
 }
+
+/** Locks the showroom of quote $1: the first step of every change to a quote. */
+export const SQL_LOCK_SHOWROOM = `
+  SELECT 1 FROM showrooms
+   WHERE id = (SELECT showroom_id FROM showroom_offers WHERE id = $1)
+     FOR NO KEY UPDATE`;
 
 /** Buyers are told on the day the quote starts: before that, the page the alert opens hasn't got it. */
 export function announceOffer(

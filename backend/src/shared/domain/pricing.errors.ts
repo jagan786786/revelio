@@ -23,3 +23,9 @@ export class RuleVersionError extends FairPriceError {
   readonly code = "rule_version_conflict";
   readonly status = 409;
 }
+
+/** Publishing this would show buyers a car our tax rules can't price for all of them. */
+export class RulesIncompleteError extends FairPriceError {
+  readonly code = "rules_incomplete";
+  readonly status = 422;
+}

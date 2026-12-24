@@ -14,6 +14,7 @@ export type Permission =
   | "notifications:own"
   | "prices:publish"
   | "offers:publish"
+  | "offers:review"
   | "catalogue:manage"
   | "enquiries:manage"
   | "rules:manage"
@@ -48,6 +49,7 @@ export const DEMO_ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>
     ...BUYER,
     "prices:publish",
     "offers:publish",
+    "offers:review",
     "catalogue:manage",
     "enquiries:manage",
     "rules:manage",

@@ -6,7 +6,7 @@
  * Every write locks the showroom's row first, exactly as publishing does (offer-store), so
  * publishes, corrections and withdrawals at one showroom happen one after another.
  */
-import type { NewShowroomOffer, ShowroomOffer } from "../models/showroom.model.js";
+import type { NewShowroomOffer, ReviewDecision, ShowroomOffer } from "../models/showroom.model.js";
 
 export type OfferRecord = ShowroomOffer & {
   showroomName: string;
@@ -15,9 +15,20 @@ export type OfferRecord = ShowroomOffer & {
   createdAt: Date;
   withdrawnAt: Date | null;
   withdrawnReason: string | null;
+  /** Goes up with every review; send it back with the next one. */
+  version: number;
+  /** The latest decision; null = waiting for one. */
+  review: ReviewDecision | null;
+  /** The wrong version this one corrects. */
+  replacesId: number | null;
 };
 
-export type OfferRecordFilter = { showroomId: string | null; variantId: string | null };
+export type OfferRecordFilter = {
+  showroomId: string | null;
+  variantId: string | null;
+  /** Only quotes waiting for a decision. */
+  toReview: boolean;
+};
 
 /** The right quote for a wrong version: showroom, car and dates stay as they were. */
 export type OfferCorrection = Omit<NewShowroomOffer, "showroomId" | "variantId" | "effectiveFrom">;

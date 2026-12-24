@@ -10,6 +10,9 @@ export function toRuleJson(rule: RuleVersion) {
     replacesId: rule.replacesId,
     replaced: rule.replaced,
     added: rule.added,
+    issuingAuthority: rule.issuingAuthority,
+    reviewedBy: rule.reviewedBy,
+    reviewedAt: rule.reviewedAt,
   };
 }
 

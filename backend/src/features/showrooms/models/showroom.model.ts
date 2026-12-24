@@ -42,6 +42,8 @@ export const MONEY_OFF_KINDS: readonly BenefitKind[] = [
   "corporate_discount",
 ];
 
+export type ReviewDecision = "approved" | "rejected";
+
 export type OfferCharge = { code: string; amount: Paise };
 
 export type OfferBenefit = {
@@ -116,6 +118,25 @@ export type Badge = "best_value" | "lowest_price" | "nearest" | "fastest_deliver
 
 export type RankedOffer = NearbyOffer & { evaluation: OfferEvaluation; badges: Badge[] };
 
+/** The best of all complete quotes that match a search; null where there is none. */
+export type Extremes = {
+  /** How many quotes these are over. */
+  completeOffers: number;
+  lowestPayable: Paise | null;
+  highestPayable: Paise | null;
+  lowestValuePrice: Paise | null;
+  nearestKm: number | null;
+  fewestWaitingDays: number | null;
+};
+
+/** What became of a quote a buyer was told about. */
+export type OfferStatus = {
+  offerId: number;
+  variantId: string;
+  showroomName: string;
+  status: "available" | "expired" | "withdrawn";
+};
+
 export type ComparisonRequest = {
   variantId: string;
   pincode: string;
@@ -136,6 +157,8 @@ export type ShowroomComparison = {
   offers: RankedOffer[];
   /** How many showrooms matched; more than `offers.length` when the list was cut. */
   total: number;
+  /** Over EVERY complete quote that matched, not only the ones listed. */
+  extremes: Extremes;
 };
 
 export type NewShowroomOffer = {
@@ -191,13 +214,6 @@ export type LineAudit = {
 };
 export type LineAuditor<Fair> = (charges: OfferCharge[], fair: Fair) => LineAudit;
 
-/** Stored with every published quote and announced to buyers afterwards (outbox event). */
+/** Stored when a quote is first approved, and announced to buyers afterwards (outbox event). */
 export const OFFER_PUBLISHED = "showroom.offer_published";
 export type OfferPublished = { offerId: number; showroomId: string; variantId: string };
-
-/** Told when a showroom quote is recorded (OBSERVER), e.g. to alert buyers nearby. */
-export interface OfferListener {
-  offerPublished(event: OfferPublished): Promise<unknown>;
-}
-
-export const NO_OFFER_LISTENER: OfferListener = { offerPublished: () => Promise.resolve() };

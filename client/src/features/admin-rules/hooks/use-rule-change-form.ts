@@ -26,6 +26,7 @@ export function useRuleChangeForm(rule: TaxRule, onDone: () => void) {
       effectiveFrom: addDays(todayInIndia(), 1),
       ends: "same",
       effectiveUntil: "",
+      issuingAuthority: rule.issuingAuthority ?? "",
       sourceReference: "",
       notes: "",
     },
@@ -52,6 +53,7 @@ export function useRuleChangeForm(rule: TaxRule, onDone: () => void) {
         ...(values.ends === "same"
           ? {}
           : { effectiveUntil: values.ends === "date" ? values.effectiveUntil : null }),
+        issuingAuthority: values.issuingAuthority,
         sourceReference: values.sourceReference,
         notes: values.notes || null,
       }),

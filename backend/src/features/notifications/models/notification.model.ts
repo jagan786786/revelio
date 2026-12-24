@@ -55,7 +55,5 @@ export type EnquiryStatusUpdate = {
   changedAt?: string | undefined;
 };
 
-/** Buyers who priced the car within this distance of the showroom hear about its new quote. */
-export const NEW_QUOTE_RADIUS_KM = 25;
-/** …if they priced it this recently. */
+/** Buyers near a showroom hear about its new quote if they priced the car this recently. */
 export const NEW_QUOTE_LOOKBACK_DAYS = 90;

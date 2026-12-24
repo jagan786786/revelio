@@ -1,6 +1,8 @@
 import type { Pool, PoolClient } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
+import { assertRulesCover } from "../../../shared/database/rule-coverage.js";
+import type { RuleProblemFinder } from "../../../shared/domain/pricing.js";
 import { importRows, type ImportReport } from "../../../shared/database/import-rows.js";
 import { AlreadyWithdrawnError, RecordNotFoundError } from "../../../shared/domain/admin-entry.js";
 import { paise } from "../../../shared/utils/money.js";
@@ -52,7 +54,7 @@ const SQL_FIND = `${SQL_SELECT} WHERE p.id = $1`;
 
 // The live version that ends the day this one begins. Read with the car locked.
 const SQL_BEFORE = `
-  SELECT amount_paise AS amount, lower(valid_during) AS valid_from FROM ex_showroom_prices
+  SELECT id, amount_paise AS amount, lower(valid_during) AS valid_from FROM ex_showroom_prices
    WHERE variant_id = $1 AND state_code = $2 AND withdrawn_at IS NULL
      AND upper(valid_during) = $3::date`;
 
@@ -95,21 +97,32 @@ type LockedVersion = {
 };
 
 export class PostgresPriceRecordRepository implements PriceRecordRepository {
-  constructor(private readonly pool: Pool) {}
+  constructor(
+    private readonly pool: Pool,
+    /** Says which buyers of a car our tax rules couldn't price (the pricing engine). */
+    private readonly findRuleProblems: RuleProblemFinder,
+  ) {}
 
   publishExShowroomPrice(
     price: NewExShowroomPrice,
     check: PriceCheck,
   ): Promise<PublishedExShowroomPrice> {
-    return withTransaction(this.pool, (client) => publishPrice(client, price, check));
+    return withTransaction(this.pool, (client) => this.publishPrice(client, price, check));
   }
   importPrices(rows: unknown[], { save, by, checkFor }: PriceImportOptions): Promise<ImportReport> {
+    // Versions this file adds get a new id on every try, so they are named by their row.
+    const fromThisFile = new Map<string, string>();
     return importRows(this.pool, rows, {
       schema: priceRow,
       save,
       write: async (client, { amountPaise, ...row }, index) => {
         const price = { ...row, amount: paise(amountPaise), createdBy: by };
-        await publishPrice(client, price, checkFor(price, index));
+        const check = checkFor(price, index);
+        const published = await this.publishPrice(client, price, (before) => {
+          const version = before && (fromThisFile.get(before.version) ?? before.version);
+          check(before && { ...before, version: version ?? before.version });
+        });
+        fromThisFile.set(String(published.id), `row ${String(index)}`);
       },
     });
   }
@@ -136,16 +149,19 @@ export class PostgresPriceRecordRepository implements PriceRecordRepository {
   correct(id: number, correction: PriceCorrection, check: CorrectionCheck) {
     return withTransaction(this.pool, async (client) => {
       const wrong = await this.takeAway(client, id, correction.reason);
-      const before = await client.query<{ amount: number; valid_from: IsoDate }>(SQL_BEFORE, [
-        wrong.variant_id,
-        wrong.state_code,
-        wrong.valid_from,
-      ]);
+      const before = await client.query<{ id: number; amount: number; valid_from: IsoDate }>(
+        SQL_BEFORE,
+        [wrong.variant_id, wrong.state_code, wrong.valid_from],
+      );
       check(
         before.rows[0]
-          ? { amount: paise(before.rows[0].amount), validFrom: before.rows[0].valid_from }
+          ? {
+              amount: paise(before.rows[0].amount),
+              validFrom: before.rows[0].valid_from,
+              version: String(before.rows[0].id),
+            }
           : null,
-        { amount: paise(wrong.amount_paise), validFrom: wrong.valid_from },
+        { amount: paise(wrong.amount_paise), validFrom: wrong.valid_from, version: String(id) },
       );
       const { rows } = await client.query<{ id: number }>(SQL_INSERT_CORRECTED, [
         id,
@@ -156,6 +172,8 @@ export class PostgresPriceRecordRepository implements PriceRecordRepository {
       ]);
       const newId = rows[0]?.id;
       if (newId === undefined) throw new Error("INSERT … RETURNING returned no row");
+      const { variant_id: variantId, state_code: stateCode, valid_from: asOf } = wrong;
+      await assertRulesCover(client, this.findRuleProblems, { variantId, stateCode, asOf });
       await recordActivity(client, {
         by: correction.by,
         action: "price.corrected",
@@ -196,6 +214,25 @@ export class PostgresPriceRecordRepository implements PriceRecordRepository {
     });
   }
 
+  /** Publishes on the caller's transaction, so an import can save many prices or none. */
+  private async publishPrice(
+    client: PoolClient,
+    price: NewExShowroomPrice,
+    check: PriceCheck,
+  ): Promise<PublishedExShowroomPrice> {
+    try {
+      const published = await replaceOpenPrice(client, price, check);
+      await assertRulesCover(client, this.findRuleProblems, {
+        variantId: price.variantId,
+        stateCode: price.stateCode,
+        asOf: price.effectiveFrom,
+      });
+      return published;
+    } catch (error) {
+      throw translateConstraintError(error, price.stateCode);
+    }
+  }
+
   private async takeAway(client: PoolClient, id: number, reason: string): Promise<LockedVersion> {
     await client.query(SQL_LOCK_VARIANT, [id]);
     const { rows } = await client.query<LockedVersion>(SQL_LOCK_VERSION, [id]);
@@ -210,19 +247,6 @@ export class PostgresPriceRecordRepository implements PriceRecordRepository {
 function toRecord(row: Row): PriceRecord {
   return { ...row, amount: paise(row.amount) };
 }
-/** Publishes on the caller's transaction, so an import can save many prices or none. */
-async function publishPrice(
-  client: PoolClient,
-  price: NewExShowroomPrice,
-  check: PriceCheck,
-): Promise<PublishedExShowroomPrice> {
-  try {
-    return await replaceOpenPrice(client, price, check);
-  } catch (error) {
-    throw translateConstraintError(error, price.stateCode);
-  }
-}
-
 async function replaceOpenPrice(
   client: PoolClient,
   price: NewExShowroomPrice,
@@ -257,7 +281,15 @@ async function replaceOpenPrice(
         "A new price must start after it.",
     );
   }
-  check(current ? { amount: paise(current.amount), validFrom: current.valid_from } : null);
+  check(
+    current
+      ? {
+          amount: paise(current.amount),
+          validFrom: current.valid_from,
+          version: String(current.id),
+        }
+      : null,
+  );
   if (current) {
     await client.query(
       `UPDATE ex_showroom_prices

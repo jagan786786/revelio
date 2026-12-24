@@ -3,6 +3,8 @@
 import { ArrowRight, CarFront, Gauge, TriangleAlert } from "lucide-react";
 
 import { OwnerTypeField } from "@/components/shared/owner-type-field";
+import { CardSkeleton } from "@/components/shared/card-skeleton";
+import { PriceProblem } from "@/features/purchase";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { routes } from "@/config/navigation";
 import Link from "next/link";
@@ -36,8 +38,10 @@ type QuoteEntryProps = {
   onVariantChange: (variantId: string) => void;
   onPurchaseChange: (purchase: Partial<Purchase>) => void;
   /** Why the fair prices didn't load, if they didn't. */
-  problem?: string | null;
+  problem?: Error | null;
   onRetry?: () => void;
+  /** The amounts for this purchase are on their way: nothing to type over yet. */
+  loading?: boolean;
   onAmountChange: (lineId: string, amount: number) => void;
   onConfirm: () => void;
   /** The cars to choose from (the API's catalogue when live). */
@@ -55,7 +59,8 @@ export function QuoteEntry({
   onVariantChange,
   onPurchaseChange,
   problem = null,
-  onRetry,
+  onRetry = () => undefined,
+  loading = false,
   onAmountChange,
   onConfirm,
   variants,
@@ -63,7 +68,7 @@ export function QuoteEntry({
 }: QuoteEntryProps) {
   const summary = summarizeQuote(quote.lines);
   // Every charge this purchase can have, ₹0 included: a waived tax may still be on the paper.
-  const groups = groupByBucket(quote.lines);
+  const groups = loading ? [] : groupByBucket(quote.lines);
   const overpriced = summary.overcharge > 0;
 
   return (
@@ -77,7 +82,7 @@ export function QuoteEntry({
         >
           <Select value={quote.fair.variantId} onValueChange={onVariantChange}>
             <SelectTrigger aria-label="Car and variant" className="h-11">
-              <SelectValue />
+              <SelectValue placeholder="Choose a car" />
             </SelectTrigger>
             <SelectContent>
               {variants.map((car) => (
@@ -111,15 +116,10 @@ export function QuoteEntry({
               Change it in Settings
             </Link>
           </p>
-          {problem && (
-            <div role="alert" className="mt-4 space-y-2 rounded-lg bg-danger-soft p-3 text-sm">
-              <p>{problem}</p>
-              <Button type="button" size="sm" variant="outline" onClick={onRetry}>
-                Try again
-              </Button>
-            </div>
-          )}
         </SectionCard>
+
+        {problem && <PriceProblem error={problem} onRetry={onRetry} />}
+        {loading && !problem && <CardSkeleton label="Loading the fair amounts…" rows={6} />}
 
         {groups.map(({ bucket, lines }) => {
           const meta = bucketMeta[bucket];
@@ -187,48 +187,55 @@ export function QuoteEntry({
         })}
       </div>
 
-      <aside className="lg:sticky lg:top-24">
-        <SectionCard
-          id="live-check"
-          icon={Gauge}
-          title="Live check"
-          description="Updates as you type."
-        >
-          <dl className="space-y-3">
-            <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-sm text-muted-foreground">Total on quote</dt>
-              <dd className="text-xl font-extrabold tabular-nums">
-                {formatRupees(summary.dealerTotal)}
-              </dd>
-            </div>
-            <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-sm text-muted-foreground">Fair on-road</dt>
-              <dd className="font-bold tabular-nums">
-                {formatLakhRange(quote.fair.fairLow, quote.fair.fairHigh)}
-              </dd>
-            </div>
-            <div
-              className={cn(
-                "flex items-center justify-between gap-3 rounded-lg px-3 py-2.5",
-                overpriced ? "bg-danger-soft text-danger" : "bg-success-soft text-success",
-              )}
+      {!loading && (
+        <aside className="lg:sticky lg:top-24">
+          <SectionCard
+            id="live-check"
+            icon={Gauge}
+            title="Live check"
+            description="Updates as you type."
+          >
+            <dl className="space-y-3">
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-sm text-muted-foreground">Total on quote</dt>
+                <dd className="text-xl font-extrabold tabular-nums">
+                  {formatRupees(summary.dealerTotal)}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-sm text-muted-foreground">Fair on-road</dt>
+                <dd className="font-bold tabular-nums">
+                  {formatLakhRange(quote.fair.fairLow, quote.fair.fairHigh)}
+                </dd>
+              </div>
+              <div
+                className={cn(
+                  "flex items-center justify-between gap-3 rounded-lg px-3 py-2.5",
+                  overpriced ? "bg-danger-soft text-danger" : "bg-success-soft text-success",
+                )}
+              >
+                <dt className="flex items-center gap-1.5 text-sm font-semibold">
+                  {overpriced && <TriangleAlert className="size-4" aria-hidden />}
+                  {overpriced ? "Above fair" : "Looks fair"}
+                </dt>
+                <dd className="text-lg font-extrabold tabular-nums">
+                  {formatRupees(summary.overcharge)}
+                </dd>
+              </div>
+            </dl>
+            <PriceSplitBar parts={splitQuote(quote.lines)} compact className="mt-5" />
+            <Button
+              size="lg"
+              className="mt-5 h-11 w-full"
+              onClick={onConfirm}
+              disabled={confirming}
             >
-              <dt className="flex items-center gap-1.5 text-sm font-semibold">
-                {overpriced && <TriangleAlert className="size-4" aria-hidden />}
-                {overpriced ? "Above fair" : "Looks fair"}
-              </dt>
-              <dd className="text-lg font-extrabold tabular-nums">
-                {formatRupees(summary.overcharge)}
-              </dd>
-            </div>
-          </dl>
-          <PriceSplitBar parts={splitQuote(quote.lines)} compact className="mt-5" />
-          <Button size="lg" className="mt-5 h-11 w-full" onClick={onConfirm} disabled={confirming}>
-            See the full audit
-            <ArrowRight />
-          </Button>
-        </SectionCard>
-      </aside>
+              See the full audit
+              <ArrowRight />
+            </Button>
+          </SectionCard>
+        </aside>
+      )}
     </div>
   );
 }

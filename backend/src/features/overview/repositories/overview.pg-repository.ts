@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
-import { MAX_ATTEMPTS } from "../../../shared/outbox/outbox.js";
+import { visibleOffer } from "../../../shared/database/visible-offer.js";
+import { PostgresOutboxStore } from "../../../shared/outbox/outbox.js";
 import type { IsoDate } from "../../../shared/utils/types.js";
 import type { Attention, OldQuote, Overview, OverviewRepository } from "./overview.repository.js";
 
@@ -19,7 +20,7 @@ const SQL_QUOTES_BY_AGE = `
     JOIN variants v ON v.id = o.variant_id AND v.is_active
     JOIN models m ON m.id = v.model_id
     JOIN brands b ON b.id = m.brand_id
-   WHERE o.withdrawn_at IS NULL AND o.valid_during @> $1::date
+   WHERE o.withdrawn_at IS NULL AND o.review = 'approved' AND o.valid_during @> $1::date
      AND $1::date - o.collected_on > $2::int
      AND ($3::int IS NULL OR $1::date - o.collected_on <= $3)
    ORDER BY o.collected_on, o.id
@@ -30,8 +31,7 @@ const SQL_SHOWROOMS_WITHOUT_QUOTE = `
     FROM showrooms s
    WHERE s.is_active
      AND NOT EXISTS (SELECT 1 FROM showroom_offers o
-                      WHERE o.showroom_id = s.id AND o.withdrawn_at IS NULL
-                        AND o.valid_during @> $1::date)
+                      WHERE o.showroom_id = s.id AND ${visibleOffer("$1", "$3")})
    ORDER BY s.name
    LIMIT $2`;
 
@@ -47,8 +47,28 @@ const SQL_CARS_WITHOUT_PRICE = `
    ORDER BY name
    LIMIT $2`;
 
-const SQL_UNDELIVERED = `
-  SELECT count(*)::int AS total FROM outbox_events WHERE delivered_at IS NULL AND attempts >= $1`;
+const SQL_TO_REVIEW = `
+  SELECT o.id, o.showroom_id AS "showroomId", s.name AS "showroomName",
+         concat_ws(' ', b.name, m.name, v.name) AS "variantName",
+         o.collected_on AS "collectedOn", count(*) OVER ()::int AS total
+    FROM showroom_offers o
+    JOIN showrooms s ON s.id = o.showroom_id
+    JOIN variants v ON v.id = o.variant_id
+    JOIN models m ON m.id = v.model_id
+    JOIN brands b ON b.id = m.brand_id
+   WHERE o.review IS NULL AND o.withdrawn_at IS NULL
+     AND (upper_inf(o.valid_during) OR upper(o.valid_during) > $1::date)
+   ORDER BY o.id
+   LIMIT $2`;
+
+const SQL_UNREVIEWED_RULES = `
+  SELECT id, component::text AS component, jurisdiction_code AS place, source_reference AS source,
+         count(*) OVER ()::int AS total
+    FROM tax_rules
+   WHERE reviewed_at IS NULL AND withdrawn_at IS NULL
+     AND (upper_inf(valid_during) OR upper(valid_during) > $1::date)
+   ORDER BY jurisdiction_code, component, id
+   LIMIT $2`;
 
 export class PostgresOverviewRepository implements OverviewRepository {
   constructor(private readonly pool: Pool) {}
@@ -71,20 +91,28 @@ export class PostgresOverviewRepository implements OverviewRepository {
     ]);
     const showrooms = await this.pool.query<{ id: string; name: string; area: string } & Total>(
       SQL_SHOWROOMS_WITHOUT_QUOTE,
-      [today, SHOWN],
+      [today, SHOWN, hiddenAfterDays],
     );
     const cars = await this.pool.query<{ id: string; name: string } & Total>(
       SQL_CARS_WITHOUT_PRICE,
       [today, SHOWN],
     );
-    const undelivered = await this.pool.query<Total>(SQL_UNDELIVERED, [MAX_ATTEMPTS]);
+    const toReview = await this.pool.query<OldQuote & Total>(SQL_TO_REVIEW, [today, SHOWN]);
+    const rules = await this.pool.query<Overview["unreviewedRules"]["items"][number] & Total>(
+      SQL_UNREVIEWED_RULES,
+      [today, SHOWN],
+    );
+    const jobs = await new PostgresOutboxStore(this.pool).stats();
     return {
       newEnquiries: enquiries.rows[0] ?? { total: 0, oldestAt: null },
       oldQuotes: attention(old.rows),
       hiddenQuotes: attention(hidden.rows),
       showroomsWithoutQuote: attention(showrooms.rows),
       carsWithoutPrice: attention(cars.rows),
-      undelivered: undelivered.rows[0]?.total ?? 0,
+      quotesToReview: attention(toReview.rows),
+      unreviewedRules: attention(rules.rows),
+      undelivered: jobs.failed,
+      oldestPendingAt: jobs.oldestDueAt,
     };
   }
 }

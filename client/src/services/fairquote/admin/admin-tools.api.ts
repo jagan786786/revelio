@@ -23,7 +23,10 @@ import type {
   PriceCorrection,
   PriceRecord,
   QuoteCorrection,
+  QuoteDecision,
+  QuoteQuery,
   QuoteRecord,
+  QuoteReview,
   Rto,
   RulePreview,
   RuleReplacement,
@@ -114,9 +117,12 @@ export function createAdminToolsApi(request: ApiRequest) {
       request<{ reopenedId: number | null }>(`${PRICES}/${id}/withdraw`, { reason }),
 
     // --- Quotes ------------------------------------------------------------------------------
-    async listQuotes(showroomId: string | null, after: number | null): Promise<Page<QuoteRecord>> {
+    async listQuotes(
+      { showroomId, toReview }: QuoteQuery,
+      after: number | null,
+    ): Promise<Page<QuoteRecord>> {
       const body = await request<ApiList<ApiQuote>>(
-        `${QUOTES}${queryString({ showroomId, after })}`,
+        `${QUOTES}${queryString({ showroomId, review: toReview ? "waiting" : null, after })}`,
       );
       return {
         nextAfter: body.nextAfter,
@@ -133,6 +139,10 @@ export function createAdminToolsApi(request: ApiRequest) {
         })),
       };
     },
+    listQuoteReviews: async (id: number) =>
+      (await request<{ data: QuoteReview[] }>(`${QUOTES}/${id}/reviews`)).data,
+    reviewQuote: (id: number, version: number, decision: QuoteDecision) =>
+      request<{ id: number; version: number }>(`${QUOTES}/${id}/reviews`, { version, ...decision }),
     correctQuote: (id: number, { reason, ...quote }: QuoteCorrection, confirmUnusual: boolean) =>
       request<{ id: number }>(`${QUOTES}/${id}/correct`, {
         ...toApiQuoteFields(quote),
@@ -164,7 +174,11 @@ export function createAdminToolsApi(request: ApiRequest) {
 
     /** Cars, showrooms, pincodes or prices from a file. Rows are as the API takes them. */
     importRows: (kind: ImportKind, rows: object[], step: ImportStep) =>
-      request<ImportReport>(`/v1/admin/imports/${kind}`, { rows, ...step }),
+      request<ImportReport>(`/v1/admin/imports/${kind}`, {
+        rows,
+        save: step.save,
+        ...(step.approvals && { approvals: step.approvals }),
+      }),
 
     // --- Cars and areas ----------------------------------------------------------------------
     listCars: async () => (await request<{ data: AdminCar[] }>("/v1/admin/variants")).data,
@@ -228,6 +242,9 @@ export function createAdminToolsApi(request: ApiRequest) {
         lowBps: toBps(lowPercent),
         highBps: toBps(highPercent),
       }),
+    /** The rule says what the authority published. */
+    reviewRule: (id: number, issuingAuthority: string) =>
+      request<{ id: number }>(`${RULES}/${id}/review`, { issuingAuthority }),
     undoRule: (id: number) => request<{ reopenedId: number | null }>(`${RULES}/${id}/undo`, {}),
     replaceInsurance: ({ lowPercent, highPercent, ...band }: NewInsuranceBand) =>
       request<{ id: number }>("/v1/admin/insurance-bands", {

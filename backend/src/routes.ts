@@ -4,6 +4,7 @@
  *
  *   GET  /healthz                        health      liveness
  *   GET  /readyz                         health      readiness (database answers)
+ *   GET  /metrics                        health      monitoring (needs METRICS_TOKEN)
  *   GET  /v1/me                          account     signed-in user and permissions
  *   GET  /v1/me/data                     account     a copy of everything held about me
  *   DELETE /v1/me                        account     close my account (soft delete + lock sign-in)
@@ -16,6 +17,8 @@
  *   POST /v1/quote-audits                quote-audit check a dealer quote line by line
  *   GET  /v1/showrooms                   showrooms   compare showrooms for a car near a pincode
  *   GET  /v1/showrooms/:showroomId       showrooms   one showroom: contact, hours, offers
+ *   GET  /v1/showroom-offers/:offerId    showrooms   can the quote in an alert still be had?
+ *   GET  /v1/coverage                    catalogue   where we have prices, for which cars
  *   GET  /v1/admin/showrooms             catalogue   admin: every showroom, active or not
  *   POST /v1/admin/showrooms             catalogue   admin: add a showroom
  *   PUT  /v1/admin/showrooms/:showroomId catalogue   admin: edit or deactivate a showroom
@@ -32,6 +35,7 @@
  *   GET  /v1/admin/tax-rules             tax-rules  admin: tax rules and insurance ranges
  *   POST /v1/admin/tax-rules/:id/preview tax-rules  admin: what a change would do
  *   POST /v1/admin/tax-rules/:id/replace tax-rules  admin: a new version from a date
+ *   POST /v1/admin/tax-rules/:id/review  tax-rules  admin: compared with the authority's text
  *   POST /v1/admin/tax-rules/:id/undo    tax-rules  admin: take the latest version back
  *   POST /v1/admin/insurance-bands       insurance  admin: a new range from a date
  *   POST /v1/admin/insurance-bands/:id/undo  insurance  admin: take the latest range back
@@ -41,6 +45,8 @@
  *   GET  /v1/admin/overview              overview    admin: what needs attention
  *   POST /v1/admin/showroom-offers       showrooms   admin: record a showroom's quote
  *   GET  /v1/admin/showroom-offers       showrooms   admin: every recorded quote
+ *   GET  /v1/admin/showroom-offers/:offerId/reviews      showrooms   reviewer: decisions, evidence
+ *   POST /v1/admin/showroom-offers/:offerId/reviews      showrooms   reviewer: approve or reject
  *   POST /v1/admin/showroom-offers/:offerId/correct      showrooms   admin: fix a wrong quote
  *   POST /v1/admin/showroom-offers/:offerId/withdraw     showrooms   admin: take one away
  *   POST /v1/admin/imports/ex-showroom-prices  price-management  admin: many prices from a file

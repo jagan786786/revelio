@@ -6,13 +6,14 @@ import { SectionCard } from "@/components/shared/section-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ListState } from "@/features/admin-shell";
-import { addDays, formatPeriod, todayInIndia } from "@/lib/dates";
+import { addDays, formatMoment, formatPeriod, todayInIndia } from "@/lib/dates";
 import type { TaxRule } from "@/services/fairquote";
 import { useRules } from "../hooks/use-rules";
 import { componentLabel, describeCharge, describeConditions } from "@/lib/describe-tax-rule";
 import { AddRuleForm } from "./add-rule-form";
 import { AddStateForm } from "./add-state-form";
 import { InsuranceSection } from "./insurance-section";
+import { RuleReviewForm } from "./rule-review-form";
 import { RuleChangeForm } from "./rule-change-form";
 
 /** A rule that stops within this many days gets a warning, in time to extend it. */
@@ -52,7 +53,16 @@ export function RulesScreen() {
                 undoing={state.undoing}
                 onChange={() => change(rule.id)}
                 onUndo={() => state.undoRule(rule.id)}
+                onReview={() => state.startReview(rule.id)}
               />
+              {state.reviewingId === rule.id && (
+                <RuleReviewForm
+                  rule={rule}
+                  saving={state.reviewing}
+                  onReview={(issuingAuthority) => state.review({ id: rule.id, issuingAuthority })}
+                  onCancel={() => state.startReview(null)}
+                />
+              )}
               {changingId === rule.id && <RuleChangeForm rule={rule} onDone={() => change(null)} />}
             </li>
           ))}
@@ -75,11 +85,13 @@ function RuleRow({
   undoing,
   onChange,
   onUndo,
+  onReview,
 }: {
   rule: TaxRule;
   undoing: boolean;
   onChange: () => void;
   onUndo: () => void;
+  onReview: () => void;
 }) {
   const today = todayInIndia();
   const upcoming = rule.validFrom > today;
@@ -92,14 +104,26 @@ function RuleRow({
           {componentLabel(rule.component)}: {describeCharge(rule.charge)}
           {upcoming && <Badge variant="info">Coming</Badge>}
           {ending && <Badge variant="warning">Ends soon</Badge>}
+          {rule.reviewedAt === null && <Badge variant="warning">Not checked</Badge>}
         </p>
         <p>{describeConditions(rule)}</p>
         <p className="text-xs text-muted-foreground">
           {formatPeriod(rule.validFrom, rule.validUntil)} · {rule.sourceReference}
+          {rule.issuingAuthority && `, ${rule.issuingAuthority}`}
         </p>
+        {rule.reviewedAt && (
+          <p className="text-xs text-muted-foreground">
+            Checked against the source {formatMoment(rule.reviewedAt)} by {rule.reviewedBy}
+          </p>
+        )}
       </div>
       {!rule.replaced && (
         <div className="flex gap-2">
+          {rule.reviewedAt === null && (
+            <Button size="sm" variant="outline" onClick={onReview}>
+              Check
+            </Button>
+          )}
           <Button size="sm" variant="outline" onClick={onChange}>
             Change
           </Button>

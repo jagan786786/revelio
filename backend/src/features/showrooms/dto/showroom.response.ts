@@ -57,6 +57,11 @@ export function toOfferRecordJson(record: OfferRecordWithState) {
     notes: record.notes,
     state: record.state,
     age: record.age,
+    version: record.version,
+    review: record.review,
+    visibility: record.visibility,
+    shownUntil: record.shownUntil,
+    replacesId: record.replacesId,
     createdAt: record.createdAt,
     withdrawnAt: record.withdrawnAt,
     withdrawnReason: record.withdrawnReason,
@@ -102,6 +107,15 @@ export function toComparisonJson(comparison: ShowroomComparison) {
     sort: comparison.ranking,
     /** Showrooms that matched; the list holds the best `showrooms.length` of them. */
     total: comparison.total,
+    /** Over every complete quote that matched, listed or not; null when none is complete. */
+    priceRange:
+      comparison.extremes.lowestPayable === null || comparison.extremes.highestPayable === null
+        ? null
+        : {
+            completeQuotes: comparison.extremes.completeOffers,
+            lowestPaise: comparison.extremes.lowestPayable,
+            highestPaise: comparison.extremes.highestPayable,
+          },
     currency: "INR",
     fair: {
       fixedTotalPaise: comparison.fair.fixedTotal,

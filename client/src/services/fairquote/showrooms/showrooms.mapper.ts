@@ -1,3 +1,4 @@
+import type { OfferSource } from "../admin/admin.types";
 import type { CarVariant } from "../catalogue/catalogue.types";
 import { toRupees } from "../http/money";
 import {
@@ -20,7 +21,7 @@ export type ApiRankedShowroom = {
   badges: string[];
   showroom: { id: string; name: string; area: string; contact: ApiContact };
   distanceKm: number;
-  offer: { id: number; collectedOn: string };
+  offer: { id: number; collectedOn: string; source: OfferSource };
   pricing: { payablePaise: number; valuePricePaise: number };
   reasons: { tone: ShowroomHighlight["tone"]; text: string }[];
   complete: boolean;
@@ -35,6 +36,7 @@ export type ApiShowroomComparison = {
   asOf: string;
   radiusKm: number;
   total: number;
+  priceRange: { completeQuotes: number; lowestPaise: number; highestPaise: number } | null;
   showrooms: ApiRankedShowroom[];
 };
 
@@ -66,6 +68,8 @@ export function toShowroom(api: ApiRankedShowroom): Showroom {
     badges: api.badges.filter(isBadge),
     confidence: api.confidence,
     verifiedDaysAgo: api.confidence === "verified" ? api.daysSinceCollected : undefined,
+    source: api.offer.source,
+    collectedOn: api.offer.collectedOn,
     highlights,
     history: api.history.map((point) => ({
       label: historyLabel.format(new Date(`${point.validFrom}T00:00:00Z`)),
@@ -87,6 +91,12 @@ export function toShowroomComparison(
   return {
     variant,
     radiusKm: api.radiusKm,
+    total: api.total,
+    priceRange: api.priceRange && {
+      completeQuotes: api.priceRange.completeQuotes,
+      lowest: toRupees(api.priceRange.lowestPaise),
+      highest: toRupees(api.priceRange.highestPaise),
+    },
     showrooms: api.showrooms.map(toShowroom),
     sourceNote: `Showroom quotes · FairQuote API · as of ${api.asOf}`,
   };

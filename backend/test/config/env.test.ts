@@ -20,6 +20,8 @@ describe("loadConfig", () => {
       rateLimitPerIpPerMinute: 600,
       email: null,
       enquiryKeepDays: null,
+      metricsToken: null,
+      onCallEmails: [],
       quoteAge: { oldAfterDays: 15, hiddenAfterDays: 45 },
       clerk: null,
     });

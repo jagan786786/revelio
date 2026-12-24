@@ -1,5 +1,6 @@
 /**
- * ROUTES (all catalogue:manage, admin network only):
+ * ROUTES (public one first; the rest catalogue:manage, admin network only):
+ *   GET  /v1/coverage                      where we have prices, for which cars
  *   GET  /v1/admin/showrooms               every showroom, active or not
  *   POST /v1/admin/showrooms               add a showroom
  *   PUT  /v1/admin/showrooms/:showroomId   edit (or deactivate) a showroom
@@ -13,6 +14,7 @@
  *   POST /v1/admin/imports/{cars,showrooms,pincodes}   check or save many from a file
  */
 import type { FastifyInstance } from "fastify";
+import { PUBLIC } from "../../../shared/security/access-control.js";
 import { IMPORT_BODY_LIMIT } from "../../../shared/database/import-rows.js";
 import { IMPORT_KINDS } from "../repositories/catalogue-import.repository.js";
 import type { CatalogueController } from "../controllers/catalogue.controller.js";
@@ -25,6 +27,7 @@ export function catalogueRoutes(
   options: { controller: CatalogueController },
 ): void {
   const { controller } = options;
+  app.get("/v1/coverage", { config: { access: PUBLIC } }, controller.coverage);
   app.get("/v1/admin/showrooms", { config: ADMIN }, controller.listShowrooms);
   app.post("/v1/admin/showrooms", { config: WRITE }, controller.createShowroom);
   app.put("/v1/admin/showrooms/:showroomId", { config: WRITE }, controller.replaceShowroom);

@@ -1,9 +1,10 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useQueryState } from "nuqs";
+import { parseAsBoolean, useQueryState } from "nuqs";
 import { useState } from "react";
 
+import { usePermissions } from "@/features/account";
 import { useAdminMutation, usePagedList } from "@/features/admin-shell";
 import {
   adminKeys,
@@ -16,10 +17,13 @@ import {
 /** The quote list (its showroom filter lives in the URL) and withdrawing one. */
 export function useQuoteHistory() {
   const live = isLiveApi();
+  const { can } = usePermissions();
   const [showroomId, setShowroomId] = useQueryState("showroom");
+  const [toReview, setToReview] = useQueryState("review", parseAsBoolean.withDefault(false));
+  const [reviewingId, setReviewingId] = useState<number | null>(null);
   const [withdrawingId, setWithdrawingId] = useState<number | null>(null);
   const showrooms = useQuery({ ...adminShowroomsQuery(), enabled: live });
-  const list = usePagedList({ ...adminQuotesQuery(showroomId), enabled: live });
+  const list = usePagedList({ ...adminQuotesQuery({ showroomId, toReview }), enabled: live });
 
   const withdraw = useAdminMutation(
     ({ id, reason }: { id: number; reason: string }) => adminTools().withdrawQuote(id, reason),
@@ -38,6 +42,11 @@ export function useQuoteHistory() {
     showrooms: showrooms.data ?? [],
     showroomId,
     setShowroomId: (id: string | null) => void setShowroomId(id),
+    toReview,
+    setToReview: (only: boolean) => void setToReview(only || null),
+    canReview: can("offers:review"),
+    reviewingId,
+    review: setReviewingId,
     withdrawingId,
     askWithdraw: setWithdrawingId,
     withdraw: withdraw.mutate,

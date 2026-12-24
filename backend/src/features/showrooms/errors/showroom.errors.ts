@@ -31,3 +31,26 @@ export class OfferVersionConflictError extends DomainError {
   readonly code = "offer_version_conflict";
   readonly status = 409;
 }
+
+/** Someone decided on (or changed) the quote after the reviewer opened it. */
+export class OfferChangedError extends DomainError {
+  readonly code = "offer_changed";
+  readonly status = 409;
+  constructor() {
+    super("Someone else reviewed this quote after you opened it. Reload it and look again.");
+  }
+}
+
+export class CannotApproveError extends DomainError {
+  readonly code = "cannot_approve";
+  readonly status = 422;
+}
+
+/** Also for a quote buyers never saw: that it exists is nobody's business yet. */
+export class OfferNotFoundError extends DomainError {
+  readonly code = "offer_not_found";
+  readonly status = 404;
+  constructor(offerId: number) {
+    super(`No quote #${offerId}.`);
+  }
+}

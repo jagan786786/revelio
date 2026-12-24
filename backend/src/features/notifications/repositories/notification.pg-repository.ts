@@ -7,10 +7,11 @@
 import type { Pool } from "pg";
 import { lockOpenAccounts, withOpenAccount } from "../../../shared/database/open-account.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
+import { visibleOffer } from "../../../shared/database/visible-offer.js";
+import { NEARBY_RADIUS_KM } from "../../../shared/domain/nearby.js";
 import {
   DEFAULT_PREFERENCES,
   NEW_QUOTE_LOOKBACK_DAYS,
-  NEW_QUOTE_RADIUS_KM,
   type NewNotification,
   type Notification,
   type NotificationPreferences,
@@ -69,8 +70,10 @@ const SQL_PRICED = `
 
 // Buyers who priced this car ($2) in the last $4 days at a pincode within $3 km of the
 // showroom ($1), unless they turned price alerts off. One row per buyer. Only if the quote ($5) is
-// one they would see on the page the alert opens: current, not withdrawn or too old ($7 days), at
-// a showroom that is listed. $6 = the buyers whose accounts are open (and locked).
+// one they would see on the page the alert opens (visible-offer; $7 = the age limit), at a
+// showroom that is listed. The link carries the check it is about (their latest here), the same
+// distance, and the quote, so the page can point it out or say what became of it. $6 = the buyers whose accounts are open (and locked).
+const TODAY = "(now() AT TIME ZONE 'Asia/Kolkata')";
 const SQL_NEW_QUOTE = `
   INSERT INTO notifications (user_id, kind, title, body, link, dedupe_key)
   SELECT DISTINCT ON (pc.user_id)
@@ -78,14 +81,13 @@ const SQL_NEW_QUOTE = `
          left(concat('New quote for the ', b.name, ' ', m.name, ' ', v.name), 140),
          left(concat(s.name, ', ', s.area,
            ' has a new on-road quote. See how it compares with other showrooms near you.'), 500),
-         '/compare?car=' || v.id,
+         concat('/compare?car=', v.id, '&pincode=', pc.pincode, '&buyer=', pc.owner_type,
+                '&payment=', pc.payment, '&radius=', $3::int, '&offer=', $5::bigint),
          'new_quote:' || $5::text
     FROM price_checks pc
     JOIN pincodes p ON p.pincode = pc.pincode
     JOIN showrooms s ON s.id = $1 AND s.is_active
-    JOIN showroom_offers o ON o.id = $5::bigint AND o.withdrawn_at IS NULL
-     AND o.valid_during @> (now() AT TIME ZONE 'Asia/Kolkata')::date
-     AND (now() AT TIME ZONE 'Asia/Kolkata')::date - o.collected_on <= $7::int
+    JOIN showroom_offers o ON o.id = $5::bigint AND ${visibleOffer(TODAY, "$7")}
     JOIN variants v ON v.id = pc.variant_id
     JOIN models m ON m.id = v.model_id
     JOIN brands b ON b.id = m.brand_id
@@ -100,7 +102,7 @@ const SQL_NEW_QUOTE = `
            power(sin(radians(s.latitude - p.latitude) / 2), 2)
            + cos(radians(p.latitude)) * cos(radians(s.latitude))
              * power(sin(radians(s.longitude - p.longitude) / 2), 2))) <= $3
-   ORDER BY pc.user_id
+   ORDER BY pc.user_id, pc.checked_at DESC
   ON CONFLICT (user_id, dedupe_key) DO NOTHING`;
 
 export class PostgresNotificationRepository implements NotificationRepository {
@@ -170,7 +172,7 @@ export class PostgresNotificationRepository implements NotificationRepository {
       const { rowCount } = await client.query(SQL_NEW_QUOTE, [
         event.showroomId,
         event.variantId,
-        NEW_QUOTE_RADIUS_KM,
+        NEARBY_RADIUS_KM,
         NEW_QUOTE_LOOKBACK_DAYS,
         event.offerId,
         open,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useReducer, useRef } from "react";
+import { useEffect, useEffectEvent, useReducer, useRef } from "react";
 import { toast } from "sonner";
 
 import { usePurchase } from "@/features/purchase";
@@ -22,7 +22,7 @@ import { initialState, reducer, sameQuestion } from "../lib/quote-check-flow";
  * State and handlers for <QuoteCheckerPage>. The flow itself is the pure state machine in
  * lib/; this hook connects it to the API:
  * - the car list and the starting quote come from the API when it is live (server state,
- *   TanStack Query), replacing the demo template until the buyer starts typing;
+ *   TanStack Query); until they are here there is nothing to show, never a sample amount;
  * - "Check my quote" sends the quote for the server's audit (a mutation) and shows the
  *   result with the server's fair amounts.
  */
@@ -32,36 +32,31 @@ export function useQuoteChecker() {
   const live = isLiveApi();
 
   const { data: liveVariants } = useQuery({ ...variantsQuery(), enabled: live });
-  const variants = liveVariants && liveVariants.length > 0 ? liveVariants : cars;
+  const variants = live ? (liveVariants ?? []) : cars;
 
-  // Starts with the purchase the link names, or else the one they are working on. Anything that
-  // loads after they have chosen for themselves doesn't undo it.
+  // Starts with the purchase they are working on. What loads later (their settings, a check from
+  // another device) fills in the rest, field by field: it never undoes one they have chosen.
   const current = usePurchase();
-  const hasChosen = useRef(false);
-  useEffect(() => {
-    if (!hasChosen.current) dispatch({ type: "purchaseCarried", purchase: current });
-  }, [current]);
-  const startWith = useCallback(
-    (fromLink: Partial<FairPriceInput>) => {
-      // The demo prices only its own cars.
-      const { variantId = current.variantId } = fromLink;
-      const known = live || cars.some((car) => car.id === variantId);
-      const purchase = {
-        ...current,
-        ...fromLink,
-        variantId: known ? variantId : current.variantId,
-      };
-      hasChosen.current = true;
-      dispatch({ type: "purchaseCarried", purchase });
-    },
-    [current, live],
+  const chosen = useRef<Partial<FairPriceInput>>({});
+  const carry = useEffectEvent(() =>
+    dispatch({ type: "purchaseCarried", purchase: { ...current, ...chosen.current } }),
   );
+  useEffect(() => carry(), [current]);
+  const choose = (fields: Partial<FairPriceInput>) => {
+    chosen.current = { ...chosen.current, ...fields };
+  };
+  const startWith = ({ variantId, ...purchase }: Partial<FairPriceInput>) => {
+    // The demo prices only its own cars.
+    const known = variantId !== undefined && (live || cars.some((car) => car.id === variantId));
+    choose({ ...purchase, ...(known && { variantId }) });
+    dispatch({ type: "purchaseCarried", purchase: { ...current, ...chosen.current } });
+  };
   const changePurchase = (purchase: Partial<Purchase>) => {
-    hasChosen.current = true;
+    choose(purchase);
     dispatch({ type: "purchaseChanged", purchase });
   };
   const changeVariant = (variantId: string) => {
-    hasChosen.current = true;
+    choose({ variantId });
     dispatch({ type: "variantChanged", variantId });
   };
 
@@ -96,10 +91,13 @@ export function useQuoteChecker() {
     onError: (error) => toast.error(error.message),
   });
 
-  const handleConfirm = () => audit.mutate(state.quote);
+  const handleConfirm = () => {
+    // From here on it is all theirs: amounts were audited for exactly this purchase.
+    choose({ variantId, pincode, ownerType, payment });
+    audit.mutate(state.quote);
+  };
 
-  // With the API live, wait for its fair data before auditing, so the result never mixes
-  // live line checks with the demo's fair range.
+  // With the API live, the amounts on screen are its own for exactly this purchase, or none.
   const waitingForLiveData = live && !(template && sameQuestion(template, state.quote));
 
   return {
@@ -109,7 +107,9 @@ export function useQuoteChecker() {
     changeVariant,
     changePurchase,
     /** The fair prices for this car and purchase didn't load: why, and trying again. */
-    problem: live && templateQuery.isError ? templateQuery.error.message : null,
+    problem: live && templateQuery.isError ? templateQuery.error : null,
+    /** The amounts for this purchase aren't here yet. */
+    loading: waitingForLiveData,
     retry: () => void templateQuery.refetch(),
     handleConfirm,
     variants,

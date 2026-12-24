@@ -3,7 +3,13 @@ import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import { RecordNotFoundError } from "../../../shared/domain/admin-entry.js";
 import { paise } from "../../../shared/utils/money.js";
-import type { IsoDate, Location, TaxRule, Variant } from "../../../shared/domain/pricing.js";
+import type {
+  IsoDate,
+  Location,
+  RuleProblemFinder,
+  TaxRule,
+  Variant,
+} from "../../../shared/domain/pricing.js";
 import { RuleVersionError } from "../../../shared/domain/pricing.errors.js";
 import { SQL_INSERT_BAND } from "../../../shared/database/insurance-band.js";
 import {
@@ -14,7 +20,13 @@ import {
   type LocationRow,
   type TaxRuleRow,
 } from "../../../shared/database/pricing-rows.js";
-import { RuleOverlapError } from "../errors/rule.errors.js";
+import {
+  findRuleGaps,
+  SQL_LOCK_RULES,
+  type RuleGap,
+} from "../../../shared/database/rule-coverage.js";
+import { todayInIndia } from "../../../shared/utils/time.js";
+import { RuleGapError, RuleOverlapError } from "../errors/rule.errors.js";
 import type {
   RuleRepository,
   RuleVersion,
@@ -24,7 +36,7 @@ import type {
 } from "./rule.repository.js";
 
 const SQL_RULES = `${SELECT_TAX_RULE},
-         replaces_id, added_by_admin,
+         replaces_id, added_by_admin, issuing_authority, reviewed_by, reviewed_at,
          EXISTS (SELECT 1 FROM tax_rules n WHERE n.replaces_id = t.id AND n.withdrawn_at IS NULL)
            AS replaced
     FROM tax_rules t
@@ -63,21 +75,19 @@ const SQL_INSERT_RULE = `
   INSERT INTO tax_rules
     (jurisdiction_level, jurisdiction_code, component, price_min_paise, price_max_paise, fuels,
      owner_type, payment_mode, formula, rate_bps, amount_paise, priority, valid_during,
-     source_reference, notes, replaces_id, replaced_until)
+     source_reference, notes, replaces_id, replaced_until, issuing_authority)
   SELECT jurisdiction_level, jurisdiction_code, component, price_min_paise, price_max_paise, fuels,
          owner_type, payment_mode, $2::rule_formula, $3, $4, priority,
-         daterange($5::date, $6::date), $7, $8, id, $9::date
+         daterange($5::date, $6::date), $7, $8, id, $9::date, $10
     FROM tax_rules WHERE id = $1
   RETURNING id`;
-
-const SQL_LOCK_RULES = `SELECT pg_advisory_xact_lock(hashtext('tax_rules'))`;
 
 // An exception goes above every rule it could meet; anything else has the normal priority, 0.
 const SQL_ADD_RULE = `
   INSERT INTO tax_rules
     (jurisdiction_level, jurisdiction_code, component, price_min_paise, price_max_paise, fuels,
      owner_type, payment_mode, formula, rate_bps, amount_paise, priority, valid_during,
-     source_reference, notes, added_by_admin)
+     source_reference, notes, added_by_admin, issuing_authority)
   VALUES ($1::jurisdiction_level, $2, $3::charge_component, $4, $5, $6::fuel_type[],
           $7::owner_type, $8::payment_mode, $9::rule_formula, $10, $11,
           CASE WHEN $12::boolean THEN
@@ -85,7 +95,7 @@ const SQL_ADD_RULE = `
               WHERE jurisdiction_level = $1::jurisdiction_level AND jurisdiction_code = $2
                 AND component = $3::charge_component AND withdrawn_at IS NULL)
           ELSE 0 END,
-          daterange($13::date, $14::date), $15, $16, true)
+          daterange($13::date, $14::date), $15, $16, true, $17)
   RETURNING id`;
 
 const SQL_PLACE_EXISTS = `
@@ -114,6 +124,9 @@ const SQL_ADD_STATE = `
 
 const SQL_WITHDRAW_RULE = `UPDATE tax_rules SET withdrawn_at = now() WHERE id = $1`;
 
+const SQL_REVIEW_RULE = `
+  UPDATE tax_rules SET issuing_authority = $2, reviewed_by = $3, reviewed_at = now() WHERE id = $1`;
+
 type LockedRule = {
   valid_from: IsoDate;
   valid_until: IsoDate | null;
@@ -125,17 +138,31 @@ type LockedRule = {
 };
 
 export class PostgresRuleRepository implements RuleRepository {
-  constructor(private readonly pool: Pool) {}
+  constructor(
+    private readonly pool: Pool,
+    /** Says which buyers of a car a set of rules couldn't price (the pricing engine). */
+    private readonly findProblems: RuleProblemFinder,
+  ) {}
 
   async listRules(today: IsoDate): Promise<RuleVersion[]> {
     const { rows } = await this.pool.query<
-      TaxRuleRow & { replaces_id: number | null; replaced: boolean; added_by_admin: boolean }
+      TaxRuleRow & {
+        replaces_id: number | null;
+        replaced: boolean;
+        added_by_admin: boolean;
+        issuing_authority: string | null;
+        reviewed_by: string | null;
+        reviewed_at: Date | null;
+      }
     >(SQL_RULES, [today]);
     return rows.map((row) => ({
       ...toTaxRule(row),
       replacesId: row.replaces_id,
       replaced: row.replaced,
       added: row.added_by_admin,
+      issuingAuthority: row.issuing_authority,
+      reviewedBy: row.reviewed_by,
+      reviewedAt: row.reviewed_at,
     }));
   }
 
@@ -181,6 +208,8 @@ export class PostgresRuleRepository implements RuleRepository {
       if (effectiveUntil !== null && effectiveUntil <= version.effectiveFrom) {
         throw new RuleVersionError("The end date must be after the start date.");
       }
+      const dates = [version.effectiveFrom, effectiveUntil];
+      const before = await this.gapsOn(client, dates);
       await client.query(SQL_END_RULE, [id, version.effectiveFrom]);
       const { rows } = await client.query<{ id: number }>(SQL_INSERT_RULE, [
         id,
@@ -192,9 +221,11 @@ export class PostgresRuleRepository implements RuleRepository {
         version.sourceReference,
         version.notes,
         current.valid_until,
+        version.issuingAuthority,
       ]);
       const newId = idOf(rows);
       await assertNoClash(client, newId);
+      await this.assertNoNewGap(client, dates, before);
       await recordActivity(client, {
         by: version.by,
         action: "tax_rule.replaced",
@@ -236,6 +267,7 @@ export class PostgresRuleRepository implements RuleRepository {
         effectiveUntil,
         rule.sourceReference,
         rule.notes,
+        rule.issuingAuthority,
       ]);
       const id = idOf(rows);
       await assertNoClash(client, id);
@@ -287,11 +319,14 @@ export class PostgresRuleRepository implements RuleRepository {
       if (current.replaced) {
         throw new RuleVersionError("Undo the newer version of this rule first.");
       }
+      const dates = [current.valid_from, todayInIndia(new Date()), current.valid_until];
+      const before = await this.gapsOn(client, dates);
       await client.query(SQL_WITHDRAW_RULE, [id]);
       if (reopenedId !== null) {
         await client.query(SQL_END_RULE, [reopenedId, current.replaced_until]);
         await assertNoClash(client, reopenedId);
       }
+      await this.assertNoNewGap(client, dates, before);
       await recordActivity(client, {
         by,
         action: "tax_rule.undone",
@@ -302,7 +337,47 @@ export class PostgresRuleRepository implements RuleRepository {
       return { reopenedId };
     });
   }
+
+  /** Someone compared the rule with what the authority published. */
+  reviewRule(id: number, issuingAuthority: string, by: string): Promise<{ id: number }> {
+    return withTransaction(this.pool, async (client) => {
+      const { component } = await lockRule(client, id);
+      await client.query(SQL_REVIEW_RULE, [id, issuingAuthority, by]);
+      await recordActivity(client, {
+        by,
+        action: "tax_rule.reviewed",
+        entity: "tax_rule",
+        entityId: id,
+        details: { component, issuingAuthority },
+      });
+      return { id };
+    });
+  }
+
+  findGaps(asOf: IsoDate): Promise<RuleGap[]> {
+    return findRuleGaps(this.pool, this.findProblems, asOf);
+  }
+
+  private async gapsOn(client: PoolClient, dates: (IsoDate | null)[]): Promise<RuleGap[]> {
+    const gaps: RuleGap[] = [];
+    for (const date of new Set(dates)) {
+      if (date !== null) gaps.push(...(await findRuleGaps(client, this.findProblems, date)));
+    }
+    return gaps;
+  }
+
+  /** A gap that was there already doesn't stop someone fixing another one. */
+  private async assertNoNewGap(client: PoolClient, dates: (IsoDate | null)[], before: RuleGap[]) {
+    const known = new Set(before.map(gapKey));
+    const added = (await this.gapsOn(client, dates)).find((gap) => !known.has(gapKey(gap)));
+    if (!added) return;
+    throw new RuleGapError(
+      `This would leave the ${added.name} without a price from ${added.asOf}. ${added.problem}`,
+    );
+  }
 }
+
+const gapKey = (gap: RuleGap) => [gap.variantId, gap.stateCode, gap.asOf, gap.problem].join("|");
 
 async function assertNoClash(client: PoolClient, id: number): Promise<void> {
   const { rows } = await client.query<{

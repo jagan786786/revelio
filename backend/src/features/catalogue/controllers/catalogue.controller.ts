@@ -6,6 +6,7 @@ import { importBody } from "../../../shared/database/import-rows.js";
 import { cacheControl } from "../../../shared/http/cache.js";
 import { created, ok } from "../../../shared/http/reply.js";
 import { principalOf } from "../../../shared/middleware/auth.js";
+import { systemClock, todayInIndia, type Clock } from "../../../shared/utils/time.js";
 import { parseOrThrow } from "../../../shared/validation/parse.js";
 import {
   carBody,
@@ -28,7 +29,14 @@ export class CatalogueController {
     private readonly service: CatalogueService,
     private readonly areas: AreaRepository,
     private readonly importer: CatalogueImporter,
+    private readonly clock: Clock = systemClock,
   ) {}
+
+  /** GET /v1/coverage (public): where we have prices, for which cars */
+  coverage = async (_request: FastifyRequest, reply: FastifyReply) => {
+    const coverage = await this.areas.coverage(todayInIndia(this.clock()));
+    return ok(reply, coverage, cacheControl.publicFor(60));
+  };
 
   /** GET /v1/admin/showrooms: every showroom, active or not. */
   listShowrooms = async (_request: FastifyRequest, reply: FastifyReply) => {

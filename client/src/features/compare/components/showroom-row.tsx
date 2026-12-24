@@ -8,7 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatLakhs, formatRupees } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { Showroom, ShowroomBadge } from "@/services/fairquote";
+import { formatDay } from "@/lib/dates";
+import { quoteSourceLabel } from "@/lib/offer-source";
+import type { PriceRange, Showroom, ShowroomBadge } from "@/services/fairquote";
 import { ConfidenceBadge } from "@/components/shared/confidence-badge";
 
 const toneVariant = { positive: "success", negative: "warning", neutral: "muted" } as const;
@@ -18,8 +20,9 @@ type ShowroomRowProps = {
   /** 1-based position on the board. */
   rank: number;
   /** The lowest and highest complete quotes, for the bar between them; null when there are none. */
-  lowestPrice: number | null;
-  highestPrice: number | null;
+  range: PriceRange | null;
+  /** The buyer came from an alert about this quote. */
+  fromAlert?: boolean;
   expanded: boolean;
   onToggle: () => void;
   /** Shown under the price details when the showroom can be contacted (live API). */
@@ -35,17 +38,17 @@ const badgeLabel: Partial<Record<ShowroomBadge, string>> = {
 export function ShowroomRow({
   showroom,
   rank,
-  lowestPrice,
-  highestPrice,
+  range,
+  fromAlert = false,
   expanded,
   onToggle,
   contact,
 }: ShowroomRowProps) {
   // A quote that leaves charges out has no place between the complete ones.
-  const comparable = showroom.complete && lowestPrice !== null && highestPrice !== null;
-  const difference = comparable ? showroom.price - lowestPrice : 0;
+  const comparable = showroom.complete && range !== null;
+  const difference = comparable ? showroom.price - range.lowest : 0;
   const isLowest = showroom.badges.includes("lowest_price");
-  const spread = comparable ? highestPrice - lowestPrice : 0;
+  const spread = comparable ? range.highest - range.lowest : 0;
   // Where this price sits between the cheapest (short bar) and the dearest (full bar).
   const position = spread > 0 ? 12 + (difference / spread) * 88 : 12;
   const provenance =
@@ -78,7 +81,13 @@ export function ShowroomRow({
             <MapPin className="size-3.5" aria-hidden />
             {showroom.area}, {showroom.distanceKm} km away
           </p>
+          {showroom.source && showroom.collectedOn && (
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {quoteSourceLabel[showroom.source]}, collected {formatDay(showroom.collectedOn)}
+            </p>
+          )}
           <div className="mt-2 flex flex-wrap gap-1.5">
+            {fromAlert && <Badge variant="info">From your alert</Badge>}
             <ConfidenceBadge showroom={showroom} />
             {showroom.badges.map(
               (badge) =>

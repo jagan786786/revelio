@@ -5,15 +5,19 @@
  */
 import type { Pool } from "pg";
 import { withTransaction } from "../../../shared/database/transaction.js";
+import { visibleOffer } from "../../../shared/database/visible-offer.js";
+import { NO_EXTREMES } from "../engine/ranking.js";
 import { paise } from "../../../shared/utils/money.js";
 import type { IsoDate } from "../../../shared/utils/types.js";
 import { OfferVersionConflictError, VariantNotSoldHereError } from "../errors/showroom.errors.js";
 import {
   MONEY_OFF_KINDS,
+  type Extremes,
   type GeoPoint,
   type NearbyOffer,
   type NewShowroomOffer,
   type OfferHistoryPoint,
+  type OfferStatus,
   type PublishedOffer,
   type Showroom,
   type ShowroomContact,
@@ -41,6 +45,15 @@ type ShowroomRow = {
   email: string | null;
   website: string | null;
   opening_hours: string | null;
+};
+
+type ExtremesRow = {
+  complete_offers: number;
+  lowest_payable: string | null;
+  highest_payable: string | null;
+  lowest_value: string | null;
+  nearest_km: string | null;
+  fewest_days: number | null;
 };
 
 const SHOWROOM_COLUMNS = `
@@ -81,22 +94,39 @@ const SQL_CANDIDATES = `
     JOIN brands b ON b.id = s.brand_id
     CROSS JOIN LATERAL (SELECT ${DISTANCE_KM} AS km) d
    WHERE o.variant_id = $1
-     AND o.valid_during @> $5::date AND o.withdrawn_at IS NULL
-     AND $5::date - o.collected_on <= $9::int
+     AND ${visibleOffer("$5", "$9")}
      AND s.latitude BETWEEN $2 - $6::numeric AND $2 + $6::numeric
      AND d.km <= $4`;
 
 // One fixed query per ranking (chosen by the validated enum, never built from input).
 // Complete quotes first, then the ranking and its ties, exactly as rankOffers() orders them:
 // otherwise the limit could cut the very quotes that belong at the top.
-const offersNear = (by: string) =>
-  `SELECT * FROM (${SQL_CANDIDATES}) c ORDER BY complete DESC, ${by} shown_km, id COLLATE "C" LIMIT $8`;
+// The windows run over every candidate, before the limit: "lowest" means lowest, not lowest listed.
+const EXTREMES = `
+  count(*) FILTER (WHERE complete) OVER () AS complete_offers,
+  min(payable) FILTER (WHERE complete) OVER () AS lowest_payable,
+  max(payable) FILTER (WHERE complete) OVER () AS highest_payable,
+  min(payable - included) FILTER (WHERE complete) OVER () AS lowest_value,
+  min(shown_km) FILTER (WHERE complete) OVER () AS nearest_km,
+  min(waiting_days) FILTER (WHERE complete) OVER () AS fewest_days`;
+const offersNear = (by: string) => `
+  SELECT *, ${EXTREMES} FROM (${SQL_CANDIDATES}) c
+   ORDER BY complete DESC, ${by} shown_km, id COLLATE "C" LIMIT $8`;
 const SQL_OFFERS_NEAR: Record<Ranking, string> = {
   value: offersNear("payable - included,"),
   price: offersNear("payable,"),
   distance: offersNear(""),
   delivery: offersNear("waiting_days NULLS LAST,"),
 };
+
+const SQL_OFFER_STATUS = `
+  SELECT o.id AS "offerId", o.variant_id AS "variantId", s.name AS "showroomName",
+         CASE WHEN o.withdrawn_at IS NOT NULL OR o.review = 'rejected' THEN 'withdrawn'
+              WHEN s.is_active AND ${visibleOffer("$2", "$3")} THEN 'available'
+              ELSE 'expired' END AS status
+    FROM showroom_offers o JOIN showrooms s ON s.id = o.showroom_id
+   WHERE o.id = $1 AND EXISTS (SELECT 1 FROM offer_reviews r
+                                WHERE r.offer_id = o.id AND r.decision = 'approved')`;
 
 const SQL_SHOWROOM = `
   SELECT ${SHOWROOM_COLUMNS}
@@ -106,8 +136,7 @@ const SQL_SHOWROOM = `
 const SQL_CURRENT_OFFERS = `
   SELECT ${OFFER_COLUMNS}
     FROM showroom_offers o
-   WHERE o.showroom_id = $1 AND o.valid_during @> $2::date AND o.withdrawn_at IS NULL
-     AND $2::date - o.collected_on <= $3::int
+   WHERE o.showroom_id = $1 AND ${visibleOffer("$2", "$3")}
    ORDER BY o.variant_id`;
 
 // The latest few quotes per showroom up to asOf: what you'd have paid each time.
@@ -118,7 +147,7 @@ const SQL_HISTORY = `
            row_number() OVER (PARTITION BY o.showroom_id ORDER BY lower(o.valid_during) DESC) AS n
       FROM showroom_offers o
      WHERE o.showroom_id = ANY($1::text[]) AND o.variant_id = $2 AND lower(o.valid_during) <= $3::date
-       AND o.withdrawn_at IS NULL
+       AND o.withdrawn_at IS NULL AND o.review = 'approved'
   ) h
   WHERE n <= ${String(HISTORY_POINTS)}
   ORDER BY showroom_id, valid_from`;
@@ -160,23 +189,23 @@ export class PostgresShowroomRepository implements ShowroomRepository {
     ranking: Ranking;
     required: string[];
     limit: number;
-  }): Promise<{ offers: NearbyOffer[]; total: number }> {
-    const { rows } = await this.pool.query<ShowroomRow & OfferRow & { km: number; total: number }>(
-      SQL_OFFERS_NEAR[query.ranking],
-      [
-        query.variantId,
-        query.origin.latitude,
-        query.origin.longitude,
-        query.radiusKm,
-        query.asOf,
-        query.radiusKm / KM_PER_DEGREE_LATITUDE,
-        MONEY_OFF_KINDS,
-        query.limit,
-        this.hideQuotesAfterDays,
-        query.required,
-      ],
-    );
-    if (rows.length === 0) return { offers: [], total: 0 };
+  }): Promise<{ offers: NearbyOffer[]; total: number; extremes: Extremes }> {
+    const { rows } = await this.pool.query<
+      ShowroomRow & OfferRow & ExtremesRow & { km: number; total: number }
+    >(SQL_OFFERS_NEAR[query.ranking], [
+      query.variantId,
+      query.origin.latitude,
+      query.origin.longitude,
+      query.radiusKm,
+      query.asOf,
+      query.radiusKm / KM_PER_DEGREE_LATITUDE,
+      MONEY_OFF_KINDS,
+      query.limit,
+      this.hideQuotesAfterDays,
+      query.required,
+    ]);
+    const first = rows[0];
+    if (!first) return { offers: [], total: 0, extremes: NO_EXTREMES };
 
     const offers = await withLines(this.pool, rows);
     const history = await this.history(
@@ -185,7 +214,8 @@ export class PostgresShowroomRepository implements ShowroomRepository {
       query.asOf,
     );
     return {
-      total: rows[0]?.total ?? rows.length,
+      total: first.total,
+      extremes: toExtremes(first),
       offers: rows.map((row, index) => ({
         showroom: toShowroom(row),
         distanceKm: Math.round(row.km * 10) / 10,
@@ -207,6 +237,15 @@ export class PostgresShowroomRepository implements ShowroomRepository {
       this.hideQuotesAfterDays,
     ]);
     return withLines(this.pool, rows);
+  }
+
+  async findOfferStatus(offerId: number, today: IsoDate): Promise<OfferStatus | null> {
+    const { rows } = await this.pool.query<OfferStatus>(SQL_OFFER_STATUS, [
+      offerId,
+      today,
+      this.hideQuotesAfterDays,
+    ]);
+    return rows[0] ?? null;
   }
 
   async findContact(showroomId: string, variantId: string): Promise<ShowroomContact | null> {
@@ -262,6 +301,22 @@ export class PostgresShowroomRepository implements ShowroomRepository {
     }
     return byShowroom;
   }
+}
+
+// sum() of bigint is numeric, which pg returns as a string.
+const numberOrNull = (value: string | null) => (value === null ? null : Number(value));
+const priceOrNull = (value: string | null) =>
+  value === null ? null : paise(Math.max(0, Number(value)));
+
+function toExtremes(row: ExtremesRow): Extremes {
+  return {
+    completeOffers: row.complete_offers,
+    lowestPayable: priceOrNull(row.lowest_payable),
+    highestPayable: priceOrNull(row.highest_payable),
+    lowestValuePrice: priceOrNull(row.lowest_value),
+    nearestKm: numberOrNull(row.nearest_km),
+    fewestWaitingDays: row.fewest_days,
+  };
 }
 
 function toShowroom(row: ShowroomRow): Showroom {

@@ -6,7 +6,6 @@ import {
   CircleHelp,
   Info,
   MapPin,
-  RefreshCw,
   ShieldCheck,
   Store,
   TrendingDown,
@@ -23,9 +22,11 @@ import { SourceNote } from "@/components/shared/source-note";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
 import { ContactShowroom } from "@/features/enquiries";
+import { CoverageNote, PriceProblem } from "@/features/purchase";
 import { formatLakhs, formatRupees } from "@/lib/format";
 import { boughtAs } from "@/lib/owner-type";
 import { cn } from "@/lib/utils";
+import { AlertNotice } from "./alert-notice";
 import { BoardSkeleton } from "./board-skeleton";
 import { CompareFilters } from "./compare-filters";
 
@@ -39,10 +40,10 @@ import type { ComparePageState } from "../hooks/use-compare-page";
  * reports clicks back. No fetching, no URL, no storage, so it is tested with plain props.
  */
 export function CompareView({ state }: { state: ComparePageState }) {
-  const { filters, data, origin, summary, failed, refreshing, retry, expanded, toggle } = state;
+  const { filters, data, origin, summary, problem, refreshing, retry, expanded, toggle } = state;
   const { selectFromMap } = state;
   const showrooms = data?.showrooms ?? [];
-  const { lowest, highest, verifiedCount, nearest } = summary;
+  const { range, verifiedCount, nearest, notListed } = summary;
   const { purchase } = filters;
 
   return (
@@ -57,21 +58,21 @@ export function CompareView({ state }: { state: ComparePageState }) {
             icon={TrendingDown}
             tone="success"
             label="Lowest price"
-            value={lowest ? formatLakhs(lowest.price) : "—"}
-            hint={lowest?.name ?? "No complete quote yet"}
+            value={range ? formatLakhs(range.lowest) : "—"}
+            hint={range ? (summary.lowestName ?? "") : "No complete quote yet"}
           />
           <StatTile
             icon={TrendingUp}
             tone="warning"
             label="Price spread"
-            value={lowest && highest ? formatRupees(highest.price - lowest.price) : "—"}
-            hint="Lowest to highest, complete quotes"
+            value={range ? formatRupees(range.highest - range.lowest) : "—"}
+            hint={`Lowest to highest of ${String(range?.completeQuotes ?? 0)} complete quotes`}
           />
           <StatTile
             icon={BadgeCheck}
             label="Verified quotes"
             value={`${String(verifiedCount)} of ${String(showrooms.length)}`}
-            hint="The rest are estimates"
+            hint={notListed > 0 ? "Of those listed" : "The rest are estimates"}
           />
           <StatTile
             icon={MapPin}
@@ -103,31 +104,39 @@ export function CompareView({ state }: { state: ComparePageState }) {
         </InfoNote>
       )}
 
-      {failed && (
-        <EmptyState
-          icon={RefreshCw}
-          title="Nearby prices didn’t load"
-          description="Something went wrong fetching showroom quotes. Please try again."
-          action={<Button onClick={retry}>Try again</Button>}
-        />
+      <AlertNotice alerted={state.alerted} />
+
+      {problem && <PriceProblem error={problem} onRetry={retry} />}
+
+      {!problem && state.loading && <BoardSkeleton />}
+
+      {!problem && data && showrooms.length === 0 && (
+        <div className="flex flex-col items-center [&>div:first-child]:w-full">
+          <EmptyState
+            icon={Store}
+            title={
+              filters.radiusKm < DEFAULT_RADIUS_KM
+                ? "No showrooms in this radius"
+                : "No checked quotes near you yet"
+            }
+            description={
+              filters.radiusKm < DEFAULT_RADIUS_KM
+                ? "Try widening the distance to see more dealers."
+                : `We have no current showroom quote for ${data.variant.name} within ${String(filters.radiusKm)} km of ${origin.pincode}.`
+            }
+            action={
+              filters.radiusKm < DEFAULT_RADIUS_KM && (
+                <Button variant="outline" onClick={() => filters.setRadiusKm(DEFAULT_RADIUS_KM)}>
+                  Show within {DEFAULT_RADIUS_KM} km
+                </Button>
+              )
+            }
+          />
+          <CoverageNote />
+        </div>
       )}
 
-      {!failed && state.loading && <BoardSkeleton />}
-
-      {!failed && data && showrooms.length === 0 && (
-        <EmptyState
-          icon={Store}
-          title="No showrooms in this radius"
-          description="Try widening the distance to see more dealers."
-          action={
-            <Button variant="outline" onClick={() => filters.setRadiusKm(DEFAULT_RADIUS_KM)}>
-              Show within 20 km
-            </Button>
-          }
-        />
-      )}
-
-      {!failed && data && showrooms.length > 0 && (
+      {!problem && data && showrooms.length > 0 && (
         <div
           aria-busy={refreshing}
           className={cn(
@@ -139,8 +148,8 @@ export function CompareView({ state }: { state: ComparePageState }) {
             <SectionCard
               id="showroom-board"
               icon={Store}
-              title={`${String(showrooms.length)} ${showrooms.length === 1 ? "showroom" : "showrooms"} near you`}
-              description={`${data.variant.name} · lowest price first`}
+              title={`${String(data.total)} ${data.total === 1 ? "showroom" : "showrooms"} near you`}
+              description={`${data.variant.name} · lowest price first${notListed > 0 ? ` · the first ${String(showrooms.length)} of ${String(data.total)}` : ""}`}
               bodyClassName="p-0 sm:p-0"
             >
               <ol className="divide-y">
@@ -149,8 +158,10 @@ export function CompareView({ state }: { state: ComparePageState }) {
                     key={showroom.id}
                     rank={index + 1}
                     showroom={showroom}
-                    lowestPrice={lowest?.price ?? null}
-                    highestPrice={highest?.price ?? null}
+                    range={range}
+                    fromAlert={
+                      showroom.offerId !== undefined && showroom.offerId === filters.offerId
+                    }
                     expanded={expanded === showroom.id}
                     onToggle={() => toggle(showroom.id)}
                     contact={

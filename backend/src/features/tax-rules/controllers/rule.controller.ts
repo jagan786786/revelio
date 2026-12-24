@@ -12,6 +12,7 @@ import {
   newStateBody,
   previewBody,
   replaceRuleBody,
+  reviewRuleBody,
 } from "../dto/rule.request.js";
 import { toPreviewJson, toRuleInForceJson, toRuleJson } from "../dto/rule.response.js";
 import type { RuleService } from "../services/rule.service.js";
@@ -74,6 +75,14 @@ export class RuleController {
     const body = parseOrThrow(replaceRuleBody, request.body);
     const { userId } = principalOf(request);
     return created(reply, await this.service.replaceRule(id, { ...body, by: userId }));
+  };
+
+  /** POST /v1/admin/tax-rules/:id/review */
+  reviewRule = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = parseOrThrow(idParams, request.params);
+    const { issuingAuthority } = parseOrThrow(reviewRuleBody, request.body);
+    const { userId } = principalOf(request);
+    return ok(reply, await this.service.reviewRule(id, issuingAuthority, userId));
   };
 
   /** POST /v1/admin/tax-rules/:id/undo */

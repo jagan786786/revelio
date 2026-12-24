@@ -6,7 +6,7 @@ export function AdminOffersPage() {
   return (
     <AdminPage
       title="Record showroom quotes"
-      description="Each quote shows on the Showrooms page from its start date, ranked against the fair price."
+      description="Buyers see a quote on the Showrooms page once a reviewer has compared it with its evidence and approved it."
       permission="offers:publish"
     >
       <OffersScreen />

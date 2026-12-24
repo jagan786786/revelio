@@ -4,6 +4,7 @@ import {
   ERASED_AUTHOR,
   PERSONAL_DATA_TABLES,
   PostgresPersonalDataStore,
+  REVIEWED_TABLES,
 } from "../../../../src/features/account/repositories/personal-data.pg-repository.js";
 
 import { lockOpenAccounts } from "../../../../src/shared/database/open-account.js";
@@ -42,6 +43,9 @@ describe("account persistence", () => {
     const userTables = await tablesWith("user_id");
     expect(userTables).toEqual(Object.keys(PERSONAL_DATA_TABLES).sort());
     expect(await tablesWith("created_by")).toEqual(Object.keys(AUTHORED_TABLES).sort());
+    for (const [table, { by }] of Object.entries(REVIEWED_TABLES)) {
+      expect(await tablesWith(by)).toEqual([table]);
+    }
     const softDeletable = await tablesWith("deleted_at");
     for (const table of userTables) expect(softDeletable).toContain(table);
   });
@@ -50,8 +54,15 @@ describe("account persistence", () => {
     await database.pool.query(
       `UPDATE showroom_offers SET created_by = 'user_admin_x' WHERE id = (SELECT min(id) FROM showroom_offers)`,
     );
+    await database.pool.query(
+      `INSERT INTO offer_reviews (offer_id, reviewed_version, decision, reviewer_id, evidence_ref)
+       SELECT min(id), 99, 'approved', 'user_admin_x', 'secret-proforma' FROM showroom_offers`,
+    );
     const store = new PostgresPersonalDataStore(database.pool);
-    expect((await store.export("user_admin_x")).showroom_offers_entered_by_you).toHaveLength(1);
+    const exported = await store.export("user_admin_x");
+    expect(exported.showroom_offers_entered_by_you).toHaveLength(1);
+    expect(exported.offer_reviews_reviewed_by_you).toHaveLength(1);
+    expect(JSON.stringify(exported)).not.toContain("secret-proforma");
 
     const before = await database.pool.query("SELECT count(*)::int AS n FROM showroom_offers");
     expect(await store.softDelete("user_admin_x")).toMatchObject({ showroom_offers_unlinked: 1 });
@@ -63,6 +74,10 @@ describe("account persistence", () => {
       "SELECT 1 FROM showroom_offers WHERE created_by = 'user_admin_x'",
     );
     expect(left.rowCount).toBe(0);
+    const reviewer = await database.pool.query(
+      "SELECT reviewer_id FROM offer_reviews WHERE reviewed_version = 99",
+    );
+    expect(reviewer.rows).toEqual([{ reviewer_id: ERASED_AUTHOR }]);
     const unlinked = await database.pool.query(
       "SELECT 1 FROM showroom_offers WHERE created_by = $1",
       [ERASED_AUTHOR],

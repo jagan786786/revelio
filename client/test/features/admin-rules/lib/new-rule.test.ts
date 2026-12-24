@@ -7,6 +7,7 @@ const valid = {
   stateCode: "TG",
   amount: "9.5",
   effectiveFrom: "2027-01-01",
+  issuingAuthority: "Transport Dept",
   sourceReference: "G.O. 7",
 };
 
@@ -25,6 +26,7 @@ describe("a new tax rule", () => {
       },
       effectiveFrom: "2027-01-01",
       effectiveUntil: null,
+      issuingAuthority: "Transport Dept",
       sourceReference: "G.O. 7",
       notes: null,
       isException: false,

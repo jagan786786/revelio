@@ -2,7 +2,7 @@ import type { CarVariant } from "../catalogue/catalogue.types";
 import type { ApiRequest } from "../http/request";
 import type { FairPriceInput } from "../pricing/pricing.types";
 import { toShowroomComparison, type ApiShowroomComparison } from "./showrooms.mapper";
-import type { ShowroomComparison } from "./showrooms.types";
+import type { OfferStatus, ShowroomComparison } from "./showrooms.types";
 
 export function createShowroomsApi(request: ApiRequest) {
   return {
@@ -22,5 +22,7 @@ export function createShowroomsApi(request: ApiRequest) {
       const body = await request<ApiShowroomComparison>(`/v1/showrooms?${query}`);
       return toShowroomComparison(body, variant);
     },
+
+    getOfferStatus: (offerId: number) => request<OfferStatus>(`/v1/showroom-offers/${offerId}`),
   };
 }

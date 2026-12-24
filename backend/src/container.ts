@@ -8,7 +8,9 @@
  *                                   └▶ QuoteAuditService (via its FairPriceSource port)
  *                                   └▶ ShowroomService (FairPriceSource + LineAuditor ports)
  *                                       └▶ EnquiryService (ShowroomDirectory port, notifier)
- *   OutboxDispatcher ─▶ NotificationService: offer published (showrooms), enquiry status
+ *   OfferReviewService ─▶ a quote is public once approved
+ *   Metrics ─▶ GET /metrics and AlertMonitor ─▶ OnCall (log, email)
+ *   OutboxDispatcher ─▶ NotificationService: offer approved (showrooms), enquiry status
  *                       (enquiries). Those features store the event with their change; the
  *                       dispatcher (started in server.ts) delivers it, retrying until it works
  *   CatalogueService · PriceCheckService · AccountService (PersonalDataStore, IdentityProvider)
@@ -30,9 +32,14 @@ import { Database } from "./shared/database/database.js";
 import { ResendEmailSender } from "./shared/email/email-sender.js";
 import { OutboxDispatcher } from "./shared/outbox/outbox-dispatcher.js";
 import { PostgresOutboxStore } from "./shared/outbox/outbox.js";
+import { AlertMonitor } from "./shared/monitoring/alert-monitor.js";
+import { Metrics } from "./shared/monitoring/metrics.js";
+import { JOBS, POOL_WAIT_SECONDS } from "./shared/monitoring/names.js";
+import { OnCall } from "./shared/monitoring/on-call.js";
 import { systemClock } from "./shared/utils/time.js";
 import {
   calculateFairPrice,
+  findRuleProblems,
   CachedFairPriceRepository,
   FairPriceService,
   PostgresFairPriceRepository,
@@ -81,6 +88,8 @@ import {
   OfferEntryCheck,
   offerPublishedEvent,
   OfferRecordService,
+  OfferReviewService,
+  PostgresOfferReviewRepository,
   PostgresOfferRecordRepository,
   PostgresShowroomRepository,
   ShowroomService,
@@ -94,12 +103,19 @@ export function createContainer(
   verifier: TokenVerifier | null;
   closedAccounts: ClosedAccounts;
   outbox: OutboxDispatcher;
+  alerts: AlertMonitor;
+  /** Writes the end of role changes that were cut off. */
+  settleRoleChanges: () => Promise<number>;
   /** Blanks buyers' details in enquiries closed long ago; does nothing unless configured. */
   blankOldEnquiries: () => Promise<number>;
 } {
+  const metrics = new Metrics();
   const database = Database.connect({
     connectionString: config.databaseUrl,
     max: config.databasePoolMax,
+    onWait: (seconds) => {
+      metrics.observe(POOL_WAIT_SECONDS, "Time waiting for a database connection", seconds);
+    },
   });
   const clerk = config.clerk ? Clerk.init(config.clerk) : null;
   const clock = systemClock;
@@ -111,7 +127,8 @@ export function createContainer(
     });
   }
 
-  const priceRecords = new PostgresPriceRecordRepository(database.pool);
+  const priceRecords = new PostgresPriceRecordRepository(database.pool, findRuleProblems);
+  const rules = new PostgresRuleRepository(database.pool, findRuleProblems);
   const insurance = new PostgresInsuranceRepository(database.pool);
   const fairPriceService = new FairPriceService(fairPriceRepository, clock);
   // Personal data, and which accounts are closed (access control refuses their tokens).
@@ -138,7 +155,8 @@ export function createContainer(
 
   // Events the showrooms and enquiries features stored with their changes, turned into in-app
   // notifications. A failure is retried, and a repeat adds nothing (dedupe key).
-  const outbox = new OutboxDispatcher(new PostgresOutboxStore(database.pool), {
+  const outboxStore = new PostgresOutboxStore(database.pool);
+  const outbox = new OutboxDispatcher(outboxStore, {
     handlers: {
       [OFFER_PUBLISHED]: (payload) =>
         notificationService.quotePublished(offerPublishedEvent.parse(payload)),
@@ -155,7 +173,14 @@ export function createContainer(
         await buyerEmail?.send(change);
       },
     },
+    onDelivered: (event) => {
+      metrics.count(JOBS, "Stored events handled", { kind: event.kind, result: "ok" });
+    },
     onError: (error, event) => {
+      metrics.count(JOBS, "Stored events handled", {
+        kind: event?.kind ?? "none",
+        result: "failed",
+      });
       logger.warn({ err: error, event }, "delivering a stored event failed; it will be retried");
     },
   });
@@ -178,9 +203,8 @@ export function createContainer(
     fairPriceService,
     auditLines,
     clock,
-    // A recorded quote alerts buyers who priced that car nearby (through the outbox).
-    { offerPublished: deliverStoredEvents },
   );
+  const offerRecords = new PostgresOfferRecordRepository(database.pool);
 
   // The showroom service is the enquiries' ShowroomDirectory. Every event is logged (ids
   // only) and status changes become an in-app notification for the buyer (through the outbox).
@@ -196,22 +220,48 @@ export function createContainer(
     },
   );
 
+  const teamService = new TeamService(
+    clerk ? new ClerkTeamDirectory(() => clerk.client) : null,
+    new ActivityRoleLog(database.pool),
+  );
+  const onCall = new OnCall(logger, sender, {
+    recipients: config.onCallEmails,
+    environment: config.env,
+  });
+  const alerts = new AlertMonitor({
+    metrics,
+    jobs: () => outboxStore.stats(),
+    notify: onCall.notify,
+    onError: (error) => {
+      logger.error({ err: error }, "an alert could not be sent; the next check tries again");
+    },
+  });
+
   return {
     fairPriceService,
     priceRecordService: new PriceRecordService(priceRecords, clock),
     publishPrice: new PublishPrice(priceRecords, clock),
     insuranceService: new InsuranceService(insurance, clock),
     offerRecordService: new OfferRecordService(
-      new PostgresOfferRecordRepository(database.pool),
+      offerRecords,
       new OfferEntryCheck(showroomRepository, fairPriceService, auditLines, clock),
       config.quoteAge,
       clock,
+    ),
+    offerReviewService: new OfferReviewService(
+      new PostgresOfferReviewRepository(database.pool),
+      offerRecords,
+      showroomRepository,
+      fairPriceService,
+      config.quoteAge.hiddenAfterDays,
+      clock,
+      // An approved quote alerts buyers who priced that car nearby (through the outbox).
       () => {
         outbox.wake();
       },
     ),
     ruleService: new RuleService(
-      new PostgresRuleRepository(database.pool),
+      rules,
       {
         calculate: calculateFairPrice,
         listTaxRules: (place, date) => fairPriceRepository.listTaxRules(place, date),
@@ -220,21 +270,34 @@ export function createContainer(
       },
       clock,
     ),
-    teamService: new TeamService(
-      clerk ? new ClerkTeamDirectory(() => clerk.client) : null,
-      new ActivityRoleLog(database.pool),
-    ),
+    teamService,
+    settleRoleChanges: () => teamService.settleInterrupted(),
+    alerts,
+    metricsSource: {
+      token: config.metricsToken,
+      metrics,
+      jobs: () => outboxStore.stats(),
+      pool: () => ({
+        total: database.pool.totalCount,
+        idle: database.pool.idleCount,
+        waiting: database.pool.waitingCount,
+      }),
+    },
     activityService: new ActivityService(new PostgresActivityRepository(database.pool)),
     // The fair-price service is the quote audit's FairPriceSource (port → adapter).
     quoteAuditService: new QuoteAuditService(fairPriceService, toFairPriceJson),
     showroomService,
     enquiryService,
-    catalogueService: new CatalogueService(new PostgresCatalogueRepository(database.pool), clock),
-    catalogueImporter: new PostgresCatalogueImporter(database.pool),
-    areaRepository: new PostgresAreaRepository(database.pool),
+    catalogueService: new CatalogueService(
+      new PostgresCatalogueRepository(database.pool, findRuleProblems),
+      clock,
+    ),
+    catalogueImporter: new PostgresCatalogueImporter(database.pool, findRuleProblems),
+    areaRepository: new PostgresAreaRepository(database.pool, config.quoteAge.hiddenAfterDays),
     overviewService: new OverviewService(
       new PostgresOverviewRepository(database.pool),
       config.quoteAge,
+      (today) => rules.findGaps(today),
       clock,
     ),
     priceCheckService: new PriceCheckService(new PostgresPriceCheckRepository(database.pool)),

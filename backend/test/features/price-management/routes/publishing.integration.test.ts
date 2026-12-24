@@ -1,8 +1,8 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { createIntegrationApp, inDays } from "../../../../src/testing/integration-app.js";
 
 let api: Awaited<ReturnType<typeof createIntegrationApp>>;
-beforeAll(async () => {
+beforeEach(async () => {
   api = await createIntegrationApp();
   return api.close;
 });
@@ -66,17 +66,7 @@ describe("prices that need a second look", () => {
     });
     expect(saved.status).toBe(201);
 
-    // The same for a row in a file, and for a correction.
-    const rows = [{ ...mine, amountPaise: rupees(25_00_000), effectiveFrom: inDays(20) }];
-    const file = { rows, save: true, confirmUnusual: true };
-    const stale = await send<Report>("imports/ex-showroom-prices", {
-      ...file,
-      reviewedWarnings: [first.body.detail],
-    });
-    expect(stale.body).toMatchObject({ saved: false, rows: [{ unusual: true }] });
-    const reviewedWarnings = stale.body.rows.map((row) => row.problem);
-    const kept = await send<Report>("imports/ex-showroom-prices", { ...file, reviewedWarnings });
-    expect(kept.body.saved).toBe(true);
+    // The same for a correction. (A file: price-import.integration.test.ts.)
     const correction = { amountPaise: rupees(30_00_000), source: "List", reason: "Typo" };
     const corrected = await send(`ex-showroom-prices/${saved.body.id}/correct`, {
       ...correction,

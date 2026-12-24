@@ -15,6 +15,7 @@ import { EnquiryService, type EnquiryNotifier } from "../features/enquiries/inde
 import { InMemoryEnquiryRepository } from "../features/enquiries/testing/in-memory-enquiry-repository.js";
 import { toFairPriceJson } from "../features/fair-price/index.js";
 import { createTestPricing, auditLines } from "./pricing.js";
+import { Metrics } from "../shared/monitoring/metrics.js";
 import { NotificationService } from "../features/notifications/index.js";
 import { InMemoryNotificationRepository } from "../features/notifications/testing/in-memory-notification-repository.js";
 import { PriceCheckService } from "../features/price-checks/index.js";
@@ -68,9 +69,7 @@ export async function createTestApp(
   const personalData = new InMemoryPersonalDataStore();
   const identity = new FakeIdentityProvider();
 
-  const showroomService = new ShowroomService(showrooms, fairPrices, auditLines, clock, {
-    offerPublished: (event) => notificationService.quotePublished(event),
-  });
+  const showroomService = new ShowroomService(showrooms, fairPrices, auditLines, clock);
   const notifier: EnquiryNotifier = {
     enquiryCreated: () => Promise.resolve(),
     enquiryStatusChanged: (change) => notificationService.enquiryStatusChanged(change),
@@ -91,6 +90,13 @@ export async function createTestApp(
     insuranceService: needsDatabase("insuranceService"),
     priceRecordService: needsDatabase("priceRecordService"),
     offerRecordService: needsDatabase("offerRecordService"),
+    offerReviewService: needsDatabase("offerReviewService"),
+    metricsSource: {
+      token: null,
+      metrics: new Metrics(),
+      jobs: () => Promise.resolve({ failed: 0, oldestDueAt: null }),
+      pool: () => ({ total: 1, idle: 1, waiting: 0 }),
+    },
     ruleService: needsDatabase("ruleService"),
     teamService: needsDatabase("teamService"),
     activityService: needsDatabase("activityService"),
@@ -117,5 +123,13 @@ export async function createTestApp(
     clock,
     ...overrides,
   });
-  return { app, repository, showrooms, notifications, personalData, identity };
+  return {
+    app,
+    repository,
+    showrooms,
+    notifications,
+    notificationService,
+    personalData,
+    identity,
+  };
 }

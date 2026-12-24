@@ -10,18 +10,25 @@ import { buildNegotiationPack, packSourceNote } from "../lib/build-pack";
 /** State and handlers for <NegotiationPackPage>. The component only renders what this returns. */
 export function useNegotiationPack() {
   const { quoteCheck } = useQuoteCheck();
-  const usingSample = !quoteCheck;
   const live = isLiveApi();
-  const quote = useMemo(() => quoteCheck ?? getSampleQuote(), [quoteCheck]);
-  // Real showrooms don't belong next to a sample quote.
-  const { variantId, pincode, ownerType, payment } = quote.fair;
+  const usingSample = !quoteCheck && !live;
+  // Live, a pack is made of the buyer's own quote or not at all.
+  const quote = useMemo(() => quoteCheck ?? (live ? null : getSampleQuote()), [quoteCheck, live]);
   const nearby = useNearbyShowrooms(
-    live && usingSample ? null : { variantId, pincode, ownerType, payment },
+    quote && {
+      variantId: quote.fair.variantId,
+      pincode: quote.fair.pincode,
+      ownerType: quote.fair.ownerType,
+      payment: quote.fair.payment,
+    },
   );
   const { lowest, note } = nearby;
-  const pack = useMemo(() => buildNegotiationPack(quote, lowest, note), [quote, lowest, note]);
+  const pack = useMemo(
+    () => quote && buildNegotiationPack(quote, lowest, note),
+    [quote, lowest, note],
+  );
   const { copy } = useCopyToClipboard();
-  const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(pack.shareText)}`;
+  const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(pack?.shareText ?? "")}`;
 
   const sourceNote = packSourceNote({ live, usingSample });
 

@@ -1,5 +1,12 @@
 /** MODEL: where we cover. Plain data. */
 export type State = { code: string; name: string };
+/** Where and for which cars we have prices: what a buyer reads when we have nothing to show. */
+export type Coverage = {
+  /** How many pincodes, and the first few by name. */
+  places: { total: number; examples: { pincode: string; locality: string }[] };
+  /** Cars with a price today, and how many approved quotes buyers can see for each. */
+  cars: { variantId: string; name: string; quotes: number }[];
+};
 export type Rto = { code: string; stateCode: string; name: string; district: string };
 export type Pincode = {
   pincode: string;

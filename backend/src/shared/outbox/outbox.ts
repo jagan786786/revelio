@@ -11,6 +11,7 @@
  * Put ids in the payload, never personal data.
  */
 import type { Pool, PoolClient } from "pg";
+import type { JobStats } from "../monitoring/alert-monitor.js";
 import type { IsoDate } from "../utils/types.js";
 
 export type OutboxEvent = { kind: string; payload: Record<string, string | number> };
@@ -30,8 +31,9 @@ export const MAX_ATTEMPTS = 20;
 
 // Due now, or when the day $3 begins in India if that is later.
 const SQL_ADD = `
-  INSERT INTO outbox_events (kind, payload, next_attempt_at)
-  VALUES ($1, $2::jsonb, greatest(now(), $3::date::timestamp AT TIME ZONE 'Asia/Kolkata'))`;
+  INSERT INTO outbox_events (kind, payload, next_attempt_at, due_at)
+  SELECT $1, $2::jsonb, due, due
+    FROM greatest(now(), $3::date::timestamp AT TIME ZONE 'Asia/Kolkata') AS due`;
 
 // Claiming books the retry up front (30 s, 1 min, 2 min … at most 1 hour), so if this process
 // dies while delivering, the event simply becomes due again. SKIP LOCKED lets several
@@ -52,6 +54,11 @@ const SQL_DELIVERED = `
 
 const SQL_FAILED = `UPDATE outbox_events SET last_error = left($2, 500) WHERE id = $1`;
 
+const SQL_STATS = `
+  SELECT count(*) FILTER (WHERE attempts >= $1)::int AS failed,
+         min(due_at) FILTER (WHERE attempts < $1 AND due_at <= now()) AS "oldestDueAt"
+    FROM outbox_events WHERE delivered_at IS NULL`;
+
 /** Records an event on the caller's transaction. `notBefore`: hold it until that day in India. */
 export async function addToOutbox(
   client: PoolClient,
@@ -67,6 +74,12 @@ export class PostgresOutboxStore implements OutboxStore {
   async claimNext(): Promise<ClaimedEvent | null> {
     const { rows } = await this.pool.query<ClaimedEvent>(SQL_CLAIM, [MAX_ATTEMPTS]);
     return rows[0] ?? null;
+  }
+
+  /** What monitoring watches: events given up on, and since when the oldest one is due. */
+  async stats(): Promise<JobStats> {
+    const { rows } = await this.pool.query<JobStats>(SQL_STATS, [MAX_ATTEMPTS]);
+    return rows[0] ?? { failed: 0, oldestDueAt: null };
   }
 
   async markDelivered(id: number): Promise<void> {

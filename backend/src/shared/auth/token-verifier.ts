@@ -78,14 +78,22 @@ export class ClerkAccountLock {
   }
 }
 
-export type TeamMember = { userId: string; name: string; email: string; role: Role };
+export type TeamMember = {
+  userId: string;
+  name: string;
+  email: string;
+  role: Role;
+  /** The last role change that took effect (its id in our log), so a lost answer can be settled. */
+  roleChangeId: number | null;
+};
 
 /** Who has which role (the team feature's port). */
 export interface TeamDirectory {
   listStaff(): Promise<TeamMember[]>;
   findByEmail(email: string): Promise<TeamMember | null>;
   findById(userId: string): Promise<TeamMember | null>;
-  setRole(userId: string, role: Role): Promise<void>;
+  /** `changeId` is stored with the role, in the same write. */
+  setRole(userId: string, role: Role, changeId: number): Promise<void>;
 }
 
 const CLERK_PAGE = 500;
@@ -127,20 +135,23 @@ export class ClerkTeamDirectory implements TeamDirectory {
   }
 
   /** Merged into the metadata; null removes the key, leaving an ordinary buyer. */
-  async setRole(userId: string, role: Role): Promise<void> {
+  async setRole(userId: string, role: Role, changeId: number): Promise<void> {
     await this.client().users.updateUserMetadata(userId, {
       publicMetadata: { role: role === "user" ? null : role },
+      privateMetadata: { roleChangeId: changeId }, // only the server can read it
     });
   }
 }
 
 function toTeamMember(user: User): TeamMember {
   const { role } = user.publicMetadata;
+  const { roleChangeId } = user.privateMetadata;
   const email = user.primaryEmailAddress?.emailAddress ?? "";
   return {
     userId: user.id,
     name: [user.firstName, user.lastName].filter(Boolean).join(" ") || email,
     email,
     role: isStaff(role) ? role : "user",
+    roleChangeId: typeof roleChangeId === "number" ? roleChangeId : null,
   };
 }

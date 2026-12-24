@@ -8,7 +8,9 @@ import {
   UnknownRtoError,
   UnknownStateError,
 } from "../errors/catalogue.errors.js";
-import type { Pincode, Rto, State } from "../models/area.model.js";
+import { visibleOffer } from "../../../shared/database/visible-offer.js";
+import type { IsoDate } from "../../../shared/utils/types.js";
+import type { Coverage, Pincode, Rto, State } from "../models/area.model.js";
 import type { AreaRepository } from "./area.repository.js";
 
 const FOREIGN_KEY_VIOLATION = "23503";
@@ -19,6 +21,26 @@ const SQL_PINCODES = `
   SELECT pincode, rto_code AS "rtoCode", locality, latitude::float8 AS latitude,
          longitude::float8 AS longitude
     FROM pincodes ORDER BY pincode`;
+
+// A pincode counts only where a car has a price.
+const SQL_COVERED_PLACES = `
+  SELECT p.pincode, p.locality, count(*) OVER ()::int AS total
+    FROM pincodes p JOIN rtos r ON r.code = p.rto_code
+   WHERE p.latitude IS NOT NULL
+     AND EXISTS (SELECT 1 FROM ex_showroom_prices x JOIN variants v ON v.id = x.variant_id
+                  WHERE x.state_code = r.state_code AND v.is_active AND x.withdrawn_at IS NULL
+                    AND x.valid_during @> (now() AT TIME ZONE 'Asia/Kolkata')::date)
+   ORDER BY p.locality, p.pincode LIMIT 12`;
+const SQL_COVERED_CARS = `
+  SELECT v.id AS "variantId", concat_ws(' ', b.name, m.name, v.name) AS name,
+         (SELECT count(*)::int FROM showroom_offers o JOIN showrooms s ON s.id = o.showroom_id
+           WHERE o.variant_id = v.id AND s.is_active AND ${visibleOffer("$1", "$2")}) AS quotes
+    FROM variants v JOIN models m ON m.id = v.model_id JOIN brands b ON b.id = m.brand_id
+   WHERE v.is_active
+     AND EXISTS (SELECT 1 FROM ex_showroom_prices x
+                  WHERE x.variant_id = v.id AND x.withdrawn_at IS NULL
+                    AND x.valid_during @> $1::date)
+   ORDER BY name`;
 
 // The state is the first two letters of the RTO code (TG-07 → TG).
 const SQL_ADD_RTO = `
@@ -38,7 +60,11 @@ const SQL_REPLACE_PINCODE = `
   RETURNING pincode`;
 
 export class PostgresAreaRepository implements AreaRepository {
-  constructor(private readonly pool: Pool) {}
+  constructor(
+    private readonly pool: Pool,
+    /** As on the Showrooms page: buyers don't see a quote older than this. */
+    private readonly hideQuotesAfterDays: number,
+  ) {}
 
   async list() {
     const [states, rtos, pincodes] = await Promise.all([
@@ -47,6 +73,23 @@ export class PostgresAreaRepository implements AreaRepository {
       this.pool.query<Pincode>(SQL_PINCODES),
     ]);
     return { states: states.rows, rtos: rtos.rows, pincodes: pincodes.rows };
+  }
+
+  async coverage(today: IsoDate): Promise<Coverage> {
+    const places = await this.pool.query<{ pincode: string; locality: string; total: number }>(
+      SQL_COVERED_PLACES,
+    );
+    const cars = await this.pool.query<Coverage["cars"][number]>(SQL_COVERED_CARS, [
+      today,
+      this.hideQuotesAfterDays,
+    ]);
+    return {
+      places: {
+        total: places.rows[0]?.total ?? 0,
+        examples: places.rows.map(({ pincode, locality }) => ({ pincode, locality })),
+      },
+      cars: cars.rows,
+    };
   }
 
   async addRto(rto: Omit<Rto, "stateCode">, by: string): Promise<Rto> {
@@ -117,7 +160,7 @@ function recordPincode(
   { pincode: entityId, ...details }: Pincode,
   by: string,
   action: `area.${string}`,
-): Promise<void> {
+): Promise<unknown> {
   return recordActivity(client, { by, action, entity: "area", entityId, details });
 }
 

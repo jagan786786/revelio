@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 
@@ -34,6 +34,21 @@ const overview: AdminOverview = {
   },
   showroomsWithoutQuote: nothing,
   carsWithoutPrice: nothing,
+  quotesToReview: {
+    total: 1,
+    items: [
+      {
+        id: 5,
+        showroomId: "deccan-auto",
+        showroomName: "Deccan Auto",
+        variantName: "Creta",
+        collectedOn: "2026-12-20",
+      },
+    ],
+  },
+  unreviewedRules: nothing,
+  casesWithoutRule: nothing,
+  oldestPendingAt: null,
   undelivered: 2,
   quoteAge: { oldAfterDays: 15, hiddenAfterDays: 45 },
 };
@@ -56,6 +71,20 @@ describe("OverviewScreen", () => {
     );
     expect(screen.getByText("And 6 more")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("2 notifications");
+  });
+
+  it("leads a reviewer to the quotes buyers can't see yet; others have nothing to do there", async () => {
+    granted.permissions = ["overview:read", "offers:publish", "offers:review"];
+    show();
+    expect(await screen.findByRole("link", { name: /Deccan Auto/ })).toHaveAttribute(
+      "href",
+      "/admin/offers?showroom=deccan-auto&review=true",
+    );
+    cleanup();
+    granted.permissions = ["overview:read", "offers:publish"];
+    show();
+    expect(await screen.findByText("Collect new quotes")).toBeInTheDocument();
+    expect(screen.queryByText("Quotes to review")).toBeNull();
   });
 
   it("shows support staff the numbers, not quotes they can't change", async () => {

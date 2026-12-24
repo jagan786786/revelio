@@ -107,6 +107,9 @@ export type PriceRecord = Version & {
   sourceUrl: string | null;
 };
 
+/** Which recorded quotes to list. */
+export type QuoteQuery = { showroomId: string | null; toReview: boolean };
+
 export type QuoteAge = "fresh" | "old" | "hidden";
 
 export type QuoteRecord = Version & {
@@ -126,6 +129,34 @@ export type QuoteRecord = Version & {
     conditions: string | null;
   }[];
   age: QuoteAge;
+  /** Goes up with every change; a decision is for the version the reviewer saw. */
+  version: number;
+  /** Null = nobody has decided yet, so buyers don't see it. */
+  review: ReviewDecision | null;
+  visibility: QuoteVisibility;
+  /** The last day buyers see it, if approved: it ends, or is too old to trust. */
+  shownUntil: string;
+};
+
+export type ReviewDecision = "approved" | "rejected";
+/** Whether buyers see a quote today, and if not, why. */
+export type QuoteVisibility =
+  "visible" | "withdrawn" | "waiting_for_review" | "rejected" | "upcoming" | "expired" | "too_old";
+
+export type QuoteDecision =
+  | { decision: "approved"; evidenceRef: string; reason: string | null }
+  | { decision: "rejected"; evidenceRef: string | null; reason: string };
+
+/** For reviewers only: the evidence is private. */
+export type QuoteReview = {
+  id: number;
+  offerId: number;
+  reviewedVersion: number;
+  decision: ReviewDecision;
+  reviewerId: string;
+  reviewedAt: string;
+  evidenceRef: string | null;
+  reason: string | null;
 };
 
 /** An admin's yes to an amount that looks wrong. */
@@ -150,13 +181,16 @@ export type QuoteCorrection = Omit<
 export type ImportStep = {
   save: boolean;
   confirmUnusual: boolean;
-  /** By row: the warning the admin read (null = none). */
-  reviewedWarnings?: (string | null)[];
+  /**
+   * Prices only, by row: the approval from the last report, for a row the admin said yes to.
+   * Each fits one row, amount and earlier price; if any of them has changed, it asks again.
+   */
+  approvals?: (string | null)[];
 };
 
 export type ImportReport = {
   saved: boolean;
-  rows: { ok: boolean; problem: string | null; unusual: boolean }[];
+  rows: { ok: boolean; problem: string | null; unusual: boolean; approval?: string | null }[];
 };
 
 export const CLOSE_REASONS = [
@@ -194,6 +228,18 @@ export type AdminOverview = {
   hiddenQuotes: Attention<AgedQuote>;
   showroomsWithoutQuote: Attention<{ id: string; name: string; area: string }>;
   carsWithoutPrice: Attention<{ id: string; name: string }>;
+  quotesToReview: Attention<AgedQuote>;
+  /** Tax rules nobody has compared with the authority's text. */
+  unreviewedRules: Attention<{ id: number; component: string; place: string; source: string }>;
+  /** Cars on sale that some buyers get no price for, because a rule is missing or doubled. */
+  casesWithoutRule: Attention<{
+    variantId: string;
+    name: string;
+    stateCode: string;
+    problem: string;
+  }>;
+  /** Since when the oldest undelivered notification is due; null = none waits. */
+  oldestPendingAt: string | null;
   undelivered: number;
   quoteAge: { oldAfterDays: number; hiddenAfterDays: number };
 };
@@ -224,7 +270,12 @@ export type Areas = { states: { code: string; name: string }[]; rtos: Rto[]; pin
 export type NewTaxRule = Pick<
   TaxRule,
   "jurisdiction" | "component" | "conditions" | "charge" | "sourceReference" | "notes"
-> & { effectiveFrom: string; effectiveUntil: string | null; isException: boolean };
+> & {
+  issuingAuthority: string;
+  effectiveFrom: string;
+  effectiveUntil: string | null;
+  isException: boolean;
+};
 export type NewState = {
   code: string;
   name: string;
@@ -255,6 +306,7 @@ export type RuleReplacement = {
   effectiveFrom: string;
   /** undefined: ends when the old version would have. null: never ends. */
   effectiveUntil?: string | null;
+  issuingAuthority: string;
   sourceReference: string;
   notes: string | null;
 };

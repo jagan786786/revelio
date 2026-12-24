@@ -2,6 +2,9 @@
  * ROUTES:
  *   GET  /v1/showrooms                   public          compare showrooms for a car near a pincode
  *   GET  /v1/showrooms/:showroomId       public          one showroom: contact, hours, current offers
+ *   GET  /v1/showroom-offers/:offerId    public          can a quote still be had? (from an alert)
+ *   GET  /v1/admin/showroom-offers/:offerId/reviews    offers:review (admin network) + evidence
+ *   POST /v1/admin/showroom-offers/:offerId/reviews    offers:review (admin network) decide
  *   POST /v1/admin/showroom-offers       offers:publish  (admin network) record a quote, 10/min
  *   GET  /v1/admin/showroom-offers       offers:publish  (admin network) every quote
  *   POST /v1/admin/showroom-offers/:offerId/correct    offers:publish (admin network)
@@ -20,11 +23,24 @@ export function showroomRoutes(
   app.get("/v1/showrooms", { config: { access: PUBLIC } }, controller.compare);
   app.get("/v1/showrooms/:showroomId", { config: { access: PUBLIC } }, controller.getShowroom);
 
+  app.get(
+    "/v1/showroom-offers/:offerId",
+    { config: { access: PUBLIC } },
+    controller.getOfferStatus,
+  );
+
   const access = { permission: "offers:publish", network: "admin" } as const;
   const write = { access, rateLimit: { max: 10, timeWindow: "1 minute" } };
   const offers = "/v1/admin/showroom-offers";
   app.get(offers, { config: { access } }, controller.listOffers);
   app.post(offers, { config: write }, controller.publishOffer);
+  const reviewers = { access: { permission: "offers:review", network: "admin" } } as const;
+  app.get(`${offers}/:offerId/reviews`, { config: reviewers }, controller.listReviews);
+  app.post(
+    `${offers}/:offerId/reviews`,
+    { config: { ...reviewers, rateLimit: { max: 60, timeWindow: "1 minute" } } },
+    controller.reviewOffer,
+  );
   app.post(`${offers}/:offerId/correct`, { config: write }, controller.correctOffer);
   // 100 quotes with every line are about 150 KB; other requests stay at the app's small limit.
   app.post(
