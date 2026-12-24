@@ -111,6 +111,7 @@ backend/src/
     ├── domain/admin-entry.ts         checks on what admins type (dates, unusual amounts)
     ├── database/import-rows.ts       many rows from a file: all saved, or none
     ├── database/visible-offer.ts     SQL for "a buyer may see this quote", used by every such read
+    ├── database/quote-for-buyer.ts   SQL for which of a showroom's quotes a buyer gets to see
     ├── database/rule-coverage.ts     refuses a change that leaves a car without exactly one rule
     ├── domain/nearby.ts              how far "nearby" is, for the Showrooms page and for alerts
     ├── monitoring/                   metrics.ts (counts, times), alert-monitor.ts, on-call.ts

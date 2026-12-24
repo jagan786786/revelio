@@ -62,7 +62,7 @@ const fromCharge = (charge: RuleCharge): ApiCharge =>
 
 /** A quote's own fields as the API takes them (shared by publishing, correcting, importing). */
 export const toApiQuoteFields = (
-  quote: Omit<NewShowroomOffer, "showroomId" | "variantId" | "effectiveFrom">,
+  quote: Omit<NewShowroomOffer, "showroomId" | "variantId" | "ownerType" | "effectiveFrom">,
 ) => ({
   collectedOn: quote.collectedOn,
   source: quote.source,
@@ -158,6 +158,7 @@ export function createAdminToolsApi(request: ApiRequest) {
         offers: quotes.map((quote) => ({
           showroomId: quote.showroomId,
           variantId: quote.variantId,
+          ownerType: quote.ownerType,
           effectiveFrom: quote.effectiveFrom,
           ...toApiQuoteFields(quote),
         })),

@@ -72,6 +72,7 @@ export function offer(overrides: Partial<ShowroomOffer> = {}): ShowroomOffer {
     id: 1,
     showroomId: "near-motors",
     variantId: "thar-lx-4wd-at",
+    ownerType: "individual",
     validFrom: TODAY,
     validUntil: null,
     waitingDays: 14,

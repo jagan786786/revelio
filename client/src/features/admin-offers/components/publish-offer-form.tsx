@@ -7,10 +7,12 @@ import { UnusualAmountNotice } from "@/components/shared/unusual-amount-notice";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
+import { ownerTypeLabel, quotedFor } from "@/lib/owner-type";
 import {
   BENEFIT_KINDS,
   OFFER_CHARGE_CODES,
   OFFER_SOURCES,
+  OWNER_TYPES,
   type QuoteRecord,
 } from "@/services/fairquote";
 import { usePublishOfferForm } from "../hooks/use-publish-offer-form";
@@ -44,8 +46,8 @@ export function PublishOfferForm({
       title={correcting ? "Correct a quote" : "New showroom quote"}
       description={
         correcting
-          ? `${correcting.showroomName}, ${correcting.variantName}. The dates stay the same. Wrong showroom, car or date? Withdraw it and record it again.`
-          : "Every line of the showroom's proforma, in rupees. A new quote replaces the showroom's current one from its start date, and stays hidden from buyers until it is approved."
+          ? `${correcting.showroomName}, ${correcting.variantName}, for ${quotedFor[correcting.ownerType]}. The dates stay the same. Wrong showroom, car, buyer or date? Withdraw it and record it again.`
+          : "Every line of the showroom's proforma, in rupees. A new quote replaces the showroom's current one for the same kind of buyer from its start date, and stays hidden from buyers until it is approved."
       }
     >
       <Form {...form}>
@@ -66,6 +68,12 @@ export function PublishOfferForm({
                   label="Car and variant"
                   placeholder="Choose a car"
                   options={variants.map((car) => ({ value: car.id, label: car.name }))}
+                />
+                <SelectField
+                  control={control}
+                  name="ownerType"
+                  label="Made for"
+                  options={OWNER_TYPES.map((value) => ({ value, label: ownerTypeLabel[value] }))}
                 />
                 <TextField
                   control={control}

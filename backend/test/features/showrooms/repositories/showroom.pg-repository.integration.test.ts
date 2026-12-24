@@ -37,6 +37,9 @@ describe("showrooms on real Postgres (migrated and seeded)", () => {
       asOf: today,
       ranking: "distance",
       required: ["ex_showroom", "insurance"],
+      ownerType: "individual" as const,
+      quotesFor: ["individual" as const],
+      differences: [],
       limit: 50,
     });
     expect(total).toBe(6);
@@ -56,6 +59,9 @@ describe("showrooms on real Postgres (migrated and seeded)", () => {
       asOf: today,
       ranking: "distance",
       required: ["ex_showroom", "insurance"],
+      ownerType: "individual" as const,
+      quotesFor: ["individual" as const],
+      differences: [],
       limit: 50,
     });
     expect(close.length).toBeGreaterThan(0);
@@ -89,6 +95,7 @@ describe("showrooms on real Postgres (migrated and seeded)", () => {
     const offer = (effectiveFrom: string) => ({
       showroomId: "lakshmi-motors",
       variantId: "thar-lx-4wd-at",
+      ownerType: "individual" as const,
       effectiveFrom,
       waitingDays: 10,
       source: "dealer_quote" as const,
@@ -127,6 +134,7 @@ describe("showrooms on real Postgres (migrated and seeded)", () => {
       repository.publishOffer({
         showroomId: "lakshmi-motors",
         variantId: "creta-sx-o",
+        ownerType: "individual",
         effectiveFrom: "2031-01-01",
         waitingDays: null,
         source: "dealer_quote",
@@ -155,6 +163,9 @@ describe("showrooms on real Postgres (migrated and seeded)", () => {
       radiusKm: 20,
       asOf: today,
       required: ["ex_showroom", "insurance"],
+      ownerType: "individual" as const,
+      quotesFor: ["individual" as const],
+      differences: [],
     };
     const full = await repository.findOffersNear({ ...query, ranking: "price", limit: 50 });
     const top2 = await repository.findOffersNear({ ...query, ranking: "price", limit: 2 });
@@ -333,6 +344,7 @@ describe("showrooms on real Postgres (migrated and seeded)", () => {
     const { id } = await repository.publishOffer({
       showroomId: "city-motors",
       variantId: "thar-lx-4wd-at",
+      ownerType: "individual" as const,
       effectiveFrom: today,
       waitingDays: 20,
       source: "dealer_quote",

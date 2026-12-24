@@ -54,6 +54,7 @@ it("posts a showroom offer in paise", async () => {
   await api.publishShowroomOffer({
     showroomId: "metro-motors",
     variantId: "thar-lx-4wd-at",
+    ownerType: "company",
     effectiveFrom: "2026-12-21",
     collectedOn: "2026-12-20",
     source: "dealer_quote",
@@ -66,6 +67,7 @@ it("posts a showroom offer in paise", async () => {
   });
   expect(calls[0]?.url).toBe("https://api.test/v1/admin/showroom-offers");
   expect(JSON.parse(String(calls[0]?.init?.body))).toMatchObject({
+    ownerType: "company",
     charges: [{ code: "ex_showroom", amountPaise: 15_25_000_00 }],
     benefits: [{ kind: "cash_discount", valuePaise: 20_000_00 }],
   });

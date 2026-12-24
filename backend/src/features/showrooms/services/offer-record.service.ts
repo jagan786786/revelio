@@ -81,6 +81,7 @@ export class OfferRecordService {
         ...correction,
         showroomId: wrong.showroomId,
         variantId: wrong.variantId,
+        ownerType: wrong.ownerType,
         effectiveFrom: wrong.validFrom,
       },
       confirmUnusual,

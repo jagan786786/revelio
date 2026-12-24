@@ -9,9 +9,12 @@ import {
   ShowroomNotFoundError,
   VariantNotSoldHereError,
 } from "../errors/showroom.errors.js";
+import type { OwnerType } from "../../../shared/domain/purchase.js";
+import { adjustFor } from "../engine/buyer-adjustment.js";
 import { NO_EXTREMES } from "../engine/ranking.js";
 import { MONEY_OFF_KINDS } from "../models/showroom.model.js";
 import type {
+  ChargeDifference,
   Extremes,
   GeoPoint,
   NearbyOffer,
@@ -66,6 +69,7 @@ export function sampleShowrooms(): { showrooms: Showroom[]; offers: ShowroomOffe
     id,
     showroomId,
     variantId: "thar-lx-4wd-at",
+    ownerType: "individual",
     validFrom: "2026-12-01",
     validUntil: null,
     waitingDays: 21,
@@ -128,7 +132,11 @@ const covers = (offer: ShowroomOffer, date: IsoDate) =>
   offer.validFrom <= date && (offer.validUntil === null || date < offer.validUntil);
 
 /** As the database's window functions: over complete quotes only. */
-function extremesWithin(found: NearbyOffer[], required: string[]): Extremes {
+function extremesWithin(
+  found: NearbyOffer[],
+  required: string[],
+  differences: ChargeDifference[],
+): Extremes {
   const amounts = found
     .filter(({ offer }) => required.every((code) => offer.charges.some((c) => c.code === code)))
     .map((entry) => {
@@ -136,7 +144,10 @@ function extremesWithin(found: NearbyOffer[], required: string[]): Extremes {
         entry.offer.benefits
           .filter((b) => b.conditions === null && MONEY_OFF_KINDS.includes(b.kind) === moneyOff)
           .reduce((sum, b) => sum + b.value, 0);
-      const quoted = entry.offer.charges.reduce((sum, charge) => sum + charge.amount, 0);
+      const quoted = adjustFor(entry.offer, differences).charges.reduce(
+        (sum, charge) => sum + charge.amount,
+        0,
+      );
       const payable = quoted - sumOf(true);
       return { entry, payable, value: payable - sumOf(false) };
     });
@@ -178,18 +189,26 @@ export class InMemoryShowroomRepository implements ShowroomRepository {
     asOf: IsoDate;
     required: string[];
     limit: number;
+    ownerType: OwnerType;
+    quotesFor: OwnerType[];
+    differences: ChargeDifference[];
   }): Promise<{ offers: NearbyOffer[]; total: number; extremes: Extremes }> {
     const found = this.showrooms
       .map((showroom) => ({ showroom, km: distanceKm(query.origin, showroom.location) }))
       .filter(({ km }) => km <= query.radiusKm)
       .flatMap(({ showroom, km }) => {
-        const offer = this.offers.find(
+        const offers = this.offers.filter(
           (o) =>
             o.showroomId === showroom.id &&
             o.variantId === query.variantId &&
             !this.waiting.has(o.id) &&
+            query.quotesFor.includes(o.ownerType) &&
             covers(o, query.asOf),
         );
+        const offer =
+          offers.find((o) => o.ownerType === query.ownerType) ??
+          offers.find((o) => o.ownerType === "individual") ??
+          offers[0];
         return offer
           ? [{ showroom, distanceKm: Math.round(km * 10) / 10, offer, history: [] }]
           : [];
@@ -199,7 +218,7 @@ export class InMemoryShowroomRepository implements ShowroomRepository {
     return Promise.resolve({
       offers: found.slice(0, query.limit),
       total: found.length,
-      extremes: extremesWithin(found, query.required),
+      extremes: extremesWithin(found, query.required, query.differences),
     });
   }
 
@@ -246,6 +265,7 @@ export class InMemoryShowroomRepository implements ShowroomRepository {
       (o) =>
         o.showroomId === offer.showroomId &&
         o.variantId === offer.variantId &&
+        o.ownerType === offer.ownerType &&
         o.validUntil === null,
     );
     if (open && open.validFrom >= offer.effectiveFrom) {
@@ -260,6 +280,7 @@ export class InMemoryShowroomRepository implements ShowroomRepository {
       id,
       showroomId: offer.showroomId,
       variantId: offer.variantId,
+      ownerType: offer.ownerType,
       validFrom: offer.effectiveFrom,
       validUntil: null,
       waitingDays: offer.waitingDays,

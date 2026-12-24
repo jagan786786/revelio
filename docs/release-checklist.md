@@ -19,7 +19,7 @@ else stays searchable and says that we don't cover it, without an amount.
 
 **Going back**: start the previous API and app; the database stays as it is. The previous API knows
 nothing of reviews and shows every current quote, approved or not, so withdraw the doubtful ones
-first. Metrics, reviews and alerts
+first. It also takes every quote for a first-car one: withdraw second-car and company quotes too. Metrics, reviews and alerts
 to the on-call owner stop until the next attempt.
 
 ## Requirements

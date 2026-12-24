@@ -37,6 +37,8 @@ export function toOfferJson(offer: ShowroomOffer) {
   return {
     id: offer.id,
     variantId: offer.variantId,
+    /** Who the showroom made it for. */
+    ownerType: offer.ownerType,
     validFrom: offer.validFrom,
     validUntil: offer.validUntil,
     waitingDays: offer.waitingDays,
@@ -76,6 +78,16 @@ function toRankedJson(entry: RankedOffer, rank: number) {
     showroom: toShowroomJson(entry.showroom),
     distanceKm: entry.distanceKm,
     offer: toOfferJson(entry.offer),
+    /** The quote was for another kind of buyer: what `pricing` has instead of `offer.charges`. */
+    adjustment: entry.adjustment && {
+      quotedFor: entry.adjustment.quotedFor,
+      lines: entry.adjustment.lines.map((line) => ({
+        code: line.code,
+        label: line.label,
+        quotedPaise: line.quoted,
+        amountPaise: line.amount,
+      })),
+    },
     pricing: {
       quotedPaise: e.quoted,
       cashDiscountPaise: e.cashDiscount,

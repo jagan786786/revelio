@@ -17,6 +17,7 @@ const row: ApiRankedShowroom = {
   },
   distanceKm: 3.2,
   offer: { id: 42, collectedOn: "2026-12-10", source: "dealer_quote" },
+  adjustment: null,
   pricing: { payablePaise: 18_36_600_00, valuePricePaise: 18_23_400_00 },
   reasons: [{ tone: "positive", text: "₹13,200 of accessories included" }],
   complete: true,
@@ -52,6 +53,14 @@ describe("toShowroom", () => {
       highlights: [{ label: "₹13,200 of accessories included", tone: "positive" }],
     });
     expect(showroom.history).toEqual([{ label: "1 Nov", amount: 18_50_000 }]);
+  });
+
+  it("says what a quote for another kind of buyer was changed by", () => {
+    expect(toShowroom(row).adjustment).toBeUndefined();
+    const lines = [{ label: "Road tax", quotedPaise: 2_74_500_00, amountPaise: 3_05_000_00 }];
+    expect(
+      toShowroom({ ...row, adjustment: { quotedFor: "individual", lines } }).adjustment,
+    ).toEqual({ quotedFor: "individual", lines: [{ label: "Road tax", difference: 30_500 }] });
   });
 
   it("flags an incomplete quote first", () => {

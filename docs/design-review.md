@@ -203,6 +203,16 @@ Tests (under `backend/test/`): `features/notifications/services/delivery.integra
 | `/metrics` and the alert monitor are our own (about 250 lines), without a client library                                  | Six numbers. The names are Prometheus's format, so a real system can take over                                                                                               |
 | A backup is dumped and described from one snapshot, then compared after restoring                                         | A row count taken a second later would differ for no reason, and people learn to ignore it                                                                                   |
 
+### 11. Showroom prices for every kind of buyer (December 2026)
+
+| Decision                                                                                                             | Why                                                                                       |
+| -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| A quote records who it was made for (`owner_type`), and a showroom can have one per kind of buyer at a time          | A proforma's road tax is right for one kind of buyer only                                 |
+| Without a quote for the buyer, the first-car quote is used (else any), with the **difference** in fair charges added | Replacing the tax would hide what the showroom put on top of it                           |
+| The sum is done twice, in SQL and in `buyer-adjustment.ts`, and a test compares them                                 | Ordering and cutting the list needs it before the limit; explaining it needs the lines    |
+| Which quote a buyer sees is one SQL fragment (`quote-for-buyer.ts`), also used for alerts                            | An alert about a company quote would open a page that shows a first-car buyer another one |
+| The price history uses today's difference for older quotes                                                           | It compares like with like. After a tax change, an old point can be off by the change     |
+
 ## Checklist for new backend code
 
 Ask these before opening a PR:

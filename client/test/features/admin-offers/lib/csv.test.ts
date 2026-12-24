@@ -44,6 +44,23 @@ describe("quotesFromCsv", () => {
     });
   });
 
+  it("reads who a quote was made for; empty is a first car", () => {
+    const withBuyer = (buyer: string) =>
+      quotesFromCsv(
+        `showroom_id,car_id,buyer,starts_on,collected_on,ex_showroom\nm,thar,${buyer},2026-12-24,2026-12-23,1525000\n`,
+      );
+    for (const [buyer, ownerType] of [
+      ["", "individual"],
+      ["Second car", "individual_additional"],
+      ["company", "company"],
+    ] as const) {
+      expect(withBuyer(buyer)).toMatchObject({ ok: true, rows: [{ ownerType }] });
+    }
+    expect(withBuyer("my uncle")).toMatchObject({
+      problem: "Line 2: buyer “my uncle” isn’t first car, second car or company.",
+    });
+  });
+
   it("explains what is wrong with the file", () => {
     expect(quotesFromCsv(`${CSV_COLUMNS.join(",")}\n`)).toMatchObject({ ok: false });
     expect(quotesFromCsv("showroom_id\nx")).toMatchObject({

@@ -1,4 +1,4 @@
-import type { TaxRule, RuleCharge } from "../pricing/pricing.types";
+import type { OwnerType, TaxRule, RuleCharge } from "../pricing/pricing.types";
 import type { FUELS, TRANSMISSIONS } from "../catalogue/catalogue.types";
 import type { AdminEnquiry, EnquiryStatus } from "../enquiries/enquiries.types";
 import type { Role } from "@/lib/roles";
@@ -65,6 +65,8 @@ export type BenefitKind = (typeof BENEFIT_KINDS)[number];
 export type NewShowroomOffer = {
   showroomId: string;
   variantId: string;
+  /** Who the proforma was made for: road tax depends on it. */
+  ownerType: OwnerType;
   effectiveFrom: string;
   collectedOn: string;
   source: OfferSource;
@@ -117,6 +119,7 @@ export type QuoteRecord = Version & {
   showroomName: string;
   variantId: string;
   variantName: string;
+  ownerType: OwnerType;
   waitingDays: number | null;
   source: OfferSource;
   collectedOn: string;
@@ -175,7 +178,7 @@ export type PriceCorrection = {
 
 export type QuoteCorrection = Omit<
   NewShowroomOffer,
-  "showroomId" | "variantId" | "effectiveFrom"
+  "showroomId" | "variantId" | "ownerType" | "effectiveFrom"
 > & { reason: string };
 
 export type ImportStep = {

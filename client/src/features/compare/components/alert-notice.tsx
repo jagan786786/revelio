@@ -12,7 +12,7 @@ export function AlertNotice({ alerted }: { alerted: AlertedOffer | null }) {
   const who = name ?? "that showroom";
   const text = {
     listed: `The quote we told you about, from ${who}, is marked below.`,
-    elsewhere: `${who}’s quote can still be had, but it isn’t in this list. Check the car, the pincode and the distance above.`,
+    elsewhere: `${who}’s quote can still be had, but it isn’t in this list. Check the car, who is buying, the pincode and the distance above.`,
     expired: `The quote we told you about, from ${who}, has expired. These are the quotes you can still get.`,
     withdrawn: `The quote we told you about, from ${who}, was withdrawn. These are the quotes you can still get.`,
     unknown: "We can’t find the quote in this link. These are the quotes you can get now.",

@@ -59,6 +59,8 @@ export type ShowroomOffer = {
   id: number;
   showroomId: string;
   variantId: string;
+  /** The kind of buyer it was made for: road tax depends on it. */
+  ownerType: OwnerType;
   validFrom: IsoDate;
   validUntil: IsoDate | null;
   waitingDays: number | null;
@@ -66,6 +68,21 @@ export type ShowroomOffer = {
   collectedOn: IsoDate;
   charges: OfferCharge[];
   benefits: OfferBenefit[];
+};
+
+/** For a quote made for `quotedFor`: the buyer pays this much more (or less) on this charge. */
+export type ChargeDifference = {
+  quotedFor: OwnerType;
+  code: string;
+  label: string;
+  /** In paise; negative when the buyer pays less. */
+  difference: number;
+};
+
+/** What was changed on a quote made for another kind of buyer. */
+export type OfferAdjustment = {
+  quotedFor: OwnerType;
+  lines: { code: string; label: string; quoted: Paise; amount: Paise }[];
 };
 
 /** An earlier quote from the same showroom, for the price-over-time line. */
@@ -116,7 +133,12 @@ export type Ranking = (typeof RANKINGS)[number];
 
 export type Badge = "best_value" | "lowest_price" | "nearest" | "fastest_delivery";
 
-export type RankedOffer = NearbyOffer & { evaluation: OfferEvaluation; badges: Badge[] };
+export type RankedOffer = NearbyOffer & {
+  evaluation: OfferEvaluation;
+  /** Null when the amounts are the quote's own. */
+  adjustment: OfferAdjustment | null;
+  badges: Badge[];
+};
 
 /** The best of all complete quotes that match a search; null where there is none. */
 export type Extremes = {
@@ -164,6 +186,7 @@ export type ShowroomComparison = {
 export type NewShowroomOffer = {
   showroomId: string;
   variantId: string;
+  ownerType: OwnerType;
   effectiveFrom: IsoDate;
   waitingDays: number | null;
   source: OfferSource;
@@ -197,14 +220,17 @@ export type FairPriceForShowrooms = {
   onRoad: { low: Paise; high: Paise };
   insurance: { low: Paise; high: Paise };
 };
+type PricedPurchase = {
+  variantId: string;
+  pincode: string;
+  ownerType: OwnerType;
+  paymentMode: PaymentMode;
+  asOf?: IsoDate | undefined;
+};
 export interface FairPriceSource<Fair extends FairPriceForShowrooms = FairPriceForShowrooms> {
-  calculate(request: {
-    variantId: string;
-    pincode: string;
-    ownerType: OwnerType;
-    paymentMode: PaymentMode;
-    asOf?: IsoDate | undefined;
-  }): Promise<Fair>;
+  calculate(request: PricedPurchase): Promise<Fair>;
+  /** For every kind of buyer we can price; always has the one asked for. */
+  calculateByOwner(request: PricedPurchase): Promise<Partial<Record<OwnerType, Fair>>>;
 }
 
 /** Line-by-line audit of a quote against a fair price (met by the quote-audit engine). */

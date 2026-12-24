@@ -49,7 +49,7 @@ export const PERSONAL_DATA_TABLES = Object.freeze({
 export const AUTHORED_TABLES = Object.freeze({
   ex_showroom_prices: `id, variant_id, state_code, amount_paise, lower(valid_during) AS valid_from,
                        source, created_at`,
-  showroom_offers: `id, showroom_id, variant_id, lower(valid_during) AS valid_from, source,
+  showroom_offers: `id, showroom_id, variant_id, owner_type, lower(valid_during) AS valid_from, source,
                     collected_on, created_at`,
   enquiry_notes: `id, enquiry_id, created_at`,
   admin_activity: `id, action, entity_type, entity_id, details, created_at`,

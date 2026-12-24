@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { ListState, VersionBadge } from "@/features/admin-shell";
 import { formatDay, formatPeriod } from "@/lib/dates";
 import { formatRupees } from "@/lib/format";
+import { quotedFor } from "@/lib/owner-type";
 import type { QuoteRecord, ReviewDecision } from "@/services/fairquote";
 import { useQuoteHistory } from "../hooks/use-quote-history";
 import { QuoteReview } from "./quote-review";
@@ -111,7 +112,8 @@ function QuoteSummary({ quote }: { quote: QuoteRecord }) {
       <p className="text-sm tabular-nums">
         {formatRupees(total)}{" "}
         <span className="text-muted-foreground">
-          · {quote.variantName} · {formatPeriod(quote.validFrom, quote.validUntil)}
+          · {quote.variantName}, for {quotedFor[quote.ownerType]} ·{" "}
+          {formatPeriod(quote.validFrom, quote.validUntil)}
         </span>
       </p>
       <p className="text-xs text-muted-foreground">
