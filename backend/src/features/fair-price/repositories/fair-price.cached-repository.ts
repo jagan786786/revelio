@@ -18,9 +18,6 @@ import type {
   InsuranceBand,
   IsoDate,
   Location,
-  NewExShowroomPrice,
-  PriceCheck,
-  PublishedExShowroomPrice,
   TaxRule,
   Variant,
 } from "../models/fair-price.model.js";
@@ -77,12 +74,5 @@ export class CachedFairPriceRepository implements FairPriceRepository {
     asOf: IsoDate,
   ): Promise<ExShowroomPrice | null> {
     return this.inner.findExShowroomPrice(variantId, stateCode, asOf);
-  }
-
-  publishExShowroomPrice(
-    price: NewExShowroomPrice,
-    check: PriceCheck,
-  ): Promise<PublishedExShowroomPrice> {
-    return this.inner.publishExShowroomPrice(price, check);
   }
 }

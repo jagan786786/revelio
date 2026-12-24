@@ -25,7 +25,7 @@ export type {
   OfferListener,
   ShowroomContact,
 } from "./models/showroom.model.js";
-export { PostgresOfferRecordRepository } from "./repositories/offer-record.repository.js";
+export { PostgresOfferRecordRepository } from "./repositories/offer-record.pg-repository.js";
 export { OfferEntryCheck } from "./services/offer-entry-check.js";
 export { OfferRecordService } from "./services/offer-record.service.js";
 export { PostgresShowroomRepository } from "./repositories/showroom.pg-repository.js";

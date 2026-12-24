@@ -87,6 +87,9 @@ backend/src/
 │   │   ├── models/fair-price.model.ts    types: Variant, Location, TaxRule, FairPrice, …
 │   │   ├── errors/fair-price.errors.ts   what can go wrong, with its HTTP status
 │   │   └── testing/                      fixtures + in-memory repository (tests only)
+│   ├── price-management/    publish, import, correct and withdraw ex-showroom prices
+│   ├── tax-rules/           read, preview, add, replace and undo rules, open states
+│   ├── insurance/           replace and undo insurance bands
 │   ├── account/              GET /v1/me, /v1/me/data (export, erase)   PERSONAL_DATA_TABLES: every user_id table
 │   ├── quote-audit/          POST /v1/quote-audits   engine/ (Strategy per line kind), models/ (FairPriceSource port)
 │   ├── showrooms/            GET /v1/showrooms(/:id), admin quotes and import   engine/ (offer evaluator + reason rules, ranking strategies)
@@ -125,7 +128,38 @@ backend/src/
     ├── logging/              the one process logger (pino)
     ├── utils/                        money.ts (paise), time.ts (India dates, Clock)
     └── testing/database.ts           throwaway Postgres for integration tests
+
+backend/test/                        mirrors src/, one test file per subject
+├── app.test.ts                      → src/app.ts
+├── http/                            cross-feature HTTP policies (access, CORS, rate limits)
+├── features/<name>/<layer>/…        → src/features/<name>/<layer>/…
+└── shared/<area>/…                  → src/shared/<area>/…
 ```
+
+### Ownership and tests
+
+The [route registry](../backend/src/routes.ts) maps each URL to its feature.
+The [container](../backend/src/container.ts) supplies the same pricing engine to the calculator,
+quote audits, showroom comparisons and tax previews. The public price repository only reads data.
+[Price management](../backend/src/features/price-management/) owns publishing, version locks and imports.
+[Tax rules](../backend/src/features/tax-rules/) creates the initial insurance band in the transaction
+that opens a state. [Insurance](../backend/src/features/insurance/) owns subsequent versions.
+The rule list still includes insurance ranges.
+
+Tests live in `backend/test/`, which mirrors `src/`, so the path of a test says which file it
+covers: `test/features/fair-price/engine/pricing-engine.test.ts` tests
+`src/features/fair-price/engine/pricing-engine.ts`. HTTP scenarios go in the feature's
+`routes/` folder of the mirror and SQL tests beside the mirrored repository; cross-cutting HTTP
+policies go in `test/http/`. Use `*.integration.test.ts` for real PostgreSQL. Each integration
+file starts with a fresh database, so seed its own prerequisites.
+
+Fixtures, fakes and helpers stay **inside `src/`**, next to the code they stand in for, because
+the app's own types and layering rules apply to them: feature fakes in
+`features/<name>/testing/`, app wiring in `src/testing/`, generic database helpers in
+`shared/testing/`. Everything under a `testing/` folder is excluded from the build.
+
+Run a single feature from `backend/` with `npm test -- test/features/fair-price` or
+`npm run test:integration -- test/features/price-management`.
 
 ### Singletons: one database pool, one Clerk connection
 
@@ -162,8 +196,9 @@ the same one after that, `instance()` to read it, and `disconnect()` / `reset()`
 - The error `code` tells you the layer: `invalid_request` = schema; `*_not_found` and
   `*_not_available` = service/data; `unauthenticated`/`forbidden` = middleware;
   `internal_error` = a bug (the log has the stack).
-- To test a layer alone: engine → `pricing-engine.test.ts`; service → `fair-price.service.test.ts`
-  with the in-memory repository; HTTP → `app.test.ts` (the real app, in memory); SQL →
+- To test a layer alone (all under `test/features/fair-price/`): engine →
+  `engine/pricing-engine.test.ts`; service → `services/fair-price.service.test.ts` with the
+  in-memory repository; HTTP → `routes/fair-price.test.ts` (the real app, in memory); SQL →
   `npm run test:integration`.
 
 ### Adding an endpoint
@@ -177,7 +212,8 @@ Example: `GET /v1/variants/:id`.
 4. **Controller**: add `getVariant` in `controllers/`: parse params → call service → `ok(reply, toVariantJson(v))`.
 5. **Route**: `app.get("/v1/variants/:id", controller.getVariant)` in `routes/fair-price.routes.ts`, and
    add the line to the table at the top of `routes.ts`.
-6. **Tests**: service test with the in-memory repository, and one request in `app.test.ts`.
+6. **Tests**: in `test/features/fair-price/`, a service test with the in-memory repository and one
+   request in `routes/fair-price.test.ts`.
 
 ### Adding a feature
 
@@ -200,8 +236,8 @@ flowchart LR
   fpage --> comps["features/&lt;f&gt;/components"]
   fpage --> hooks["features/&lt;f&gt;/hooks"]
   hooks --> lib["features/&lt;f&gt;/lib<br/>pure logic, schemas"]
-  fpage --> svc["services/fairquote<br/>fairquote.service.ts"]
-  svc --> client["api-client.ts"] --> api[(FairQuote API)]
+  fpage --> svc["services/fairquote<br/>pricing/pricing.service.ts"]
+  svc --> client["pricing/pricing.api.ts"] --> api[(FairQuote API)]
   svc --> demo["demo/<br/>demo data + pricing"]
   fpage --> stores["providers/<br/>workspace store, quote check"]
   comps --> ui["components/ui · shared · layout"]
@@ -215,10 +251,10 @@ flowchart LR
 | **Components**  | `features/<f>/components/`                                                                 | UI used only by that feature                                                                |
 | **Hooks**       | `features/<f>/hooks/`                                                                      | State and effects for that feature (`useAccount`, `useFinishAuth`, `useSignOut`)            |
 | **Logic**       | `features/<f>/lib/`                                                                        | Pure functions and Zod schemas, unit-tested                                                 |
-| **Service**     | `services/fairquote/fairquote.service.ts`                                                  | What pages call: `getFairPrice`, `getShowroomComparison`… Picks live API or demo data       |
-| **API client**  | `services/fairquote/api-client.ts`                                                         | HTTP to the backend: bearer token, paise → rupees, problem+json errors                      |
-| **Models**      | `services/fairquote/models.ts`                                                             | Types every page works with (`FairPrice`, `Showroom`, …)                                    |
-| **Mappers**     | `services/fairquote/showroom-mappers.ts`                                                   | API JSON (paise) → models (rupees); contact links allow-listed                              |
+| **Service** | `services/fairquote/<domain>/<domain>.service.ts` | Selects the live API or demo data for each operation |
+| **API client** | `services/fairquote/<domain>/<domain>.api.ts` | Sends requests through `http/request.ts`, which handles session tokens and errors |
+| **Models**      | `services/fairquote/<domain>/<domain>.types.ts`                                                             | Types every page works with (`FairPrice`, `Showroom`, …)                                    |
+| **Mappers**     | `services/fairquote/<domain>/<domain>.mapper.ts`                                                   | API JSON (paise) → models (rupees); contact links allow-listed                              |
 | **Demo**        | `services/fairquote/demo/`                                                                 | Demo data and the same Telangana rules as the API                                           |
 | **State**       | `providers/`                                                                               | Workspace store and quote check (per-user browser storage, `lib/user-storage.ts`), UI store |
 | **Shared UI**   | `components/ui` (primitives), `components/shared` (app parts), `components/layout` (shell) | Reused across features                                                                      |
@@ -246,23 +282,42 @@ client/src/
 │   └── admin-shell/ (shared by the admin pages)  admin-home/  admin-prices/  admin-offers/
 │       admin-enquiries/  admin-catalogue/  admin-areas/  admin-rules/  admin-team/  admin-activity/
 ├── services/fairquote/           data layer (import only from "@/services/fairquote")
-│   ├── fairquote.service.ts  api-client.ts (+ admin-api.ts, admin-tools-api.ts, me-api.ts)  models.ts  config.ts  index.ts
+│   ├── pricing/                  pricing.api.ts, pricing.mapper.ts, pricing.service.ts, pricing.queries.ts, pricing.types.ts, index.ts
+│   ├── quote-audit/  showrooms/  enquiries/  account/  notifications/  catalogue/  admin/  price-checks/
+│   ├── http/                     transport, bearer tokens, errors, currency helpers
+│   ├── config.ts  session.ts  live-api.ts  query-keys.ts  index.ts
 │   └── demo/                     demo-data.ts  demo-pricing.ts  telangana-rules.ts
 ├── providers/                    stores and context (workspace, quote check, price history)
 ├── components/                   ui/  shared/  layout/
 ├── hooks/                        generic hooks (useCountUp, useCopyToClipboard)
 ├── config/                       site, navigation, clerk
 └── lib/                          format, motion, price-split, cn()
+
+client/test/                      mirrors src/, one test file per subject
+├── setup.ts                      jsdom shims, loaded before every file
+├── lib/format.test.ts            → src/lib/format.ts
+├── features/compare/compare-page.test.tsx   → src/features/compare/compare-page.tsx
+└── services/fairquote/…          api, mapper and service tests per domain
 ```
 
 ### Following a screen: `/calculator`
 
 `proxy.ts` (signed in?) → `app/(app)/calculator/page.tsx` → `features/calculator/calculator-page.tsx`
 → `components/calculator-form.tsx` (validated by `lib/schema.ts`, defaults from `useAccount()`)
-→ `getFairPrice()` in `services/fairquote` → `api-client.ts` (with the session token) or
+→ `getFairPrice()` in `services/fairquote` → `pricing/pricing.api.ts` (with the session token) or
 `demo/demo-pricing.ts` → `components/charge-breakdown.tsx`.
 
-The top bar's **Live prices / Demo data** badge says which source answered.
+The [calculator hook](../client/src/features/calculator/hooks/use-calculator-page.ts) starts
+with a demo calculation. A valid submission uses the configured source. On failure it keeps
+the previous result. Both the calculator and [quote audit](../client/src/services/fairquote/quote-audit/quote-audit.mapper.ts)
+use [toFairPrice](../client/src/services/fairquote/pricing/pricing.mapper.ts) for API paise, labels
+and rupee totals. Check that mapper when the API amount is right and the screen is wrong.
+
+Tests live in `client/test/`, which mirrors `src/`: API, mapping and query tests under the
+matching service domain, screen tests under the page, component or hook they cover. A test
+imports its subject through `@/…`, so moving a file does not rewrite its test's imports. Run
+`npm test -- test/features/calculator test/services/fairquote/pricing` from `client/` to check
+both sides of the calculator.
 
 ### Rules
 

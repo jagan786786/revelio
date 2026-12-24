@@ -14,13 +14,12 @@ import { InMemoryCatalogueRepository } from "../features/catalogue/testing/in-me
 import { EnquiryService, type EnquiryNotifier } from "../features/enquiries/index.js";
 import { InMemoryEnquiryRepository } from "../features/enquiries/testing/in-memory-enquiry-repository.js";
 import { toFairPriceJson } from "../features/fair-price/index.js";
-import { FairPriceService } from "../features/fair-price/services/fair-price.service.js";
-import { InMemoryFairPriceRepository } from "../features/fair-price/testing/in-memory-repository.js";
+import { createTestPricing, auditLines } from "./pricing.js";
 import { NotificationService } from "../features/notifications/index.js";
 import { InMemoryNotificationRepository } from "../features/notifications/testing/in-memory-notification-repository.js";
 import { PriceCheckService } from "../features/price-checks/index.js";
 import { InMemoryPriceCheckRepository } from "../features/price-checks/testing/in-memory-price-check-repository.js";
-import { auditQuote, QuoteAuditService, type QuoteLine } from "../features/quote-audit/index.js";
+import { QuoteAuditService } from "../features/quote-audit/index.js";
 import { ShowroomService } from "../features/showrooms/index.js";
 import { InMemoryShowroomRepository } from "../features/showrooms/testing/in-memory-showroom-repository.js";
 
@@ -62,20 +61,16 @@ export async function createTestApp(
   now = new Date("2026-12-11T06:00:00Z"),
 ) {
   const clock = () => now;
-  const repository = new InMemoryFairPriceRepository();
+  const { repository, fairPrices, publishPrice } = createTestPricing(clock);
   const showrooms = new InMemoryShowroomRepository();
   const notifications = new InMemoryNotificationRepository({ "thar-lx-4wd-at": ["user_buyer"] });
   const notificationService = new NotificationService(notifications);
   const personalData = new InMemoryPersonalDataStore();
   const identity = new FakeIdentityProvider();
-  const fairPrices = new FairPriceService(repository, clock);
-  const showroomService = new ShowroomService(
-    showrooms,
-    fairPrices,
-    (charges, fair) => auditQuote(charges as QuoteLine[], fair),
-    clock,
-    { offerPublished: (event) => notificationService.quotePublished(event) },
-  );
+
+  const showroomService = new ShowroomService(showrooms, fairPrices, auditLines, clock, {
+    offerPublished: (event) => notificationService.quotePublished(event),
+  });
   const notifier: EnquiryNotifier = {
     enquiryCreated: () => Promise.resolve(),
     enquiryStatusChanged: (change) => notificationService.enquiryStatusChanged(change),
@@ -92,15 +87,16 @@ export async function createTestApp(
       ...config,
     },
     fairPriceService: fairPrices,
+    publishPrice,
+    insuranceService: needsDatabase("insuranceService"),
     priceRecordService: needsDatabase("priceRecordService"),
     offerRecordService: needsDatabase("offerRecordService"),
     ruleService: needsDatabase("ruleService"),
     teamService: needsDatabase("teamService"),
-    activityRepository: needsDatabase("activityRepository"),
+    activityService: needsDatabase("activityService"),
     catalogueImporter: needsDatabase("catalogueImporter"),
     areaRepository: needsDatabase("areaRepository"),
-    overviewRepository: needsDatabase("overviewRepository"),
-    quoteAge: { oldAfterDays: 15, hiddenAfterDays: 45 },
+    overviewService: needsDatabase("overviewService"),
     quoteAuditService: new QuoteAuditService(fairPrices, toFairPriceJson),
     showroomService,
     enquiryService: new EnquiryService(

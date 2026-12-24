@@ -1,17 +1,13 @@
+import type { CarVariant } from "../catalogue/catalogue.types";
+import type { ChargeBucket, FairPrice, FairPriceInput, PriceLine } from "../pricing/pricing.types";
+import type { QuoteSummary } from "../quote-audit/quote-audit.types";
+import { cars, defaultVariantId, samplePincode, sampleQuoteLines } from "./demo-data";
+import { roadTaxRate, telanganaRules } from "./telangana-rules";
+
 /**
  * DEMO: the fair-price calculation run in the browser on demo data, with the same
  * Telangana rules as the API. Used when no API is configured.
  */
-import { cars, defaultVariantId, sampleQuoteLines, samplePincode } from "./demo-data";
-import { roadTaxRate, telanganaRules } from "./telangana-rules";
-import type {
-  CarVariant,
-  ChargeBucket,
-  FairPrice,
-  FairPriceInput,
-  PriceLine,
-  QuoteSummary,
-} from "@/services/fairquote/models";
 
 /** Dealer amounts on the sample proforma, scaled to other cars by ex-showroom price. */
 const SAMPLE_DEALER_EXTRAS = { insurance: 55_200, accessories: 13_200, handling: 8_000 } as const;

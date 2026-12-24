@@ -19,7 +19,7 @@ import {
   showroomIdParams,
   variantIdParams,
 } from "../dto/catalogue.request.js";
-import type { CatalogueImporter, ImportKind } from "../repositories/catalogue-import.js";
+import type { CatalogueImporter, ImportKind } from "../repositories/catalogue-import.repository.js";
 import type { AreaRepository } from "../repositories/area.repository.js";
 import type { CatalogueService } from "../services/catalogue.service.js";
 

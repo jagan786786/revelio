@@ -32,18 +32,22 @@ import { OutboxDispatcher } from "./shared/outbox/outbox-dispatcher.js";
 import { PostgresOutboxStore } from "./shared/outbox/outbox.js";
 import { systemClock } from "./shared/utils/time.js";
 import {
+  calculateFairPrice,
   CachedFairPriceRepository,
   FairPriceService,
   PostgresFairPriceRepository,
-  PostgresPriceRecordRepository,
-  PostgresRuleRepository,
-  PriceRecordService,
-  RuleService,
   toFairPriceJson,
   type FairPrice,
   type FairPriceRepository,
 } from "./features/fair-price/index.js";
-import { PostgresActivityRepository } from "./features/activity/index.js";
+import {
+  PostgresPriceRecordRepository,
+  PriceRecordService,
+  PublishPrice,
+} from "./features/price-management/index.js";
+import { PostgresRuleRepository, RuleService } from "./features/tax-rules/index.js";
+import { PostgresInsuranceRepository, InsuranceService } from "./features/insurance/index.js";
+import { ActivityService, PostgresActivityRepository } from "./features/activity/index.js";
 import { AccountService, PostgresPersonalDataStore } from "./features/account/index.js";
 import {
   CatalogueService,
@@ -51,7 +55,7 @@ import {
   PostgresCatalogueImporter,
   PostgresCatalogueRepository,
 } from "./features/catalogue/index.js";
-import { PostgresOverviewRepository } from "./features/overview/index.js";
+import { OverviewService, PostgresOverviewRepository } from "./features/overview/index.js";
 import {
   blankOldEnquiries,
   BuyerEmail,
@@ -107,6 +111,8 @@ export function createContainer(
     });
   }
 
+  const priceRecords = new PostgresPriceRecordRepository(database.pool);
+  const insurance = new PostgresInsuranceRepository(database.pool);
   const fairPriceService = new FairPriceService(fairPriceRepository, clock);
   // Personal data, and which accounts are closed (access control refuses their tokens).
   const personalData = new PostgresPersonalDataStore(database.pool);
@@ -192,10 +198,9 @@ export function createContainer(
 
   return {
     fairPriceService,
-    priceRecordService: new PriceRecordService(
-      new PostgresPriceRecordRepository(database.pool),
-      clock,
-    ),
+    priceRecordService: new PriceRecordService(priceRecords, clock),
+    publishPrice: new PublishPrice(priceRecords, clock),
+    insuranceService: new InsuranceService(insurance, clock),
     offerRecordService: new OfferRecordService(
       new PostgresOfferRecordRepository(database.pool),
       new OfferEntryCheck(showroomRepository, fairPriceService, auditLines, clock),
@@ -207,14 +212,19 @@ export function createContainer(
     ),
     ruleService: new RuleService(
       new PostgresRuleRepository(database.pool),
-      fairPriceRepository,
+      {
+        calculate: calculateFairPrice,
+        listTaxRules: (place, date) => fairPriceRepository.listTaxRules(place, date),
+        findInsuranceBand: (state, date) => fairPriceRepository.findInsuranceBand(state, date),
+        listInsurance: (today) => insurance.listInsurance(today),
+      },
       clock,
     ),
     teamService: new TeamService(
       clerk ? new ClerkTeamDirectory(() => clerk.client) : null,
       new ActivityRoleLog(database.pool),
     ),
-    activityRepository: new PostgresActivityRepository(database.pool),
+    activityService: new ActivityService(new PostgresActivityRepository(database.pool)),
     // The fair-price service is the quote audit's FairPriceSource (port → adapter).
     quoteAuditService: new QuoteAuditService(fairPriceService, toFairPriceJson),
     showroomService,
@@ -222,8 +232,11 @@ export function createContainer(
     catalogueService: new CatalogueService(new PostgresCatalogueRepository(database.pool), clock),
     catalogueImporter: new PostgresCatalogueImporter(database.pool),
     areaRepository: new PostgresAreaRepository(database.pool),
-    overviewRepository: new PostgresOverviewRepository(database.pool),
-    quoteAge: config.quoteAge,
+    overviewService: new OverviewService(
+      new PostgresOverviewRepository(database.pool),
+      config.quoteAge,
+      clock,
+    ),
     priceCheckService: new PriceCheckService(new PostgresPriceCheckRepository(database.pool)),
     notificationService,
     accountService: new AccountService(

@@ -78,7 +78,9 @@ export function toProblem(error: unknown, requestId: string): Problem {
   }
 
   // Errors Fastify raises itself: malformed JSON, body too large, rate limited…
-  const statusCode = (error as Partial<FastifyError>).statusCode;
+  // `?.` because anything can be thrown, `throw undefined` included; the handler must not
+  // fail while reporting a failure.
+  const statusCode = (error as Partial<FastifyError> | null | undefined)?.statusCode;
   if (typeof statusCode === "number" && statusCode >= 400 && statusCode < 500) {
     const fastifyError = error as FastifyError;
     return problem(statusCode, fastifyCode(statusCode), fastifyError.message);

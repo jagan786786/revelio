@@ -1,13 +1,8 @@
-/**
- * Demo data for Hyderabad (Telangana). Every price, showroom and quote the app shows
- * comes from here, so swapping in live data only touches this file and `fairquote.service.ts`.
- */
-import type {
-  CarVariant,
-  ChargeBucketInfo,
-  PriceLine,
-  Showroom,
-} from "@/services/fairquote/models";
+import type { CarVariant } from "../catalogue/catalogue.types";
+import type { ChargeBucketInfo, PriceLine } from "../pricing/pricing.types";
+import type { Showroom } from "../showrooms/showrooms.types";
+
+/** Sample purchases, quotes and showrooms for Hyderabad, Telangana. */
 
 export const cars: CarVariant[] = [
   {

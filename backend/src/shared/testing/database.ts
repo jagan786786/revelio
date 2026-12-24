@@ -8,9 +8,10 @@ import pg, { type Pool } from "pg";
 import { migrate, seedDemoData } from "../database/migrator.js";
 import { createPool } from "../database/pool.js";
 
-export type TestDatabase = { pool: Pool; drop: () => Promise<void> };
+export type TestDatabase = { pool: Pool; url: string; drop: () => Promise<void> };
 
-export async function createTestDatabase(): Promise<TestDatabase> {
+/** Database provisioning can take longer than the API's five-second query limit. */
+export async function createEmptyDatabase(): Promise<TestDatabase> {
   const adminUrl = process.env.TEST_DATABASE_URL;
   if (!adminUrl) {
     throw new Error("Set TEST_DATABASE_URL to run integration tests (see backend/README.md).");
@@ -22,21 +23,43 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   const quoted = pg.escapeIdentifier(name);
   const createSql = `CREATE DATABASE ${quoted}`;
   const dropSql = `DROP DATABASE IF EXISTS ${quoted} WITH (FORCE)`;
-  const admin = createPool({ connectionString: adminUrl, max: 1 });
-  await admin.query(createSql);
-
+  const admin = new pg.Pool({
+    connectionString: adminUrl,
+    max: 1,
+    statement_timeout: 20_000,
+    connectionTimeoutMillis: 5000,
+  });
+  try {
+    await admin.query(createSql);
+  } catch (error) {
+    await admin.end();
+    throw error;
+  }
   const url = new URL(adminUrl);
-  url.pathname = `/${name}`;
+  url.pathname = "/" + name;
   const pool = createPool({ connectionString: url.toString(), max: 4 });
-  await migrate(pool);
-  await seedDemoData(pool);
-
   return {
     pool,
+    url: url.toString(),
     drop: async () => {
-      await pool.end();
-      await admin.query(dropSql);
-      await admin.end();
+      try {
+        await pool.end();
+        await admin.query(dropSql);
+      } finally {
+        await admin.end();
+      }
     },
   };
+}
+
+export async function createTestDatabase(): Promise<TestDatabase> {
+  const db = await createEmptyDatabase();
+  try {
+    await migrate(db.pool);
+    await seedDemoData(db.pool);
+    return db;
+  } catch (error) {
+    await db.drop();
+    throw error;
+  }
 }

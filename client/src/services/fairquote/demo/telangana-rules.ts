@@ -1,10 +1,11 @@
+import type { OwnerType } from "../pricing/pricing.types";
+
 /**
  * The Telangana rules the FairQuote API applies (revelio `backend/migrations/0003` and `0013`), so the
  * website's worked example and methodology match what the app calculates. Rates are a
  * secondary-source reading (December 2026) and fixed fees are indicative; both are being
  * checked against official notifications.
  */
-import type { OwnerType } from "@/services/fairquote/models";
 
 export const LAKH = 100_000;
 
