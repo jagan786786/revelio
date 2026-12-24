@@ -202,7 +202,7 @@ backend/src/
 │   │   ├── repositories/fair-price.cached-repository.ts  DECORATOR: caches reference data
 │   │   ├── models/fair-price.model.ts    types: Variant, Location, TaxRule, FairPrice, …
 │   │   ├── errors/fair-price.errors.ts   what can go wrong, with its HTTP status
-│   │   └── testing/                      fixtures + in-memory repository (tests only)
+│   │   └── testing/                      fixtures + in-memory repository (tests only; the tests are in test/)
 │   ├── price-management/    publish, import, correct and withdraw ex-showroom prices
 │   ├── tax-rules/           read, preview, add, replace and undo rules, open states
 │   ├── insurance/           replace and undo insurance bands
@@ -232,6 +232,13 @@ backend/src/
     ├── logging/              the one process logger (pino)
     ├── utils/                        money.ts (paise), time.ts (India dates, Clock)
     └── testing/database.ts           throwaway Postgres for integration tests
+
+test/                                mirrors src/, one test file per subject
+├── app.test.ts                      → src/app.ts
+├── config/env.test.ts               → src/config/env.ts
+├── http/                            cross-feature HTTP policies (access, CORS, rate limits)
+├── features/<name>/<layer>/…        → src/features/<name>/<layer>/…
+└── shared/<area>/…                  → src/shared/<area>/…
 ```
 
 ### Where does code go?
@@ -341,17 +348,31 @@ npm run check                                              # typecheck, lint, un
 TEST_DATABASE_URL=postgres://user:pass@localhost:5432/postgres npm run test:integration
 ```
 
-| Suite                                                                           | Covers                                                                                                           |
-| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `shared/utils/money.test.ts`                                                    | Rounding, branded types, Indian formatting                                                                       |
-| `features/fair-price/engine/pricing-engine.test.ts`                             | Slab edges, TCS threshold, loan-only charges, EV waiver expiry, cess start date, RTO override, conflicting rules |
-| `features/fair-price/services/fair-price.service.test.ts`                       | India-date default and missing-data errors                                                        |
-| `config.test.ts`                                                                | Defaults and rejected configuration                                                                              |
-| `features/<name>/routes/*.test.ts` | Request validation, access, response bodies and status codes |
-| `testing/http/` | Cross-feature access, CORS, CSRF and rate limits |
-| `app.test.ts` | Request IDs and unknown URLs |
-| `features/fair-price/repositories/fair-price.pg-repository.integration.test.ts` | Real SQL: migrations, location chain, date filtering, end-to-end price |
-| `features/price-management/repositories/price-record.pg-repository.integration.test.ts` | Version history and concurrent publishes                     |
+Tests live in `test/`, which mirrors `src/`, so a test's path says which file it covers.
+The paths below are relative to `test/`.
+
+| Suite                                                                                   | Covers                                                                                                           |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `shared/utils/money.test.ts`                                                            | Rounding, branded types, Indian formatting                                                                       |
+| `features/fair-price/engine/pricing-engine.test.ts`                                     | Slab edges, TCS threshold, loan-only charges, EV waiver expiry, cess start date, RTO override, conflicting rules |
+| `features/fair-price/services/fair-price.service.test.ts`                               | India-date default and missing-data errors                                                                       |
+| `config/env.test.ts`                                                                    | Defaults and rejected configuration                                                                              |
+| `features/<name>/routes/*.test.ts`                                                      | Request validation, access, response bodies and status codes                                                     |
+| `http/`                                                                                 | Cross-feature access, CORS, CSRF and rate limits                                                                 |
+| `app.test.ts`                                                                           | Request IDs and unknown URLs                                                                                     |
+| `features/fair-price/repositories/fair-price.pg-repository.integration.test.ts`         | Real SQL: migrations, location chain, date filtering, end-to-end price                                           |
+| `features/price-management/repositories/price-record.pg-repository.integration.test.ts` | Version history and concurrent publishes                                                                         |
+| `features/showrooms/engine/`                                                            | Ranking order, tie-breaks, badges, what a quote really costs, and amounts that look mistyped                     |
+| `features/price-management/services/price-policy.test.ts`                               | Start dates, amounts far from the last price, and confirmations that no longer match the warning                 |
+| `shared/domain/admin-entry.test.ts`                                                     | Date limits in India time, what counts as unusual, and where a dated version stands today                        |
+| `shared/errors/`                                                                        | problem+json for every kind of failure, with nothing internal shown to a buyer                                   |
+| `shared/validation/parse.test.ts`                                                       | Every invalid field reported at once, with the path the form needs                                               |
+| `shared/auth/permissions.test.ts`                                                       | What each role may do, and that the table cannot change at runtime                                               |
+| `shared/http/`                                                                          | Paging by position, and the Cache-Control value for each kind of reply                                           |
+
+Fixtures, fakes and helpers stay inside `src/` next to the code they stand in for
+(`features/<name>/testing/`, `src/testing/`, `shared/testing/`), so the app's own types and
+layering rules apply to them; everything under a `testing/` folder is left out of the build.
 
 Integration tests create a throwaway database per file (migrated and seeded) and drop it
 after, so they never touch your data. CI runs both suites against `postgres:16`.

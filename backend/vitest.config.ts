@@ -7,8 +7,8 @@ export default defineConfig({
         test: {
           name: "unit",
           environment: "node",
-          include: ["src/**/*.test.ts"],
-          exclude: ["src/**/*.integration.test.ts"],
+          include: ["test/**/*.test.ts"],
+          exclude: ["test/**/*.integration.test.ts"],
         },
       },
       {
@@ -16,7 +16,7 @@ export default defineConfig({
         test: {
           name: "integration",
           environment: "node",
-          include: ["src/**/*.integration.test.ts"],
+          include: ["test/**/*.integration.test.ts"],
           fileParallelism: false,
           hookTimeout: 30_000,
           testTimeout: 20_000,

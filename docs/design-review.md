@@ -90,7 +90,7 @@ request.
 connection; it is released with an error, which tells `pg` to destroy it; the caller gets the
 original error.
 
-**Test:** `transaction.test.ts` covers the commit, rollback and broken-rollback paths.
+**Test:** `test/shared/database/transaction.test.ts` covers the commit, rollback and broken-rollback paths.
 
 ### 3. A failed unlock could leak the migration lock into the pool (bug, fixed)
 
@@ -139,7 +139,7 @@ without the cache, on fakes and on real Postgres.
 | A data export ran 7 queries at once, most of the pool                                                                         | One connection, one table after another, in a read-only snapshot                                                               |
 | A notification that failed to save was only logged                                                                            | Transactional outbox: stored with the change, retried after 30 s, 1 min, 2 min … 1 h, up to 20 times                           |
 
-Tests: `features/notifications/services/delivery.integration.test.ts`, `testing/http/rate-limit.test.ts` (rate limiting), `outbox-dispatcher.test.ts`.
+Tests (under `backend/test/`): `features/notifications/services/delivery.integration.test.ts`, `http/rate-limit.test.ts` (rate limiting), `shared/outbox/outbox-dispatcher.test.ts`.
 
 ### Known limits (deliberate, documented)
 

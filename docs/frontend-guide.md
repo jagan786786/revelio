@@ -93,7 +93,7 @@ Anyone who uses this browser next can read localStorage and sessionStorage, so:
 **Components**
 
 - [ ] Is logic in a hook and rendering in a props-only view, for any screen over ~100 lines?
-- [ ] Are calculations in `lib/` with a unit test?
+- [ ] Are calculations in `lib/` with a unit test at the mirrored path under `test/`?
 - [ ] Is `"use client"` only on files that need it?
 
 **Behaviour**

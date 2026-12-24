@@ -84,7 +84,7 @@ Routes ask for a **permission**; roles are bundles of permissions
 ## Soft delete only
 
 Nothing is ever removed from the database. A delete sets `deleted_at`, and every read ignores
-rows that have one (partial indexes keep this fast). `src/no-hard-delete.test.ts` fails the
+rows that have one (partial indexes keep this fast). `test/shared/database/no-hard-delete.test.ts` fails the
 build if `DELETE FROM` or `TRUNCATE` appears in the API's code, and a Postgres test fails if a
 table with a `user_id` has no `deleted_at`. Showrooms are hidden with `is_active`; quotes and
 prices are versioned by date, never removed. (The app still wipes its own browser storage on

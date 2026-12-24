@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import { loadConfig } from "../../src/config/env.js";
+
+const minimal = { DATABASE_URL: "postgres://u:p@localhost:5432/fairquote" };
+
+describe("loadConfig", () => {
+  it("applies safe defaults", () => {
+    expect(loadConfig(minimal)).toEqual({
+      env: "development",
+      host: "0.0.0.0",
+      port: 8080,
+      logLevel: "info",
+      databaseUrl: minimal.DATABASE_URL,
+      databasePoolMax: 10,
+      fairPriceCacheTtlSeconds: 60,
+      corsAllowedOrigins: [],
+      adminAllowedCidrs: [],
+      trustedProxyHops: 0,
+      rateLimitPerMinute: 60,
+      rateLimitPerIpPerMinute: 600,
+      email: null,
+      enquiryKeepDays: null,
+      quoteAge: { oldAfterDays: 15, hiddenAfterDays: 45 },
+      clerk: null,
+    });
+  });
+
+  it("parses lists and numbers", () => {
+    const config = loadConfig({
+      ...minimal,
+      PORT: "9000",
+      CORS_ALLOWED_ORIGINS: "https://fairquote.in, http://localhost:3000",
+      TRUSTED_PROXY_HOPS: "1",
+      CLERK_SECRET_KEY: "sk_test_abc",
+      CLERK_AUTHORIZED_PARTIES: "https://fairquote.in",
+    });
+
+    expect(config.port).toBe(9000);
+    expect(config.corsAllowedOrigins).toEqual(["https://fairquote.in", "http://localhost:3000"]);
+    expect(config.trustedProxyHops).toBe(1);
+    expect(config.clerk).toEqual({
+      secretKey: "sk_test_abc",
+      jwtKey: undefined,
+      authorizedParties: ["https://fairquote.in"],
+    });
+  });
+
+  it("treats an empty Clerk key as admin routes switched off", () => {
+    expect(loadConfig({ ...minimal, CLERK_SECRET_KEY: "" }).clerk).toBeNull();
+  });
+
+  it.each([
+    [{ DATABASE_URL: "mysql://localhost/db" }, "DATABASE_URL"],
+    [{ ...minimal, PORT: "eighty" }, "PORT"],
+    [{ ...minimal, DATABASE_POOL_MAX: "0" }, "DATABASE_POOL_MAX"],
+    [{ ...minimal, ADMIN_ALLOWED_CIDRS: "10.0.0.0/33" }, "ADMIN_ALLOWED_CIDRS"],
+    [{ ...minimal, ADMIN_ALLOWED_CIDRS: "office" }, "ADMIN_ALLOWED_CIDRS"],
+    [{ ...minimal, CORS_ALLOWED_ORIGINS: "not a url" }, "CORS_ALLOWED_ORIGINS"],
+    [{ ...minimal, CLERK_SECRET_KEY: "pk_test_abc" }, "CLERK_SECRET_KEY"],
+    [{ ...minimal, CLERK_SECRET_KEY: "sk_test_abc" }, "CLERK_AUTHORIZED_PARTIES"],
+  ])("rejects bad input and names the variable (%#)", (env, variable) => {
+    expect(() => loadConfig(env)).toThrow(variable);
+  });
+});

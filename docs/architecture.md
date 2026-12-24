@@ -128,6 +128,12 @@ backend/src/
     ├── logging/              the one process logger (pino)
     ├── utils/                        money.ts (paise), time.ts (India dates, Clock)
     └── testing/database.ts           throwaway Postgres for integration tests
+
+backend/test/                        mirrors src/, one test file per subject
+├── app.test.ts                      → src/app.ts
+├── http/                            cross-feature HTTP policies (access, CORS, rate limits)
+├── features/<name>/<layer>/…        → src/features/<name>/<layer>/…
+└── shared/<area>/…                  → src/shared/<area>/…
 ```
 
 ### Ownership and tests
@@ -140,12 +146,20 @@ quote audits, showroom comparisons and tax previews. The public price repository
 that opens a state. [Insurance](../backend/src/features/insurance/) owns subsequent versions.
 The rule list still includes insurance ranges.
 
-Keep HTTP scenarios in the feature's `routes/` folder and SQL tests beside the repository.
-Use `*.integration.test.ts` for real PostgreSQL. Each integration file starts with a fresh
-database, so seed its own prerequisites. Feature fakes live in `features/<name>/testing/`.
-App wiring and cross-cutting HTTP tests live in `src/testing/`. Generic database helpers live in
-`shared/testing/`. Run a single feature from `backend/` with `npm test -- src/features/fair-price`
-or `npm run test:integration -- src/features/price-management`.
+Tests live in `backend/test/`, which mirrors `src/`, so the path of a test says which file it
+covers: `test/features/fair-price/engine/pricing-engine.test.ts` tests
+`src/features/fair-price/engine/pricing-engine.ts`. HTTP scenarios go in the feature's
+`routes/` folder of the mirror and SQL tests beside the mirrored repository; cross-cutting HTTP
+policies go in `test/http/`. Use `*.integration.test.ts` for real PostgreSQL. Each integration
+file starts with a fresh database, so seed its own prerequisites.
+
+Fixtures, fakes and helpers stay **inside `src/`**, next to the code they stand in for, because
+the app's own types and layering rules apply to them: feature fakes in
+`features/<name>/testing/`, app wiring in `src/testing/`, generic database helpers in
+`shared/testing/`. Everything under a `testing/` folder is excluded from the build.
+
+Run a single feature from `backend/` with `npm test -- test/features/fair-price` or
+`npm run test:integration -- test/features/price-management`.
 
 ### Singletons: one database pool, one Clerk connection
 
@@ -182,8 +196,9 @@ the same one after that, `instance()` to read it, and `disconnect()` / `reset()`
 - The error `code` tells you the layer: `invalid_request` = schema; `*_not_found` and
   `*_not_available` = service/data; `unauthenticated`/`forbidden` = middleware;
   `internal_error` = a bug (the log has the stack).
-- To test a layer alone: engine → `pricing-engine.test.ts`; service → `fair-price.service.test.ts`
-  with the in-memory repository; HTTP → `routes/fair-price.test.ts` (the real app, in memory); SQL →
+- To test a layer alone (all under `test/features/fair-price/`): engine →
+  `engine/pricing-engine.test.ts`; service → `services/fair-price.service.test.ts` with the
+  in-memory repository; HTTP → `routes/fair-price.test.ts` (the real app, in memory); SQL →
   `npm run test:integration`.
 
 ### Adding an endpoint
@@ -197,7 +212,8 @@ Example: `GET /v1/variants/:id`.
 4. **Controller**: add `getVariant` in `controllers/`: parse params → call service → `ok(reply, toVariantJson(v))`.
 5. **Route**: `app.get("/v1/variants/:id", controller.getVariant)` in `routes/fair-price.routes.ts`, and
    add the line to the table at the top of `routes.ts`.
-6. **Tests**: service test with the in-memory repository, and one request in `routes/fair-price.test.ts`.
+6. **Tests**: in `test/features/fair-price/`, a service test with the in-memory repository and one
+   request in `routes/fair-price.test.ts`.
 
 ### Adding a feature
 
@@ -276,6 +292,12 @@ client/src/
 ├── hooks/                        generic hooks (useCountUp, useCopyToClipboard)
 ├── config/                       site, navigation, clerk
 └── lib/                          format, motion, price-split, cn()
+
+client/test/                      mirrors src/, one test file per subject
+├── setup.ts                      jsdom shims, loaded before every file
+├── lib/format.test.ts            → src/lib/format.ts
+├── features/compare/compare-page.test.tsx   → src/features/compare/compare-page.tsx
+└── services/fairquote/…          api, mapper and service tests per domain
 ```
 
 ### Following a screen: `/calculator`
@@ -291,9 +313,11 @@ the previous result. Both the calculator and [quote audit](../client/src/service
 use [toFairPrice](../client/src/services/fairquote/pricing/pricing.mapper.ts) for API paise, labels
 and rupee totals. Check that mapper when the API amount is right and the screen is wrong.
 
-Keep API, mapping and query tests in the matching service domain. Screen tests belong with the
-page, component or hook. Run `npm test -- src/features/calculator src/services/fairquote/pricing`
-from `client/` to check both sides of the calculator.
+Tests live in `client/test/`, which mirrors `src/`: API, mapping and query tests under the
+matching service domain, screen tests under the page, component or hook they cover. A test
+imports its subject through `@/…`, so moving a file does not rewrite its test's imports. Run
+`npm test -- test/features/calculator test/services/fairquote/pricing` from `client/` to check
+both sides of the calculator.
 
 ### Rules
 
