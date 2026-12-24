@@ -1,36 +1,41 @@
-import type { Page } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
 const LINK = "/compare?car=thar-lx-4wd-at&pincode=500084&payment=cash";
 
-/** What every showroom on the page asks for, as the buyer reads it, in rupees. */
-async function prices(page: Page): Promise<Record<string, number>> {
+/** What each of these showrooms asks for, as the buyer reads it, in rupees. */
+async function prices(rows: Locator): Promise<Record<string, number>> {
   const found: Record<string, number> = {};
-  for (const row of await page.locator("li[id^=showroom-]").all()) {
+  for (const row of await rows.all()) {
     await row.getByRole("button", { name: "View price details" }).click();
     const name = await row.getByRole("heading").innerText();
-    const price = await row
-      .getByText("On-road price", { exact: true })
-      .locator("xpath=following-sibling::p[1]")
-      .innerText();
+    const label = row.getByText(/^(On-road price|Quoted so far)$/);
+    const price = await label.locator("xpath=following-sibling::p[1]").innerText();
     found[name] = Number(price.replace(/\D/g, ""));
   }
   return found;
 }
 
-test("a company pays the higher road tax at every showroom, and is told so", async ({ page }) => {
+test("a company pays the higher road tax on a first-car quote, and is told so", async ({
+  page,
+}) => {
   await page.goto(`${LINK}&buyer=individual`);
   await expect(page.getByText("LOWEST PRICE", { exact: true })).toBeVisible();
-  const firstCar = await prices(page);
+  const rows = page.locator("li[id^=showroom-]");
+  const firstCar = await prices(rows);
   expect(Object.keys(firstCar).length).toBeGreaterThan(3);
   const inOrder = Object.values(firstCar);
   expect(inOrder).toEqual([...inOrder].sort((a, b) => a - b));
 
   await page.goto(`${LINK}&buyer=company`);
-  await expect(page.getByText(/Quoted for a first car.*₹30,500 more/).first()).toBeVisible();
-  const company = await prices(page);
-  for (const [name, price] of Object.entries(firstCar)) expect(company[name]).toBe(price + 30_500);
+  // Another test may have given a showroom a company quote of its own: that one isn't adjusted.
+  const adjusted = rows.filter({ hasText: /Quoted for a first car.*₹30,500 more/ });
+  await expect(adjusted.first()).toBeVisible();
+  const company = Object.entries(await prices(adjusted));
+  expect(company.length).toBeGreaterThan(3);
+  for (const [name, price] of company)
+    expect([name, price - 30_500]).toEqual([name, firstCar[name]]);
 });
 
 test("a car without quotes: says so, and where there are some", async ({ page }) => {
