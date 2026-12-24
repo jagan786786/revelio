@@ -63,5 +63,25 @@ export default function config(phase: string): NextConfig {
       production: true,
     });
   }
-  return nextConfig;
+  return process.env.FAIRQUOTE_E2E === "true" ? forBrowserTests(nextConfig) : nextConfig;
+}
+
+/** The app as the browser tests need it (playwright.config.ts): a stand-in for the sign-in. */
+function forBrowserTests(base: NextConfig): NextConfig {
+  const api = process.env.NEXT_PUBLIC_FAIRQUOTE_API_URL ?? "";
+  if (!URL.canParse(api) || new URL(api).hostname !== "localhost") {
+    throw new Error("FAIRQUOTE_E2E replaces the sign-in, so it only works with a local API.");
+  }
+  return {
+    ...base,
+    // Its own folder, so `next start` can never serve this build by mistake.
+    distDir: ".next/e2e",
+    typescript: { tsconfigPath: "e2e/tsconfig.json" },
+    turbopack: {
+      resolveAlias: {
+        "@clerk/nextjs": "./e2e/stand-in/clerk.tsx",
+        "@clerk/nextjs/server": "./e2e/stand-in/clerk-server.ts",
+      },
+    },
+  };
 }

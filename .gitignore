@@ -11,6 +11,7 @@ node_modules
 dist
 dist-ssr
 .next
+e2e-results
 out
 next-env.d.ts
 *.tsbuildinfo

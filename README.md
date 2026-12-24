@@ -409,6 +409,8 @@ Paths below are relative to `client/test/`, which mirrors `client/src/`.
 - **check** (`client/`): `npm ci` → typecheck → lint → test → build
 - **API** (`backend/`): the same gate plus `format:check`, integration tests against a real
   Postgres service container, and a Docker image build
+- **Browser tests** (`client/e2e/`): the built app in Chrome against the real API and a throwaway
+  Postgres
 - **bun-install:** `bun install` → test, to make sure Bun users stay supported
 
 ## Deployment

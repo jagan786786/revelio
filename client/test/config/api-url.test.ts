@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PHASE_PRODUCTION_BUILD, PHASE_PRODUCTION_SERVER } from "next/constants";
 
 import { resolveApiUrl } from "@/config/api-url";
@@ -34,5 +34,17 @@ describe("resolveApiUrl", () => {
     const { default: config } = await import("../../next.config");
     expect(() => config(PHASE_PRODUCTION_BUILD)).toThrow(/is not set/);
     expect(() => config(PHASE_PRODUCTION_SERVER)).not.toThrow();
+  });
+
+  it("replaces the sign-in for browser tests only with an API on this machine", async () => {
+    const { default: config } = await import("../../next.config");
+    vi.stubEnv("FAIRQUOTE_E2E", "true");
+    vi.stubEnv("NEXT_PUBLIC_FAIRQUOTE_API_URL", "https://api.example.com");
+    expect(() => config(PHASE_PRODUCTION_BUILD)).toThrow(/only works with a local API/);
+    vi.stubEnv("NEXT_PUBLIC_FAIRQUOTE_API_URL", "http://localhost:8099");
+    expect(config(PHASE_PRODUCTION_BUILD)).toHaveProperty("turbopack.resolveAlias");
+    vi.stubEnv("FAIRQUOTE_E2E", undefined);
+    expect(config(PHASE_PRODUCTION_BUILD)).not.toHaveProperty("turbopack");
+    vi.unstubAllEnvs();
   });
 });
