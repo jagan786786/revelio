@@ -103,10 +103,10 @@ export function usePublishOfferForm(correcting: QuoteRecord | null, onDone: () =
           ),
     {
       success: ({ id, supersededId }) => {
-        if (correcting) return "Quote corrected. Buyers see the new one now.";
+        if (correcting) return "Quote corrected. Buyers see it once it is approved.";
         return supersededId
-          ? `Recorded quote #${String(id)}; it replaces #${String(supersededId)}`
-          : `Recorded quote #${String(id)}`;
+          ? `Recorded quote #${String(id)}; it replaces #${String(supersededId)}. Buyers see it once it is approved.`
+          : `Recorded quote #${String(id)}. Buyers see it once it is approved.`;
       },
       changes: [adminKeys.quotes],
       onSuccess: () => {

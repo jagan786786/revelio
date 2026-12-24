@@ -3,7 +3,7 @@
  * has, a fingerprint of the price history, and what a few known cars cost. Taken with a backup
  * and again from its restored copy, any difference means the restore can't be trusted.
  */
-import type { PoolClient } from "pg";
+import type { Pool, PoolClient } from "pg";
 import {
   FairPriceService,
   PostgresFairPriceRepository,
@@ -61,8 +61,7 @@ export async function takeManifest(
   }
   const history = await client.query<{ fingerprint: string }>(SQL_PRICE_HISTORY);
 
-  // The API's own service, on this connection: queries from Promise.all wait their turn.
-  const prices = new FairPriceService(new PostgresFairPriceRepository(client));
+  const prices = new FairPriceService(new PostgresFairPriceRepository(oneAtATime(client)));
   const cases = await client.query<{ variantId: string; pincode: string }>(SQL_KNOWN_CASES, [
     asOf,
     KNOWN_PRICES,
@@ -84,6 +83,17 @@ export async function takeManifest(
     priceHistory: history.rows[0]?.fingerprint ?? "",
     knownPrices,
   };
+}
+
+/** The price service asks several things at once; one connection answers them in turn. */
+function oneAtATime(client: PoolClient): Pick<Pool, "query"> {
+  let last: Promise<unknown> = Promise.resolve();
+  const query = (text: string, values?: unknown[]) => {
+    const next = last.then(() => client.query(text, values));
+    last = next.catch(() => undefined);
+    return next;
+  };
+  return { query: query as Pool["query"] };
 }
 
 /** Every difference, in words. Empty = the copy holds what the backup held. */

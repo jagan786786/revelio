@@ -15,6 +15,7 @@
     "db:seed": "tsx --env-file-if-exists=.env src/shared/database/cli.ts seed",
     "db:backup": "tsx --env-file-if-exists=.env src/ops/cli.ts backup",
     "db:verify-restore": "tsx --env-file-if-exists=.env src/ops/cli.ts verify",
+    "load:test": "tsx src/ops/load.ts",
     "alerts:test": "tsx --env-file-if-exists=.env src/ops/test-alert.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
