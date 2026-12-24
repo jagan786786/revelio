@@ -1,8 +1,10 @@
 /**
  * REPOSITORY (interface): everything the showrooms feature reads from or writes to storage.
  */
+import type { OwnerType } from "../../../shared/domain/purchase.js";
 import type { IsoDate } from "../../../shared/utils/types.js";
 import type {
+  ChargeDifference,
   Extremes,
   GeoPoint,
   NearbyOffer,
@@ -31,6 +33,12 @@ export interface ShowroomRepository {
     /** Charge codes a quote needs to be comparable; those that have them all come first. */
     required: string[];
     limit: number;
+    /** Who is buying: a showroom's quote for them comes before its others (quote-for-buyer). */
+    ownerType: OwnerType;
+    /** Only quotes made for these kinds of buyer: the others can't be adjusted. */
+    quotesFor: OwnerType[];
+    /** What the buyer pays differently, counted into every amount this returns. */
+    differences: ChargeDifference[];
   }): Promise<{ offers: NearbyOffer[]; total: number; extremes: Extremes }>;
   findShowroom(showroomId: string): Promise<Showroom | null>;
   /** Every offer valid on `asOf` at one showroom, for any car. */

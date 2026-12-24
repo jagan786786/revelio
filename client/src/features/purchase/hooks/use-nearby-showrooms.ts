@@ -3,7 +3,6 @@
 import { useQuery } from "@tanstack/react-query";
 
 import {
-  isLiveApi,
   lowestPriced,
   showroomComparisonQuery,
   type FairPriceInput,
@@ -38,10 +37,10 @@ export function useNearbyShowrooms(purchase: FairPriceInput | null): NearbyShowr
   if (query.data) {
     const { showrooms } = query.data;
     const lowest = lowestPriced(showrooms);
-    // Showrooms quote for a first car; anyone else pays more road tax than their prices show.
-    const quotedForFirstCar = isLiveApi() && purchase.ownerType !== "individual";
+    // The quote was for another kind of buyer: the price isn't word for word what it says.
+    const adjusted = lowest?.adjustment !== undefined;
     const note =
-      (lowest && `${lowest.name}${quotedForFirstCar ? " (first-car quote)" : ""}`) ??
+      (lowest && `${lowest.name}${adjusted ? " (road tax adjusted for you)" : ""}`) ??
       (showrooms.length > 0 ? "No complete quote yet" : `No quotes within ${RADIUS_KM} km`);
     return { status: "ready", showrooms, lowest, note, retry };
   }

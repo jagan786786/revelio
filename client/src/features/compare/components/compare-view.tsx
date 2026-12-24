@@ -24,7 +24,6 @@ import { routes } from "@/config/navigation";
 import { ContactShowroom } from "@/features/enquiries";
 import { CoverageNote, PriceProblem } from "@/features/purchase";
 import { formatLakhs, formatRupees } from "@/lib/format";
-import { boughtAs } from "@/lib/owner-type";
 import { cn } from "@/lib/utils";
 import { AlertNotice } from "./alert-notice";
 import { BoardSkeleton } from "./board-skeleton";
@@ -93,16 +92,6 @@ export function CompareView({ state }: { state: ComparePageState }) {
         onRadiusChange={filters.setRadiusKm}
         onViewChange={filters.setView}
       />
-
-      {state.live && purchase.ownerType !== "individual" && showrooms.length > 0 && (
-        <InfoNote icon={Info} className="mb-6 rounded-lg border bg-card p-3">
-          Showrooms quoted these prices for a first car. Bought {boughtAs[purchase.ownerType]}, road
-          tax is higher, so expect to pay more than shown.{" "}
-          <Link href={routes.calculator} className="font-semibold text-primary hover:underline">
-            See your fair price
-          </Link>
-        </InfoNote>
-      )}
 
       <AlertNotice alerted={state.alerted} />
 
@@ -206,7 +195,7 @@ export function CompareView({ state }: { state: ComparePageState }) {
 
       <InfoNote icon={CircleHelp} className="mt-8">
         {state.live
-          ? "Prices come from showroom quotes we collected and date-stamp, for a first car. Always confirm the final itemised proforma with each showroom."
+          ? "Prices come from showroom quotes we collected and date-stamp. One made for another kind of buyer has its road tax changed to yours, and says so. Always confirm the final itemised proforma with each showroom."
           : "Prices are demo estimates and sample proformas. Always confirm the final itemised proforma with each showroom."}
       </InfoNote>
     </>

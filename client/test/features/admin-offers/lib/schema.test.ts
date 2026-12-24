@@ -5,6 +5,7 @@ import { offerSchema, type OfferValues } from "@/features/admin-offers/lib/schem
 const valid: OfferValues = {
   showroomId: "metro-motors",
   variantId: "thar-lx-4wd-at",
+  ownerType: "individual",
   effectiveFrom: "2026-12-21",
   collectedOn: "2026-12-20",
   source: "dealer_quote",

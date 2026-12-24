@@ -1,4 +1,5 @@
 import type { OfferSource } from "../admin/admin.types";
+import type { OwnerType } from "../pricing/pricing.types";
 import type { CarVariant } from "../catalogue/catalogue.types";
 import { toRupees } from "../http/money";
 import {
@@ -22,6 +23,10 @@ export type ApiRankedShowroom = {
   showroom: { id: string; name: string; area: string; contact: ApiContact };
   distanceKm: number;
   offer: { id: number; collectedOn: string; source: OfferSource };
+  adjustment: {
+    quotedFor: OwnerType;
+    lines: { label: string; quotedPaise: number; amountPaise: number }[];
+  } | null;
   pricing: { payablePaise: number; valuePricePaise: number };
   reasons: { tone: ShowroomHighlight["tone"]; text: string }[];
   complete: boolean;
@@ -64,6 +69,15 @@ export function toShowroom(api: ApiRankedShowroom): Showroom {
     distanceKm: api.distanceKm,
     price: toRupees(api.pricing.payablePaise),
     valuePrice: toRupees(api.pricing.valuePricePaise),
+    adjustment: api.adjustment
+      ? {
+          quotedFor: api.adjustment.quotedFor,
+          lines: api.adjustment.lines.map(({ label, quotedPaise, amountPaise }) => ({
+            label,
+            difference: toRupees(amountPaise) - toRupees(quotedPaise),
+          })),
+        }
+      : undefined,
     complete: api.complete,
     badges: api.badges.filter(isBadge),
     confidence: api.confidence,

@@ -12,3 +12,9 @@ export const boughtAs: Record<OwnerType, string> = {
   individual_additional: "as a second or later car",
   company: "by a company",
 };
+/** For a quote: "Quoted for a first car". */
+export const quotedFor: Record<OwnerType, string> = {
+  individual: "a first car",
+  individual_additional: "a second car",
+  company: "a company",
+};

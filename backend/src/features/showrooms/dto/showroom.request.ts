@@ -94,6 +94,8 @@ const reason = z.string().trim().min(3).max(300);
 export const newOfferBody = z.strictObject({
   showroomId: slug("showroom"),
   variantId: slug("variant"),
+  /** Who the proforma was made for. */
+  ownerType: z.enum(OWNER_TYPES).default("individual"),
   effectiveFrom: isoDate,
   ...quoteFields,
   confirmUnusual,
@@ -110,7 +112,7 @@ export const offerListQuery = z.object({
 
 export const offerIdParams = z.object({ offerId: z.coerce.number().int().positive() });
 
-/** POST /v1/admin/showroom-offers/:offerId/correct. Showroom, car and dates stay. */
+/** POST /v1/admin/showroom-offers/:offerId/correct. Showroom, car, kind of buyer and dates stay. */
 export const correctOfferBody = z.strictObject({ ...quoteFields, reason, confirmUnusual });
 
 /** POST /v1/admin/showroom-offers/:offerId/withdraw */

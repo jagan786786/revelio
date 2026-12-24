@@ -131,22 +131,16 @@ describe("ComparePage", () => {
       expect(screen.getByText("₹5,600")).toBeInTheDocument(); // the spread
     });
 
-    it("say that the quotes were for a first car when this isn't one", async () => {
-      const state = staticState(withShowrooms(await getShowroomComparison(), await board()));
-      const { purchase } = state.filters;
-      const view = (ownerType: "individual" | "company") => (
-        <CompareView
-          state={{
-            ...state,
-            live: true,
-            filters: { ...state.filters, purchase: { ...purchase, ownerType } },
-          }}
-        />
-      );
-      const { rerender } = render(view("company"));
-      expect(screen.getByText(/quoted these prices for a first car/)).toBeInTheDocument();
-      rerender(view("individual"));
-      expect(screen.queryByText(/quoted these prices for a first car/)).not.toBeInTheDocument();
+    it("say when a price was worked out from a quote for another kind of buyer", async () => {
+      const [one, two] = await board();
+      const lines = [{ label: "Road tax (lifetime)", difference: 30_500 }];
+      const adjusted: Showroom = { ...one!, adjustment: { quotedFor: "individual", lines } };
+      const data = withShowrooms(await getShowroomComparison(), [adjusted, two!]);
+      render(<CompareView state={staticState(data)} />);
+      const text =
+        "Quoted for a first car. Road tax (lifetime): ₹30,500 more for you, already in this price.";
+      expect(within(row(one!.name)).getByText(text)).toBeInTheDocument();
+      expect(within(row(two!.name)).queryByText(/Quoted for/)).not.toBeInTheDocument();
     });
 
     it("say that the list is cut, and give the range over all of it", async () => {

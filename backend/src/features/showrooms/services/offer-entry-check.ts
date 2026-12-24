@@ -20,7 +20,7 @@ import type { ShowroomRepository } from "../repositories/showroom.repository.js"
 
 export type CheckedOffer = Pick<
   NewShowroomOffer,
-  "showroomId" | "variantId" | "effectiveFrom" | "collectedOn" | "charges"
+  "showroomId" | "variantId" | "ownerType" | "effectiveFrom" | "collectedOn" | "charges"
 >;
 
 export class OfferEntryCheck<Fair extends FairPriceForShowrooms = FairPriceForShowrooms> {
@@ -52,7 +52,7 @@ export class OfferEntryCheck<Fair extends FairPriceForShowrooms = FairPriceForSh
       return await this.fairPrices.calculate({
         variantId: offer.variantId,
         pincode: showroom.pincode,
-        ownerType: "individual",
+        ownerType: offer.ownerType,
         paymentMode: "cash",
         asOf: offer.effectiveFrom,
       });

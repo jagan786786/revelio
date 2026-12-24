@@ -54,6 +54,7 @@ const real: Showroom = {
   distanceKm: 3,
   price: 25_40_000,
   valuePrice: 25_00_000,
+  adjustment: { quotedFor: "individual", lines: [{ label: "Road tax", difference: 30_500 }] },
   complete: true,
   badges: ["lowest_price"],
   confidence: "verified",
@@ -126,7 +127,7 @@ describe.each([
     if (name === "negotiation pack") {
       const share = screen.getByRole("link", { name: /WhatsApp/ }).getAttribute("href") ?? "";
       expect(decodeURIComponent(share)).toContain(
-        "Lowest nearby: ₹25,40,000 · Real Motors (first-car quote)",
+        "Lowest nearby: ₹25,40,000 · Real Motors (road tax adjusted for you)",
       );
     }
   });

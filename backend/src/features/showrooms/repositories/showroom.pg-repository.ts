@@ -5,6 +5,8 @@
  */
 import type { Pool } from "pg";
 import { withTransaction } from "../../../shared/database/transaction.js";
+import { quoteForBuyer } from "../../../shared/database/quote-for-buyer.js";
+import type { OwnerType } from "../../../shared/domain/purchase.js";
 import { visibleOffer } from "../../../shared/database/visible-offer.js";
 import { NO_EXTREMES } from "../engine/ranking.js";
 import { paise } from "../../../shared/utils/money.js";
@@ -12,6 +14,7 @@ import type { IsoDate } from "../../../shared/utils/types.js";
 import { OfferVersionConflictError, VariantNotSoldHereError } from "../errors/showroom.errors.js";
 import {
   MONEY_OFF_KINDS,
+  type ChargeDifference,
   type Extremes,
   type GeoPoint,
   type NearbyOffer,
@@ -70,9 +73,16 @@ const DISTANCE_KM = `
 // What everyone pays (charges − unconditional money-off) and what included extras are worth,
 // in SQL, so the candidates can be ordered by the buyer's ranking BEFORE the limit. $7 is the
 // list of money-off benefit kinds (MONEY_OFF_KINDS), the same list the evaluator uses.
-// `kinds` is the placeholder that carries that list in each query ("$7", "$4"): fixed text.
-const payableSql = (kinds: string) => `
-  (SELECT coalesce(sum(c.amount_paise), 0) FROM showroom_offer_charges c WHERE c.offer_id = o.id)
+// `kinds` is the placeholder that carries that list in each query ("$7", "$4"): fixed text. So is
+// `differences`: three lists of one length, what this buyer pays differently on a quote made for
+// another kind of buyer, as adjustFor() does it (engine/buyer-adjustment.ts).
+const payableSql = (kinds: string, differences: [string, string, string]) => `
+  (SELECT coalesce(sum(greatest(0, c.amount_paise + coalesce(adj.difference, 0))), 0)
+     FROM showroom_offer_charges c
+     LEFT JOIN unnest(${differences[0]}::text[], ${differences[1]}::text[], ${differences[2]}::bigint[])
+               AS adj (quoted_for, code, difference)
+            ON adj.quoted_for = o.owner_type::text AND adj.code = c.code
+    WHERE c.offer_id = o.id)
   - (SELECT coalesce(sum(x.value_paise), 0) FROM showroom_offer_benefits x
       WHERE x.offer_id = o.id AND x.conditions IS NULL AND x.kind::text = ANY(${kinds}::text[]))`;
 const INCLUDED = `
@@ -84,10 +94,10 @@ const COMPLETE = `
   (SELECT count(DISTINCT c.code) FROM showroom_offer_charges c
     WHERE c.offer_id = o.id AND c.code = ANY($10::text[])) = cardinality($10::text[])`;
 
-// A latitude band first (cheap), then the exact distance.
+// A latitude band first (cheap), then the exact distance. One quote per showroom.
 const SQL_CANDIDATES = `
-  SELECT ${SHOWROOM_COLUMNS}, ${OFFER_COLUMNS}, d.km,
-         ${payableSql("$7")} AS payable, ${INCLUDED} AS included, count(*) OVER () AS total,
+  SELECT DISTINCT ON (s.id) ${SHOWROOM_COLUMNS}, ${OFFER_COLUMNS}, d.km,
+         ${payableSql("$7", ["$12", "$13", "$14"])} AS payable, ${INCLUDED} AS included,
          round(d.km::numeric, 1) AS shown_km, ${COMPLETE} AS complete
     FROM showroom_offers o
     JOIN showrooms s ON s.id = o.showroom_id AND s.is_active
@@ -96,7 +106,9 @@ const SQL_CANDIDATES = `
    WHERE o.variant_id = $1
      AND ${visibleOffer("$5", "$9")}
      AND s.latitude BETWEEN $2 - $6::numeric AND $2 + $6::numeric
-     AND d.km <= $4`;
+     AND d.km <= $4
+     AND o.owner_type = ANY($15::owner_type[])
+   ORDER BY s.id, ${quoteForBuyer("o", "$11")}`;
 
 // One fixed query per ranking (chosen by the validated enum, never built from input).
 // Complete quotes first, then the ranking and its ties, exactly as rankOffers() orders them:
@@ -110,7 +122,7 @@ const EXTREMES = `
   min(shown_km) FILTER (WHERE complete) OVER () AS nearest_km,
   min(waiting_days) FILTER (WHERE complete) OVER () AS fewest_days`;
 const offersNear = (by: string) => `
-  SELECT *, ${EXTREMES} FROM (${SQL_CANDIDATES}) c
+  SELECT *, count(*) OVER () AS total, ${EXTREMES} FROM (${SQL_CANDIDATES}) c
    ORDER BY complete DESC, ${by} shown_km, id COLLATE "C" LIMIT $8`;
 const SQL_OFFERS_NEAR: Record<Ranking, string> = {
   value: offersNear("payable - included,"),
@@ -137,16 +149,19 @@ const SQL_CURRENT_OFFERS = `
   SELECT ${OFFER_COLUMNS}
     FROM showroom_offers o
    WHERE o.showroom_id = $1 AND ${visibleOffer("$2", "$3")}
-   ORDER BY o.variant_id`;
+   ORDER BY o.variant_id, o.owner_type`;
 
-// The latest few quotes per showroom up to asOf: what you'd have paid each time.
+// The latest few quotes per showroom up to asOf, for the same kind of buyer as the one shown ($1):
+// what you'd have paid each time, with today's tax difference if they were for someone else.
 const SQL_HISTORY = `
   SELECT showroom_id, valid_from, payable FROM (
     SELECT o.showroom_id, lower(o.valid_during) AS valid_from,
-           ${payableSql("$4")} AS payable,
+           ${payableSql("$4", ["$5", "$6", "$7"])} AS payable,
            row_number() OVER (PARTITION BY o.showroom_id ORDER BY lower(o.valid_during) DESC) AS n
-      FROM showroom_offers o
-     WHERE o.showroom_id = ANY($1::text[]) AND o.variant_id = $2 AND lower(o.valid_during) <= $3::date
+      FROM showroom_offers shown
+      JOIN showroom_offers o ON o.showroom_id = shown.showroom_id
+                            AND o.owner_type = shown.owner_type
+     WHERE shown.id = ANY($1::bigint[]) AND o.variant_id = $2 AND lower(o.valid_during) <= $3::date
        AND o.withdrawn_at IS NULL AND o.review = 'approved'
   ) h
   WHERE n <= ${String(HISTORY_POINTS)}
@@ -189,7 +204,16 @@ export class PostgresShowroomRepository implements ShowroomRepository {
     ranking: Ranking;
     required: string[];
     limit: number;
+    ownerType: OwnerType;
+    quotesFor: OwnerType[];
+    differences: ChargeDifference[];
   }): Promise<{ offers: NearbyOffer[]; total: number; extremes: Extremes }> {
+    const { differences } = query;
+    const adjustments = [
+      differences.map((one) => one.quotedFor),
+      differences.map((one) => one.code),
+      differences.map((one) => one.difference),
+    ];
     const { rows } = await this.pool.query<
       ShowroomRow & OfferRow & ExtremesRow & { km: number; total: number }
     >(SQL_OFFERS_NEAR[query.ranking], [
@@ -203,15 +227,19 @@ export class PostgresShowroomRepository implements ShowroomRepository {
       query.limit,
       this.hideQuotesAfterDays,
       query.required,
+      query.ownerType,
+      ...adjustments,
+      query.quotesFor,
     ]);
     const first = rows[0];
     if (!first) return { offers: [], total: 0, extremes: NO_EXTREMES };
 
     const offers = await withLines(this.pool, rows);
     const history = await this.history(
-      rows.map((row) => row.id),
+      rows.map((row) => row.offer_id),
       query.variantId,
       query.asOf,
+      adjustments,
     );
     return {
       total: first.total,
@@ -283,16 +311,17 @@ export class PostgresShowroomRepository implements ShowroomRepository {
   }
 
   private async history(
-    showroomIds: string[],
+    offerIds: number[],
     variantId: string,
     asOf: IsoDate,
+    adjustments: unknown[],
   ): Promise<Map<string, OfferHistoryPoint[]>> {
     const { rows } = await this.pool.query<{
       showroom_id: string;
       valid_from: IsoDate;
       /** sum() of bigint is numeric, which pg returns as a string. */
       payable: string;
-    }>(SQL_HISTORY, [showroomIds, variantId, asOf, MONEY_OFF_KINDS]);
+    }>(SQL_HISTORY, [offerIds, variantId, asOf, MONEY_OFF_KINDS, ...adjustments]);
     const byShowroom = new Map<string, OfferHistoryPoint[]>();
     for (const row of rows) {
       const points = byShowroom.get(row.showroom_id) ?? [];

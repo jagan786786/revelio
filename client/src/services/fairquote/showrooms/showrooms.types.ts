@@ -1,4 +1,5 @@
 import type { OfferSource } from "../admin/admin.types";
+import type { OwnerType } from "../pricing/pricing.types";
 import type { CarVariant } from "../catalogue/catalogue.types";
 
 export type ShowroomHighlight = { label: string; tone: "positive" | "negative" | "neutral" };
@@ -22,6 +23,11 @@ export type Showroom = {
   distanceKm: number;
   /** What the buyer pays: every charge, less the discount everyone gets. */
   price: number;
+  /**
+   * Set when the quote was made for another kind of buyer: what `price` has more (or less) than
+   * the quote, because the law charges them differently.
+   */
+  adjustment?: { quotedFor: OwnerType; lines: { label: string; difference: number }[] };
   /** `price` less what the extras it includes would cost elsewhere. */
   valuePrice: number;
   /** False when the quote leaves charges out: listed last, never the lowest price. */

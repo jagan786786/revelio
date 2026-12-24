@@ -30,8 +30,11 @@ export type OfferRecordFilter = {
   toReview: boolean;
 };
 
-/** The right quote for a wrong version: showroom, car and dates stay as they were. */
-export type OfferCorrection = Omit<NewShowroomOffer, "showroomId" | "variantId" | "effectiveFrom">;
+/** The right quote for a wrong version: showroom, car, kind of buyer and dates stay. */
+export type OfferCorrection = Omit<
+  NewShowroomOffer,
+  "showroomId" | "variantId" | "ownerType" | "effectiveFrom"
+>;
 
 export type ImportOutcome = { saved: boolean; problems: (string | null)[] };
 

@@ -51,6 +51,7 @@ export function createAdminApi(request: ApiRequest) {
       return request<PublishedShowroomOffer>("/v1/admin/showroom-offers", {
         showroomId: offer.showroomId,
         variantId: offer.variantId,
+        ownerType: offer.ownerType,
         effectiveFrom: offer.effectiveFrom,
         ...toApiQuoteFields(offer),
         confirmUnusual: options.confirmUnusual ?? false,

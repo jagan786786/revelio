@@ -21,6 +21,7 @@ import { offerSchema, type OfferValues } from "../lib/schema";
 const blankOffer = (): OfferValues => ({
   showroomId: "",
   variantId: "",
+  ownerType: "individual",
   // India's date, not UTC's: before 05:30 IST the UTC date is still yesterday.
   effectiveFrom: todayInIndia(),
   collectedOn: todayInIndia(),
@@ -35,6 +36,7 @@ const blankOffer = (): OfferValues => ({
 const valuesOf = (quote: QuoteRecord): OfferValues => ({
   showroomId: quote.showroomId,
   variantId: quote.variantId,
+  ownerType: quote.ownerType,
   effectiveFrom: quote.validFrom,
   collectedOn: quote.collectedOn,
   source: quote.source,
@@ -96,6 +98,7 @@ export function usePublishOfferForm(correcting: QuoteRecord | null, onDone: () =
             {
               showroomId: values.showroomId,
               variantId: values.variantId,
+              ownerType: values.ownerType,
               effectiveFrom: values.effectiveFrom,
               ...quoteFields(values),
             },

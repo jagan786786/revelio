@@ -66,8 +66,8 @@ const SQL_WITHDRAW = `
 const SQL_INSERT_CORRECTED = `
   INSERT INTO showroom_offers
     (showroom_id, variant_id, valid_during, waiting_days, source, collected_on, notes, created_by,
-     replaces_id)
-  SELECT showroom_id, variant_id, valid_during, $2, $3::offer_source, $4::date, $5, $6, id
+     replaces_id, owner_type)
+  SELECT showroom_id, variant_id, valid_during, $2, $3::offer_source, $4::date, $5, $6, id, owner_type
     FROM showroom_offers WHERE id = $1
   RETURNING id`;
 
@@ -77,6 +77,7 @@ const SQL_EXTEND_PREVIOUS = `
      SET valid_during = daterange(lower(p.valid_during), upper(w.valid_during))
     FROM showroom_offers w
    WHERE w.id = $1 AND p.showroom_id = w.showroom_id AND p.variant_id = w.variant_id
+     AND p.owner_type = w.owner_type
      AND p.withdrawn_at IS NULL AND upper(p.valid_during) = lower(w.valid_during)
   RETURNING p.id`;
 

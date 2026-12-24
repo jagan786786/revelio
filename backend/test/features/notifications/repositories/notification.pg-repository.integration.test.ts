@@ -102,6 +102,9 @@ describe("notifications persistence", () => {
       ranking: "price",
       required: [],
       limit: 50,
+      ownerType: "company",
+      quotesFor: ["individual"],
+      differences: [],
     });
     expect(page.offers.map((entry) => entry.offer.id)).toContain(offerId);
   });

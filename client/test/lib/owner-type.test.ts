@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boughtAs, ownerTypeLabel } from "@/lib/owner-type";
+import { boughtAs, ownerTypeLabel, quotedFor } from "@/lib/owner-type";
 import { OWNER_TYPES } from "@/services/fairquote";
 
 describe("owner type labels", () => {
@@ -18,12 +18,14 @@ describe("owner type labels", () => {
   it("reads as a sentence when a screen explains the price", () => {
     expect(`Priced ${boughtAs.individual_additional}`).toBe("Priced as a second or later car");
     expect(`Priced ${boughtAs.company}`).toBe("Priced by a company");
+    expect(`Quoted for ${quotedFor.individual_additional}`).toBe("Quoted for a second car");
   });
 
   it("has a label and a phrase for every buyer the API accepts", () => {
     for (const ownerType of OWNER_TYPES) {
       expect(ownerTypeLabel[ownerType]).toBeTruthy();
       expect(boughtAs[ownerType]).toBeTruthy();
+      expect(quotedFor[ownerType]).toBeTruthy();
     }
   });
 });

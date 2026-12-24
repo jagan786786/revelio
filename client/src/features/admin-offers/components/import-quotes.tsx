@@ -11,7 +11,7 @@ export function ImportQuotes() {
       noun="quotes"
       columns={CSV_COLUMNS}
       max={100}
-      hint="Amounts in rupees. Showroom and car ids are on the Showrooms and cars page."
+      hint="Amounts in rupees. Buyer: first car (or empty), second car or company. Showroom and car ids are on the Showrooms and cars page."
       parse={quotesFromCsv}
       send={(rows, step) => adminTools().importQuotes(rows, step)}
       changes={[adminKeys.quotes]}

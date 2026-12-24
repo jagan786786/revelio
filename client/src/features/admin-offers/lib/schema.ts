@@ -4,6 +4,7 @@ import {
   BENEFIT_KINDS,
   OFFER_CHARGE_CODES,
   OFFER_SOURCES,
+  OWNER_TYPES,
   REQUIRED_OFFER_CHARGES,
 } from "@/services/fairquote";
 
@@ -50,6 +51,7 @@ export const offerSchema = z
   .object({
     showroomId: z.string().min(1, "Choose a showroom"),
     variantId: z.string().min(1, "Choose a car"),
+    ownerType: z.enum(OWNER_TYPES),
     effectiveFrom: z.iso.date("Pick the date the quote starts"),
     collectedOn: z.iso.date("Pick the date it was collected"),
     source: z.enum(OFFER_SOURCES),

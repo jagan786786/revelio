@@ -10,6 +10,8 @@
 import { systemClock, todayInIndia, type Clock } from "../../../shared/utils/time.js";
 import type { IsoDate } from "../../../shared/utils/types.js";
 import { evaluateOffer, requiredCharges } from "../engine/offer-evaluator.js";
+import { OWNER_TYPES } from "../../../shared/domain/purchase.js";
+import { adjustFor, chargeDifferences } from "../engine/buyer-adjustment.js";
 import { rankOffers } from "../engine/ranking.js";
 import { OfferEntryCheck } from "./offer-entry-check.js";
 import {
@@ -70,11 +72,14 @@ export class ShowroomService<
 
   async compare(request: ComparisonRequest): Promise<ShowroomComparison> {
     // Price the car first: it also validates the variant and pincode with clear errors.
-    const [fair, origin] = await Promise.all([
-      this.fairPrices.calculate(request),
+    const [fairs, origin] = await Promise.all([
+      this.fairPrices.calculateByOwner(request),
       this.repository.findPincodeLocation(request.pincode),
     ]);
     if (!origin) throw new PincodeNotLocatedError(request.pincode);
+    const fair = fairs[request.ownerType];
+    if (!fair) throw new Error("calculateByOwner left out the kind of buyer it was asked for");
+    const differences = chargeDifferences(fairs, request.ownerType);
 
     const {
       offers: nearby,
@@ -88,16 +93,20 @@ export class ShowroomService<
       ranking: request.ranking,
       required: requiredCharges(fair).map((charge) => charge.code),
       limit: MAX_RESULTS,
+      ownerType: request.ownerType,
+      quotesFor: OWNER_TYPES.filter((ownerType) => fairs[ownerType]),
+      differences,
     });
-    const evaluated = nearby.map((entry) => ({
-      ...entry,
-      evaluation: evaluateOffer(
-        entry.offer,
-        this.auditLines(entry.offer.charges, fair),
+    const evaluated = nearby.map((entry) => {
+      const { charges, adjustment } = adjustFor(entry.offer, differences);
+      const evaluation = evaluateOffer(
+        { ...entry.offer, charges },
+        this.auditLines(charges, fair),
         fair,
         fair.asOf,
-      ),
-    }));
+      );
+      return { ...entry, adjustment, evaluation };
+    });
 
     return {
       variantId: request.variantId,

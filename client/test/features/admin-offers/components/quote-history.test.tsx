@@ -34,6 +34,7 @@ const quote: QuoteRecord = {
   showroomId: "metro-motors",
   showroomName: "Metro Motors",
   variantId: "thar-lx-4wd-at",
+  ownerType: "company",
   variantName: "Thar",
   validFrom: "2026-12-24",
   validUntil: null,
@@ -77,6 +78,7 @@ describe("QuoteHistory", () => {
   it("shows where a quote stands, and until when buyers would see it", async () => {
     show();
     expect(await screen.findByText("To review")).toBeInTheDocument();
+    expect(screen.getByText(/Thar, for a company/)).toBeInTheDocument();
     expect(
       screen.getByText(/Hidden until reviewed, then shown until 6 Feb 2027/),
     ).toBeInTheDocument();

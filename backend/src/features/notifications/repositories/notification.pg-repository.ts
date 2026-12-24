@@ -7,6 +7,7 @@
 import type { Pool } from "pg";
 import { lockOpenAccounts, withOpenAccount } from "../../../shared/database/open-account.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
+import { quoteForBuyer } from "../../../shared/database/quote-for-buyer.js";
 import { visibleOffer } from "../../../shared/database/visible-offer.js";
 import { NEARBY_RADIUS_KM } from "../../../shared/domain/nearby.js";
 import {
@@ -71,7 +72,7 @@ const SQL_PRICED = `
 // Buyers who priced this car ($2) in the last $4 days at a pincode within $3 km of the
 // showroom ($1), unless they turned price alerts off. One row per buyer. Only if the quote ($5) is
 // one they would see on the page the alert opens (visible-offer; $7 = the age limit), at a
-// showroom that is listed. The link carries the check it is about (their latest here), the same
+// showroom that is listed, and only for the kinds of buyer who get to see this one of its quotes. The link carries the check it is about (their latest here), the same
 // distance, and the quote, so the page can point it out or say what became of it. $6 = the buyers whose accounts are open (and locked).
 const TODAY = "(now() AT TIME ZONE 'Asia/Kolkata')";
 const SQL_NEW_QUOTE = `
@@ -94,6 +95,11 @@ const SQL_NEW_QUOTE = `
     LEFT JOIN notification_preferences np ON np.user_id = pc.user_id AND np.deleted_at IS NULL
    WHERE pc.variant_id = $2
      AND pc.user_id = ANY($6::text[])
+     AND o.id = (SELECT best.id FROM (
+                   SELECT o.id, o.owner_type FROM showroom_offers o
+                    WHERE o.showroom_id = s.id AND o.variant_id = pc.variant_id
+                      AND ${visibleOffer(TODAY, "$7")}) best
+                  ORDER BY ${quoteForBuyer("best", "pc.owner_type")} LIMIT 1)
      AND pc.deleted_at IS NULL
      AND pc.checked_at > now() - make_interval(days => $4)
      AND coalesce(np.price_drops, true)

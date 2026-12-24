@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { formatLakhs, formatRupees } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { formatDay } from "@/lib/dates";
+import { quotedFor } from "@/lib/owner-type";
 import { quoteSourceLabel } from "@/lib/offer-source";
 import type { PriceRange, Showroom, ShowroomBadge } from "@/services/fairquote";
 import { ConfidenceBadge } from "@/components/shared/confidence-badge";
@@ -33,6 +34,9 @@ const badgeLabel: Partial<Record<ShowroomBadge, string>> = {
   best_value: "Best value with extras",
   fastest_delivery: "Fastest delivery",
 };
+
+const describeDifference = ({ label, difference }: { label: string; difference: number }) =>
+  `${label}: ${formatRupees(Math.abs(difference))} ${difference > 0 ? "more" : "less"}`;
 
 /** One line of the price board: what the buyer pays, and what the ranking says about it. */
 export function ShowroomRow({
@@ -84,6 +88,13 @@ export function ShowroomRow({
           {showroom.source && showroom.collectedOn && (
             <p className="mt-0.5 text-xs text-muted-foreground">
               {quoteSourceLabel[showroom.source]}, collected {formatDay(showroom.collectedOn)}
+            </p>
+          )}
+          {showroom.adjustment && (
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Quoted for {quotedFor[showroom.adjustment.quotedFor]}.{" "}
+              {showroom.adjustment.lines.map(describeDifference).join(", ")} for you, already in
+              this price.
             </p>
           )}
           <div className="mt-2 flex flex-wrap gap-1.5">

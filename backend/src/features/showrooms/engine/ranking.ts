@@ -9,12 +9,11 @@ import type {
   Badge,
   Extremes,
   NearbyOffer,
-  OfferEvaluation,
   RankedOffer,
   Ranking,
 } from "../models/showroom.model.js";
 
-type Evaluated = NearbyOffer & { evaluation: OfferEvaluation };
+type Evaluated = NearbyOffer & Pick<RankedOffer, "evaluation">;
 type Comparator = (a: Evaluated, b: Evaluated) => number;
 
 const byDistance: Comparator = (a, b) => a.distanceKm - b.distanceKm;
@@ -66,11 +65,11 @@ export function extremesOf(offers: Evaluated[]): Extremes {
  * Badges go to complete quotes that match the best of ALL complete ones (`extremes`), so
  * "lowest price" on a list that was cut never points at the lowest of the part that is shown.
  */
-export function rankOffers(
-  offers: Evaluated[],
+export function rankOffers<Offer extends Evaluated>(
+  offers: Offer[],
   ranking: Ranking,
   extremes: Extremes = extremesOf(offers),
-): RankedOffer[] {
+): (Offer & Pick<RankedOffer, "badges">)[] {
   const badgesOf = ({ evaluation, distanceKm, offer }: Evaluated): Badge[] => {
     if (!evaluation.complete) return [];
     const earned: [Badge, boolean][] = [

@@ -6,6 +6,7 @@
 import type { Pool, PoolClient } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { addToOutbox } from "../../../shared/outbox/outbox.js";
+import type { OwnerType } from "../../../shared/domain/purchase.js";
 import { paise } from "../../../shared/utils/money.js";
 import type { IsoDate } from "../../../shared/utils/types.js";
 import {
@@ -29,6 +30,7 @@ export type OfferRow = {
   offer_id: number;
   showroom_id: string;
   variant_id: string;
+  owner_type: OwnerType;
   valid_from: IsoDate;
   valid_until: IsoDate | null;
   waiting_days: number | null;
@@ -37,7 +39,7 @@ export type OfferRow = {
 };
 
 export const OFFER_COLUMNS = `
-  o.id AS offer_id, o.showroom_id, o.variant_id,
+  o.id AS offer_id, o.showroom_id, o.variant_id, o.owner_type,
   lower(o.valid_during) AS valid_from, upper(o.valid_during) AS valid_until,
   o.waiting_days, o.source, o.collected_on`;
 
@@ -50,7 +52,7 @@ const SQL_BENEFITS = `
    WHERE offer_id = ANY($1::bigint[]) ORDER BY offer_id, id`;
 
 /**
- * Close the showroom's open offer for this car the day before the new one starts, then
+ * Close the showroom's open offer for this car and kind of buyer the day before the new one starts, then
  * insert the new one with its charges and benefits, all in one transaction. Buyers see it once
  * it is approved (offer-review).
  */
@@ -77,10 +79,10 @@ export async function publishOffer(
 
   const open = await client.query<{ id: number; valid_from: IsoDate }>(
     `SELECT id, lower(valid_during) AS valid_from FROM showroom_offers
-        WHERE showroom_id = $1 AND variant_id = $2 AND upper_inf(valid_during)
-          AND withdrawn_at IS NULL
+        WHERE showroom_id = $1 AND variant_id = $2 AND owner_type = $3
+          AND upper_inf(valid_during) AND withdrawn_at IS NULL
           FOR UPDATE`,
-    [offer.showroomId, offer.variantId],
+    [offer.showroomId, offer.variantId, offer.ownerType],
   );
   const current = open.rows[0];
   if (current && current.valid_from >= offer.effectiveFrom) {
@@ -97,8 +99,9 @@ export async function publishOffer(
 
   const inserted = await client.query<{ id: number }>(
     `INSERT INTO showroom_offers
-         (showroom_id, variant_id, valid_during, waiting_days, source, collected_on, notes, created_by)
-       VALUES ($1, $2, daterange($3::date, NULL), $4, $5, $6, $7, $8)
+         (showroom_id, variant_id, valid_during, waiting_days, source, collected_on, notes, created_by,
+          owner_type)
+       VALUES ($1, $2, daterange($3::date, NULL), $4, $5, $6, $7, $8, $9)
        RETURNING id`,
     [
       offer.showroomId,
@@ -109,6 +112,7 @@ export async function publishOffer(
       offer.collectedOn,
       offer.notes,
       offer.createdBy,
+      offer.ownerType,
     ],
   );
   const id = inserted.rows[0]?.id;
@@ -123,6 +127,7 @@ export async function publishOffer(
     details: {
       showroomId: offer.showroomId,
       variantId: offer.variantId,
+      ownerType: offer.ownerType,
       validFrom: offer.effectiveFrom,
       totalPaise: totalOf(offer),
     },
@@ -204,6 +209,7 @@ export async function withLines(pool: Pool, rows: OfferRow[]): Promise<ShowroomO
     id: row.offer_id,
     showroomId: row.showroom_id,
     variantId: row.variant_id,
+    ownerType: row.owner_type,
     validFrom: row.valid_from,
     validUntil: row.valid_until,
     waitingDays: row.waiting_days,
