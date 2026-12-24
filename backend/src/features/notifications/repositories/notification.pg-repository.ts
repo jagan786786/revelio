@@ -7,6 +7,7 @@
 import type { Pool } from "pg";
 import { lockOpenAccounts, withOpenAccount } from "../../../shared/database/open-account.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
+import { quoteVersions } from "../../../shared/database/quote-versions.js";
 import { quoteForBuyer } from "../../../shared/database/quote-for-buyer.js";
 import { visibleOffer } from "../../../shared/database/visible-offer.js";
 import { NEARBY_RADIUS_KM } from "../../../shared/domain/nearby.js";
@@ -75,7 +76,11 @@ const SQL_PRICED = `
 // showroom that is listed, and only for the kinds of buyer who get to see this one of its quotes. The link carries the check it is about (their latest here), the same
 // distance, and the quote, so the page can point it out or say what became of it. $6 = the buyers whose accounts are open (and locked).
 const TODAY = "(now() AT TIME ZONE 'Asia/Kolkata')";
-const SQL_NEW_QUOTE = `
+// One at a time for a showroom's car, so that a quote and its correction see each other's alerts.
+const SQL_ONE_AT_A_TIME = `
+  SELECT pg_advisory_xact_lock(hashtextextended(concat('new_quote:', $1::text, ':', $2::text), 0))`;
+// Nobody who was told about an earlier, wrong version of this quote is told again.
+const SQL_NEW_QUOTE = `${quoteVersions("$5")}
   INSERT INTO notifications (user_id, kind, title, body, link, dedupe_key)
   SELECT DISTINCT ON (pc.user_id)
          pc.user_id, 'new_quote',
@@ -100,6 +105,9 @@ const SQL_NEW_QUOTE = `
                     WHERE o.showroom_id = s.id AND o.variant_id = pc.variant_id
                       AND ${visibleOffer(TODAY, "$7")}) best
                   ORDER BY ${quoteForBuyer("best", "pc.owner_type")} LIMIT 1)
+     AND NOT EXISTS (SELECT 1 FROM notifications told JOIN versions v2
+                       ON told.dedupe_key = 'new_quote:' || v2.id
+                      WHERE told.user_id = pc.user_id)
      AND pc.deleted_at IS NULL
      AND pc.checked_at > now() - make_interval(days => $4)
      AND coalesce(np.price_drops, true)
@@ -175,6 +183,7 @@ export class PostgresNotificationRepository implements NotificationRepository {
         client,
         rows.map((row) => row.user_id),
       );
+      await client.query(SQL_ONE_AT_A_TIME, [event.showroomId, event.variantId]);
       const { rowCount } = await client.query(SQL_NEW_QUOTE, [
         event.showroomId,
         event.variantId,

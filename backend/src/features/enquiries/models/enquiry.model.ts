@@ -61,6 +61,8 @@ export type AdminEnquiry = EnquirySummary & {
   closeReason: CloseReason | null;
   /** We tried to email it to the showroom and it didn't arrive. It isn't tried again. */
   showroomEmailFailed: boolean;
+  /** It was given to the team: it is never emailed by itself any more. */
+  leftToTeam: boolean;
   /** How to pass it on, without leaving the inbox. */
   showroomContact: {
     phone: string;

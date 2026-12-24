@@ -28,6 +28,7 @@ export type NavItem = {
   permission?: Permission;
 };
 
+/** A new page also goes into the API's list for error reports (backend app-errors/dto). */
 export const routes = {
   adminHome: "/admin",
   adminAreas: "/admin/areas",

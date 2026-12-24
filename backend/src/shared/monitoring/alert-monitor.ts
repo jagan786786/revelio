@@ -103,10 +103,17 @@ export class AlertMonitor {
     this.unsent = [...this.unsent, { ...alert, at: this.now() }].slice(-MOST_UNSENT);
   }
 
-  /** Each on its own: one that fails is kept for the next check and holds up no other. */
+  /**
+   * One that fails is kept for the next check, with the later ones about the same problem: nobody
+   * should read that something is over before they heard of it. Other problems aren't held up.
+   */
   private async sendUnsent(): Promise<void> {
     const failed: Alert[] = [];
     for (const alert of this.unsent) {
+      if (failed.some((earlier) => earlier.name === alert.name)) {
+        failed.push(alert);
+        continue;
+      }
       try {
         await this.options.notify(alert);
       } catch (error) {

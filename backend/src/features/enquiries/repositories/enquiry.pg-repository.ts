@@ -66,6 +66,7 @@ type AdminEnquiryRow = EnquirySummaryRow & {
   status_changed_at: Date | null;
   close_reason: CloseReason | null;
   showroom_email_failed: boolean;
+  left_to_team: boolean;
   showroom_email_confirmed: boolean;
   showroom_phone: string;
   showroom_whatsapp: string | null;
@@ -78,6 +79,7 @@ const SQL_SUMMARIES = `
          e.preferred_contact, e.message, e.status, e.created_at, e.user_id,
          e.consented_at, e.status_changed_at, e.close_reason,
          e.showroom_email_bounced_at IS NOT NULL AS showroom_email_failed,
+         e.left_to_team_at IS NOT NULL AS left_to_team,
          ${emailConfirmed("s")} AS showroom_email_confirmed,
          s.name AS showroom_name, s.phone AS showroom_phone, s.whatsapp AS showroom_whatsapp,
          s.email AS showroom_email,
@@ -118,6 +120,9 @@ const SQL_HOLD_WAITING = `
   SELECT 1 FROM enquiries e JOIN showrooms s ON s.id = e.showroom_id
    WHERE e.id = $1 AND e.status = 'new' AND e.deleted_at IS NULL
      FOR UPDATE OF e FOR SHARE OF s`;
+
+const SQL_LEAVE_TO_TEAM = `
+  UPDATE enquiries SET left_to_team_at = coalesce(left_to_team_at, now()) WHERE id = $1`;
 
 // Once: a repeat matches nothing.
 const SQL_NOT_DELIVERED = `
@@ -249,9 +254,11 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
     });
   }
 
-  async addNote(enquiryId: string, body: string, by: string): Promise<EnquiryNote | null> {
-    const { rows } = await this.pool.query<EnquiryNote>(SQL_ADD_NOTE, [enquiryId, body, by]);
-    return rows[0] ?? null;
+  addNote(enquiryId: string, body: string, by: string): Promise<EnquiryNote | null> {
+    return withOpenAccount(this.pool, by, async (client) => {
+      const { rows } = await client.query<EnquiryNote>(SQL_ADD_NOTE, [enquiryId, body, by]);
+      return rows[0] ?? null;
+    });
   }
 
   changeStatus(enquiryId: string, move: StatusMove): Promise<StatusChangeResult> {
@@ -307,6 +314,7 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
         const move = { to: "sent", from: ["new"], closeReason: null, by, via: "email" } as const;
         await this.moveOn(client, enquiryId, { ...move, from: [...move.from] });
       }
+      if (outcome === "not_tried") await client.query(SQL_LEAVE_TO_TEAM, [enquiryId]);
       if (outcome === "not_delivered") await noteNotDelivered(client, enquiryId, by);
       return { enquiry, outcome };
     });
@@ -397,6 +405,7 @@ function toAdminEnquiry(row: AdminEnquiryRow): AdminEnquiry {
     consentedAt: row.consented_at?.toISOString() ?? null,
     statusChangedAt: row.status_changed_at?.toISOString() ?? null,
     closeReason: row.close_reason,
+    leftToTeam: row.left_to_team,
     showroomEmailFailed: row.showroom_email_failed,
     showroomContact: {
       phone: row.showroom_phone,

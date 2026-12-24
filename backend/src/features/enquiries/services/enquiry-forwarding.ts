@@ -5,14 +5,12 @@
  * passed on, which tells the buyer. Otherwise, or when it can't be delivered, it stays new and the
  * team is told that someone is waiting. An email that comes back later makes it new again.
  */
+import { AUTOMATIC } from "../../../shared/activity/record-activity.js";
 import { EmailRefusedError } from "../../../shared/email/email-sender.js";
 import type { NewEnquiryAlert } from "../alerts/new-enquiry-alert.js";
 import type { ShowroomEmail } from "../alerts/showroom-email.js";
 import type { AdminEnquiry, ForwardingOutcome } from "../models/enquiry.model.js";
 import type { EnquiryRepository } from "../repositories/enquiry.repository.js";
-
-/** Who did it, in the enquiry's history: nobody on the team. */
-export const AUTOMATIC = "fairquote";
 
 export class EnquiryForwarding {
   constructor(
@@ -37,7 +35,9 @@ export class EnquiryForwarding {
 
   private async emailShowroom(enquiry: AdminEnquiry): Promise<ForwardingOutcome> {
     const { email: address, emailConfirmed } = enquiry.showroomContact;
-    if (enquiry.showroomEmailFailed || !enquiry.consentedAt) return "not_tried";
+    // Decided once: a retry (the team's alert failed, say) doesn't take it back from them.
+    if (enquiry.leftToTeam || enquiry.showroomEmailFailed) return "not_tried";
+    if (!enquiry.consentedAt) return "not_tried";
     if (!this.showroomEmail || !address || !emailConfirmed) return "not_tried";
     try {
       await this.showroomEmail.send(enquiry, address);

@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const api = vi.hoisted(() => ({ send: vi.fn(), confirm: vi.fn() }));
+const api = vi.hoisted(() => ({ send: vi.fn(), confirm: vi.fn(), allowed: true }));
+vi.mock("@/features/account", () => ({ usePermissions: () => ({ can: () => api.allowed }) }));
 vi.mock("@/services/fairquote", async (original) => ({
   ...(await original<object>()),
   sendShowroomEmailCode: api.send,
@@ -45,6 +46,14 @@ describe("a showroom's email address in the list", () => {
     await waitFor(() => expect((confirm as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(confirm);
     await waitFor(() => expect(api.confirm).toHaveBeenCalledWith("deccan-auto", "123456"));
+  });
+
+  it("an editor sees that an admin has to confirm it", () => {
+    api.allowed = false;
+    const { container } = show();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(container.textContent).toContain("An admin has to confirm it");
+    api.allowed = true;
   });
 
   it("asks for nothing once confirmed, or without an address", () => {

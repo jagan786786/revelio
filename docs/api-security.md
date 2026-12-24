@@ -37,7 +37,7 @@ startup. Keep this table in step with the routes.
 | `POST /v1/admin/imports/ex-showroom-prices` (up to 200 rows)                               | staff                    | `prices:publish`                     | yes           | 10/min               |
 | `POST /v1/admin/imports/cars`, `…/showrooms`, `…/pincodes` (up to 200 rows)                | staff                    | `catalogue:manage`                   | yes           | 30/min               |
 | `GET /v1/admin/showrooms`, `POST`, `PUT …/:showroomId`                                     | staff                    | `catalogue:manage`                   | yes           | writes 30/min        |
-| `POST /v1/admin/showrooms/:showroomId/email-check`, `…/confirm` (is this address theirs?)  | staff                    | `catalogue:manage`                   | yes           | 10/min               |
+| `POST /v1/admin/showrooms/:showroomId/email-check`, `…/confirm` (is this address theirs?)  | staff                    | `showroom-emails:confirm` (admin)    | yes           | 10/min               |
 | `GET /v1/admin/variants`, `POST`, `PUT …/:variantId`                                       | staff                    | `catalogue:manage`                   | yes           | writes 30/min        |
 | `GET /v1/admin/areas`, `POST /v1/admin/rtos`, `POST /v1/admin/pincodes`, `PUT …/:pincode`  | staff                    | `catalogue:manage`                   | yes           | writes 30/min        |
 | `GET /v1/admin/enquiries`, `GET …/:enquiryId`, `PATCH`, `POST …/:enquiryId/notes`          | staff                    | `enquiries:manage`                   | yes           | writes 60/min        |
@@ -65,7 +65,7 @@ Routes ask for a **permission**; roles are bundles of permissions
 | `user` (every signed-in buyer) | `account:read-own`, `account:delete-own`, `enquiries:create`, `enquiries:read-own`, `price-checks:own`, `notifications:own` |
 | `editor`                       | the buyer's, `prices:publish`, `offers:publish`, `catalogue:manage`, `overview:read`. No buyer details                      |
 | `support`                      | the buyer's, `enquiries:manage`, `overview:read`. Changes no prices                                                         |
-| `admin`                        | all of the above, `offers:review`, `rules:manage`, `team:manage`, `activity:read`                                           |
+| `admin`                        | all of the above, `offers:review`, `showroom-emails:confirm`, `rules:manage`, `team:manage`, `activity:read`                |
 
 - A user's role is Clerk **public metadata** `{ "role": "admin" }`, which only the server or
   the Clerk dashboard can set. Anything else, or nothing, is `user`. Admins set it on the Team
@@ -110,7 +110,9 @@ sign-out: that protects a shared computer and deletes nothing on the server.)
 - **Passing it on:** the buyer's name, number and message go to the showroom they chose, and nowhere
   else: by hand from the inbox (WhatsApp, after a logged look at the number), or by email when
   `SHOWROOM_ENQUIRY_EMAILS` is on and the showroom has confirmed its address (a code sent there, which
-  it reads out on the phone; valid a day, five tries, stored as a hash). That is the only email with a buyer's details in it, and never in its
+  it reads out on the phone; valid a day, five tries, stored as a hash).
+  Only an admin can do that, not the editor who typed the address, and any change of the address ends
+  it, also when it is changed back. That is the only email with a buyer's details in it, and never in its
   subject.
 - **Broken pages:** the app reports the kind of error, which of our pages, and places in our own code.
   No text of the error: it can quote a buyer's name, and no filter finds every one. The API drops

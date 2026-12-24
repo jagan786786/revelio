@@ -1,6 +1,6 @@
 import type { Pool } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
-import { withTransaction } from "../../../shared/database/transaction.js";
+import { withOpenAccount } from "../../../shared/database/open-account.js";
 import type {
   ConfirmOutcome,
   ShowroomEmailCheckRepository,
@@ -9,17 +9,19 @@ import type {
 
 const MAX_TRIES = 5;
 
+type ShowroomRow = { name: string; email: string | null; email_version: number };
+
 // Locked, so that the address can't change between reading it and using it.
-const SQL_SHOWROOM = `SELECT name, email FROM showrooms WHERE id = $1 FOR SHARE`;
+const SQL_SHOWROOM = `SELECT name, email, email_version FROM showrooms WHERE id = $1 FOR SHARE`;
 
 const SQL_START = `
-  INSERT INTO showroom_email_checks (showroom_id, email, code_hash, created_by)
-  VALUES ($1, $2, $3, $4) RETURNING id`;
+  INSERT INTO showroom_email_checks (showroom_id, email, email_version, code_hash, created_by)
+  VALUES ($1, $2, $3, $4, $5) RETURNING id`;
 
-// Only the latest code counts, for a day, and only for the address the showroom still has.
+// Only the latest code counts, for a day, and only while the address hasn't been changed.
 const SQL_LATEST = `
   SELECT id, code_hash, tries < ${String(MAX_TRIES)} AND confirmed_at IS NULL
-         AND lower(email) = lower($2) AND created_at > now() - interval '1 day' AS usable
+         AND email_version = $2 AND created_at > now() - interval '1 day' AS usable
     FROM showroom_email_checks WHERE showroom_id = $1
    ORDER BY id DESC LIMIT 1 FOR UPDATE`;
 
@@ -33,10 +35,8 @@ export class PostgresShowroomEmailCheckRepository implements ShowroomEmailCheckR
     { showroomId, codeHash, by }: { showroomId: string; codeHash: string; by: string },
     send: (showroom: ShowroomToCheck, checkId: number) => Promise<void>,
   ): Promise<"sent" | "not_found" | "no_email"> {
-    return withTransaction(this.pool, async (client) => {
-      const { rows } = await client.query<{ name: string; email: string | null }>(SQL_SHOWROOM, [
-        showroomId,
-      ]);
+    return withOpenAccount(this.pool, by, async (client) => {
+      const { rows } = await client.query<ShowroomRow>(SQL_SHOWROOM, [showroomId]);
       const showroom = rows[0];
       if (!showroom) return "not_found";
       const { name, email } = showroom;
@@ -44,6 +44,7 @@ export class PostgresShowroomEmailCheckRepository implements ShowroomEmailCheckR
       const stored = await client.query<{ id: number }>(SQL_START, [
         showroomId,
         email,
+        showroom.email_version,
         codeHash,
         by,
       ]);
@@ -61,12 +62,12 @@ export class PostgresShowroomEmailCheckRepository implements ShowroomEmailCheckR
     codeHash: string;
     by: string;
   }): Promise<ConfirmOutcome> {
-    return withTransaction(this.pool, async (client) => {
-      const showroom = await client.query<{ email: string | null }>(SQL_SHOWROOM, [showroomId]);
+    return withOpenAccount(this.pool, by, async (client) => {
+      const showroom = await client.query<ShowroomRow>(SQL_SHOWROOM, [showroomId]);
       if (!showroom.rows[0]) return "not_found";
       const { rows } = await client.query<{ id: number; code_hash: string; usable: boolean }>(
         SQL_LATEST,
-        [showroomId, showroom.rows[0].email],
+        [showroomId, showroom.rows[0].email_version],
       );
       const check = rows[0];
       if (!check?.usable) return "no_code";

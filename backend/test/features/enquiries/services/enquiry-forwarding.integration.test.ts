@@ -8,11 +8,11 @@ type Sent = { to: string[]; subject: string; text: string; key: string | null };
 
 const provider = vi.fn<typeof fetch>();
 let api: Awaited<ReturnType<typeof createIntegrationApp>>;
-const confirm = (showroomId: string, email: string) =>
+const confirm = (showroomId: string) =>
   api.pool.query(
-    `INSERT INTO showroom_email_checks (showroom_id, email, code_hash, created_by, confirmed_at)
-     VALUES ($1, $2, 'x', 'user_editor', now())`,
-    [showroomId, email],
+    `INSERT INTO showroom_email_checks (showroom_id, email, email_version, code_hash, created_by, confirmed_at)
+     SELECT id, email, email_version, 'x', 'user_admin', now() FROM showrooms WHERE id = $1`,
+    [showroomId],
   );
 const start = async (showroomEmails: "on" | "off") => {
   api = await createIntegrationApp({
@@ -25,7 +25,7 @@ const start = async (showroomEmails: "on" | "off") => {
   await api.pool.query(
     "UPDATE showrooms SET email = 'sales@deccan.example' WHERE id = 'deccan-auto'",
   );
-  await confirm("deccan-auto", "Sales@Deccan.example"); // however it was typed
+  await confirm("deccan-auto");
   await api.pool.query("UPDATE showrooms SET email = NULL WHERE id = 'metro-motors'");
 };
 beforeEach(() => {
@@ -134,6 +134,21 @@ describe("with showroom emails on", () => {
     );
     const id = await enquire();
     expect(sent().map((email) => email.to[0])).toEqual(["team@fairquote.example"]);
+    expect((await detail(id)).enquiry.status).toBe("new");
+  });
+
+  it("doesn't take an enquiry back from the team when emailing becomes possible", async () => {
+    await api.pool.query(
+      "UPDATE showrooms SET email = 'new@deccan.example' WHERE id = 'deccan-auto'",
+    );
+    provider.mockImplementationOnce(() => Promise.resolve(new Response("", { status: 503 })));
+    const id = await enquire(); // the team's alert fails, so all of it is tried again
+    await confirm("deccan-auto");
+    await retryNow();
+    expect(sent().map((email) => email.to[0])).toEqual([
+      "team@fairquote.example",
+      "team@fairquote.example",
+    ]);
     expect((await detail(id)).enquiry.status).toBe("new");
   });
 

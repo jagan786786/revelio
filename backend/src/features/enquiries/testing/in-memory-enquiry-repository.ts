@@ -169,6 +169,7 @@ export class InMemoryEnquiryRepository implements EnquiryRepository {
       statusChangedAt: entry.statusChangedAt,
       closeReason: entry.closeReason,
       showroomEmailFailed: false,
+      leftToTeam: false,
       showroomContact: {
         phone: "+914023456700",
         whatsapp: null,

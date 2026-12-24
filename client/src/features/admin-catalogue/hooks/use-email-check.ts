@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { usePermissions } from "@/features/account";
 import {
   adminKeys,
   confirmShowroomEmail,
@@ -14,6 +15,7 @@ import {
 /** Confirming one showroom's email address: send a code there, then enter what they read out. */
 export function useEmailCheck(showroom: AdminShowroom) {
   const queryClient = useQueryClient();
+  const { can } = usePermissions();
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
   const onError = (error: Error) => toast.error(error.message);
@@ -35,6 +37,8 @@ export function useEmailCheck(showroom: AdminShowroom) {
   });
 
   return {
+    /** Not everyone who may type an address may let buyers’ numbers go there. */
+    allowed: can("showroom-emails:confirm"),
     open,
     toggle: () => setOpen((now) => !now),
     code,

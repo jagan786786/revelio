@@ -43,10 +43,20 @@ describe("POST /v1/app-errors", () => {
   });
 
   it("keeps what says where it broke", () => {
-    const place = "_next/static/chunks/0ab-1c.js:1:2345";
+    const place = "_next/static/chunks/0wpo-le6uzxnj.js:1:2345";
     const known = { kind: "TypeError", page: "/admin/offers", digest: "42", reactCode: 418 };
     const report = { ...known, places: ["chrome-extension://x/a.js:1:1", place] };
     expect(appErrorBody.parse(report)).toEqual({ ...known, places: [place] });
-    expect(appErrorBody.parse({ page: "/admin/enquiries?q=ravi" }).page).toBe("other");
+    for (const page of ["/admin/enquiries?q=ravi", "/ravi-teja", "/admin/ravi"]) {
+      expect(appErrorBody.parse({ page }).page).toBe("other");
+    }
+    const words = [
+      "ravi-teja",
+      "chunks/ravi-teja",
+      "chunks/ravitejasharm",
+      "ravi/chunks/0wpo-le6uzxnj",
+    ];
+    const places = words.map((word) => `_next/static/${word}.js:1:1`);
+    expect(appErrorBody.parse({ places }).places).toEqual([]);
   });
 });

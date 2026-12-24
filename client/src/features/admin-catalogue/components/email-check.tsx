@@ -9,7 +9,7 @@ import { useEmailCheck } from "../hooks/use-email-check";
 
 /** Whether the showroom's email address is really theirs, and how to find out. */
 export function EmailCheck({ showroom }: { showroom: AdminShowroom }) {
-  const { open, toggle, code, setCode, busy, send, confirm } = useEmailCheck(showroom);
+  const { allowed, open, toggle, code, setCode, busy, send, confirm } = useEmailCheck(showroom);
   if (!showroom.email) return null;
   if (showroom.emailConfirmed) {
     return (
@@ -23,14 +23,18 @@ export function EmailCheck({ showroom }: { showroom: AdminShowroom }) {
       <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
         <MailQuestion className="size-3.5" aria-hidden /> {showroom.email}, not confirmed: no
         enquiries are emailed there.
-        <button
-          type="button"
-          onClick={toggle}
-          aria-expanded={open}
-          className="font-semibold text-primary hover:underline"
-        >
-          Confirm it
-        </button>
+        {allowed ? (
+          <button
+            type="button"
+            onClick={toggle}
+            aria-expanded={open}
+            className="font-semibold text-primary hover:underline"
+          >
+            Confirm it
+          </button>
+        ) : (
+          "An admin has to confirm it."
+        )}
       </p>
       {open && (
         <form

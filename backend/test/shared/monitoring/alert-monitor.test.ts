@@ -22,6 +22,7 @@ function setUp() {
     emailUp: true,
     /** The one alert that can't be sent. */
     stuck: "",
+    failNext: 0,
   };
   const monitor = new AlertMonitor({
     metrics,
@@ -30,7 +31,7 @@ function setUp() {
         ? Promise.resolve({ failed: state.failed, oldestDueAt: state.oldestDueAt })
         : Promise.reject(new Error("ECONNREFUSED")),
     notify: (alert) => {
-      if (!state.emailUp || alert.name === state.stuck)
+      if (!state.emailUp || alert.name === state.stuck || state.failNext-- > 0)
         return Promise.reject(new Error("no email"));
       told.push(alert);
       return Promise.resolve();
@@ -126,6 +127,16 @@ describe("AlertMonitor", () => {
     state.emailUp = true;
     expect(await nextMinute()).toEqual(["server_errors firing", "server_errors resolved"]);
     expect(await nextMinute()).toEqual([]);
+  });
+
+  it("never says that something is over before saying what", async () => {
+    const { state, nextMinute, requests } = setUp();
+    requests(5, 0.02, "5xx");
+    state.failNext = 1;
+    expect(await nextMinute()).toEqual([]);
+    state.failNext = 1; // the alert fails again; "over" would get through
+    expect(await nextMinute()).toEqual([]);
+    expect(await nextMinute()).toEqual(["server_errors firing", "server_errors resolved"]);
   });
 
   it("one alert that can't be sent holds up no other", async () => {

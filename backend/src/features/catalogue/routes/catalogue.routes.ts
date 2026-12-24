@@ -5,7 +5,7 @@
  *   POST /v1/admin/showrooms               add a showroom
  *   PUT  /v1/admin/showrooms/:showroomId   edit (or deactivate) a showroom
  *   POST /v1/admin/showrooms/:showroomId/email-check          send a code to its address
- *   POST /v1/admin/showrooms/:showroomId/email-check/confirm  the code it read out
+ *   POST /v1/admin/showrooms/:showroomId/email-check/confirm  the code it read out (both showroom-emails:confirm)
  *   GET  /v1/admin/variants                every car, offered or not
  *   POST /v1/admin/variants                add a car we can price
  *   PUT  /v1/admin/variants/:variantId     edit or hide a car
@@ -34,7 +34,11 @@ export function catalogueRoutes(
   app.post("/v1/admin/showrooms", { config: WRITE }, controller.createShowroom);
   app.put("/v1/admin/showrooms/:showroomId", { config: WRITE }, controller.replaceShowroom);
   const emailCheck = "/v1/admin/showrooms/:showroomId/email-check";
-  const checking = { ...ADMIN, rateLimit: { max: 10, timeWindow: "1 minute" } } as const;
+  // Not catalogue:manage: whoever types an address must not be the one who lets buyers' numbers go there.
+  const checking = {
+    access: { permission: "showroom-emails:confirm", network: "admin" },
+    rateLimit: { max: 10, timeWindow: "1 minute" },
+  } as const;
   app.post(emailCheck, { config: checking }, controller.sendEmailCode);
   app.post(`${emailCheck}/confirm`, { config: checking }, controller.confirmEmail);
   app.get("/v1/admin/variants", { config: ADMIN }, controller.listCars);

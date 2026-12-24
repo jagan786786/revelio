@@ -24,14 +24,46 @@ const KINDS = [
   "FairQuoteApiError",
 ] as const;
 
-/** A place in our own built code: "_next/static/chunks/0ab1c.js:1:2345". */
-const PLACE = /^_next\/static\/[\w./~-]{1,150}\.js:\d{1,7}:\d{1,7}$/;
-/** One of our pages: words and dashes, no digits, so no reference or number. */
-const PAGE = /^\/(?:[a-z-]{1,30}(?:\/[a-z-]{1,30}){0,3})?$/;
+/**
+ * A place in our own built code, "_next/static/chunks/0wpo-le6uzxnj.js:1:2345". The build names its
+ * files with 13 characters, the first of them 0 to 4; nothing longer, shorter or with words between
+ * slashes gets in.
+ */
+const PLACE = /^_next\/static\/chunks\/[0-4][\da-z_~-]{12}\.js:\d{1,5}:\d{1,7}$/;
+/** The app's pages (client/src/app). Any other address is "other": it could hold anything. */
+const PAGES = [
+  "/",
+  "/admin",
+  "/admin/activity",
+  "/admin/areas",
+  "/admin/catalogue",
+  "/admin/enquiries",
+  "/admin/offers",
+  "/admin/prices",
+  "/admin/rules",
+  "/admin/team",
+  "/calculator",
+  "/compare",
+  "/how-we-calculate",
+  "/negotiation-pack",
+  "/notifications",
+  "/privacy",
+  "/profile",
+  "/quote-checker",
+  "/settings",
+  "/sign-in",
+  "/sign-in/continue",
+  "/sign-in/reset-password",
+  "/sign-in/tasks",
+  "/sign-up",
+  "/sso-callback",
+  "/terms",
+  "other",
+] as const;
 
 export const appErrorBody = z.object({
   kind: z.enum(KINDS).catch("Error"),
-  page: z.string().regex(PAGE).catch("other"),
+  page: z.enum(PAGES).catch("other"),
   /** Where in our code, innermost first. Places in anything else are left out. */
   places: z
     .array(z.unknown())

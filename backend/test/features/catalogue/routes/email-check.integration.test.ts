@@ -22,7 +22,7 @@ afterEach(async () => {
 const address = (email: string | null) =>
   api.pool.query("UPDATE showrooms SET email = $1 WHERE id = 'deccan-auto'", [email]);
 const PATH = "/v1/admin/showrooms/deccan-auto/email-check";
-const post = (path: string, body?: object, token = "editor-token") =>
+const post = (path: string, body?: object, token = "admin-token") =>
   api.call<{ code: string } | null>(token, "POST", path, body);
 const send = () => post(PATH);
 const confirm = (code: string) => post(`${PATH}/confirm`, { code });
@@ -48,6 +48,8 @@ describe("a showroom's email address", () => {
     expect(await confirmed()).toBe(true);
     await address("someone@else.example");
     expect(await confirmed()).toBe(false);
+    await address("sales@deccan.example"); // back again: it may be somebody else's by now
+    expect(await confirmed()).toBe(false);
   });
 
   it("takes only the latest code, and only for the address it went to", async () => {
@@ -57,6 +59,8 @@ describe("a showroom's email address", () => {
     const second = codeSent();
     if (first !== second) expect((await confirm(first)).body?.code).toBe("wrong_code");
     await address("someone@else.example");
+    expect((await confirm(second)).body?.code).toBe("no_code");
+    await address("sales@deccan.example");
     expect((await confirm(second)).body?.code).toBe("no_code");
   });
 
@@ -77,10 +81,26 @@ describe("a showroom's email address", () => {
     expect(stored.rowCount).toBe(0);
   });
 
-  it("is for staff who manage the catalogue, and the code is never stored", async () => {
-    expect((await post(PATH, undefined, "user-token")).status).toBe(403);
+  it("isn't for those who type the addresses, and the code is never stored", async () => {
+    for (const token of ["editor-token", "support-token", "user-token"]) {
+      expect((await post(PATH, undefined, token)).status).toBe(403);
+      expect((await post(`${PATH}/confirm`, { code: "123456" }, token)).status).toBe(403);
+    }
     await send();
     const { rows } = await api.pool.query("SELECT * FROM showroom_email_checks");
     expect(JSON.stringify(rows)).not.toContain(codeSent());
+  });
+
+  it("leaves no trace of an admin who closes their account while the code is being sent", async () => {
+    let closing: Promise<{ status: number }> | undefined;
+    provider.mockImplementationOnce(async () => {
+      closing = api.call("admin-token", "DELETE", "/v1/me");
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      return new Response("{}");
+    });
+    expect((await send()).status).toBe(204);
+    expect((await closing)?.status).toBeLessThan(300);
+    const { rows } = await api.pool.query("SELECT created_by FROM showroom_email_checks");
+    expect(rows).toEqual([{ created_by: "erased" }]);
   });
 });

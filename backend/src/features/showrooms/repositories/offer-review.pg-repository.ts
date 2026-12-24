@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
+import { quoteVersions } from "../../../shared/database/quote-versions.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import { AlreadyWithdrawnError, RecordNotFoundError } from "../../../shared/domain/admin-entry.js";
 import type { IsoDate } from "../../../shared/utils/types.js";
@@ -7,31 +8,12 @@ import { OfferChangedError } from "../errors/showroom.errors.js";
 import { announceOffer, SQL_LOCK_SHOWROOM } from "./offer-store.js";
 import type { NewReview, OfferReview, OfferReviewRepository } from "./offer-review.repository.js";
 
-// The quote and, through replaces_id, the wrong versions before it.
-const VERSIONS = `
-  WITH RECURSIVE versions AS (
-    SELECT id, replaces_id FROM showroom_offers WHERE id = $1
-    UNION ALL
-    SELECT o.id, o.replaces_id FROM showroom_offers o JOIN versions v ON o.id = v.replaces_id
-  )`;
-
-const SQL_LIST = `${VERSIONS}
+const SQL_LIST = `${quoteVersions("$1")}
   SELECT r.id, r.offer_id AS "offerId", r.reviewed_version AS "reviewedVersion", r.decision,
          r.reviewer_id AS "reviewerId", r.reviewed_at AS "reviewedAt",
          r.evidence_ref AS "evidenceRef", r.reason
     FROM offer_reviews r JOIN versions v ON v.id = r.offer_id
    ORDER BY r.id DESC`;
-
-// Buyers were already told about this deal: this version was approved before, or an earlier one was
-// and buyers could see it. (One taken back before its first day was never announced: its alert finds
-// it withdrawn.)
-const SQL_ALREADY_ANNOUNCED = `${VERSIONS}
-  SELECT 1 FROM offer_reviews r JOIN versions v ON v.id = r.offer_id
-                                JOIN showroom_offers o ON o.id = v.id
-   WHERE r.decision = 'approved'
-     AND (o.withdrawn_at IS NULL
-          OR o.withdrawn_at >= lower(o.valid_during)::timestamp AT TIME ZONE 'Asia/Kolkata')
-   LIMIT 1`;
 
 const SQL_LOCK_OFFER = `
   SELECT showroom_id, variant_id, lower(valid_during) AS valid_from, version,
@@ -71,7 +53,6 @@ export class PostgresOfferReviewRepository implements OfferReviewRepository {
       if (offer.withdrawn) throw new AlreadyWithdrawnError("quote");
       if (offer.version !== review.version) throw new OfferChangedError();
 
-      const announced = await client.query(SQL_ALREADY_ANNOUNCED, [offerId]);
       const saved = await client.query<{ id: number }>(SQL_INSERT, [
         offerId,
         review.version,
@@ -97,7 +78,9 @@ export class PostgresOfferReviewRepository implements OfferReviewRepository {
         // Not the evidence: everyone who reads the log would see it.
         details: { showroomId, variantId, version: review.version, reason: review.reason },
       });
-      if (review.decision === "approved" && !announced.rowCount) {
+      // Also for a correction: a buyer who heard of the wrong version isn't told again
+      // (notification.pg-repository), but one who didn't must be.
+      if (review.decision === "approved") {
         await announceOffer(client, { offerId, showroomId, variantId }, offer.valid_from);
       }
       return { id, version };

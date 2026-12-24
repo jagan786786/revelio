@@ -19,7 +19,7 @@ const NOT_OURS = [
 ];
 const PAGES: readonly string[] = [...Object.values(routes), "/sign-in", "/sign-up"];
 /** "_next/static/chunks/0ab1c.js:1:2345", as every browser writes it somewhere in a stack. */
-const PLACE = /_next\/static\/[\w./~-]+\.js:\d+:\d+/g;
+const PLACE = /_next\/static\/chunks\/[\w~-]+\.js:\d+:\d+/g;
 
 export function reportError(error: unknown): void {
   try {

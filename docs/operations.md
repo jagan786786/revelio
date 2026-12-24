@@ -58,7 +58,7 @@ Prometheus's text format. Scrape each replica by itself; the numbers are per pro
 The API checks itself every minute and emails `ON_CALL_EMAILS` (needs `RESEND_API_KEY` and
 `EMAIL_FROM`) when something breaks, again every hour while it lasts, and when it is over. The same
 goes to the log. An alert that can't be sent is tried again every minute, even if the problem is over
-by then; a restart forgets it, the log doesn't. Each address gets its own email, so a mistyped one
+by then, and "over" never comes before the problem; a restart forgets it, the log doesn't. Each address gets its own email, so a mistyped one
 keeps it from nobody else. After setting it, and whenever that person changes: `npm run alerts:test`, and
 check that it arrived.
 
@@ -85,7 +85,7 @@ Without `SHOWROOM_ENQUIRY_EMAILS`, someone has to pass each enquiry on from the 
 WhatsApp", then "Mark passed to showroom"). To let the API email the showrooms:
 
 1. Set up Resend with your own domain (`RESEND_API_KEY`, `EMAIL_FROM`).
-2. Confirm each showroom's address on Showrooms and cars: "Confirm it", "Send code", then ring the
+2. An admin confirms each showroom's address on Showrooms and cars: "Confirm it", "Send code", then ring the
    showroom on a number you trust (not one from the same email) and enter the code it reads out.
    Enquiries for the others stay in the inbox. A changed address has to be confirmed again.
 3. Set `SHOWROOM_ENQUIRY_EMAILS=on` and `ENQUIRY_ALERT_EMAILS` (told only about the ones left for you).
