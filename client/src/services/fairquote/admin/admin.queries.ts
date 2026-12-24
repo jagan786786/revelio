@@ -1,7 +1,7 @@
 import { listAdminShowrooms } from "../catalogue/catalogue.service";
 import { listInbox } from "../enquiries/enquiries.service";
 import { adminTools } from "./admin.service";
-import type { ActivityEntity, InboxQuery, Page } from "./admin.types";
+import type { ActivityEntity, InboxQuery, Page, QuoteQuery } from "./admin.types";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
 /** Server state of the admin screens: one `queryOptions` per read, all under one key. */
@@ -47,10 +47,17 @@ export const adminPricesQuery = (variantId: string | null) =>
     adminTools().listPrices(variantId, after),
   );
 
-export const adminQuotesQuery = (showroomId: string | null) =>
-  paged([...adminKeys.quotes, showroomId], (after: number | null) =>
-    adminTools().listQuotes(showroomId, after),
+export const adminQuotesQuery = (query: QuoteQuery) =>
+  paged([...adminKeys.quotes, "list", query], (after: number | null) =>
+    adminTools().listQuotes(query, after),
   );
+
+/** Decisions on one quote, with the evidence: reviewers only. */
+export const quoteReviewsQuery = (id: number) =>
+  queryOptions({
+    queryKey: [...adminKeys.quotes, "reviews", id],
+    queryFn: () => adminTools().listQuoteReviews(id),
+  });
 
 export const adminInboxQuery = (query: InboxQuery) =>
   paged([...adminKeys.enquiries, "list", query], async (after: string | null) => {

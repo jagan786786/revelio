@@ -14,6 +14,7 @@ export const ruleChangeSchema = (kind: "percent" | "fixed") =>
       effectiveFrom: z.iso.date("Pick the date it starts"),
       ends: z.enum(["same", "never", "date"]),
       effectiveUntil: z.string(),
+      issuingAuthority: z.string().trim().min(3, "Who published it").max(200),
       sourceReference: source,
       notes: z.string().trim().max(500),
     })

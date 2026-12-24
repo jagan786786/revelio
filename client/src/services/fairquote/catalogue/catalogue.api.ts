@@ -1,4 +1,5 @@
 import type { ApiRequest } from "../http/request";
+import type { Coverage } from "./coverage";
 import { toVariant, type ApiVariant } from "./catalogue.mapper";
 import type { AdminShowroom, CarVariant, NewCar, ShowroomInput } from "./catalogue.types";
 
@@ -8,6 +9,7 @@ export function createCatalogueApi(request: ApiRequest) {
       const body = await request<{ data: ApiVariant[] }>("/v1/variants");
       return body.data.map((variant) => toVariant(variant));
     },
+    getCoverage: () => request<Coverage>("/v1/coverage"),
     /** catalogue:manage / offers:publish: every showroom, active or not. */
     async listAdminShowrooms(): Promise<AdminShowroom[]> {
       return (await request<{ data: AdminShowroom[] }>("/v1/admin/showrooms")).data;

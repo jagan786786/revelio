@@ -1,9 +1,13 @@
-/**
- * Where prices come from. With `NEXT_PUBLIC_FAIRQUOTE_API_URL` set, the fair price comes
- * from the FairQuote API (`backend/`); without it the app runs on the built-in demo data.
- */
-const rawApiUrl = process.env.NEXT_PUBLIC_FAIRQUOTE_API_URL?.trim() ?? "";
+import { resolveApiUrl } from "@/config/api-url";
 
-export const apiBaseUrl: string | null = rawApiUrl ? rawApiUrl.replace(/\/+$/, "") : null;
+/**
+ * Where prices come from: the FairQuote API (`backend/`). Without its address the app runs on
+ * built-in demo data, which a production build has to ask for (config/api-url.ts).
+ */
+export const apiBaseUrl: string | null = resolveApiUrl({
+  url: process.env.NEXT_PUBLIC_FAIRQUOTE_API_URL,
+  demo: process.env.NEXT_PUBLIC_FAIRQUOTE_DEMO,
+  production: process.env.NODE_ENV === "production",
+});
 
 export const isLiveApi = (): boolean => apiBaseUrl !== null;

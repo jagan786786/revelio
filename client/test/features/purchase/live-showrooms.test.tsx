@@ -132,10 +132,11 @@ describe.each([
   });
 });
 
-it("doesn't put real showrooms next to a sample quote", () => {
+it("makes no pack from a sample quote: it asks for the buyer's own", () => {
   buyer.quoteCheck = null;
   show(<NegotiationPackPage />);
-  expect(screen.getByText(/This pack uses a sample quote/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Audit your quote" })).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: /WhatsApp/ })).not.toBeInTheDocument();
   expect(api.compare).not.toHaveBeenCalled();
   noSampleDealer();
 });

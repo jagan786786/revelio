@@ -1,7 +1,16 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { CarFront, Clock, EyeOff, Inbox, Store, TriangleAlert } from "lucide-react";
+import {
+  CarFront,
+  ClipboardCheck,
+  Clock,
+  EyeOff,
+  Inbox,
+  Landmark,
+  Store,
+  TriangleAlert,
+} from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -10,6 +19,7 @@ import { StatGrid, StatTile } from "@/components/shared/stat-tile";
 import { adminNav, routes } from "@/config/navigation";
 import { usePermissions } from "@/features/account";
 import { ListState } from "@/features/admin-shell";
+import { componentLabel } from "@/lib/describe-tax-rule";
 import { daysSince, formatDay } from "@/lib/dates";
 import { overviewQuery, type AdminOverview, type AgedQuote } from "@/services/fairquote";
 
@@ -27,11 +37,23 @@ export function OverviewScreen() {
           developer to look at the outbox.
         </p>
       )}
+      {data.undelivered === 0 && lateBy(data.oldestPendingAt) >= LATE_MINUTES && (
+        <p role="alert" className="flex gap-2 rounded-lg bg-danger-soft p-4 text-sm">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
+          Notifications are {lateBy(data.oldestPendingAt)} minutes late. They go out by themselves
+          once the problem is over; if this stays, tell a developer.
+        </p>
+      )}
+      <ToCheck overview={data} />
       <ToFix overview={data} />
       <Tools />
     </>
   );
 }
+
+const LATE_MINUTES = 10;
+const lateBy = (since: string | null) =>
+  since === null ? 0 : Math.floor((Date.now() - Date.parse(since)) / 60_000);
 
 const waiting = (oldestAt: string | null) => {
   if (oldestAt === null) return "Nobody is waiting";
@@ -111,6 +133,65 @@ function ToFix({ overview }: { overview: AdminOverview }) {
         {carsWithoutPrice.items.map((car) => (
           <FixItem key={car.id} href={routes.adminPrices} title={car.name}>
             Publish its ex-showroom price
+          </FixItem>
+        ))}
+      </FixList>
+    </div>
+  );
+}
+
+/** What buyers don't get, or shouldn't rely on, until someone has looked at it. */
+function ToCheck({ overview }: { overview: AdminOverview }) {
+  const { can } = usePermissions();
+  const { quotesToReview, unreviewedRules, casesWithoutRule } = overview;
+  if (!can("offers:review") && !can("rules:manage")) return null;
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-3">
+      <FixList
+        icon={ClipboardCheck}
+        title="Quotes to review"
+        total={quotesToReview.total}
+        shown={quotesToReview.items.length}
+      >
+        {quotesToReview.items.map((quote) => (
+          <FixItem
+            key={quote.id}
+            href={`${quoteHref(quote)}&review=true`}
+            title={quote.showroomName}
+          >
+            {quote.variantName}, hidden from buyers until approved
+          </FixItem>
+        ))}
+      </FixList>
+      <FixList
+        icon={TriangleAlert}
+        title="Buyers without a price"
+        total={casesWithoutRule.total}
+        shown={casesWithoutRule.items.length}
+      >
+        {casesWithoutRule.items.map((item) => (
+          <FixItem
+            key={`${item.variantId}-${item.stateCode}-${item.problem}`}
+            href={routes.adminRules}
+            title={`${item.name}, ${item.stateCode}`}
+          >
+            {item.problem}
+          </FixItem>
+        ))}
+      </FixList>
+      <FixList
+        icon={Landmark}
+        title="Tax rules to check"
+        total={unreviewedRules.total}
+        shown={unreviewedRules.items.length}
+      >
+        {unreviewedRules.items.map((rule) => (
+          <FixItem
+            key={rule.id}
+            href={routes.adminRules}
+            title={`${componentLabel(rule.component)}, ${rule.place}`}
+          >
+            Compare it with {rule.source}
           </FixItem>
         ))}
       </FixList>

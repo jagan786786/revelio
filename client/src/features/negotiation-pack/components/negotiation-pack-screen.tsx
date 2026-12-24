@@ -12,6 +12,7 @@ import {
   Store,
 } from "lucide-react";
 import Link from "next/link";
+import { EmptyState } from "@/components/shared/empty-state";
 import { InfoNote } from "@/components/shared/info-note";
 import { SectionCard } from "@/components/shared/section-card";
 import { StatGrid, StatTile } from "@/components/shared/stat-tile";
@@ -23,6 +24,20 @@ import { useNegotiationPack } from "../hooks/use-negotiation-pack";
 
 export function NegotiationPackScreen() {
   const { usingSample, pack, nearby, sourceNote, copy, whatsappUrl } = useNegotiationPack();
+  if (!pack) {
+    return (
+      <EmptyState
+        icon={FileCheck2}
+        title="Audit your quote first"
+        description="Your pack is made from your own dealer’s quote: what is fair, what to question and what to say."
+        action={
+          <Button asChild>
+            <Link href={routes.quoteChecker}>Audit your quote</Link>
+          </Button>
+        }
+      />
+    );
+  }
   return (
     <>
       <StatGrid className="mb-6 print:hidden">

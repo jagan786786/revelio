@@ -74,6 +74,35 @@ describe("useQuoteChecker", () => {
     settings.account = { preferences: { buying } };
     rerender();
     expect(result.current.state.quote.fair.ownerType).toBe("company");
+    // …while the fields they left alone still get their saved values.
+    expect(result.current.state.quote.fair).toMatchObject({ pincode: "560034", payment: "cash" });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(api.template).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ownerType: "company", pincode: "560034", payment: "cash" }),
+    );
+  });
+
+  it("a link names some fields; saved settings that load later fill in only the others", async () => {
+    settings.account = null;
+    const { result, rerender } = renderHook(useQuoteChecker, { wrapper });
+    act(() => result.current.startWith({ variantId: "creta-sx-o", payment: "loan" }));
+    settings.account = { preferences: { buying } };
+    rerender();
+    expect(result.current.state.quote.fair).toMatchObject({
+      variantId: "creta-sx-o",
+      payment: "loan",
+      pincode: "560034",
+    });
+  });
+
+  it("has nothing to show until the API's own amounts are here", async () => {
+    let answer: (quote: QuoteCheck) => void = () => undefined;
+    api.template.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { result } = renderHook(useQuoteChecker, { wrapper });
+    expect(result.current.loading).toBe(true);
+    const { variantId, pincode, ownerType, payment } = result.current.state.quote.fair;
+    await act(async () => answer(getQuoteForVariant(variantId, { pincode, ownerType, payment })));
+    await waitFor(() => expect(result.current.loading).toBe(false));
   });
 
   it("neither shows nor saves an audit of a quote that has changed since", async () => {
@@ -99,7 +128,7 @@ describe("useQuoteChecker", () => {
         : Promise.reject(new Error("We don't cover pincode 560034 yet.")),
     );
     const { result } = renderHook(useQuoteChecker, { wrapper });
-    await waitFor(() => expect(result.current.problem).toMatch(/don't cover/));
+    await waitFor(() => expect(result.current.problem?.message).toMatch(/don't cover/));
     covered = true;
     act(() => result.current.retry());
     await waitFor(() => expect(result.current.problem).toBeNull());

@@ -21,6 +21,8 @@ const ACTION: Record<string, string> = {
   "quote.published": "Recorded a quote",
   "quote.corrected": "Corrected a quote",
   "quote.withdrawn": "Withdrew a quote",
+  "quote.approved": "Approved a quote",
+  "quote.rejected": "Rejected a quote",
   "showroom.added": "Added a showroom",
   "showroom.updated": "Changed a showroom",
   "car.added": "Added a car",
@@ -35,10 +37,13 @@ const ACTION: Record<string, string> = {
   "area.pincode_updated": "Changed a pincode",
   "tax_rule.added": "Added a tax rule",
   "tax_rule.replaced": "Changed a tax rule",
+  "tax_rule.reviewed": "Checked a tax rule against its source",
   "tax_rule.undone": "Undid a tax rule change",
   "insurance_band.replaced": "Changed the insurance range",
   "insurance_band.undone": "Undid an insurance range change",
-  "team_member.role_requested": "Asked to change someone’s role (not confirmed)",
+  "team_member.role_requested": "Asked to change someone’s role (not finished)",
+  "team_member.role_failed": "Asked to change someone’s role, but it didn’t happen",
+  "team_member.role_unresolved": "Asked to change someone’s role; check what they have now",
   "team_member.role_changed": "Changed someone’s role",
 };
 

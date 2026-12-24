@@ -23,7 +23,7 @@ const copy = {
 
 export function QuoteCheckerPage() {
   const checker = useQuoteChecker();
-  const { state, dispatch, problem, retry, handleConfirm, variants, confirming } = checker;
+  const { state, dispatch, problem, retry, loading, handleConfirm, variants, confirming } = checker;
   return (
     <>
       <Suspense fallback={null}>
@@ -39,6 +39,7 @@ export function QuoteCheckerPage() {
           onPurchaseChange={checker.changePurchase}
           problem={problem}
           onRetry={retry}
+          loading={loading}
           onAmountChange={(lineId, amount) => dispatch({ type: "amountChanged", lineId, amount })}
           onConfirm={handleConfirm}
         />

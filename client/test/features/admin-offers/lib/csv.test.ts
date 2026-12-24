@@ -8,11 +8,14 @@ const header =
 
 describe("parseCsv", () => {
   it("handles quotes, commas and line breaks inside a cell, and counts lines", () => {
-    expect(parseCsv('a,"b, ""c"""\r\n"two\nlines",d\n\ne,f')).toEqual([
-      { cells: ["a", 'b, "c"'], line: 1 },
-      { cells: ["two\nlines", "d"], line: 2 },
-      { cells: ["e", "f"], line: 5 },
-    ]);
+    expect(parseCsv('a,"b, ""c"""\r\n"two\nlines",d\n\ne,f')).toEqual({
+      ok: true,
+      rows: [
+        { cells: ["a", 'b, "c"'], line: 1 },
+        { cells: ["two\nlines", "d"], line: 2 },
+        { cells: ["e", "f"], line: 5 },
+      ],
+    });
   });
 });
 

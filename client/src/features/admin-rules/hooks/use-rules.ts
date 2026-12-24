@@ -18,6 +18,16 @@ export function useRules() {
       reopenedId === null ? "Rule removed." : "Undone. The rule before it applies again.",
     changes,
   });
+  const [reviewingId, setReviewingId] = useState<number | null>(null);
+  const review = useAdminMutation(
+    ({ id, issuingAuthority }: { id: number; issuingAuthority: string }) =>
+      adminTools().reviewRule(id, issuingAuthority),
+    {
+      success: () => "Recorded that you compared this rule with its source.",
+      changes,
+      onSuccess: () => setReviewingId(null),
+    },
+  );
   const undoInsurance = useAdminMutation((id: number) => adminTools().undoInsurance(id), {
     success: () => "Undone. The range before it applies again.",
     changes,
@@ -32,6 +42,10 @@ export function useRules() {
     setAdding,
     changingId,
     change: setChangingId,
+    reviewingId,
+    startReview: setReviewingId,
+    review: review.mutate,
+    reviewing: review.isPending,
     undoRule: undoRule.mutate,
     undoInsurance: undoInsurance.mutate,
     undoing: undoRule.isPending || undoInsurance.isPending,

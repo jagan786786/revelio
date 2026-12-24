@@ -11,14 +11,15 @@ import { Button } from "@/components/ui/button";
 import { ListState, VersionBadge } from "@/features/admin-shell";
 import { formatDay, formatPeriod } from "@/lib/dates";
 import { formatRupees } from "@/lib/format";
-import type { QuoteRecord } from "@/services/fairquote";
+import type { QuoteRecord, ReviewDecision } from "@/services/fairquote";
 import { useQuoteHistory } from "../hooks/use-quote-history";
+import { QuoteReview } from "./quote-review";
 import { benefitLabel, chargeLabel, sourceLabel } from "../lib/schema";
 
 /** Every recorded quote, newest first, with fixes for a wrong one. */
 export function QuoteHistory({ onCorrect }: { onCorrect: (quote: QuoteRecord) => void }) {
   const state = useQuoteHistory();
-  const { list, withdrawingId, askWithdraw } = state;
+  const { list, withdrawingId, askWithdraw, reviewingId } = state;
   return (
     <SectionCard
       icon={History}
@@ -26,7 +27,7 @@ export function QuoteHistory({ onCorrect }: { onCorrect: (quote: QuoteRecord) =>
       description="A wrong quote is corrected or withdrawn, never deleted."
       bodyClassName="p-0 sm:p-0"
     >
-      <div className="border-b px-5 py-3 sm:px-6">
+      <div className="flex flex-wrap items-center gap-3 border-b px-5 py-3 sm:px-6">
         <FilterSelect
           label="Showroom"
           allLabel="All showrooms"
@@ -34,15 +35,36 @@ export function QuoteHistory({ onCorrect }: { onCorrect: (quote: QuoteRecord) =>
           onChange={state.setShowroomId}
           options={state.showrooms.map((s) => ({ value: s.id, label: `${s.name} · ${s.area}` }))}
         />
+        <Button
+          size="sm"
+          variant={state.toReview ? "default" : "outline"}
+          aria-pressed={state.toReview}
+          onClick={() => state.setToReview(!state.toReview)}
+        >
+          To review only
+        </Button>
       </div>
-      <ListState {...list} empty={list.items.length === 0} emptyText="No quotes recorded yet." />
+      <ListState
+        {...list}
+        empty={list.items.length === 0}
+        emptyText={state.toReview ? "No quote is waiting for a review." : "No quotes recorded yet."}
+      />
       <ul className="divide-y">
         {list.items.map((quote) => (
           <li key={quote.id} className="space-y-3 px-5 py-4 sm:px-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <QuoteSummary quote={quote} />
               {quote.state !== "withdrawn" && (
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  {state.canReview && (
+                    <Button
+                      size="sm"
+                      variant={quote.review === null ? "default" : "outline"}
+                      onClick={() => state.review(quote.id)}
+                    >
+                      {quote.review === null ? "Review" : "Review again"}
+                    </Button>
+                  )}
                   <Button size="sm" variant="outline" onClick={() => onCorrect(quote)}>
                     Correct
                   </Button>
@@ -53,6 +75,10 @@ export function QuoteHistory({ onCorrect }: { onCorrect: (quote: QuoteRecord) =>
               )}
             </div>
             <QuoteLines quote={quote} />
+            {reviewingId === quote.id && (
+              // A fresh form for each version: a decision is about what is on screen.
+              <QuoteReview key={quote.version} quote={quote} onDone={() => state.review(null)} />
+            )}
             {withdrawingId === quote.id && (
               <ReasonPrompt
                 question="Buyers stop seeing this quote at once. The showroom’s quote before it, if there is one, applies again."
@@ -78,6 +104,7 @@ function QuoteSummary({ quote }: { quote: QuoteRecord }) {
       <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
         {quote.showroomName}
         <VersionBadge state={quote.state} />
+        {quote.state !== "withdrawn" && <ReviewBadge review={quote.review} />}
         {live && quote.age === "old" && <Badge variant="warning">Getting old</Badge>}
         {live && quote.age === "hidden" && <Badge variant="danger">Too old, hidden</Badge>}
       </p>
@@ -91,8 +118,30 @@ function QuoteSummary({ quote }: { quote: QuoteRecord }) {
         {quote.withdrawnReason
           ? `Withdrawn: ${quote.withdrawnReason}`
           : `${sourceLabel[quote.source]}, collected ${formatDay(quote.collectedOn)}`}
+        {!quote.withdrawnReason && ` · ${shown(quote)}`}
       </p>
     </div>
+  );
+}
+
+/** Whether buyers see it, and until when. */
+const shown = ({ visibility, shownUntil }: QuoteRecord) =>
+  ({
+    visible: `Buyers see it until ${formatDay(shownUntil)}`,
+    waiting_for_review: `Hidden until reviewed, then shown until ${formatDay(shownUntil)}`,
+    rejected: "Hidden: rejected",
+    upcoming: `Not started, then shown until ${formatDay(shownUntil)}`,
+    expired: "Hidden: it has ended",
+    too_old: `Hidden since ${formatDay(shownUntil)}: too old`,
+    withdrawn: "Hidden: withdrawn",
+  })[visibility];
+
+function ReviewBadge({ review }: { review: ReviewDecision | null }) {
+  if (review === null) return <Badge variant="warning">To review</Badge>;
+  return review === "approved" ? (
+    <Badge variant="success">Approved</Badge>
+  ) : (
+    <Badge variant="danger">Rejected</Badge>
   );
 }
 

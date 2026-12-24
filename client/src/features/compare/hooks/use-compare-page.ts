@@ -17,6 +17,7 @@ import {
   type ShowroomComparison,
 } from "@/services/fairquote";
 import { summarizeShowrooms } from "../lib/summarize-showrooms";
+import { useAlertedOffer } from "./use-alerted-offer";
 import { useCompareFilters } from "./use-compare-filters";
 
 /**
@@ -53,6 +54,7 @@ export function useComparePage(initialData: ShowroomComparison | null) {
     placeholderData: keepPreviousData,
   });
   const data = query.data ?? initialData;
+  const alerted = useAlertedOffer(filters.offerId, query.isPlaceholderData ? null : data);
 
   const selectFromMap = (showroomId: string) => {
     filters.setView("list");
@@ -73,8 +75,10 @@ export function useComparePage(initialData: ShowroomComparison | null) {
     origin,
     /** True while the first live board is loading (nothing to show yet). */
     loading: data === null && query.isPending,
-    summary: summarizeShowrooms(data?.showrooms ?? []),
-    failed: query.isError,
+    summary: summarizeShowrooms(data),
+    alerted,
+    /** Why the board didn't load, if it didn't. */
+    problem: query.isError ? query.error : null,
     refreshing: query.isPlaceholderData,
     retry: () => void query.refetch(),
     expanded,

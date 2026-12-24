@@ -6,3 +6,5 @@
 export { usePurchase } from "./hooks/use-purchase";
 export { usePurchaseParams } from "./hooks/use-purchase-params";
 export { useNearbyShowrooms, type NearbyShowrooms } from "./hooks/use-nearby-showrooms";
+export { PriceProblem } from "./components/price-problem";
+export { CoverageNote } from "./components/coverage-note";

@@ -34,7 +34,7 @@ export function useImportFile<Row>({ noun, parse, send, changes, onSaved }: Impo
         if (saved) return `Saved ${String(rows.length)} ${noun}`;
         return rows.every((row) => row.ok)
           ? "Every row is fine. Nothing is saved yet."
-          : "Some rows need fixing. Nothing was saved.";
+          : "Some rows need a look. Nothing was saved.";
       },
       changes,
       onSuccess: (result) => {
@@ -80,11 +80,13 @@ export function useImportFile<Row>({ noun, parse, send, changes, onSaved }: Impo
     canConfirm: problems.length > 0 && problems.every((problem) => problem.unusual),
     working: request.isPending,
     save: () => run({ save: true, confirmUnusual: false }),
+    // Yes to exactly the warnings on screen: a row that is odd for another reason by now asks
+    // again, and nothing of the file is saved meanwhile.
     saveAnyway: () =>
       run({
         save: true,
         confirmUnusual: true,
-        reviewedWarnings: report?.rows.map((row) => row.problem),
+        approvals: report?.rows.map((row) => row.approval ?? null),
       }),
   };
 }

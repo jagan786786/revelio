@@ -24,6 +24,8 @@ jobs:
       - run: npm run lint
       - run: npm run test
       - run: npm run build
+        env:
+          NEXT_PUBLIC_FAIRQUOTE_API_URL: https://api.example.com # a build without it is refused
 
   api:
     name: API (backend/)

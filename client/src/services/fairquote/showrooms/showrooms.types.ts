@@ -1,3 +1,4 @@
+import type { OfferSource } from "../admin/admin.types";
 import type { CarVariant } from "../catalogue/catalogue.types";
 
 export type ShowroomHighlight = { label: string; tone: "positive" | "negative" | "neutral" };
@@ -29,6 +30,9 @@ export type Showroom = {
   badges: ShowroomBadge[];
   confidence: ShowroomConfidence;
   verifiedDaysAgo?: number;
+  /** Live API only: what kind of quote this is, and the day we collected it. */
+  source?: OfferSource;
+  collectedOn?: string;
   highlights: ShowroomHighlight[];
   history: { label: string; amount: number }[];
   /** Live API only: the quote this price comes from, quoted on an enquiry. */
@@ -37,9 +41,23 @@ export type Showroom = {
   contact?: ShowroomContact;
 };
 
+/** The cheapest and dearest complete quote (rupees), over every showroom that matched. */
+export type PriceRange = { completeQuotes: number; lowest: number; highest: number };
+
 export type ShowroomComparison = {
   variant: CarVariant;
   radiusKm: number;
+  /** Showrooms that matched. The list can be shorter: it stops at the API's page size. */
+  total: number;
+  /** Null when no quote is complete. */
+  priceRange: PriceRange | null;
   showrooms: Showroom[];
   sourceNote: string;
+};
+
+export type OfferStatus = {
+  offerId: number;
+  variantId: string;
+  showroomName: string;
+  status: "available" | "expired" | "withdrawn";
 };
