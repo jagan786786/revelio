@@ -38,32 +38,39 @@ npm run db:seed             # migrations + Hyderabad demo catalogue
 npm run dev                 # http://localhost:8080, reloads on change
 ```
 
-| Script                     | What it does                                          |
-| -------------------------- | ----------------------------------------------------- |
-| `npm run dev`              | Start with reload, reading `.env`                     |
-| `npm run build` / `start`  | Compile to `dist/` / run the compiled app             |
-| `npm run db:migrate`       | Apply pending migrations                              |
-| `npm run db:seed`          | Migrations, then the demo catalogue (safe to repeat)  |
-| `npm run check`            | Typecheck, lint, unit tests                           |
-| `npm run test:integration` | Postgres tests (needs `TEST_DATABASE_URL`, see below) |
+| Script                      | What it does                                          |
+| --------------------------- | ----------------------------------------------------- |
+| `npm run dev`               | Start with reload, reading `.env`                     |
+| `npm run build` / `start`   | Compile to `dist/` / run the compiled app             |
+| `npm run db:migrate`        | Apply pending migrations                              |
+| `npm run db:seed`           | Migrations, then the demo catalogue (safe to repeat)  |
+| `npm run check`             | Typecheck, lint, unit tests                           |
+| `npm run test:integration`  | Postgres tests (needs `TEST_DATABASE_URL`, see below) |
+| `npm run db:backup`         | A dump, and a description of what it holds            |
+| `npm run db:verify-restore` | Restore it into an empty database and compare         |
+| `npm run alerts:test`       | Send the on-call owner a test alert                   |
+| `npm run load:test`         | Play buyers against a copy, and print the p95         |
 
 ## API
 
 All responses are JSON. Money is always **integer paise** in fields ending in `Paise`
 (₹15,25,000 is `152500000`), so the unit is never ambiguous and no float crosses the wire.
 
-| Method & path                   | Auth | Purpose                                                                                                                                                                         |
-| ------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /v1/variants`              | —    | Cars we can price                                                                                                                                                               |
-| `GET /v1/fair-price`            | —    | Fair on-road breakdown                                                                                                                                                          |
-| `GET /v1/me`                    | user | The signed-in caller: user id, role, session                                                                                                                                    |
-| `POST /v1/quote-audits`         | —    | A dealer quote checked line by line: fair amount, overcharge and verdict (fair / overcharged / refusable) per line, totals, and the whole fair price it was checked against     |
-| `GET /v1/showrooms`             | —    | Showrooms near a pincode for a car, ranked (`sort=value\|price\|distance\|delivery`): what you pay, value price after included extras, reasons, badges, contacts, price history |
-| `GET /v1/showrooms/:showroomId` | —    | One showroom: address, hours, contact, current offers                                                                                                                           |
-| `POST /v1/enquiries`            | user | Contact a showroom; needs an `Idempotency-Key` header; returns call / WhatsApp / email links                                                                                    |
-| `GET /v1/enquiries`             | user | My enquiries                                                                                                                                                                    |
-| `GET /healthz`                  | —    | Liveness: the process is up                                                                                                                                                     |
-| `GET /readyz`                   | —    | Readiness: the database answers                                                                                                                                                 |
+| Method & path                      | Auth  | Purpose                                                                                                                                                                         |
+| ---------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/variants`                 | —     | Cars we can price                                                                                                                                                               |
+| `GET /v1/fair-price`               | —     | Fair on-road breakdown                                                                                                                                                          |
+| `GET /v1/me`                       | user  | The signed-in caller: user id, role, session                                                                                                                                    |
+| `POST /v1/quote-audits`            | —     | A dealer quote checked line by line: fair amount, overcharge and verdict (fair / overcharged / refusable) per line, totals, and the whole fair price it was checked against     |
+| `GET /v1/showrooms`                | —     | Showrooms near a pincode for a car, ranked (`sort=value\|price\|distance\|delivery`): what you pay, value price after included extras, reasons, badges, contacts, price history |
+| `GET /v1/showrooms/:showroomId`    | —     | One showroom: address, hours, contact, current offers                                                                                                                           |
+| `POST /v1/enquiries`               | user  | Contact a showroom; needs an `Idempotency-Key` header; returns call / WhatsApp / email links                                                                                    |
+| `GET /v1/enquiries`                | user  | My enquiries                                                                                                                                                                    |
+| `GET /v1/showroom-offers/:offerId` | —     | Whether the quote an alert was about can still be had: `available`, `expired` or `withdrawn`                                                                                    |
+| `GET /v1/coverage`                 | —     | Where we have prices, and how many quotes for which car                                                                                                                         |
+| `GET /healthz`                     | —     | Liveness: the process is up                                                                                                                                                     |
+| `GET /metrics`                     | token | Prometheus metrics, when `METRICS_TOKEN` is set                                                                                                                                 |
+| `GET /readyz`                      | —     | Readiness: the database answers                                                                                                                                                 |
 
 The admin endpoints (prices, quotes, imports, showrooms, cars, areas, enquiries, tax rules,
 insurance, team, overview, activity) are listed at the top of `src/routes.ts`, and who may call
@@ -130,18 +137,18 @@ Every error is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem wit
 }
 ```
 
-| Status | `code`                                                                              |
-| ------ | ----------------------------------------------------------------------------------- |
-| 400    | `invalid_request` (with an `errors` list of fields)                                 |
-| 401    | `unauthenticated`                                                                   |
-| 403    | `forbidden`                                                                         |
-| 404    | `variant_not_found`, `pincode_not_served`, `price_not_available`, `route_not_found` |
-| 409    | `price_version_conflict`                                                            |
-| 413    | `payload_too_large`                                                                 |
-| 422    | `rule_not_available`, `insurance_not_available`, `state_not_served`                 |
-| 429    | `rate_limited` (with `Retry-After`)                                                 |
-| 500    | `internal_error` (details only in the logs)                                         |
-| 503    | `not_ready`                                                                         |
+| Status | `code`                                                                                                    |
+| ------ | --------------------------------------------------------------------------------------------------------- |
+| 400    | `invalid_request` (with an `errors` list of fields)                                                       |
+| 401    | `unauthenticated`                                                                                         |
+| 403    | `forbidden`                                                                                               |
+| 404    | `variant_not_found`, `pincode_not_served`, `price_not_available`, `route_not_found`                       |
+| 409    | `price_version_conflict`, `offer_changed`, `rule_gap`                                                     |
+| 413    | `payload_too_large`                                                                                       |
+| 422    | `rule_not_available`, `insurance_not_available`, `state_not_served`, `rules_incomplete`, `cannot_approve` |
+| 429    | `rate_limited` (with `Retry-After`)                                                                       |
+| 500    | `internal_error` (details only in the logs)                                                               |
+| 503    | `not_ready`                                                                                               |
 
 ## Architecture
 
@@ -311,7 +318,7 @@ For each charge (road tax, cess, registration, HSRP, smart card, TCS, hypothecat
 | Browser            | CSP `default-src 'none'`, nosniff, frame-ancestors none, HSTS in production                 |
 | CORS               | Explicit origin allowlist; bearer tokens, no cookies                                        |
 | Information leaks  | 5xx bodies are generic; details go to logs with the request id                              |
-| Secrets in logs    | `Authorization` and `Cookie` headers redacted                                               |
+| Secrets in logs    | `Authorization` and `Cookie` headers redacted; no query strings, no refused rows            |
 | Audit              | `admin_activity`: who changed what, written in the same transaction as the change           |
 | Container          | Non-root user, production dependencies only                                                 |
 
@@ -326,6 +333,8 @@ For each charge (road tax, cess, registration, HSRP, smart card, TCS, hypothecat
 | `APP_URL`                 | The app's address, for the links in emails                                                             |
 | `QUOTE_OLD_AFTER_DAYS`    | From this age a quote is listed as "getting old" on the admin home. Default 15                         |
 | `QUOTE_HIDDEN_AFTER_DAYS` | From this age buyers don't see it. Default 45                                                          |
+| `ON_CALL_EMAILS`          | Who is emailed when the API is in trouble (needs the Resend variables)                                 |
+| `METRICS_TOKEN`           | Turns `GET /metrics` on                                                                                |
 
 ### Setting up Clerk for the admin route
 
@@ -392,9 +401,9 @@ after, so they never touch your data. CI runs both suites against `postgres:16`.
 
 ## Known limits
 
-- **Rates are indicative.** Road tax slabs come from a secondary source and don't cover
-  company-owned cars (the API says so with a `422`). Registration, HSRP and smart card fees
-  are indicative. Every rule cites its source; verify against Telangana Transport Department
+- **Some rates are indicative.** Road tax follows G.O.Ms. No. 53, but registration, HSRP, smart card and
+  hypothecation fees and the electric waiver cite secondary sources. The admin home lists every rule
+  nobody has compared with the authority's text. Every rule cites its source; verify against Telangana Transport Department
   notifications before launch.
 - **Telangana only**, four demo cars and four Hyderabad pincodes.
 - **Rate limits are per instance.** With more than one instance, point `@fastify/rate-limit`

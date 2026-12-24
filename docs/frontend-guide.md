@@ -11,7 +11,7 @@ equivalent is [design-review.md](design-review.md); the folder map is in
 | **Feature folders (FSD-lite / Bulletproof React)** | `features/<f>/{<f>-page, components, hooks, lib, index.ts}`               | A feature is used only through its `index.ts`. Features don't import each other's internals. Enforced by ESLint.                   |
 | **Layers**                                         | app → features → components / hooks / providers → services / lib / config | Shared layers never import a feature (ESLint). Code used by two features moves down to `components/shared` or `lib`.               |
 | **Server first**                                   | Pages, layouts, static sections                                           | `"use client"` only where there is interaction, browser storage or the signed-in user. Push it as deep as possible.                |
-| **Server state: TanStack Query**                   | `services/fairquote/<domain>/<domain>.queries.ts` (keys + `queryOptions`)                   | Never fetch in `useEffect`. Server Components fetch the first data; pass it as `initialData`.                                      |
+| **Server state: TanStack Query**                   | `services/fairquote/<domain>/<domain>.queries.ts` (keys + `queryOptions`) | Never fetch in `useEffect`. Server Components fetch the first data; pass it as `initialData`.                                      |
 | **URL state: nuqs**                                | e.g. `features/compare/hooks/use-compare-filters.ts`                      | Anything a user would expect to survive refresh or share (filters, tabs, sort).                                                    |
 | **The purchase**                                   | `features/purchase`, `lib/purchase-link.ts`                               | Read the car, pincode, buyer and payment with `usePurchase()`; link to a page with `purchaseHref()`. Never rebuild one from parts. |
 | **Local UI state**                                 | `useState` / `useReducer` in the component or its hook                    | Open/closed, hover, form drafts.                                                                                                   |
@@ -22,6 +22,17 @@ equivalent is [design-review.md](design-review.md); the folder map is in
 | **Provider**                                       | `providers/index.tsx`                                                     | App-wide only: Clerk, query cache, URL adapter, toasts.                                                                            |
 | **Error boundaries**                               | `app/error.tsx`, `app/(app)/error.tsx`                                    | A page error keeps the shell usable. Add a closer `error.tsx` for a section that can fail on its own.                              |
 | **Forms**                                          | react-hook-form + Zod (`lib/` schema)                                     | One schema validates the form and types the values.                                                                                |
+
+Live or demo:
+
+- A production build needs `NEXT_PUBLIC_FAIRQUOTE_API_URL` and stops without it
+  (`config/api-url.ts`). `NEXT_PUBLIC_FAIRQUOTE_DEMO=true` builds the demo on purpose.
+- **Never fall back to sample data when live.** While an answer is on its way show a skeleton
+  (`CardSkeleton`); when it fails show `<PriceProblem>` (`features/purchase`), which tells "we don't
+  cover this" (with what we do cover) from "it didn't load" (with a retry).
+- **Settings load after the page.** Track what the buyer changed field by field, and let saved values
+  fill in only the rest (`use-quote-checker`, `use-calculator-form`).
+- Totals and ranges over a list come from the API (`total`, `priceRange`): a page of it can't know.
 
 Reference implementations:
 

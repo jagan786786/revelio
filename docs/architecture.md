@@ -92,7 +92,7 @@ backend/src/
 │   ├── insurance/           replace and undo insurance bands
 │   ├── account/              GET /v1/me, /v1/me/data (export, erase)   PERSONAL_DATA_TABLES: every user_id table
 │   ├── quote-audit/          POST /v1/quote-audits   engine/ (Strategy per line kind), models/ (FairPriceSource port)
-│   ├── showrooms/            GET /v1/showrooms(/:id), admin quotes and import   engine/ (offer evaluator + reason rules, ranking strategies)
+│   ├── showrooms/            GET /v1/showrooms(/:id), admin quotes, reviews and import   engine/ (offer evaluator + reason rules, ranking strategies, offer visibility)
 │   ├── enquiries/            POST/GET /v1/enquiries, admin inbox, notes   status STATE MACHINE, notifiers/ (Observer + Composite), alerts/ (email), data retention
 │   ├── catalogue/            admin showrooms, cars and areas (RTOs, pincodes)
 │   ├── activity/             GET /v1/admin/activity: who changed what
@@ -100,7 +100,9 @@ backend/src/
 │   ├── team/                 /v1/admin/team: staff roles, kept in Clerk
 │   ├── price-checks/         a buyer's saved checks (idempotent upsert)
 │   ├── notifications/        in-app notifications + settings; listens to enquiries and showrooms
-│   └── health/               GET /healthz, /readyz   index.ts, routes/, controllers/
+│   └── health/               GET /healthz, /readyz, /metrics   index.ts, routes/, controllers/
+│
+├── ops/                      run by hand: backup and restore check, load test, test alert
 │
 └── shared/                   reusable code every feature may use (never imports a feature)
     ├── auth/clerk.ts                 SINGLETON: the one Clerk connection (verifier + API client)
@@ -108,6 +110,10 @@ backend/src/
     ├── activity/record-activity.ts   writes the activity log, in the change's own transaction
     ├── domain/admin-entry.ts         checks on what admins type (dates, unusual amounts)
     ├── database/import-rows.ts       many rows from a file: all saved, or none
+    ├── database/visible-offer.ts     SQL for "a buyer may see this quote", used by every such read
+    ├── database/rule-coverage.ts     refuses a change that leaves a car without exactly one rule
+    ├── domain/nearby.ts              how far "nearby" is, for the Showrooms page and for alerts
+    ├── monitoring/                   metrics.ts (counts, times), alert-monitor.ts, on-call.ts
     ├── email/email-sender.ts         sends email (Resend)
     ├── middleware/auth.ts            requireUser, requireRole, principalOf
     ├── errors/problem.ts             error → problem+json
@@ -251,10 +257,10 @@ flowchart LR
 | **Components**  | `features/<f>/components/`                                                                 | UI used only by that feature                                                                |
 | **Hooks**       | `features/<f>/hooks/`                                                                      | State and effects for that feature (`useAccount`, `useFinishAuth`, `useSignOut`)            |
 | **Logic**       | `features/<f>/lib/`                                                                        | Pure functions and Zod schemas, unit-tested                                                 |
-| **Service** | `services/fairquote/<domain>/<domain>.service.ts` | Selects the live API or demo data for each operation |
-| **API client** | `services/fairquote/<domain>/<domain>.api.ts` | Sends requests through `http/request.ts`, which handles session tokens and errors |
-| **Models**      | `services/fairquote/<domain>/<domain>.types.ts`                                                             | Types every page works with (`FairPrice`, `Showroom`, …)                                    |
-| **Mappers**     | `services/fairquote/<domain>/<domain>.mapper.ts`                                                   | API JSON (paise) → models (rupees); contact links allow-listed                              |
+| **Service**     | `services/fairquote/<domain>/<domain>.service.ts`                                          | Selects the live API or demo data for each operation                                        |
+| **API client**  | `services/fairquote/<domain>/<domain>.api.ts`                                              | Sends requests through `http/request.ts`, which handles session tokens and errors           |
+| **Models**      | `services/fairquote/<domain>/<domain>.types.ts`                                            | Types every page works with (`FairPrice`, `Showroom`, …)                                    |
+| **Mappers**     | `services/fairquote/<domain>/<domain>.mapper.ts`                                           | API JSON (paise) → models (rupees); contact links allow-listed                              |
 | **Demo**        | `services/fairquote/demo/`                                                                 | Demo data and the same Telangana rules as the API                                           |
 | **State**       | `providers/`                                                                               | Workspace store and quote check (per-user browser storage, `lib/user-storage.ts`), UI store |
 | **Shared UI**   | `components/ui` (primitives), `components/shared` (app parts), `components/layout` (shell) | Reused across features                                                                      |

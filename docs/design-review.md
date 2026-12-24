@@ -182,9 +182,26 @@ Tests (under `backend/test/`): `features/notifications/services/delivery.integra
 | An audit returns the whole fair price it used                                                        | If a price changes while the page is open, no screen mixes the old range with new lines |
 | The list is cut to 50 after complete quotes are put first                                            | Otherwise 50 partial quotes could hide the one real price                               |
 | A quote's alert waits for the day the quote starts, and is checked again before it is sent           | The page it opens must show the quote                                                   |
-| A role change is logged before Clerk is asked, and marked done after                                 | The two can't be saved together. An unfinished entry is visible; a missing one isn't    |
+| A role change is logged before Clerk is asked, and closed after (see 10)                             | The two can't be saved together. An unfinished entry is visible; a missing one isn't    |
 | "Save anyway" sends back the warning it answers                                                      | A yes to one comparison isn't a yes to another                                          |
 | A purchase (car, pincode, buyer, payment) travels whole, in the link or from the latest check        | Part of one gives a right answer to the wrong question                                  |
+
+### 10. Ready for a pilot (December 2026)
+
+| Decision                                                                                                                  | Why                                                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Buyers see a quote only after a reviewer has approved that version (`offer_reviews`)                                      | Whoever types a quote can't be the one who vouches for it. Quotes from before 0014 wait too: nobody had checked them                                                         |
+| A corrected quote is a new version with no decision; the old one keeps its own                                            | An approval was of other amounts                                                                                                                                             |
+| A decision names the version it was made on (`409 offer_changed` if it moved on)                                          | Two reviewers, or a correction meanwhile, can't turn a yes to one thing into a yes to another                                                                                |
+| Alerts are stored when a quote is approved, with the decision and the log entry                                           | An alert must never lead to a hidden quote. All three commit or none                                                                                                         |
+| "May buyers see it" is one SQL fragment and one pure function, compared by a test over every case                         | The search needs SQL, the admin page needs the reason                                                                                                                        |
+| Imported prices are approved row by row; an approval fits one row, amount and earlier price                               | A price published after the preview made another row odd, and the old "yes to all" covered it unseen                                                                         |
+| A role change gets its log entry's id before Clerk is asked, and closes that entry                                        | With two admins changing one person, "the latest request" was someone else's. Clerk keeps the id, so an interrupted change is settled later as changed, failed or unresolved |
+| A price isn't published when a buyer of that car would get no tax rule, or two; a rule isn't ended when that would follow | Better to refuse the admin than the buyer. An advisory lock makes prices and rules wait for each other                                                                       |
+| The price range is worked out over every match, before the list is cut                                                    | The dearest complete quote is on the last page                                                                                                                               |
+| Alerts and the Showrooms page share one radius, and the link carries the whole purchase and the quote                     | A buyer 23 km away was told about a quote the page then didn't list                                                                                                          |
+| `/metrics` and the alert monitor are our own (about 250 lines), without a client library                                  | Six numbers. The names are Prometheus's format, so a real system can take over                                                                                               |
+| A backup is dumped and described from one snapshot, then compared after restoring                                         | A row count taken a second later would differ for no reason, and people learn to ignore it                                                                                   |
 
 ## Checklist for new backend code
 
@@ -218,3 +235,5 @@ Ask these before opening a PR:
 - [ ] Are failures never cached?
 - [ ] If something must happen after a commit (tell someone), is it an outbox event, and is its handler idempotent?
 - [ ] Does shutdown close what this code opened?
+- [ ] Does a log line, or an error that will be logged, hold a name, number or message?
+- [ ] Does each test set up what it needs? Run the file alone, and with `--sequence.shuffle.tests`.
