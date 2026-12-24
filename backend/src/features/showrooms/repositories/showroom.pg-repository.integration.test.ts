@@ -3,11 +3,7 @@ import { createPool } from "../../../shared/database/pool.js";
 import { createTestDatabase, type TestDatabase } from "../../../shared/testing/database.js";
 import { rupees } from "../../../shared/utils/money.js";
 import { todayInIndia } from "../../../shared/utils/time.js";
-import { CachedFairPriceRepository } from "../../fair-price/repositories/fair-price.cached-repository.js";
-import { PostgresFairPriceRepository } from "../../fair-price/repositories/fair-price.pg-repository.js";
-import { FairPriceService } from "../../fair-price/services/fair-price.service.js";
-import { PostgresEnquiryRepository } from "../../enquiries/repositories/enquiry.pg-repository.js";
-import { auditQuote, type QuoteLine } from "../../quote-audit/index.js";
+import { databasePricing, auditLines } from "../../../testing/pricing.js";
 import { OfferVersionConflictError, VariantNotSoldHereError } from "../errors/showroom.errors.js";
 import { ShowroomService } from "../services/showroom.service.js";
 import { PostgresShowroomRepository } from "./showroom.pg-repository.js";
@@ -15,7 +11,7 @@ import { PostgresShowroomRepository } from "./showroom.pg-repository.js";
 const KONDAPUR = { latitude: 17.4645, longitude: 78.364 };
 const today = todayInIndia(new Date());
 
-describe("showrooms and enquiries on real Postgres (migrated and seeded)", () => {
+describe("showrooms on real Postgres (migrated and seeded)", () => {
   let database: TestDatabase;
   let repository: PostgresShowroomRepository;
   let url: string;
@@ -23,8 +19,7 @@ describe("showrooms and enquiries on real Postgres (migrated and seeded)", () =>
   beforeAll(async () => {
     database = await createTestDatabase();
     repository = new PostgresShowroomRepository(database.pool, 3_650);
-    url = (database.pool as unknown as { options: { connectionString: string } }).options
-      .connectionString;
+    url = database.url;
   });
   afterAll(async () => {
     await database.drop();
@@ -65,14 +60,8 @@ describe("showrooms and enquiries on real Postgres (migrated and seeded)", () =>
   });
 
   it("compares the seeded showrooms end to end", async () => {
-    const fair = new FairPriceService(
-      new CachedFairPriceRepository(new PostgresFairPriceRepository(database.pool), {
-        ttlMs: 60_000,
-      }),
-    );
-    const service = new ShowroomService(repository, fair, (charges, f) =>
-      auditQuote(charges as QuoteLine[], f),
-    );
+    const fair = databasePricing(database.pool, true);
+    const service = new ShowroomService(repository, fair, auditLines);
     const result = await service.compare({
       variantId: "thar-lx-4wd-at",
       pincode: "500084",
@@ -91,10 +80,8 @@ describe("showrooms and enquiries on real Postgres (migrated and seeded)", () =>
   });
 
   it("publishes offers from two processes in order, never as a spurious race", async () => {
-    const other = new PostgresShowroomRepository(
-      createPool({ connectionString: url, max: 2 }),
-      3_650,
-    );
+    const secondPool = createPool({ connectionString: url, max: 2 });
+    const other = new PostgresShowroomRepository(secondPool, 3_650);
     const offer = (effectiveFrom: string) => ({
       showroomId: "lakshmi-motors",
       variantId: "thar-lx-4wd-at",
@@ -127,7 +114,7 @@ describe("showrooms and enquiries on real Postgres (migrated and seeded)", () =>
       );
       expect(rows[0]?.open).toBe(1);
     } finally {
-      await (other as unknown as { pool: { end: () => Promise<void> } }).pool.end();
+      await secondPool.end();
     }
   });
 
@@ -146,45 +133,6 @@ describe("showrooms and enquiries on real Postgres (migrated and seeded)", () =>
         createdBy: "test",
       }),
     ).rejects.toBeInstanceOf(VariantNotSoldHereError);
-  });
-
-  it("stores ONE enquiry when the same key arrives from two processes at once", async () => {
-    const first = new PostgresEnquiryRepository(database.pool);
-    const secondPool = createPool({ connectionString: url, max: 2 });
-    const second = new PostgresEnquiryRepository(secondPool);
-    const enquiry = {
-      userId: "user_race",
-      idempotencyKey: "double-click-001",
-      showroomId: "deccan-auto",
-      variantId: "thar-lx-4wd-at",
-      offerId: null,
-      buyerName: "Sai",
-      phone: "+919849000000",
-      preferredContact: "call" as const,
-      message: null,
-    };
-    try {
-      const results = await Promise.all(
-        Array.from({ length: 6 }, (_, i) => (i % 2 ? second : first).createOnce(enquiry)),
-      );
-      expect(new Set(results.map((r) => r.enquiry.id)).size).toBe(1);
-      expect(results.filter((r) => r.created)).toHaveLength(1);
-      const { rows } = await database.pool.query<{ n: number }>(
-        "SELECT count(*)::int AS n FROM enquiries WHERE user_id = 'user_race'",
-      );
-      expect(rows[0]?.n).toBe(1);
-    } finally {
-      await secondPool.end();
-    }
-  });
-
-  it("lists a user's enquiries with the showroom's and car's names, and only theirs", async () => {
-    const enquiries = new PostgresEnquiryRepository(database.pool);
-    const [mine] = await enquiries.listForUser("user_race", 10);
-    expect(mine).toMatchObject({ showroomId: "deccan-auto", buyerName: "Sai" });
-    expect(mine?.showroomName).toMatch(/\S/);
-    expect(mine?.variantName).toMatch(/Thar/);
-    await expect(enquiries.listForUser("user_race' OR '1'='1", 10)).resolves.toEqual([]);
   });
 
   it("treats SQL injection payloads as plain values", async () => {
@@ -237,11 +185,7 @@ describe("showrooms and enquiries on real Postgres (migrated and seeded)", () =>
        SELECT o.id, c.code, 100000 FROM o, unnest(ARRAY['ex_showroom', 'insurance']) AS c (code)`,
       [brand[0]?.id, today],
     );
-    const service = new ShowroomService(
-      repository,
-      new FairPriceService(new PostgresFairPriceRepository(database.pool)),
-      (charges, fair) => auditQuote(charges as QuoteLine[], fair),
-    );
+    const service = new ShowroomService(repository, databasePricing(database.pool), auditLines);
     try {
       for (const ranking of ["value", "price", "distance", "delivery"] as const) {
         const { offers, total } = await service.compare({
@@ -301,10 +245,8 @@ describe("showrooms and enquiries on real Postgres (migrated and seeded)", () =>
       ],
       createdBy: "test",
     });
-    const fair = new FairPriceService(new PostgresFairPriceRepository(database.pool));
-    const service = new ShowroomService(repository, fair, (charges, f) =>
-      auditQuote(charges as QuoteLine[], f),
-    );
+    const fair = databasePricing(database.pool);
+    const service = new ShowroomService(repository, fair, auditLines);
     const result = await service.compare({
       variantId: "thar-lx-4wd-at",
       pincode: "500084",

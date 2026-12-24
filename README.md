@@ -284,9 +284,11 @@ src/
 │   └── auth/  account/         # Sign-in forms; useAccount() and saved preferences
 │
 ├── services/fairquote/         # Data layer: the only code that knows where data comes from
-│   ├── fairquote.service.ts    # SERVICE: what pages call; live API when configured, else demo
-│   ├── api-client.ts           # API CLIENT: HTTP, session token, paise → rupees, errors
-│   ├── models.ts               # MODELS: FairPrice, PriceLine, Showroom, …
+│   ├── pricing/                # Pricing API, mapper, live/demo service, queries and types
+│   ├── quote-audit/  showrooms/  enquiries/  catalogue/  account/  notifications/  price-checks/  admin/
+│   ├── http/                   # HTTP, session token, money conversion and errors
+│   ├── live-api.ts             # Bind domain APIs to a shared request function
+│   ├── query-keys.ts           # Shared query keys
 │   ├── config.ts               # NEXT_PUBLIC_FAIRQUOTE_API_URL
 │   ├── demo/                   # Demo cars, showrooms, quotes; demo pricing; Telangana rules
 │   └── index.ts                # Public API of the module
@@ -319,9 +321,9 @@ flowchart LR
     end
 
     subgraph Services["services/fairquote"]
-        API[fairquote.service.ts<br/>async functions]
+        API[domain services<br/>async functions]
         PRICING[demo/demo-pricing.ts<br/>pure rules]
-        LIVE[api-client.ts]
+        LIVE[live-api.ts]
         DATA[(demo/demo-data.ts)]
     end
 
@@ -340,7 +342,7 @@ flowchart LR
     PACK -- getShowroomComparison --> API
 ```
 
-- **Service layer.** `fairquote.service.ts` exposes async functions with one shape for both sources. With `NEXT_PUBLIC_FAIRQUOTE_API_URL` set, everything comes from the API through `api-client.ts`, showrooms included; the demo dealers exist only inside the service, so no page can show one by mistake.
+- **Service layer.** Each domain exposes its live and demo operations through `@/services/fairquote`. Set `NEXT_PUBLIC_FAIRQUOTE_API_URL` to use live prices. The pricing mapper converts API amounts from paise to rupees for both the calculator and quote audit.
 - **Pure pricing.** All money logic lives in `pricing.ts` as pure functions, so it's easy to unit-test.
 - **Shared quote state.** After you confirm a reviewed quote, it's saved in `QuoteCheckProvider` (in memory plus `sessionStorage`). The negotiation pack builds its script and figures from that quote, and falls back to the sample quote if you haven't checked one.
 
@@ -379,7 +381,7 @@ npm run check       # typecheck + lint + tests
 | `lib/format.test.ts`                                          | Indian rupee grouping and lakh formatting                                                              |
 | `features/negotiation-pack/lib/build-pack.test.ts`            | Script built from flagged lines, best showroom                                                         |
 | `features/quote-checker/components/comparison-table.test.tsx` | Overcharge display and expandable explanations                                                         |
-| `services/fairquote/api-client.test.ts`                       | API request parameters, paise → rupees, add-ons at ₹0, 4xx vs 5xx and network error messages           |
+| `services/fairquote/pricing/` and `services/fairquote/http/` | Request parameters, currency conversion, add-ons, tokens and error messages |
 | `providers/workspace-store.test.ts`                           | Saved selection, de-duplicated and capped check history, persistence across reloads                    |
 | `lib/price-split.test.ts`                                     | Every rupee of a fair price or dealer quote lands in exactly one part of the split bar                 |
 | `features/account/lib/preferences.test.ts`                    | Saved preferences fall back to safe defaults, initials                                                 |

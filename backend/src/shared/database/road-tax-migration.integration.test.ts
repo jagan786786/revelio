@@ -2,40 +2,23 @@
 import { cp, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import pg, { type Pool } from "pg";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Pool } from "pg";
+import { createEmptyDatabase } from "../testing/database.js";
+import { beforeEach, describe, expect, it } from "vitest";
 import { migrate, MIGRATIONS_DIR } from "./migrator.js";
-import { createPool } from "./pool.js";
 
 const BEFORE = "0013";
-let admin: Pool;
 let pool: Pool;
-let name: string;
-let earlier: string;
-
-beforeEach(async () => {
-  const adminUrl = process.env.TEST_DATABASE_URL ?? "";
-  admin = createPool({ connectionString: adminUrl, max: 1 });
-  name = `fairquote_test_upgrade_${Date.now()}`;
-  const createSql = `CREATE DATABASE ${pg.escapeIdentifier(name)}`;
-  await admin.query(createSql);
-  const url = new URL(adminUrl);
-  url.pathname = `/${name}`;
-  pool = createPool({ connectionString: url.toString(), max: 2 });
-
-  earlier = await mkdtemp(join(tmpdir(), "migrations-"));
+beforeEach(async ({ onTestFinished }) => {
+  const db = await createEmptyDatabase();
+  onTestFinished(() => db.drop());
+  pool = db.pool;
+  const earlier = await mkdtemp(join(tmpdir(), "migrations-"));
+  onTestFinished(() => rm(earlier, { recursive: true }));
   const files = (await readdir(MIGRATIONS_DIR)).filter((file) => file < BEFORE);
   for (const file of files) await cp(join(MIGRATIONS_DIR, file), join(earlier, file));
   await migrate(pool, earlier);
 });
-afterEach(async () => {
-  await pool.end();
-  const dropSql = `DROP DATABASE ${pg.escapeIdentifier(name)} WITH (FORCE)`;
-  await admin.query(dropSql);
-  await admin.end();
-  await rm(earlier, { recursive: true });
-});
-
 const live = async () =>
   (
     await pool.query<{ rate: number }>(

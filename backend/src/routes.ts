@@ -9,10 +9,10 @@
  *   DELETE /v1/me                        account     close my account (soft delete + lock sign-in)
  *   GET  /v1/variants                    fair-price  cars we can price
  *   GET  /v1/fair-price                  fair-price  fair on-road breakdown
- *   POST /v1/admin/ex-showroom-prices    fair-price  admin: publish a price
- *   GET  /v1/admin/ex-showroom-prices    fair-price  admin: every published price
- *   POST /v1/admin/ex-showroom-prices/:priceId/correct   fair-price  admin: fix a wrong price
- *   POST /v1/admin/ex-showroom-prices/:priceId/withdraw  fair-price  admin: take one away
+ *   POST /v1/admin/ex-showroom-prices    price-management  admin: publish a price
+ *   GET  /v1/admin/ex-showroom-prices    price-management  admin: every published price
+ *   POST /v1/admin/ex-showroom-prices/:priceId/correct   price-management  admin: fix a wrong price
+ *   POST /v1/admin/ex-showroom-prices/:priceId/withdraw  price-management  admin: take one away
  *   POST /v1/quote-audits                quote-audit check a dealer quote line by line
  *   GET  /v1/showrooms                   showrooms   compare showrooms for a car near a pincode
  *   GET  /v1/showrooms/:showroomId       showrooms   one showroom: contact, hours, offers
@@ -26,15 +26,15 @@
  *   POST /v1/admin/rtos                  catalogue   admin: add an RTO
  *   POST /v1/admin/pincodes              catalogue   admin: cover a new pincode
  *   PUT  /v1/admin/pincodes/:pincode     catalogue   admin: fix one
- *   GET  /v1/tax-rules                   fair-price  today's tax rules for a state
- *   POST /v1/admin/tax-rules             fair-price  admin: add a rule for a new case
- *   POST /v1/admin/states                fair-price  admin: open a state
- *   GET  /v1/admin/tax-rules             fair-price  admin: tax rules and insurance ranges
- *   POST /v1/admin/tax-rules/:id/preview fair-price  admin: what a change would do
- *   POST /v1/admin/tax-rules/:id/replace fair-price  admin: a new version from a date
- *   POST /v1/admin/tax-rules/:id/undo    fair-price  admin: take the latest version back
- *   POST /v1/admin/insurance-bands       fair-price  admin: a new range from a date
- *   POST /v1/admin/insurance-bands/:id/undo  fair-price  admin: take the latest range back
+ *   GET  /v1/tax-rules                   tax-rules   today's tax rules for a state
+ *   POST /v1/admin/tax-rules             tax-rules  admin: add a rule for a new case
+ *   POST /v1/admin/states                tax-rules  admin: open a state
+ *   GET  /v1/admin/tax-rules             tax-rules  admin: tax rules and insurance ranges
+ *   POST /v1/admin/tax-rules/:id/preview tax-rules  admin: what a change would do
+ *   POST /v1/admin/tax-rules/:id/replace tax-rules  admin: a new version from a date
+ *   POST /v1/admin/tax-rules/:id/undo    tax-rules  admin: take the latest version back
+ *   POST /v1/admin/insurance-bands       insurance  admin: a new range from a date
+ *   POST /v1/admin/insurance-bands/:id/undo  insurance  admin: take the latest range back
  *   GET  /v1/admin/team                  team        admin: who has which role
  *   POST /v1/admin/team                  team        admin: give someone a role
  *   PUT  /v1/admin/team/:userId          team        admin: change or remove it
@@ -43,7 +43,7 @@
  *   GET  /v1/admin/showroom-offers       showrooms   admin: every recorded quote
  *   POST /v1/admin/showroom-offers/:offerId/correct      showrooms   admin: fix a wrong quote
  *   POST /v1/admin/showroom-offers/:offerId/withdraw     showrooms   admin: take one away
- *   POST /v1/admin/imports/ex-showroom-prices  fair-price  admin: many prices from a file
+ *   POST /v1/admin/imports/ex-showroom-prices  price-management  admin: many prices from a file
  *   POST /v1/admin/imports/{cars,showrooms,pincodes}  catalogue  admin: many from a file
  *   POST /v1/admin/imports/showroom-offers  showrooms  admin: check or save many quotes
  *   GET  /v1/admin/activity              activity    admin: who changed what
@@ -69,6 +69,12 @@ import { activityFeature, type ActivityDependencies } from "./features/activity/
 import { accountFeature, type AccountDependencies } from "./features/account/index.js";
 import { catalogueFeature, type CatalogueDependencies } from "./features/catalogue/index.js";
 import { fairPriceFeature, type FairPriceDependencies } from "./features/fair-price/index.js";
+import { insuranceFeature, type InsuranceDependencies } from "./features/insurance/index.js";
+import { taxRulesFeature, type TaxRulesDependencies } from "./features/tax-rules/index.js";
+import {
+  priceManagementFeature,
+  type PriceManagementDependencies,
+} from "./features/price-management/index.js";
 import { healthFeature, type HealthDependencies } from "./features/health/index.js";
 import {
   notificationFeature,
@@ -85,6 +91,9 @@ import { showroomFeature, type ShowroomDependencies } from "./features/showrooms
 export type RouteDependencies = HealthDependencies &
   AccountDependencies &
   FairPriceDependencies &
+  PriceManagementDependencies &
+  TaxRulesDependencies &
+  InsuranceDependencies &
   QuoteAuditDependencies &
   ShowroomDependencies &
   EnquiryDependencies &
@@ -100,6 +109,9 @@ const features = [
   healthFeature,
   accountFeature,
   fairPriceFeature,
+  priceManagementFeature,
+  taxRulesFeature,
+  insuranceFeature,
   quoteAuditFeature,
   showroomFeature,
   enquiryFeature,

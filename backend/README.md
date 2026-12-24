@@ -203,6 +203,9 @@ backend/src/
 │   │   ├── models/fair-price.model.ts    types: Variant, Location, TaxRule, FairPrice, …
 │   │   ├── errors/fair-price.errors.ts   what can go wrong, with its HTTP status
 │   │   └── testing/                      fixtures + in-memory repository (tests only)
+│   ├── price-management/    publish, import, correct and withdraw ex-showroom prices
+│   ├── tax-rules/           read, preview, add, replace and undo rules, open states
+│   ├── insurance/           replace and undo insurance bands
 │   ├── account/              GET /v1/me          index.ts, routes/, controllers/
 │   ├── quote-audit/          POST /v1/quote-audits   engine/ (Strategy per line kind), models/ (FairPriceSource port)
 │   ├── showrooms/            GET /v1/showrooms(/:id), admin quotes + import   engine/ (offer evaluator + reason rules, ranking strategies)
@@ -342,10 +345,13 @@ TEST_DATABASE_URL=postgres://user:pass@localhost:5432/postgres npm run test:inte
 | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `shared/utils/money.test.ts`                                                    | Rounding, branded types, Indian formatting                                                                       |
 | `features/fair-price/engine/pricing-engine.test.ts`                             | Slab edges, TCS threshold, loan-only charges, EV waiver expiry, cess start date, RTO override, conflicting rules |
-| `features/fair-price/services/fair-price.service.test.ts`                       | India-date default, missing-data errors, price versioning                                                        |
+| `features/fair-price/services/fair-price.service.test.ts`                       | India-date default and missing-data errors                                                        |
 | `config.test.ts`                                                                | Defaults and rejected configuration                                                                              |
-| `app.test.ts`                                                                   | Status codes, headers, auth (401/403), CORS, rate limits, IP spoofing, body limit, readiness                     |
-| `features/fair-price/repositories/fair-price.pg-repository.integration.test.ts` | Real SQL: migrations, location chain, date filtering, end-to-end price, concurrent publishes                     |
+| `features/<name>/routes/*.test.ts` | Request validation, access, response bodies and status codes |
+| `testing/http/` | Cross-feature access, CORS, CSRF and rate limits |
+| `app.test.ts` | Request IDs and unknown URLs |
+| `features/fair-price/repositories/fair-price.pg-repository.integration.test.ts` | Real SQL: migrations, location chain, date filtering, end-to-end price |
+| `features/price-management/repositories/price-record.pg-repository.integration.test.ts` | Version history and concurrent publishes                     |
 
 Integration tests create a throwaway database per file (migrated and seeded) and drop it
 after, so they never touch your data. CI runs both suites against `postgres:16`.

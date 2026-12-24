@@ -63,15 +63,10 @@ describe("CachedFairPriceRepository", () => {
     const service = new FairPriceService(repository);
 
     const before = await service.calculate({ ...request, asOf: "2027-02-01" });
-    await service.publishExShowroomPrice({
-      variantId: "thar-lx-4wd-at",
-      stateCode: "TG",
-      amount: rupees(16_00_000),
-      effectiveFrom: "2027-01-01",
-      source: "test",
-      sourceUrl: null,
-      createdBy: "user_admin",
-    });
+
+    inner.prices = inner.prices.map((price) =>
+      price.variantId === request.variantId ? { ...price, amount: rupees(16_00_000) } : price,
+    );
     const after = await service.calculate({ ...request, asOf: "2027-02-01" });
 
     expect(after.onRoad.low).not.toBe(before.onRoad.low);

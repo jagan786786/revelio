@@ -14,7 +14,7 @@
  */
 import type { FastifyInstance } from "fastify";
 import { IMPORT_BODY_LIMIT } from "../../../shared/database/import-rows.js";
-import { IMPORT_KINDS } from "../repositories/catalogue-import.js";
+import { IMPORT_KINDS } from "../repositories/catalogue-import.repository.js";
 import type { CatalogueController } from "../controllers/catalogue.controller.js";
 
 const ADMIN = { access: { permission: "catalogue:manage", network: "admin" } } as const;

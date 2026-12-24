@@ -1,0 +1,23 @@
+import type { FairPriceInput } from "./pricing/pricing.types";
+import type { ComparisonParams } from "./showrooms/showrooms.queries";
+
+export const fairquoteKeys = {
+  all: ["fairquote"] as const,
+  variants: () => [...fairquoteKeys.all, "variants"] as const,
+  comparison: (params: ComparisonParams) => [...fairquoteKeys.all, "comparison", params] as const,
+  quoteTemplate: (input: FairPriceInput) =>
+    [...fairquoteKeys.all, "quote-template", input] as const,
+  /** A different Clerk session in the same tab never reuses this answer. */
+  me: (sessionId: string | null | undefined) =>
+    [...fairquoteKeys.all, "me", sessionId ?? null] as const,
+  /** Per session, like `me`: one buyer's enquiries are never served to another. */
+  myEnquiries: (sessionId: string | null | undefined) =>
+    [...fairquoteKeys.all, "enquiries", sessionId ?? null] as const,
+  /** The buyer's own data: keyed by session, so one person's is never served to another. */
+  priceChecks: (sessionId: string | null | undefined) =>
+    [...fairquoteKeys.all, "price-checks", sessionId ?? null] as const,
+  notifications: (sessionId: string | null | undefined) =>
+    [...fairquoteKeys.all, "notifications", sessionId ?? null] as const,
+  notificationSettings: (sessionId: string | null | undefined) =>
+    [...fairquoteKeys.all, "notification-settings", sessionId ?? null] as const,
+};

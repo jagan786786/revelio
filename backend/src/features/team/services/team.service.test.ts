@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Role, TeamDirectory, TeamMember } from "../../../shared/auth/token-verifier.js";
-import { TeamService, type RoleLog } from "./team.service.js";
+import type { RoleLog } from "../repositories/role-log.repository.js";
+import { TeamService } from "./team.service.js";
 
 const person = (userId: string, role: Role): TeamMember => ({
   userId,

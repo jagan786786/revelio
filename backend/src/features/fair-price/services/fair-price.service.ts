@@ -1,12 +1,5 @@
 import { systemClock, todayInIndia, type Clock } from "../../../shared/utils/time.js";
-import type {
-  FairPrice,
-  FairPriceRequest,
-  IsoDate,
-  Variant,
-  NewExShowroomPrice,
-  PublishedExShowroomPrice,
-} from "../models/fair-price.model.js";
+import type { FairPrice, FairPriceRequest, IsoDate, Variant } from "../models/fair-price.model.js";
 import { calculateFairPrice } from "../engine/pricing-engine.js";
 import {
   InsuranceBandMissingError,
@@ -14,7 +7,6 @@ import {
   PriceNotAvailableError,
   VariantNotFoundError,
 } from "../errors/fair-price.errors.js";
-import { priceCheck, type Confirmation } from "./price-policy.js";
 import type { FairPriceRepository } from "../repositories/fair-price.repository.js";
 
 /**
@@ -62,20 +54,5 @@ export class FairPriceService {
       rules,
       insurance,
     });
-  }
-
-  /**
-   * Refuses a start date far ahead. Asks to confirm an amount far from the current one, a car's
-   * first price (there is nothing to compare it with) and a start in the past.
-   */
-  async publishExShowroomPrice(
-    price: NewExShowroomPrice,
-    { confirmUnusual = false, reviewedWarning }: Partial<Confirmation> = {},
-  ): Promise<PublishedExShowroomPrice> {
-    const now = this.clock();
-    return this.repository.publishExShowroomPrice(
-      price,
-      priceCheck(price, { now, confirmUnusual, reviewedWarning }),
-    );
   }
 }

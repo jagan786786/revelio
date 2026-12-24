@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { InMemoryShowroomRepository } from "../../showrooms/testing/in-memory-showroom-repository.js";
 import {
   EnquiryShowroomNotFoundError,
   IdempotencyKeyReusedError,
@@ -22,12 +21,27 @@ const input: NewEnquiry = {
 };
 
 function setup(notifier?: EnquiryNotifier) {
-  const showrooms = new InMemoryShowroomRepository();
+  const offer = { id: 1, showroomId: input.showroomId, variantId: input.variantId };
+  const showrooms = {
+    findContact: (showroomId: string) =>
+      Promise.resolve(
+        showroomId === offer.showroomId
+          ? {
+              showroomId,
+              showroomName: "Near Motors",
+              variantName: "Thar",
+              phone: "+919849000001",
+              whatsapp: null,
+              email: null,
+            }
+          : null,
+      ),
+  };
   const notified: string[] = [];
   const changes: EnquiryStatusChange[] = [];
   const errors: unknown[] = [];
   const service = new EnquiryService(
-    new InMemoryEnquiryRepository(showrooms.offers),
+    new InMemoryEnquiryRepository([offer]),
     showrooms,
     notifier ?? {
       enquiryCreated: (enquiry) => {

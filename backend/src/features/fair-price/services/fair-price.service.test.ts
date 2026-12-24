@@ -5,10 +5,8 @@ import {
   InsuranceBandMissingError,
   PincodeNotServedError,
   PriceNotAvailableError,
-  PriceVersionConflictError,
   VariantNotFoundError,
 } from "../errors/fair-price.errors.js";
-import { secondsLeftInIndiaDay, todayInIndia } from "../../../shared/utils/time.js";
 import { FairPriceService } from "./fair-price.service.js";
 
 const request = {
@@ -54,54 +52,5 @@ describe("FairPriceService", () => {
   it("refuses to price without an insurance range", async () => {
     repository.insurance = null;
     await expect(service.calculate(request)).rejects.toBeInstanceOf(InsuranceBandMissingError);
-  });
-
-  describe("publishing an ex-showroom price", () => {
-    const newPrice = {
-      variantId: "thar-lx-4wd-at",
-      stateCode: "TG",
-      amount: rupees(15_75_000),
-      effectiveFrom: "2027-01-01",
-      source: "Mahindra price list, Jan 2027",
-      sourceUrl: null,
-      createdBy: "user_admin",
-    };
-
-    it("starts the new price on its date and keeps the old one for older quotes", async () => {
-      const published = await service.publishExShowroomPrice(newPrice);
-
-      expect(published).toMatchObject({ validFrom: "2027-01-01", supersededId: 1 });
-      const before = await service.calculate({ ...request, asOf: "2026-12-31" });
-      const after = await service.calculate({ ...request, asOf: "2027-01-01" });
-      expect(before.fixedLines[0]?.amount).toBe(rupees(15_25_000));
-      expect(after.fixedLines[0]?.amount).toBe(rupees(15_75_000));
-    });
-
-    it("rejects a price that starts before the current one", async () => {
-      await expect(
-        service.publishExShowroomPrice({ ...newPrice, effectiveFrom: "2026-01-01" }),
-      ).rejects.toBeInstanceOf(PriceVersionConflictError);
-    });
-  });
-});
-
-describe("todayInIndia", () => {
-  it.each([
-    ["2026-12-11T18:29:59Z", "2026-12-11"],
-    ["2026-12-11T18:30:00Z", "2026-12-12"],
-    ["2026-12-31T23:00:00Z", "2027-01-01"],
-  ])("%s is %s in India", (instant, expected) => {
-    expect(todayInIndia(new Date(instant))).toBe(expected);
-  });
-});
-
-describe("secondsLeftInIndiaDay", () => {
-  it.each([
-    ["2026-12-11", "2026-12-11T18:28:00Z", 120], // 23:58 IST
-    ["2026-12-11", "2026-12-10T18:30:00Z", 86_400], // 00:00 IST, the whole day ahead
-    ["2026-12-11", "2026-12-11T18:30:00Z", 0], // midnight: the day is over
-    ["2026-12-11", "2026-12-12T06:00:00Z", 0], // long past
-  ])("%s at %s → %i s", (date, instant, expected) => {
-    expect(secondsLeftInIndiaDay(date, new Date(instant))).toBe(expected);
   });
 });

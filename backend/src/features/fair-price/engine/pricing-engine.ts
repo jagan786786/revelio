@@ -22,30 +22,16 @@ import {
   JURISDICTION_SPECIFICITY,
   REQUIRED_COMPONENTS,
   type ChargeComponent,
-  type ExShowroomPrice,
   type FairPrice,
-  type InsuranceBand,
   type IsoDate,
   type Location,
   type OwnerType,
-  type PaymentMode,
   type PriceLine,
   type TaxRule,
-  type Variant,
 } from "../models/fair-price.model.js";
 import { AmbiguousRuleError, NoApplicableRuleError } from "../errors/fair-price.errors.js";
-
-export type EngineInput = {
-  variant: Variant;
-  location: Location;
-  ownerType: OwnerType;
-  paymentMode: PaymentMode;
-  asOf: IsoDate;
-  exShowroom: ExShowroomPrice;
-  /** Candidate rules for the location's jurisdictions. Extra rules are fine; they're filtered. */
-  rules: readonly TaxRule[];
-  insurance: InsuranceBand;
-};
+import type { PricingInput as EngineInput } from "../../../shared/domain/pricing.js";
+export type { EngineInput };
 
 export const COMPONENT_LABELS: Record<ChargeComponent | "ex_showroom", string> = {
   ex_showroom: "Ex-showroom price",

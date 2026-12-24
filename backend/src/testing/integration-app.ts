@@ -18,8 +18,7 @@ export const inDays = (days: number) => todayInIndia(new Date(Date.now() + days 
 
 export async function createIntegrationApp(env: Record<string, string> = {}) {
   const database = await createTestDatabase();
-  const url = (database.pool as unknown as { options: { connectionString: string } }).options
-    .connectionString;
+  const url = database.url;
   const config = loadConfig({
     DATABASE_URL: url,
     NODE_ENV: "test",

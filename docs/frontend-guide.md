@@ -11,7 +11,7 @@ equivalent is [design-review.md](design-review.md); the folder map is in
 | **Feature folders (FSD-lite / Bulletproof React)** | `features/<f>/{<f>-page, components, hooks, lib, index.ts}`               | A feature is used only through its `index.ts`. Features don't import each other's internals. Enforced by ESLint.                   |
 | **Layers**                                         | app → features → components / hooks / providers → services / lib / config | Shared layers never import a feature (ESLint). Code used by two features moves down to `components/shared` or `lib`.               |
 | **Server first**                                   | Pages, layouts, static sections                                           | `"use client"` only where there is interaction, browser storage or the signed-in user. Push it as deep as possible.                |
-| **Server state: TanStack Query**                   | `services/fairquote/queries.ts` (keys + `queryOptions`)                   | Never fetch in `useEffect`. Server Components fetch the first data; pass it as `initialData`.                                      |
+| **Server state: TanStack Query**                   | `services/fairquote/<domain>/<domain>.queries.ts` (keys + `queryOptions`)                   | Never fetch in `useEffect`. Server Components fetch the first data; pass it as `initialData`.                                      |
 | **URL state: nuqs**                                | e.g. `features/compare/hooks/use-compare-filters.ts`                      | Anything a user would expect to survive refresh or share (filters, tabs, sort).                                                    |
 | **The purchase**                                   | `features/purchase`, `lib/purchase-link.ts`                               | Read the car, pincode, buyer and payment with `usePurchase()`; link to a page with `purchaseHref()`. Never rebuild one from parts. |
 | **Local UI state**                                 | `useState` / `useReducer` in the component or its hook                    | Open/closed, hover, form drafts.                                                                                                   |
@@ -53,7 +53,7 @@ The API decides; the UI only shows what the API will accept, so the two can't di
   them each may use is by permission, like everything else.
 - Admin pages are built from `features/admin-shell`: `AdminPage` (title + permission),
   `useAdminMutation` (save, tell, reload), `useConfirmedSave` ("these amounts look odd") and
-  `usePagedList`. Read and write through `adminTools()` and the queries in `admin-queries.ts`.
+  `usePagedList`. Read and write through `adminTools()` and the queries in `admin/admin.queries.ts`.
 
 ## Browser storage
 

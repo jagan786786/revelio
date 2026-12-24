@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FairPriceService } from "../../fair-price/services/fair-price.service.js";
-import { InMemoryFairPriceRepository } from "../../fair-price/testing/in-memory-repository.js";
-import { auditQuote, type QuoteLine } from "../../quote-audit/index.js";
+import { createTestPricing, auditLines } from "../../../testing/pricing.js";
 import { ShowroomNotFoundError, PincodeNotLocatedError } from "../errors/showroom.errors.js";
 import type { Ranking } from "../models/showroom.model.js";
 import { rupees } from "../../../shared/utils/money.js";
@@ -14,12 +12,7 @@ import { ShowroomService } from "./showroom.service.js";
 const clock = () => new Date("2026-12-11T06:00:00Z");
 
 function service(repository = new InMemoryShowroomRepository()) {
-  return new ShowroomService(
-    repository,
-    new FairPriceService(new InMemoryFairPriceRepository(), clock),
-    (charges, fair) => auditQuote(charges as QuoteLine[], fair),
-    clock,
-  );
+  return new ShowroomService(repository, createTestPricing(clock).fairPrices, auditLines, clock);
 }
 
 const request = (ranking: Ranking = "value") => ({

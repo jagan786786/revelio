@@ -6,12 +6,12 @@
 import { defineFeature } from "../../shared/http/feature.js";
 import { CatalogueController } from "./controllers/catalogue.controller.js";
 import { catalogueRoutes } from "./routes/catalogue.routes.js";
-import type { CatalogueImporter } from "./repositories/catalogue-import.js";
+import type { CatalogueImporter } from "./repositories/catalogue-import.repository.js";
 import type { AreaRepository } from "./repositories/area.repository.js";
 import type { CatalogueService } from "./services/catalogue.service.js";
 
-export { PostgresCatalogueImporter } from "./repositories/catalogue-import.js";
-export { PostgresAreaRepository } from "./repositories/area.repository.js";
+export { PostgresCatalogueImporter } from "./repositories/catalogue-import.pg-repository.js";
+export { PostgresAreaRepository } from "./repositories/area.pg-repository.js";
 export { PostgresCatalogueRepository } from "./repositories/catalogue.pg-repository.js";
 export { CatalogueService } from "./services/catalogue.service.js";
 

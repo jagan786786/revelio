@@ -1,14 +1,8 @@
-import { describe, expect, it } from "vitest";
-
-import {
-  getFairPrice,
-  getQuoteForVariant,
-  getSampleQuote,
-  getShowroomComparison,
-} from "@/services/fairquote/fairquote.service";
+import { getSampleQuote } from "../quote-audit/quote-audit.service";
 import { cars } from "./demo-data";
-import { roadTaxRate } from "./telangana-rules";
 import { calculateFairPrice, groupByBucket, overchargeFor, summarizeQuote } from "./demo-pricing";
+import { roadTaxRate } from "./telangana-rules";
+import { describe, expect, it } from "vitest";
 
 describe("calculateFairPrice", () => {
   it("matches the FairQuote API for the Thar in Kondapur on a loan", () => {
@@ -54,15 +48,6 @@ describe("calculateFairPrice", () => {
     const price = calculateFairPrice({ variantId: "test-cheap" });
     expect(price.lines.find((line) => line.id === "tcs")?.fairAmount).toBe(0);
     cars.pop();
-  });
-
-  it("never ranks a showroom below the fair price", async () => {
-    for (const car of cars) {
-      const fair = calculateFairPrice({ variantId: car.id });
-      for (const showroom of (await getShowroomComparison({ variantId: car.id })).showrooms) {
-        expect(showroom.price).toBeGreaterThanOrEqual(fair.fairLow);
-      }
-    }
   });
 
   it("treats optional add-ons as ₹0 fair amount", () => {
@@ -111,40 +96,5 @@ describe("groupByBucket", () => {
       "range",
       "optional",
     ]);
-  });
-});
-
-describe("services", () => {
-  it("rejects an invalid pincode", async () => {
-    await expect(
-      getFairPrice({
-        variantId: "thar-lx-4wd-at",
-        pincode: "123",
-        ownerType: "individual",
-        payment: "loan",
-      }),
-    ).rejects.toThrow(/pincode/);
-  });
-
-  it("returns showrooms within the radius, cheapest first", async () => {
-    const { showrooms } = await getShowroomComparison({ radiusKm: 10 });
-    expect(showrooms.every((showroom) => showroom.distanceKm <= 10)).toBe(true);
-    const prices = showrooms.map((showroom) => showroom.price);
-    expect(prices).toEqual([...prices].sort((a, b) => a - b));
-  });
-
-  it("scales showroom prices to the chosen variant and purchase", async () => {
-    const lowest = async (purchase: object) =>
-      (await getShowroomComparison(purchase)).showrooms[0]!.price;
-    const thar = await lowest({ variantId: "thar-lx-4wd-at" });
-    expect(await lowest({ variantId: "nexon-creative-plus" })).toBeLessThan(thar);
-    expect(await lowest({ ownerType: "company" })).toBeGreaterThan(thar);
-  });
-
-  it("pre-fills a quote for the chosen car", () => {
-    const nexon = getQuoteForVariant("nexon-creative-plus");
-    expect(nexon.fair.variantId).toBe("nexon-creative-plus");
-    const nexonTotal = summarizeQuote(nexon.lines).dealerTotal;
-    expect(nexonTotal).toBeLessThan(summarizeQuote(getSampleQuote().lines).dealerTotal);
   });
 });

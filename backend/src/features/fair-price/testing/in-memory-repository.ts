@@ -6,11 +6,7 @@ import type {
   Location,
   TaxRule,
   Variant,
-  NewExShowroomPrice,
-  PriceCheck,
-  PublishedExShowroomPrice,
 } from "../models/fair-price.model.js";
-import { PriceVersionConflictError, VariantNotFoundError } from "../errors/fair-price.errors.js";
 import type { FairPriceRepository } from "../repositories/fair-price.repository.js";
 import { insuranceBand, kondapur, nexonEv, telanganaRules, thar } from "./fixtures.js";
 
@@ -72,44 +68,6 @@ export class InMemoryFairPriceRepository implements FairPriceRepository {
   findInsuranceBand(stateCode: string, asOf: IsoDate): Promise<InsuranceBand | null> {
     this.calls.push(`findInsuranceBand:${stateCode}:${asOf}`);
     return Promise.resolve(this.insurance);
-  }
-
-  // async, so a refusal by `check` rejects as it does in Postgres.
-  async publishExShowroomPrice(
-    input: NewExShowroomPrice,
-    check: PriceCheck,
-  ): Promise<PublishedExShowroomPrice> {
-    if (!this.variants.some((variant) => variant.id === input.variantId)) {
-      return Promise.reject(new VariantNotFoundError(input.variantId));
-    }
-    const open = this.prices.find(
-      (stored) =>
-        stored.variantId === input.variantId &&
-        stored.stateCode === input.stateCode &&
-        stored.validTo === null,
-    );
-    if (open && open.validFrom >= input.effectiveFrom) {
-      return Promise.reject(
-        new PriceVersionConflictError(`The current price already starts on ${open.validFrom}.`),
-      );
-    }
-    check(open ? { amount: open.amount, validFrom: open.validFrom } : null);
-    if (open) open.validTo = input.effectiveFrom;
-    const created = {
-      ...price(this.prices.length + 1, input.variantId, input.amount),
-      stateCode: input.stateCode,
-      validFrom: input.effectiveFrom,
-      source: input.source,
-    };
-    this.prices.push(created);
-    return Promise.resolve({
-      id: created.id,
-      variantId: created.variantId,
-      stateCode: created.stateCode,
-      amount: created.amount,
-      validFrom: created.validFrom,
-      supersededId: open?.id ?? null,
-    });
   }
 }
 
