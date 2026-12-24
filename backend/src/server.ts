@@ -26,11 +26,6 @@ const logger = createLogger(config);
 const { outbox, blankOldEnquiries, ...dependencies } = createContainer(config, logger);
 const app = await buildApp({ config, logger, ...dependencies });
 
-if (config.env === "development") {
-  await app.ready();
-  app.log.info(`routes:\n${app.printRoutes({ commonPrefix: false })}`);
-}
-
 // Attached once the logger exists. The pool already ignores these errors safely until then.
 Database.instance().pool.on("error", (error) => {
   app.log.warn({ err: error }, "idle database connection failed; it will be replaced");
