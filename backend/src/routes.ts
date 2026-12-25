@@ -65,7 +65,7 @@
  *   POST /v1/admin/enquiries/:enquiryId/contact  enquiries  admin: a buyer's number (logged)
  *   POST /v1/admin/enquiries/:enquiryId/whatsapp-message  enquiries  admin: write it to the showroom
  *   POST /v1/admin/enquiries/:enquiryId/notes  enquiries  admin: add a note
- *   POST /v1/webhooks/resend             enquiries   the email provider: an email came back
+ *   POST /v1/webhooks/brevo              enquiries   the email provider: an email came back
  *   PUT  /v1/price-checks                price-checks save a check (idempotent)
  *   GET  /v1/price-checks                price-checks my history
  *   DELETE /v1/price-checks              price-checks clear my history

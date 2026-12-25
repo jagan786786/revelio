@@ -324,20 +324,20 @@ For each charge (road tax, cess, registration, HSRP, smart card, TCS, hypothecat
 
 ### Email, quote age and data retention (optional)
 
-| Variable                  | Purpose                                                                                                                                    |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ENQUIRY_ALERT_EMAILS`    | Who gets an email for each new enquiry (comma-separated). Unset: nobody                                                                    |
-| `SHOWROOM_ENQUIRY_EMAILS` | `on`: email each new enquiry to its showroom, with the buyer's name and number. Default `off`                                              |
-| `SECOND_PERSON`           | `required` (default): nobody approves a quote, or confirms a showroom's contact, that they entered. `off` while one person does everything |
-| `ENQUIRY_KEEP_DAYS`       | Days a closed enquiry keeps the buyer's name, number and message. Default 0: for ever                                                      |
-| `RESEND_API_KEY`          | A [Resend](https://resend.com) key. With `EMAIL_FROM`, buyers get an email when their enquiry moves on                                     |
-| `EMAIL_FROM`              | The sender, on a domain verified with Resend                                                                                               |
-| `RESEND_WEBHOOK_SECRET`   | Resend's signing secret (`whsec_…`). Turns on `POST /v1/webhooks/resend`: an enquiry whose email comes back returns to the inbox           |
-| `APP_URL`                 | The app's address, for the links in emails                                                                                                 |
-| `QUOTE_OLD_AFTER_DAYS`    | From this age a quote is listed as "getting old" on the admin home. Default 15                                                             |
-| `QUOTE_HIDDEN_AFTER_DAYS` | From this age buyers don't see it. Default 45                                                                                              |
-| `ON_CALL_EMAILS`          | Who is emailed when the API is in trouble (needs the Resend variables)                                                                     |
-| `METRICS_TOKEN`           | Turns `GET /metrics` on                                                                                                                    |
+| Variable                  | Purpose                                                                                                                                                          |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ENQUIRY_ALERT_EMAILS`    | Who gets an email for each new enquiry (comma-separated). Unset: nobody                                                                                          |
+| `SHOWROOM_ENQUIRY_EMAILS` | `on`: email each new enquiry to its showroom, with the buyer's name and number. Default `off`                                                                    |
+| `SECOND_PERSON`           | `required` (default): nobody approves a quote, or confirms a showroom's contact, that they entered. `off` while one person does everything                       |
+| `ENQUIRY_KEEP_DAYS`       | Days a closed enquiry keeps the buyer's name, number and message. Default 0: for ever                                                                            |
+| `BREVO_API_KEY`           | A [Brevo](https://www.brevo.com) API key (`xkeysib-…`; [steps](../docs/operations.md#email)). With `EMAIL_FROM`, buyers get an email when their enquiry moves on |
+| `EMAIL_FROM`              | The sender, on a domain verified with Brevo: `Name <address>`                                                                                                    |
+| `BREVO_WEBHOOK_TOKEN`     | A token of 32 characters or more, given to Brevo with the webhook. Turns on `POST /v1/webhooks/brevo`: an enquiry whose email comes back returns to the inbox    |
+| `APP_URL`                 | The app's address, for the links in emails                                                                                                                       |
+| `QUOTE_OLD_AFTER_DAYS`    | From this age a quote is listed as "getting old" on the admin home. Default 15                                                                                   |
+| `QUOTE_HIDDEN_AFTER_DAYS` | From this age buyers don't see it. Default 45                                                                                                                    |
+| `ON_CALL_EMAILS`          | Who is emailed when the API is in trouble (needs the Brevo variables)                                                                                            |
+| `METRICS_TOKEN`           | Turns `GET /metrics` on                                                                                                                                          |
 
 ### Setting up Clerk for the admin route
 

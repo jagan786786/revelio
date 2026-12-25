@@ -113,7 +113,7 @@ export async function createTestApp(
       showroomService,
       notifier,
     ),
-    emailReports: { secret: null, emailBounced: () => Promise.resolve() },
+    emailReports: { token: null, emailBounced: () => Promise.resolve() },
     countAppError: () => undefined,
     catalogueService: new CatalogueService(new InMemoryCatalogueRepository()),
     priceCheckService: new PriceCheckService(

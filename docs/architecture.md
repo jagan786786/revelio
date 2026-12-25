@@ -116,7 +116,7 @@ backend/src/
     ├── database/rule-coverage.ts     refuses a change that leaves a car without exactly one rule
     ├── domain/nearby.ts              how far "nearby" is, for the Showrooms page and for alerts
     ├── monitoring/                   metrics.ts (counts, times), alert-monitor.ts, on-call.ts
-    ├── email/email-sender.ts         sends email (Resend)
+    ├── email/email-sender.ts         sends email (through Brevo)
     ├── middleware/auth.ts            requireUser, requireRole, principalOf
     ├── errors/problem.ts             error → problem+json
     ├── errors/http-errors.ts         httpErrors.unauthorized(), .forbidden(), .notFound(), …

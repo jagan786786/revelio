@@ -22,7 +22,7 @@ beforeAll(async () => {
   vi.stubGlobal("fetch", provider);
   api = await createIntegrationApp({
     ENQUIRY_ALERT_EMAILS: "team@fairquote.example",
-    RESEND_API_KEY: "re_test",
+    BREVO_API_KEY: "xkeysib-test",
     EMAIL_FROM: "FairQuote <alerts@fairquote.example>",
     APP_URL: "https://app.fairquote.example",
   });

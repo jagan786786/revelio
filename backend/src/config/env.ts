@@ -4,6 +4,7 @@
  */
 import { isIP } from "node:net";
 import { z } from "zod";
+import type { Sender } from "../shared/email/brevo-email-sender.js";
 
 const commaSeparated = z
   .string()
@@ -27,6 +28,15 @@ const optionalSecret = z
   .string()
   .optional()
   .transform((value) => (value === undefined || value.trim() === "" ? undefined : value.trim()));
+
+/** "FairQuote <hello@fairquote.in>", or the address alone. */
+const sender = z.string().transform((value, context) => {
+  const [, name, address] = /^(.*?)\s*<([^<>]+)>$/.exec(value) ?? [null, "", value];
+  const email = z.email().safeParse(address);
+  if (email.success) return { ...(name && { name }), email: email.data };
+  context.addIssue({ code: "custom", message: 'must be "Name <address>" or an address' });
+  return z.NEVER;
+});
 
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -66,19 +76,21 @@ const schema = z.object({
   // that they entered themselves. "off" only while one person does everything.
   SECOND_PERSON: z.enum(["required", "off"]).default("required"),
 
-  // Optional: with RESEND_API_KEY and EMAIL_FROM, buyers get an email when their enquiry moves
+  // Optional: with BREVO_API_KEY and EMAIL_FROM, buyers get an email when their enquiry moves
   // on, and the team (ENQUIRY_ALERT_EMAILS) one for each new enquiry.
   ENQUIRY_ALERT_EMAILS: commaSeparated.pipe(z.array(z.email())),
   // "on": each new enquiry is emailed to its showroom, with the buyer's name and number. Turn it on
   // once the addresses on Showrooms and cars have been checked (needs the two below).
   SHOWROOM_ENQUIRY_EMAILS: z.enum(["on", "off"]).default("off"),
-  RESEND_API_KEY: optionalSecret.pipe(
-    z.string().startsWith("re_", "must be a Resend API key (re_…)").optional(),
+  BREVO_API_KEY: optionalSecret.pipe(
+    // Not the SMTP key (xsmtpsib-…), which stands next to it on the same page.
+    z.string().startsWith("xkeysib-", "must be a Brevo API key (xkeysib-…)").optional(),
   ),
-  EMAIL_FROM: optionalSecret,
-  // Resend's signing secret (Webhooks page): enquiry emails that come back return to the inbox.
-  RESEND_WEBHOOK_SECRET: optionalSecret.pipe(
-    z.string().startsWith("whsec_", "must be a Resend signing secret (whsec_…)").optional(),
+  EMAIL_FROM: optionalSecret.pipe(sender.optional()),
+  // A token of our own, given to Brevo with the webhook: enquiry emails that come back return to
+  // the inbox.
+  BREVO_WEBHOOK_TOKEN: optionalSecret.pipe(
+    z.string().min(32, "use at least 32 random characters").optional(),
   ),
   /** Where the app is, for links in emails. */
   APP_URL: z.url().default("http://localhost:3000"),
@@ -87,7 +99,7 @@ const schema = z.object({
   METRICS_TOKEN: optionalSecret.pipe(
     z.string().min(16, "use at least 16 random characters").optional(),
   ),
-  // Who is told when the API is in trouble (needs RESEND_API_KEY and EMAIL_FROM).
+  // Who is told when the API is in trouble (needs BREVO_API_KEY and EMAIL_FROM).
   ON_CALL_EMAILS: commaSeparated.pipe(z.array(z.email())),
 
   CLERK_SECRET_KEY: optionalSecret.pipe(
@@ -121,13 +133,13 @@ export type Config = {
   /** `null`: no emails are sent; everything is still in the app. */
   email: {
     apiKey: string;
-    from: string;
+    from: Sender;
     appUrl: string;
     enquiryAlertsTo: string[];
     toShowrooms: boolean;
   } | null;
-  /** `null`: POST /v1/webhooks/resend is off. */
-  emailWebhookSecret: string | null;
+  /** `null`: POST /v1/webhooks/brevo is off. */
+  emailWebhookToken: string | null;
   metricsToken: string | null;
   /** Empty: problems are only logged. */
   onCallEmails: string[];
@@ -153,23 +165,23 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     );
   }
 
-  const { ENQUIRY_ALERT_EMAILS: recipients, RESEND_API_KEY: apiKey, EMAIL_FROM: from } = value;
+  const { ENQUIRY_ALERT_EMAILS: recipients, BREVO_API_KEY: apiKey, EMAIL_FROM: from } = value;
   if (recipients.length > 0 && (!apiKey || !from)) {
     throw new Error(
-      "Invalid configuration:\n  ENQUIRY_ALERT_EMAILS: needs RESEND_API_KEY and EMAIL_FROM too",
+      "Invalid configuration:\n  ENQUIRY_ALERT_EMAILS: needs BREVO_API_KEY and EMAIL_FROM too",
     );
   }
 
   const toShowrooms = value.SHOWROOM_ENQUIRY_EMAILS === "on";
   if (toShowrooms && (!apiKey || !from)) {
     throw new Error(
-      "Invalid configuration:\n  SHOWROOM_ENQUIRY_EMAILS: needs RESEND_API_KEY and EMAIL_FROM too",
+      "Invalid configuration:\n  SHOWROOM_ENQUIRY_EMAILS: needs BREVO_API_KEY and EMAIL_FROM too",
     );
   }
 
   if (value.ON_CALL_EMAILS.length > 0 && (!apiKey || !from)) {
     throw new Error(
-      "Invalid configuration:\n  ON_CALL_EMAILS: needs RESEND_API_KEY and EMAIL_FROM too",
+      "Invalid configuration:\n  ON_CALL_EMAILS: needs BREVO_API_KEY and EMAIL_FROM too",
     );
   }
 
@@ -207,7 +219,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
             toShowrooms,
           }
         : null,
-    emailWebhookSecret: value.RESEND_WEBHOOK_SECRET ?? null,
+    emailWebhookToken: value.BREVO_WEBHOOK_TOKEN ?? null,
     metricsToken: value.METRICS_TOKEN ?? null,
     onCallEmails: value.ON_CALL_EMAILS,
     enquiryKeepDays: value.ENQUIRY_KEEP_DAYS || null,

@@ -29,7 +29,7 @@ import {
 } from "./shared/auth/token-verifier.js";
 import type { ClosedAccounts } from "./shared/security/access-control.js";
 import { Database } from "./shared/database/database.js";
-import { ResendEmailSender } from "./shared/email/email-sender.js";
+import { BrevoEmailSender } from "./shared/email/brevo-email-sender.js";
 import { OutboxDispatcher } from "./shared/outbox/outbox-dispatcher.js";
 import { PostgresOutboxStore } from "./shared/outbox/outbox.js";
 import { AlertMonitor } from "./shared/monitoring/alert-monitor.js";
@@ -145,7 +145,7 @@ export function createContainer(
 
   const enquiryRepository = new PostgresEnquiryRepository(database.pool);
 
-  const sender = config.email && new ResendEmailSender(config.email);
+  const sender = config.email && new BrevoEmailSender(config.email);
   const appUrl = config.email?.appUrl ?? "";
   const alertsTo = config.email?.enquiryAlertsTo ?? [];
   const newEnquiryAlert =
@@ -298,7 +298,7 @@ export function createContainer(
     showroomService,
     enquiryService,
     emailReports: {
-      secret: config.emailWebhookSecret,
+      token: config.emailWebhookToken,
       emailBounced: async (enquiryId) => {
         await forwarding.emailBounced(enquiryId);
         outbox.wake();

@@ -55,7 +55,7 @@ Prometheus's text format. Scrape each replica by itself; the numbers are per pro
 
 ### Alerts
 
-The API checks itself every minute and emails `ON_CALL_EMAILS` (needs `RESEND_API_KEY` and
+The API checks itself every minute and emails `ON_CALL_EMAILS` (needs `BREVO_API_KEY` and
 `EMAIL_FROM`) when something breaks, again every hour while it lasts, and when it is over. The same
 goes to the log. An alert that can't be sent is tried again every minute, even if the problem is over
 by then, and "over" never comes before the problem; a restart forgets it, the log doesn't. Each address gets its own email, so a mistyped one
@@ -69,7 +69,7 @@ check that it arrived.
 | `app_errors`           | 5 or more broken pages in an hour          | Log lines "a page broke in someone's browser": what, and on which page. Anyone can send these, so look before you act                                                             |
 | `slow_requests`        | Over 1 s for the slowest 5% (20+ requests) | Which route, in the metrics. Then the database's slow queries                                                                                                                     |
 | `database_connections` | Over 0.25 s wait for the slowest 5%        | Raise `DATABASE_POOL_MAX`, keeping replicas × that under Postgres's `max_connections`                                                                                             |
-| `late_notifications`   | The oldest is over 10 minutes late         | Usually the database or Resend. They go out by themselves afterwards                                                                                                              |
+| `late_notifications`   | The oldest is over 10 minutes late         | Usually the database, or Brevo (its daily limit, or an unknown server address). They go out by themselves afterwards                                                              |
 | `failed_jobs`          | Any given up on                            | `SELECT id, kind, last_error FROM outbox_events WHERE delivered_at IS NULL AND attempts >= 20`. Fix the cause, then `UPDATE … SET attempts = 0, next_attempt_at = now()` for them |
 
 ## How fast is it?
@@ -79,19 +79,44 @@ Only against a copy with its own database, started with `TRUSTED_PROXY_HOPS=1`, 
 counts as another visitor's and the rate limits don't get in the way. Results so far are in
 [release-checklist.md](release-checklist.md).
 
+## Email
+
+All email goes through [Brevo](https://www.brevo.com). Without it the app works; nobody is emailed.
+
+1. Make an account, and verify your own domain (Senders, Domains & Dedicated IPs → Domains) with the DNS
+   records Brevo shows. Without them many emails land in spam.
+2. SMTP & API → API keys: make a key (`xkeysib-…`) and set `BREVO_API_KEY` and `EMAIL_FROM`
+   (`FairQuote <hello@your-domain>`).
+3. `npm run alerts:test`, and look at the email that arrives.
+4. Security → Authorized IPs: add your server's outgoing address. After 30 days without a new one Brevo
+   blocks unknown addresses by itself, and a server that moved can't send (401).
+
+**The free plan** sends 300 emails a day, all kinds together, campaigns included. By Brevo's help page up
+to 1,000 more wait in its queue and anything beyond is lost, and emails carry a "Sent with Brevo" mark.
+One new enquiry is one or two emails, and each later change of its status one more.
+
 ## Enquiries
 
 Without `SHOWROOM_ENQUIRY_EMAILS`, someone has to pass each enquiry on from the inbox ("Send on
 WhatsApp", then "Mark passed to showroom"). To let the API email the showrooms:
 
-1. Set up Resend with your own domain (`RESEND_API_KEY`, `EMAIL_FROM`).
+1. Set up Brevo ([Email](#email)).
 2. An admin who didn't type it confirms each showroom's address on Showrooms and cars: "Confirm it", "Send code", then ring the
    showroom on a number you trust (not one from the same email) and enter the code it reads out.
    Enquiries for the others stay in the inbox. A changed address has to be confirmed again.
 3. Set `SHOWROOM_ENQUIRY_EMAILS=on` and `ENQUIRY_ALERT_EMAILS` (told only about the ones left for you).
 
-4. In Resend, Webhooks: add `https://<the API>/v1/webhooks/resend` with the events `email.bounced`,
-   `email.failed` and `email.suppressed`, and set its signing secret as `RESEND_WEBHOOK_SECRET`.
+4. Tell Brevo where to report emails that don't arrive. Make a token (`openssl rand -hex 32`), set it as
+   `BREVO_WEBHOOK_TOKEN` on the API, and give it to Brevo once:
+
+   ```bash
+   curl https://api.brevo.com/v3/webhooks \
+     -H "api-key: $BREVO_API_KEY" -H "content-type: application/json" \
+     -d '{"type": "transactional", "description": "FairQuote: not delivered",
+          "url": "https://<the API>/v1/webhooks/brevo",
+          "events": ["hardBounce", "softBounce", "blocked", "invalid"],
+          "auth": {"type": "bearer", "token": "<BREVO_WEBHOOK_TOKEN>"}}'
+   ```
 
 An email that comes back later returns its enquiry to the inbox as new, with a note, and tells
 `ENQUIRY_ALERT_EMAILS` and the buyer, who had read that the showroom has it. Without step 4 it looks passed on. Enquiries made before you switched it on aren't emailed.
