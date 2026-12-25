@@ -16,6 +16,12 @@ export const fairquoteKeys = {
   /** The buyer's own data: keyed by session, so one person's is never served to another. */
   priceChecks: (sessionId: string | null | undefined) =>
     [...fairquoteKeys.all, "price-checks", sessionId ?? null] as const,
+  savedQuotes: (sessionId: string | null | undefined) =>
+    [...fairquoteKeys.all, "saved-quotes", sessionId ?? null] as const,
+  priceReports: (sessionId: string | null | undefined) =>
+    [...fairquoteKeys.all, "price-reports", sessionId ?? null] as const,
+  wishlist: (sessionId: string | null | undefined) =>
+    [...fairquoteKeys.all, "wishlist", sessionId ?? null] as const,
   notifications: (sessionId: string | null | undefined) =>
     [...fairquoteKeys.all, "notifications", sessionId ?? null] as const,
   notificationSettings: (sessionId: string | null | undefined) =>

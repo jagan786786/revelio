@@ -29,3 +29,8 @@ const NOT_COVERED = [
 /** The API works, but we have no verified data for this car or place: trying again won't help. */
 export const isNotCovered = (error: unknown): boolean =>
   error instanceof FairQuoteApiError && NOT_COVERED.includes(error.code ?? "");
+
+/** The pincode we cover closest to a point; null when we cover none near it. */
+export function findNearestPincode(point: { latitude: number; longitude: number }) {
+  return liveApi ? liveApi.findNearestPincode(point) : Promise.resolve(null);
+}

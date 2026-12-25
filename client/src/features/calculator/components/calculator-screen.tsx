@@ -7,6 +7,8 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { StatGrid, StatTile } from "@/components/shared/stat-tile";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
+import { fairAmounts, ReportPrice } from "@/features/price-reports";
+import { ShortlistButton } from "@/features/wishlist";
 import { PriceProblem } from "@/features/purchase";
 import { formatLakhRange, formatRupees } from "@/lib/format";
 import { purchaseHref } from "@/lib/purchase-link";
@@ -68,12 +70,16 @@ export function CalculatorScreen() {
             <>
               <FairPriceSummary price={price} updating={updating} />
               <ChargeBreakdown price={price} />
-              <Button asChild variant="outline" className="w-full sm:w-auto">
-                <Link href={purchaseHref(routes.compare, price)}>
-                  <Store />
-                  Compare showrooms near you
-                </Link>
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button asChild variant="outline" className="w-full sm:w-auto">
+                  <Link href={purchaseHref(routes.compare, price)}>
+                    <Store />
+                    Compare showrooms near you
+                  </Link>
+                </Button>
+                <ShortlistButton purchase={price} />
+              </div>
+              <ReportPrice subject={{ purchase: price, amounts: fairAmounts(price.lines) }} />
             </>
           )}
         </div>

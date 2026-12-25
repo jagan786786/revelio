@@ -1,8 +1,12 @@
 "use client";
 
-import { Suspense } from "react";
+import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
 
+import { SaveQuote, savedQuoteHref } from "@/features/saved-quotes";
+import type { SavedQuote } from "@/services/fairquote";
 import { PageHeader } from "@/components/shared/page-header";
+import { RestoreSavedQuote } from "./components/restore-saved-quote";
 import { PurchaseFromLink } from "./components/purchase-from-link";
 import { QuoteResult } from "./components/quote-result";
 import { QuoteEntry } from "./components/quote-entry";
@@ -23,11 +27,20 @@ const copy = {
 
 export function QuoteCheckerPage() {
   const checker = useQuoteChecker();
+  const router = useRouter();
+  /** The saved quote they came here to change. */
+  const [revising, setRevising] = useState<SavedQuote | null>(null);
   const { state, dispatch, problem, retry, loading, handleConfirm, variants, confirming } = checker;
   return (
     <>
       <Suspense fallback={null}>
         <PurchaseFromLink onFound={checker.startWith} />
+        <RestoreSavedQuote
+          onFound={(quote) => {
+            setRevising(quote);
+            checker.restore(quote);
+          }}
+        />
       </Suspense>
       <PageHeader {...copy[state.stage]} />
       {state.stage === "entry" && (
@@ -45,7 +58,20 @@ export function QuoteCheckerPage() {
         />
       )}
       {state.stage === "result" && (
-        <QuoteResult quote={state.quote} onEdit={() => dispatch({ type: "edit" })} />
+        <QuoteResult
+          quote={state.quote}
+          onEdit={() => dispatch({ type: "edit" })}
+          keep={
+            <SaveQuote
+              check={state.quote}
+              // Another car is another quote.
+              revising={
+                revising?.check.fair.variantId === state.quote.fair.variantId ? revising : undefined
+              }
+              onSaved={(saved) => router.push(savedQuoteHref(saved.id))}
+            />
+          }
+        />
       )}
     </>
   );

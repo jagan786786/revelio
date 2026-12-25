@@ -65,8 +65,14 @@ FairQuote splits every quote into three buckets:
 | `/`                    | **Dashboard**         | Greeting, four summary tiles (fair price, budget, above fair, best showroom), buying plan, recent checks, nearby showrooms                         |
 | `/quote-checker`       | **Quote audit**       | Enter the dealer’s amounts grouped by charge type with a live check → tiles, price split and line-by-line table                                    |
 | `/calculator`          | Fair price            | Tiles, a "where your money goes" bar and one card per charge type, from your saved preferences                                                     |
-| `/compare`             | Showroom comparison   | Nearby showrooms sorted by price, verified vs estimated labels, price history                                                                      |
+| `/compare`             | Showroom comparison   | Nearby showrooms sorted by price, as a list or on a map, verified vs estimated labels, price history                                               |
 | `/negotiation-pack`    | Negotiation pack      | Script and summary built from **your** checked quote; print, save as PDF, or share on WhatsApp                                                     |
+| `/saved-quotes`        | Saved quotes          | Keep dealers' quotes under a name, with every version; reopen, change, download or take one to the negotiation pack                                |
+| `/quote-comparison`    | Compare quotes        | Two to four saved versions side by side: every charge, discounts, what each leaves out, and which is lowest                                        |
+| `/wishlist`            | Shortlist             | Cars you're thinking about, each for a pincode, with alerts for a lower price if you want them                                                     |
+| `/budget`              | Cars in my budget     | Cars whose on-road price fits, all of the range or only its low end                                                                                |
+| `/costs`               | Loan and running cost | Monthly instalment, and what the car costs over five years, with your own figures                                                                  |
+| `/price-reports`       | Reported prices       | Amounts you told us are wrong, and what we found                                                                                                   |
 | `/sign-up`, `/sign-in` | **Sign up / sign in** | Name, email, password and confirm password with an email code, or Continue with Google; forgot password; two-step codes (Clerk)                    |
 | `/settings`            | Settings              | Account card with Sign out; Profile, Sign-in and security (Clerk), Buying preferences, Notifications, Privacy and data (`/profile` redirects here) |
 | `/privacy`, `/terms`   | Legal                 | Privacy policy and terms, open to everyone. They exist once the business details are set (`client/.env.example`)                                   |

@@ -11,6 +11,9 @@ export type Permission =
   | "enquiries:create"
   | "enquiries:read-own"
   | "price-checks:own"
+  | "saved-quotes:own"
+  | "price-reports:own"
+  | "wishlist:own"
   | "notifications:own"
   | "prices:publish"
   | "offers:publish"
@@ -18,6 +21,7 @@ export type Permission =
   | "catalogue:manage"
   | "showroom-contacts:confirm"
   | "enquiries:manage"
+  | "price-reports:manage"
   | "rules:manage"
   | "team:manage"
   | "overview:read"
@@ -29,6 +33,9 @@ const BUYER: readonly Permission[] = [
   "enquiries:create",
   "enquiries:read-own",
   "price-checks:own",
+  "saved-quotes:own",
+  "price-reports:own",
+  "wishlist:own",
   "notifications:own",
 ];
 
@@ -43,6 +50,7 @@ export const DEMO_ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>
     "prices:publish",
     "offers:publish",
     "catalogue:manage",
+    "price-reports:manage",
     "overview:read",
   ] as Permission[]),
   support: Object.freeze([...BUYER, "enquiries:manage", "overview:read"] as Permission[]),
@@ -54,6 +62,7 @@ export const DEMO_ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>
     "catalogue:manage",
     "showroom-contacts:confirm",
     "enquiries:manage",
+    "price-reports:manage",
     "rules:manage",
     "team:manage",
     "overview:read",

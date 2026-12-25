@@ -1,5 +1,8 @@
 "use client";
 
+import type { ReactNode } from "react";
+
+import { fairAmounts, ReportPrice } from "@/features/price-reports";
 import { boughtAs } from "@/lib/owner-type";
 import {
   Check,
@@ -19,10 +22,17 @@ import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { formatFair, formatLakhRange, formatRupees } from "@/lib/format";
 import { splitQuote } from "@/lib/price-split";
 import { summarizeQuote, type QuoteCheck } from "@/services/fairquote";
-import { ComparisonTable } from "./comparison-table";
+import { AuditedLinesTable } from "@/components/shared/audited-lines-table";
 import { SavingsSummary } from "./savings-summary";
 
-export function QuoteResult({ quote, onEdit }: { quote: QuoteCheck; onEdit: () => void }) {
+type QuoteResultProps = {
+  quote: QuoteCheck;
+  onEdit: () => void;
+  /** Saving it, under the lines. */
+  keep?: ReactNode;
+};
+
+export function QuoteResult({ quote, onEdit, keep }: QuoteResultProps) {
   const summary = summarizeQuote(quote.lines);
   const { copied, copy } = useCopyToClipboard();
 
@@ -86,8 +96,10 @@ export function QuoteResult({ quote, onEdit }: { quote: QuoteCheck; onEdit: () =
             title="Line by line"
             description="Open a row for the reason and what to say."
           >
-            <ComparisonTable lines={quote.lines} />
+            <AuditedLinesTable lines={quote.lines} />
           </SectionCard>
+          {keep}
+          <ReportPrice subject={{ purchase: quote.fair, amounts: fairAmounts(quote.lines) }} />
         </div>
         <div className="order-1 lg:sticky lg:top-24 lg:order-2">
           <SavingsSummary

@@ -8,6 +8,11 @@ import { createNotificationsApi } from "./notifications/notifications.api";
 import { createPriceChecksApi } from "./price-checks/price-checks.api";
 import { createPricingApi } from "./pricing/pricing.api";
 import { createQuoteAuditApi } from "./quote-audit/quote-audit.api";
+import { createCostsApi } from "./costs/costs.api";
+import { createPriceReportsApi } from "./price-reports/price-reports.api";
+import { createQuoteComparisonApi } from "./quote-comparison/quote-comparison.api";
+import { createSavedQuotesApi } from "./saved-quotes/saved-quotes.api";
+import { createWishlistApi } from "./wishlist/wishlist.api";
 import { createShowroomsApi } from "./showrooms/showrooms.api";
 
 export function createLiveApi(baseUrl: string, fetchImpl?: typeof fetch, getToken?: TokenProvider) {
@@ -22,6 +27,11 @@ export function createLiveApi(baseUrl: string, fetchImpl?: typeof fetch, getToke
     ...createCatalogueApi(request),
     ...createAdminApi(request),
     ...createPriceChecksApi(request),
+    ...createCostsApi(request),
+    ...createPriceReportsApi(request),
+    ...createQuoteComparisonApi(request),
+    ...createSavedQuotesApi(request),
+    ...createWishlistApi(request),
     ...createAdminToolsApi(request),
   };
 }

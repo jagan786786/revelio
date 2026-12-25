@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { usePurchase } from "@/features/purchase";
+import { scrollBehavior } from "@/lib/motion";
 import { workspaceActions } from "@/providers/workspace-store";
 import {
   cars,
@@ -71,6 +72,17 @@ export function useComparePage(initialData: ShowroomComparison | null) {
     refreshing: query.isPlaceholderData,
     retry: () => void query.refetch(),
     expanded,
+    /** From a pin on the map to that showroom's details in the list. */
+    openInList: (id: string) => {
+      filters.setView("list");
+      setExpanded(id);
+      // Once the list is back on screen.
+      window.setTimeout(() => {
+        document
+          .getElementById(`showroom-${id}`)
+          ?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
+      }, 100);
+    },
     toggle: (id: string) => setExpanded((current) => (current === id ? null : id)),
   };
 }

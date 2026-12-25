@@ -1,6 +1,6 @@
 "use client";
 
-import { parseAsInteger, useQueryStates } from "nuqs";
+import { parseAsInteger, parseAsStringLiteral, useQueryStates } from "nuqs";
 import { startTransition } from "react";
 
 import { usePurchaseParams } from "@/features/purchase";
@@ -20,6 +20,7 @@ export function useCompareFilters(fallback: FairPriceInput) {
       radius: parseAsInteger.withDefault(DEFAULT_RADIUS_KM),
       /** The quote an alert was about. */
       offer: parseAsInteger,
+      view: parseAsStringLiteral(["list", "map"] as const).withDefault("list"),
     },
     { history: "replace", scroll: false, startTransition },
   );
@@ -32,6 +33,9 @@ export function useCompareFilters(fallback: FairPriceInput) {
       setPurchase(change);
       void setFilters({ offer: null });
     },
+    /** The same showrooms, as a list or on a map. */
+    view: filters.view,
+    setView: (view: "list" | "map") => void setFilters({ view }),
     setRadiusKm: (radius: number) => void setFilters({ radius }),
   };
 }

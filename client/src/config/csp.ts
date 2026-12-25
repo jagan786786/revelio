@@ -21,6 +21,9 @@ export type CspOptions = {
   isDev: boolean;
 };
 
+/** The map on the Showrooms page. */
+const MAP_TILES = "https://tile.openstreetmap.org";
+
 /** "pk_test_Y2xlcmsuZXhhbXBsZS5jb20k" → "clerk.example.com"; null if the key isn't one. */
 export function clerkFrontendApiHost(publishableKey: string | undefined): string | null {
   const match = /^pk_(?:test|live)_([A-Za-z0-9+/=_-]+)$/.exec(publishableKey ?? "");
@@ -65,7 +68,7 @@ export function buildCsp({ clerkPublishableKey, apiUrl, isDev }: CspOptions): st
       `${protect}:*`,
       "https://clerk-telemetry.com",
     ],
-    "img-src": ["'self'", "data:", "blob:", "https://img.clerk.com"],
+    "img-src": ["'self'", "data:", "blob:", "https://img.clerk.com", MAP_TILES],
     "style-src": ["'self'", "'unsafe-inline'"],
     "font-src": ["'self'", "data:"],
     "frame-src": [captcha, protect, ...clerk],

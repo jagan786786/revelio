@@ -20,6 +20,9 @@ startup. Keep this table in step with the routes.
 | `GET /v1/showrooms/:showroomId`                                                                                   | public               | —                                    | —             | global               |
 | `GET /v1/showroom-offers/:offerId` (can an alert's quote still be had)                                            | public               | —                                    | —             | global               |
 | `GET /v1/coverage` (where we have prices, for which cars)                                                         | public               | —                                    | —             | global               |
+| `POST /v1/nearest-pincode` (the pincode we cover closest to a point; nothing kept)                                | public               | —                                    | —             | 20/min               |
+| `GET /v1/budget-matches`                                                                                          | public               | —                                    | —             | 30/min               |
+| `POST /v1/loan-estimates`, `POST /v1/ownership-estimates` (sums only; nothing kept)                               | public               | —                                    | —             | global               |
 | `POST /v1/app-errors` (a page broke in a browser; not stored)                                                     | public               | —                                    | —             | 10/min               |
 | `POST /v1/webhooks/brevo` (404 unless `BREVO_WEBHOOK_TOKEN` is set)                                               | the provider's token | —                                    | —             | 300/min              |
 | `GET /v1/me`                                                                                                      | signed in            | `account:read-own`                   | —             | 60/min               |
@@ -30,9 +33,14 @@ startup. Keep this table in step with the routes.
 | `PUT /v1/price-checks`, `GET`, `DELETE`                                                                           | signed in            | `price-checks:own` (own rows only)   | —             | PUT 60/min           |
 | `GET /v1/notifications`, `POST /v1/notifications/read`                                                            | signed in            | `notifications:own` (own rows only)  | —             | POST 60/min          |
 | `GET /v1/me/notification-preferences`, `PUT`                                                                      | signed in            | `notifications:own`                  | —             | PUT 60/min           |
+| `POST /v1/saved-quotes`, `GET`, `GET …/:quoteId`, `POST …/versions`, `DELETE`                                     | signed in            | `saved-quotes:own` (own rows only)   | —             | POST 30/min          |
+| `POST /v1/quote-comparisons` (2 to 4 own versions)                                                                | signed in            | `saved-quotes:own` (own rows only)   | —             | global               |
+| `GET /v1/wishlist`, `PUT …/:variantId`, `DELETE`                                                                  | signed in            | `wishlist:own` (own rows only)       | —             | PUT 60/min           |
+| `POST /v1/price-reports`, `GET` (own reports and our answers)                                                     | signed in            | `price-reports:own` (own rows only)  | —             | POST 10/min          |
 | `GET /v1/admin/ex-showroom-prices`, `POST`, `POST …/:priceId/correct`, `…/withdraw`                               | staff                | `prices:publish`                     | yes           | writes 10/min        |
 | `GET /v1/admin/showroom-offers`, `POST`, `POST …/:offerId/correct`, `…/withdraw`                                  | staff                | `offers:publish`                     | yes           | writes 10/min        |
 | `GET /v1/admin/showroom-offers/:offerId/reviews`, `POST` (approve or reject; the evidence)                        | staff                | `offers:review`                      | yes           | writes 10/min        |
+| `GET /v1/admin/price-reports`, `PATCH …/:reportId` (what is wrong, not who said so)                               | staff                | `price-reports:manage`               | yes           | PATCH 60/min         |
 | `POST /v1/admin/imports/showroom-offers` (up to 100 quotes, 512 KB)                                               | staff                | `offers:publish`                     | yes           | 10/min               |
 | `POST /v1/admin/imports/ex-showroom-prices` (up to 200 rows)                                                      | staff                | `prices:publish`                     | yes           | 10/min               |
 | `POST /v1/admin/imports/cars`, `…/showrooms`, `…/pincodes` (up to 200 rows)                                       | staff                | `catalogue:manage`                   | yes           | 30/min               |
@@ -61,12 +69,12 @@ because mobile networks put many buyers behind one address). Limits are per proc
 Routes ask for a **permission**; roles are bundles of permissions
 (`backend/src/shared/auth/permissions.ts`):
 
-| Role                           | Permissions                                                                                                                 |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `user` (every signed-in buyer) | `account:read-own`, `account:delete-own`, `enquiries:create`, `enquiries:read-own`, `price-checks:own`, `notifications:own` |
-| `editor`                       | the buyer's, `prices:publish`, `offers:publish`, `catalogue:manage`, `overview:read`. No buyer details                      |
-| `support`                      | the buyer's, `enquiries:manage`, `overview:read`. Changes no prices                                                         |
-| `admin`                        | all of the above, `offers:review`, `showroom-contacts:confirm`, `rules:manage`, `team:manage`, `activity:read`              |
+| Role                           | Permissions                                                                                                                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `user` (every signed-in buyer) | `account:read-own`, `account:delete-own`, `enquiries:create`, `enquiries:read-own`, `price-checks:own`, `notifications:own`, `saved-quotes:own`, `wishlist:own`, `price-reports:own` |
+| `editor`                       | the buyer's, `prices:publish`, `offers:publish`, `catalogue:manage`, `price-reports:manage`, `overview:read`. No buyer details                                                       |
+| `support`                      | the buyer's, `enquiries:manage`, `overview:read`. Changes no prices                                                                                                                  |
+| `admin`                        | all of the above, `offers:review`, `showroom-contacts:confirm`, `rules:manage`, `team:manage`, `activity:read`                                                                       |
 
 - A user's role is Clerk **public metadata** `{ "role": "admin" }`, which only the server or
   the Clerk dashboard can set. Anything else, or nothing, is `user`. Admins set it on the Team
@@ -126,6 +134,13 @@ sign-out: that protects a shared computer and deletes nothing on the server.)
 - **At the click**, not from an open page: "Send on WhatsApp" has the API write the message, which looks
   again at consent, the enquiry's status and the showroom's confirmed number. After that it is in
   WhatsApp, and a person sends it: a number that changes in between can't be stopped.
+- **Someone else's saved quote** is "not found", like one that never was, whatever the link says.
+- **A price report** shows staff the amounts and the buyer's words, not who they are. The form asks
+  for no document and no contact details, and says so.
+- **Location:** asked for only when a buyer presses "Use my location", rounded to about a kilometre in the browser, sent in
+  a body (never in an address, which logs could keep), and not stored.
+- **The map** loads its tiles from OpenStreetMap, the only other site the app's pages fetch pictures from besides Clerk, and
+  only once a buyer opens it. OpenStreetMap then sees their IP address and the area.
 - **Access:** `GET /v1/me/data` returns every row held about the caller.
 - **Closing an account:** `DELETE /v1/me`, in one transaction, sets `deleted_at` on every row
   of the person, blanks their name, phone and messages, and unlinks records they entered as

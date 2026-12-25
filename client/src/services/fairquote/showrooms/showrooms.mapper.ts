@@ -20,7 +20,13 @@ type ApiContact = {
 export type ApiRankedShowroom = {
   rank: number;
   badges: string[];
-  showroom: { id: string; name: string; area: string; contact: ApiContact };
+  showroom: {
+    id: string;
+    name: string;
+    area: string;
+    location: { latitude: number; longitude: number };
+    contact: ApiContact;
+  };
   distanceKm: number;
   offer: { id: number; collectedOn: string; source: OfferSource };
   adjustment: {
@@ -90,6 +96,7 @@ export function toShowroom(api: ApiRankedShowroom): Showroom {
       amount: toRupees(point.payablePaise),
     })),
     offerId: api.offer.id,
+    location: api.showroom.location,
     contact: {
       phone: api.showroom.contact.phone,
       whatsapp: api.showroom.contact.whatsapp,

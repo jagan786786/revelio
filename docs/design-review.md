@@ -244,6 +244,25 @@ Tests (under `backend/test/`): `features/notifications/services/delivery.integra
 | No text of the error is sent or accepted                     | A filter for names doesn't exist. Kind, page and place in the code are enough to find it                                                                       |
 | Alert on 5 in an hour, not in a minute                       | A pilot has too few buyers for a minute                                                                                                                        |
 
+### 14. Saved quotes and what they are for (December 2026)
+
+| Decision                                                                                                                            | Why                                                                                                                                |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| A saved version keeps the dealer's lines **and** the audit of that day, and a trigger refuses any change to it                      | Prices and rules move on. What the buyer saw, and went to the dealer with, must open the same                                      |
+| A change is a new version made from the one the buyer started with (`409` if there is a newer one)                                  | Two devices can't silently overwrite each other                                                                                    |
+| Adding a version locks the quote alone, then reads its newest version                                                               | Locking a join gave the second of two editors "not found": Postgres rechecks the row it waited for against the old join            |
+| A charge the dealer left out is stored as missing, not as ₹0                                                                        | A quote without insurance looks cheaper than it is                                                                                 |
+| Quotes with missing charges, past their end, or for another car, buyer, place or payment are shown but not ranked, with the reason  | "Lowest" must mean the same purchase                                                                                               |
+| Discounts that need something from the buyer (exchange, corporate) are listed, and not taken off unless the buyer said they qualify | Otherwise the total is one they may never pay                                                                                      |
+| A lower-price alert comes from the same outbox event as the new-quote notification, and replaces it                                 | One quote, one notification, also when the event is delivered twice                                                                |
+| An alert needs a complete quote below the lowest one there was before it, for the same buyer, place and payment                     | No alert about a price they can't have. A price that rises and falls again is news again                                           |
+| Loan and five-year sums are made by the API in whole paise; the page only shows them                                                | One formula. The last instalment takes the rounding, so the parts add up                                                           |
+| The five-year cost counts the price once: price + interest + running − resale                                                       | Price and instalments together would count the loan twice                                                                          |
+| Leaflet with OpenStreetMap's own tiles, loaded when the map is opened                                                               | No account or key. Their servers are for light use: with real traffic, move to a paid tile provider (`showroom-map.tsx`, `csp.ts`) |
+
+**Left out:** reviews tied to a verified purchase, the purchase tracker, and Hindi and Telugu. The first two need proof
+that someone bought, which nothing records yet; the last needs a person who reviews the translation.
+
 ## Checklist for new backend code
 
 Ask these before opening a PR:

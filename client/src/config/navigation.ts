@@ -1,8 +1,12 @@
 import {
   BookOpenCheck,
+  Calculator,
   FileCheck2,
+  Flag,
+  FolderHeart,
   Gauge,
   Handshake,
+  Heart,
   History,
   IndianRupee,
   Landmark,
@@ -11,6 +15,7 @@ import {
   Settings,
   Store,
   Users,
+  Wallet,
   type LucideIcon,
   ShieldCheck,
   Building2,
@@ -38,6 +43,7 @@ export const routes = {
   adminPrices: "/admin/prices",
   adminOffers: "/admin/offers",
   adminCatalogue: "/admin/catalogue",
+  adminPriceReports: "/admin/price-reports",
   adminEnquiries: "/admin/enquiries",
   notifications: "/notifications",
   home: "/",
@@ -45,6 +51,12 @@ export const routes = {
   calculator: "/calculator",
   compare: "/compare",
   negotiationPack: "/negotiation-pack",
+  savedQuotes: "/saved-quotes",
+  quoteComparison: "/quote-comparison",
+  wishlist: "/wishlist",
+  budget: "/budget",
+  costs: "/costs",
+  priceReports: "/price-reports",
   settings: "/settings",
   howWeCalculate: "/how-we-calculate",
   privacy: "/privacy",
@@ -58,6 +70,10 @@ export const workspaceNav: NavItem[] = [
   { href: routes.quoteChecker, label: "Quote audit", shortLabel: "Audit", icon: FileCheck2 },
   { href: routes.compare, label: "Showrooms", shortLabel: "Showrooms", icon: Store },
   { href: routes.negotiationPack, label: "Negotiation pack", shortLabel: "Pack", icon: Handshake },
+  { href: routes.savedQuotes, label: "Saved quotes", shortLabel: "Saved", icon: FolderHeart },
+  { href: routes.wishlist, label: "Shortlist", shortLabel: "Shortlist", icon: Heart },
+  { href: routes.budget, label: "Cars in my budget", shortLabel: "Budget", icon: Wallet },
+  { href: routes.costs, label: "Loan and running cost", shortLabel: "Costs", icon: Calculator },
 ];
 
 /** Shown to staff, each item only with its permission (roles: backend permissions.ts). */
@@ -98,6 +114,13 @@ export const adminNav: NavItem[] = [
     permission: "enquiries:manage",
   },
   {
+    href: routes.adminPriceReports,
+    label: "Reported prices",
+    shortLabel: "Reports",
+    icon: Flag,
+    permission: "price-reports:manage",
+  },
+  {
     href: routes.adminAreas,
     label: "Areas",
     shortLabel: "Areas",
@@ -129,6 +152,7 @@ export const adminNav: NavItem[] = [
 
 export const supportNav: NavItem[] = [
   { href: routes.howWeCalculate, label: "Methodology", shortLabel: "Method", icon: BookOpenCheck },
+  { href: routes.priceReports, label: "Reported prices", shortLabel: "Reports", icon: Flag },
   { href: routes.settings, label: "Settings", shortLabel: "Settings", icon: Settings },
 ];
 
@@ -138,7 +162,7 @@ export const mobileNav: NavItem[] = [
   workspaceNav[1]!,
   workspaceNav[2]!,
   workspaceNav[3]!,
-  supportNav[1]!,
+  supportNav[2]!,
 ];
 
 const allNav = [...workspaceNav, ...supportNav, ...adminNav];

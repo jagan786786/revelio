@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { chargeBuckets, groupByBucket, overchargeFor, type PriceLine } from "@/services/fairquote";
 
 /** Dealer vs fair, line by line, grouped by bucket. Rows expand to explain the charge. */
-export function ComparisonTable({ lines }: { lines: PriceLine[] }) {
+export function AuditedLinesTable({ lines }: { lines: PriceLine[] }) {
   const [openLine, setOpenLine] = useState<string | null>(null);
   const groups = groupByBucket(
     lines.filter((line) => line.dealerAmount > 0 || line.fairAmount > 0),

@@ -18,6 +18,15 @@ export function createCatalogueApi(request: ApiRequest) {
       const body = await request<{ data: ApiVariant[] }>("/v1/variants");
       return body.data.map((variant) => toVariant(variant));
     },
+    /** In the body, not the address: where somebody is belongs in no log. */
+    async findNearestPincode(point: {
+      latitude: number;
+      longitude: number;
+    }): Promise<{ pincode: string; locality: string } | null> {
+      type Answer = { nearest: { pincode: string; locality: string } | null };
+      return (await request<Answer>("/v1/nearest-pincode", point)).nearest;
+    },
+
     getCoverage: () => request<Coverage>("/v1/coverage"),
     /** catalogue:manage / offers:publish: every showroom, active or not. */
     async listAdminShowrooms(): Promise<AdminShowroom[]> {

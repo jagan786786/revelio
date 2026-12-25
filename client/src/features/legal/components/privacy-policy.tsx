@@ -18,7 +18,10 @@ export function PrivacyPolicy({ business }: { business: Business }) {
         <ul>
           <li>Your account: name, email address and, if you sign in with Google, your picture.</li>
           <li>Your buying preferences: pincode, kind of buyer, payment and budget.</li>
-          <li>Cars you priced and quotes you checked, so that you can find them again.</li>
+          <li>
+            Cars you priced, quotes you saved, your shortlist and the prices you reported, so that
+            you can find them again.
+          </li>
           <li>
             Enquiries you send to a showroom: your name, mobile number, how you want to be contacted
             and your message.
@@ -50,8 +53,18 @@ export function PrivacyPolicy({ business }: { business: Business }) {
             (keeps robots out at sign-up) and the companies that host our servers. Some of them
             handle data outside India.
           </li>
+          <li>
+            OpenStreetMap, only when you open the map of showrooms: your browser loads the map from
+            it, so it sees your IP address and which area you look at.
+          </li>
           <li>Authorities, when the law requires it.</li>
         </ul>
+      </Section>
+      <Section title="Your location">
+        <p>
+          We ask your browser where you are only when you press “Use my location”. We use it,
+          rounded to about a kilometre, to find your pincode, and don’t keep it.
+        </p>
       </Section>
       <Section title="In your browser">
         <p>

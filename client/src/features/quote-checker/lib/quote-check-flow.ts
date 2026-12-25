@@ -34,7 +34,9 @@ export type Action =
    * asked for. If the buyer has changed anything since, it answers an old question.
    */
   | { type: "confirmed"; quote: QuoteCheck; submitted: QuoteCheck }
-  | { type: "edit" };
+  | { type: "edit" }
+  /** A saved quote, opened again to change it. */
+  | { type: "restored"; quote: QuoteCheck };
 
 export const initialState: State = { stage: "entry", quote: getQuoteForVariant(), typed: {} };
 
@@ -69,6 +71,14 @@ export function mergeTyped(template: QuoteCheck, typed: Typed): QuoteCheck {
 }
 
 const withoutVerdict = (line: PriceLine): PriceLine => ({ ...line, overcharge: undefined });
+
+/** An audited quote, to change: every amount on it counts as the buyer's own. */
+const toEntry = (quote: QuoteCheck): State => ({
+  stage: "entry",
+  // The server's verdicts were on those amounts; from here on they can change.
+  quote: { ...quote, lines: quote.lines.map(withoutVerdict) },
+  typed: Object.fromEntries(quote.lines.map((line) => [lineKey(line.id), line.dealerAmount])),
+});
 
 export function reducer(state: State, action: Action): State {
   switch (action.type) {
@@ -121,14 +131,8 @@ export function reducer(state: State, action: Action): State {
       if (state.stage !== "entry" || state.quote !== action.submitted) return state;
       return { stage: "result", quote: action.quote };
     case "edit":
-      // Every amount on the confirmed quote now counts as the buyer's own.
-      return {
-        stage: "entry",
-        // The server's verdicts were on those amounts; from here on they can change.
-        quote: { ...state.quote, lines: state.quote.lines.map(withoutVerdict) },
-        typed: Object.fromEntries(
-          state.quote.lines.map((line) => [lineKey(line.id), line.dealerAmount]),
-        ),
-      };
+      return toEntry(state.quote);
+    case "restored":
+      return toEntry(action.quote);
   }
 }

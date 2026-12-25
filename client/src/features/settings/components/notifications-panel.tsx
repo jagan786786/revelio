@@ -16,7 +16,8 @@ const options: { key: keyof NotificationSettings; title: string; detail: string 
   {
     key: "priceDrops",
     title: "New quotes and price drops",
-    detail: "When a showroom near you records a new on-road price for a car you’ve checked.",
+    detail:
+      "When a showroom near you records a new on-road price for a car you’ve checked, or a lower one for a car on your shortlist with alerts on.",
   },
   {
     key: "enquiryUpdates",

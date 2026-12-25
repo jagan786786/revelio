@@ -1,6 +1,7 @@
 /** With the live API, no page may show a sample dealer: not while loading, empty or failing. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -21,7 +22,11 @@ vi.mock("@/services/fairquote", async (original) => ({
     retry: false,
   }),
 }));
-vi.mock("@/features/account", () => ({ useAccount: () => ({ account: null }) }));
+vi.mock("@clerk/nextjs", () => ({ useAuth: () => ({ sessionId: null }) }));
+vi.mock("@/features/account", () => ({
+  useAccount: () => ({ account: null }),
+  RequirePermission: () => null,
+}));
 vi.mock("@/providers/price-history", () => ({
   usePriceHistory: () => ({ history: buyer.history }),
   useLatestCheck: () => buyer.history[0],
@@ -66,7 +71,11 @@ const partial: Showroom = { ...real, id: "p", name: "Partial Motors", price: 1, 
 const SAMPLE_DEALERS = /Sri Venkateshwara|Deccan Auto|Metro Motors|Kukatpally/;
 
 const show = (page: ReactNode) =>
-  render(<QueryClientProvider client={new QueryClient()}>{page}</QueryClientProvider>);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <NuqsTestingAdapter>{page}</NuqsTestingAdapter>
+    </QueryClientProvider>,
+  );
 const noSampleDealer = () => {
   expect(document.body.textContent).not.toMatch(SAMPLE_DEALERS);
   const share = screen.queryByRole("link", { name: /WhatsApp/ })?.getAttribute("href") ?? "";

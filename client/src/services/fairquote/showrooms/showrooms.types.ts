@@ -43,6 +43,8 @@ export type Showroom = {
   history: { label: string; amount: number }[];
   /** Live API only: the quote this price comes from, quoted on an enquiry. */
   offerId?: number;
+  /** Live API only: where it is, for the map. */
+  location?: { latitude: number; longitude: number };
   /** Live API only: how to reach the showroom. */
   contact?: ShowroomContact;
 };
