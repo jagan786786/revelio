@@ -138,7 +138,7 @@ export function AppSidebar() {
 
       <nav
         aria-label="Main"
-        className="flex flex-1 flex-col gap-6 overflow-y-auto overflow-x-hidden px-3 py-5"
+        className="on-ink flex flex-1 flex-col gap-6 overflow-y-auto overflow-x-hidden px-3 py-5"
       >
         <NavGroup label="Buying" items={workspaceNav} pathname={pathname} collapsed={collapsed} />
         {allowedAdminNav.length > 0 && (
