@@ -320,11 +320,51 @@ describe("offers that go", () => {
     const next = await publish("deccan-auto", 15_00_000_00, false);
     await api.pool.query("UPDATE wishlist_items SET checked_at = NULL");
     expect(await api.lookAtUncheckedPrices()).toBe(1);
-    expect(await lowest()).toBe(16_00_000_00 + rest);
-    await api.approve(next);
+    expect(await lowest()).toBeNull(); // nobody can have it today…
+    await api.approve(next); // …but this one is compared with it
     await settle();
     expect(await told()).toHaveLength(1);
     expect(await lowest()).toBe(15_00_000_00 + rest);
+  });
+});
+
+describe("a showroom that moves away", () => {
+  const event = { showroomId: "deccan-auto" };
+  const move = async () => {
+    // To Warangal. As an admin's save does it: the place, and the event.
+    await api.pool.query(
+      "UPDATE showrooms SET latitude = 17.97, longitude = 79.59 WHERE id = 'deccan-auto'",
+    );
+    await api.pool.query(
+      "INSERT INTO outbox_events (kind, payload) VALUES ('showroom.offers_changed', $1)",
+      [event],
+    );
+  };
+
+  it("takes its price along for the buyers it leaves behind", async () => {
+    await publish("deccan-auto", 14_00_000_00);
+    const before = (await put()).body.lowestPaise;
+    await move();
+    await settle();
+    expect((await list())[0]?.lowestPaise).toBeGreaterThan(before);
+  });
+
+  it("isn't recommended to them by an alert that waited", async () => {
+    await put();
+    await publish("deccan-auto", 14_00_000_00);
+    await api.pool.query("UPDATE notifications SET dedupe_key = 'old:' || id");
+    const before = (await told()).length;
+    expect(before).toBe(1);
+    await api.pool.query(
+      "UPDATE showrooms SET latitude = 17.97, longitude = 79.59 WHERE id = 'deccan-auto'",
+    );
+    // The same alert again, before anybody has looked at the price again.
+    await api.pool.query(
+      `UPDATE outbox_events SET delivered_at = NULL, next_attempt_at = now()
+        WHERE kind = 'wishlist.lower_price'`,
+    );
+    await settle();
+    expect(await told()).toHaveLength(before);
   });
 });
 
@@ -437,7 +477,7 @@ describe("an alert that waited", () => {
   const lowestOffer = async () =>
     (
       await api.pool.query<{ id: number }>(
-        "SELECT lowest_offer_id::float8 AS id FROM wishlist_items",
+        "SELECT (known_offers->0->>'offerId')::float8 AS id FROM wishlist_items",
       )
     ).rows[0]?.id ?? 0;
 

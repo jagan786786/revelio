@@ -1,5 +1,6 @@
 /** REPOSITORY (Postgres): the shortlist. */
 import type { Pool, PoolClient } from "pg";
+import { distanceKm } from "../../../shared/database/distance.js";
 import { lockOpenAccounts, withOpenAccount } from "../../../shared/database/open-account.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import { NEARBY_RADIUS_KM } from "../../../shared/domain/nearby.js";
@@ -11,7 +12,9 @@ import {
   LOWER_PRICE,
   MORE_WATCHERS,
   PRICE_WANTED,
+  type Offered,
   type PriceMemory,
+  type Replacement,
   type ShortlistedPurchase,
   type Watched,
   type WishlistItem,
@@ -43,8 +46,7 @@ const SQL_SAVE = `
         subscription = CASE WHEN ${SAME_PURCHASE} AND w.price_alerts = EXCLUDED.price_alerts
                             THEN w.subscription ELSE w.subscription + 1 END,
         lowest_paise = CASE WHEN ${KEEPS_PRICE} THEN w.lowest_paise END,
-        lowest_offer_id = CASE WHEN ${KEEPS_PRICE} THEN w.lowest_offer_id END,
-        seen_offer_ids = CASE WHEN ${KEEPS_PRICE} THEN w.seen_offer_ids END,
+        known_offers = CASE WHEN ${KEEPS_PRICE} THEN w.known_offers END,
         created_at = CASE WHEN w.deleted_at IS NULL THEN w.created_at ELSE now() END,
         updated_at = now(), deleted_at = NULL
   RETURNING ${COLUMNS}, w.version`;
@@ -69,7 +71,8 @@ const nextPage = (after: string, limit: string) => `
      AND (${after}::uuid IS NULL OR (w.variant_id, w.pincode, w.user_id) >
           (SELECT a.variant_id, a.pincode, a.user_id FROM wishlist_items a WHERE a.id = ${after}))
    ORDER BY w.variant_id, w.pincode, w.user_id LIMIT ${limit}`;
-// As near as the Showrooms page shows by default.
+// As near as the Showrooms page shows by default. For a change of the showroom itself also everyone
+// who knows one of its offers: if it moved, they may be near where it was.
 const SQL_WATCHERS = `
   SELECT ${WATCHED}
     FROM wishlist_items w
@@ -79,10 +82,11 @@ const SQL_WATCHERS = `
      AND (w.variant_id = $1
           OR ($1::text IS NULL AND w.variant_id IN
               (SELECT o.variant_id FROM showroom_offers o WHERE o.showroom_id = $2)))
-     AND 2 * 6371 * asin(sqrt(
-           power(sin(radians(s.latitude - p.latitude) / 2), 2)
-           + cos(radians(p.latitude)) * cos(radians(s.latitude))
-             * power(sin(radians(s.longitude - p.longitude) / 2), 2))) <= $3
+     AND (${distanceKm("s", "p")} <= $3
+          OR ($1::text IS NULL AND EXISTS
+              (SELECT 1 FROM showroom_offers o
+                WHERE o.showroom_id = $2 AND o.variant_id = w.variant_id
+                  AND w.known_offers @> jsonb_build_array(jsonb_build_object('offerId', o.id)))))
      ${nextPage("$4", "$5")}`;
 const SQL_UNCHECKED = `
   SELECT ${WATCHED}
@@ -97,28 +101,26 @@ const SAME_ITEM = `
   AND deleted_at IS NULL`;
 const SQL_VERSION = `SELECT version FROM wishlist_items WHERE ${SAME_ITEM}`;
 const SQL_LOCK = `
-  SELECT version, subscription, lowest_paise::float8 AS "lowestPaise",
-         lowest_offer_id::float8 AS "lowestOfferId", seen_offer_ids::float8[] AS seen,
+  SELECT version, subscription, known_offers AS known,
          price_alerts AND coalesce((SELECT np.price_drops FROM notification_preferences np
                                      WHERE np.user_id = $1 AND np.deleted_at IS NULL), true) AS alerts
     FROM wishlist_items WHERE ${SAME_ITEM} FOR UPDATE`;
-// The showroom's next quote for the same kind of buyer, from the day quote $1 ended. Nobody waits for
-// an approval longer than a week.
-const SQL_REPLACEMENT = `
-  SELECT CASE WHEN next.review = 'approved' THEN 'approved' ELSE 'waiting' END AS replacement
+// Quotes whose showroom has a next one for the same kind of buyer, from the day they ended. After a
+// month it no longer matters what came before.
+const SQL_REPLACEMENTS = `
+  SELECT o.id::float8 AS "offerId", next.id::float8 AS "nextOfferId",
+         next.review IS NOT NULL AS approved
     FROM showroom_offers o
     JOIN showroom_offers next
       ON next.showroom_id = o.showroom_id AND next.variant_id = o.variant_id
      AND next.owner_type = o.owner_type AND lower(next.valid_during) = upper(o.valid_during)
      AND next.withdrawn_at IS NULL AND next.review IS DISTINCT FROM 'rejected'
-   WHERE o.id = $1 AND o.withdrawn_at IS NULL AND o.review = 'approved'
-     AND (next.review = 'approved'
-          OR upper(o.valid_during) > (now() AT TIME ZONE 'Asia/Kolkata')::date - 7)`;
+   WHERE o.id = ANY($1::bigint[]) AND o.withdrawn_at IS NULL AND o.review = 'approved'
+     AND upper(o.valid_during) > (now() AT TIME ZONE 'Asia/Kolkata')::date - 30`;
 // A new version also when nothing is different: someone still holding an older look must look again.
 const SQL_SETTLE = `
   UPDATE wishlist_items
-     SET lowest_paise = $6, lowest_offer_id = $7, seen_offer_ids = $8::bigint[], checked_at = now(),
-         version = version + 1
+     SET lowest_paise = $6, known_offers = $7::jsonb, checked_at = now(), version = version + 1
    WHERE ${SAME_ITEM}`;
 
 const FOREIGN_KEY_VIOLATION = "23503";
@@ -194,10 +196,10 @@ export class PostgresWishlistRepository implements WishlistRepository {
       if (!now) return true;
       if (now.version !== watched.version) return false;
 
-      const { lowest, seen, news } = look(await memoryOf(client, now));
+      const { lowest, known, news } = look(await memoryOf(client, now.known));
       await client.query(SQL_SETTLE, [
         ...keyOf(watched),
-        ...[lowest?.payablePaise ?? null, lowest?.offerId ?? null, seen],
+        ...[lowest?.payablePaise ?? null, JSON.stringify(known)],
       ]);
       if (news && now.alerts) {
         const purchase = { variantId, pincode, ownerType, paymentMode };
@@ -228,26 +230,14 @@ type LockedItem = {
   version: number;
   subscription: number;
   alerts: boolean;
-  lowestPaise: number | null;
-  lowestOfferId: number | null;
-  seen: number[] | null;
+  known: Offered[] | null;
 };
 
-async function memoryOf(
-  client: PoolClient,
-  { lowestPaise, lowestOfferId, seen }: LockedItem,
-): Promise<PriceMemory> {
-  if (lowestPaise === null || lowestOfferId === null) {
-    return { lowest: null, seen, replacement: "none" };
-  }
-  const { rows } = await client.query<Pick<PriceMemory, "replacement">>(SQL_REPLACEMENT, [
-    lowestOfferId,
-  ]);
-  return {
-    lowest: { offerId: lowestOfferId, payablePaise: lowestPaise },
-    seen,
-    replacement: rows[0]?.replacement ?? "none",
-  };
+async function memoryOf(client: PoolClient, known: Offered[] | null): Promise<PriceMemory> {
+  if (!known?.length) return { known, replacements: [] };
+  const ids = known.map((offer) => offer.offerId);
+  const { rows } = await client.query<Replacement>(SQL_REPLACEMENTS, [ids]);
+  return { known, replacements: rows };
 }
 
 const askForPrice = (client: PoolClient, watched: Watched): Promise<void> => {

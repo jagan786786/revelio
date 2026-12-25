@@ -23,7 +23,8 @@ const dayBegins = (day: string) => `(${day})::timestamp AT TIME ZONE 'Asia/Kolka
  * been corrected since they opened the page, but one that was never shown is unknown to them.
  *
  * An approval counts from when it was given until the next decision. In that time the quote must
- * have started, and not yet ended, been withdrawn or become too old, and its showroom been open.
+ * have started, and not yet ended, been withdrawn or become too old, and its showroom been open. Where we
+ * don't know whether it was (showroom_activity.active is null), it doesn't count as shown.
  */
 export const shownOffer = (hideAfterDays: string): string => `
   EXISTS (
@@ -33,7 +34,7 @@ export const shownOffer = (hideAfterDays: string): string => `
         FROM offer_reviews r WHERE r.offer_id = o.id
     ) decided
     JOIN (
-      SELECT a.active, a.since, lead(a.since) OVER (ORDER BY a.id) AS until
+      SELECT a.active, a.since, lead(a.since) OVER (ORDER BY a.since, a.id) AS until
         FROM showroom_activity a WHERE a.showroom_id = o.showroom_id
     ) showroom ON showroom.active
     WHERE decided.decision = 'approved'

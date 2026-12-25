@@ -5,6 +5,7 @@
  * notification. The new-quote fan-out is a single INSERT … SELECT: no loop, no N+1.
  */
 import type { Pool } from "pg";
+import { distanceKm } from "../../../shared/database/distance.js";
 import { lockOpenAccounts, withOpenAccount } from "../../../shared/database/open-account.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import { quoteVersions } from "../../../shared/database/quote-versions.js";
@@ -81,7 +82,7 @@ const SQL_ADD = `
 // it means to them, instead of a second one. Only while their price alerts are on.
 const TODAY = "(now() AT TIME ZONE 'Asia/Kolkata')";
 // Checked again now, not only when the alert was stored: the same subscription is still on, and this
-// is still the lowest price. Locked, so that turning alerts off either comes first and is seen, or
+// is still the lowest price (below: of a quote on show, and as near as it was). Locked, so that turning alerts off either comes first and is seen, or
 // waits until the notification is there.
 const SQL_STILL_WANTED = `
   SELECT 1 FROM wishlist_items
@@ -102,6 +103,8 @@ const SQL_LOWER_PRICE = `
     JOIN models m ON m.id = v.model_id
     JOIN brands b ON b.id = m.brand_id
    WHERE o.id = $2 AND o.variant_id = $3 AND ${offerOnShow(TODAY, "$10")}
+     AND EXISTS (SELECT 1 FROM pincodes p
+                  WHERE p.pincode = $4 AND ${distanceKm("s", "p")} <= $7)
      AND coalesce((SELECT price_drops FROM notification_preferences
                     WHERE user_id = $1 AND deleted_at IS NULL), true)
   ON CONFLICT (user_id, dedupe_key) DO UPDATE
