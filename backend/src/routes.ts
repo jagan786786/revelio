@@ -73,6 +73,23 @@
  *   POST /v1/notifications/read          notifications mark read
  *   GET  /v1/me/notification-preferences notifications my settings
  *   PUT  /v1/me/notification-preferences notifications change them
+ *   GET  /v1/budget-matches              fair-price  cars within an on-road budget
+ *   POST /v1/nearest-pincode             catalogue   the pincode we cover closest to a point
+ *   POST /v1/loan-estimates              finance     what a loan costs
+ *   POST /v1/ownership-estimates         ownership-cost  what a car costs over five years
+ *   POST /v1/saved-quotes                saved-quotes  save a dealer's quote
+ *   GET  /v1/saved-quotes                saved-quotes  mine, a page at a time
+ *   GET  /v1/saved-quotes/:quoteId       saved-quotes  one, at a version
+ *   POST /v1/saved-quotes/:quoteId/versions  saved-quotes  its next version
+ *   DELETE /v1/saved-quotes/:quoteId     saved-quotes  hide it with all its versions
+ *   POST /v1/quote-comparisons           quote-comparison  two to four saved versions side by side
+ *   POST /v1/price-reports               price-reports  report a wrong amount
+ *   GET  /v1/price-reports               price-reports  mine, with their answers
+ *   GET  /v1/admin/price-reports         price-reports  staff: all of them
+ *   PATCH /v1/admin/price-reports/:reportId  price-reports  staff: look into it, or answer
+ *   GET  /v1/wishlist                    wishlist    my shortlisted cars
+ *   PUT  /v1/wishlist/:variantId         wishlist    add or change one
+ *   DELETE /v1/wishlist/:variantId       wishlist    take it off
  *
  * In development the server also logs this table at start-up (see server.ts).
  */
@@ -97,6 +114,18 @@ import { priceCheckFeature, type PriceCheckDependencies } from "./features/price
 import { enquiryFeature, type EnquiryDependencies } from "./features/enquiries/index.js";
 import { overviewFeature, type OverviewDependencies } from "./features/overview/index.js";
 import { quoteAuditFeature, type QuoteAuditDependencies } from "./features/quote-audit/index.js";
+import { financeFeature } from "./features/finance/index.js";
+import { ownershipCostFeature } from "./features/ownership-cost/index.js";
+import {
+  priceReportFeature,
+  type PriceReportDependencies,
+} from "./features/price-reports/index.js";
+import {
+  quoteComparisonFeature,
+  type QuoteComparisonDependencies,
+} from "./features/quote-comparison/index.js";
+import { savedQuoteFeature, type SavedQuoteDependencies } from "./features/saved-quotes/index.js";
+import { wishlistFeature, type WishlistDependencies } from "./features/wishlist/index.js";
 import { teamFeature, type TeamDependencies } from "./features/team/index.js";
 import { showroomFeature, type ShowroomDependencies } from "./features/showrooms/index.js";
 
@@ -113,6 +142,10 @@ export type RouteDependencies = HealthDependencies &
   EnquiryDependencies &
   CatalogueDependencies &
   PriceCheckDependencies &
+  SavedQuoteDependencies &
+  QuoteComparisonDependencies &
+  PriceReportDependencies &
+  WishlistDependencies &
   NotificationDependencies &
   ActivityDependencies &
   OverviewDependencies &
@@ -132,6 +165,12 @@ const features = [
   enquiryFeature,
   catalogueFeature,
   priceCheckFeature,
+  savedQuoteFeature,
+  quoteComparisonFeature,
+  priceReportFeature,
+  wishlistFeature,
+  financeFeature,
+  ownershipCostFeature,
   notificationFeature,
   activityFeature,
   overviewFeature,

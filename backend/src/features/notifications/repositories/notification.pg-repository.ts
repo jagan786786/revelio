@@ -10,10 +10,12 @@ import { withTransaction } from "../../../shared/database/transaction.js";
 import { quoteVersions } from "../../../shared/database/quote-versions.js";
 import { quoteForBuyer } from "../../../shared/database/quote-for-buyer.js";
 import { visibleOffer } from "../../../shared/database/visible-offer.js";
+import { formatPaise, paise } from "../../../shared/utils/money.js";
 import { NEARBY_RADIUS_KM } from "../../../shared/domain/nearby.js";
 import {
   DEFAULT_PREFERENCES,
   NEW_QUOTE_LOOKBACK_DAYS,
+  type LowerPriceFound,
   type NewNotification,
   type Notification,
   type NotificationPreferences,
@@ -64,6 +66,33 @@ const SQL_ENQUIRY_UPDATE = `
    WHERE coalesce((SELECT enquiry_updates FROM notification_preferences
                     WHERE user_id = $1 AND deleted_at IS NULL), true)
   ON CONFLICT (user_id, dedupe_key) DO NOTHING`;
+
+const SQL_ADD = `
+  INSERT INTO notifications (user_id, kind, title, body, link, dedupe_key)
+  VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (user_id, dedupe_key) DO NOTHING`;
+
+// For the quote a buyer may have heard about already as a new one: that notification then says what
+// it means to them, instead of a second one. Only while their price alerts are on.
+const SQL_LOWER_PRICE = `
+  INSERT INTO notifications (user_id, kind, title, body, link, dedupe_key)
+  SELECT $1, 'lower_price',
+         left(concat('Lower price: ', b.name, ' ', m.name, ' ', v.name), 140),
+         left(concat(s.name, ', ', s.area, ' now quotes ', $8::text, ' less than the lowest price we had for your shortlist: ', $9::text, ' on-road.'), 500),
+         concat('/compare?car=', v.id, '&pincode=', $4::text, '&buyer=', $5::text,
+                '&payment=', $6::text, '&radius=', $7::int, '&offer=', o.id),
+         'new_quote:' || o.id
+    FROM showroom_offers o
+    JOIN showrooms s ON s.id = o.showroom_id
+    JOIN variants v ON v.id = o.variant_id
+    JOIN models m ON m.id = v.model_id
+    JOIN brands b ON b.id = m.brand_id
+   WHERE o.id = $2 AND o.variant_id = $3
+     AND coalesce((SELECT price_drops FROM notification_preferences
+                    WHERE user_id = $1 AND deleted_at IS NULL), true)
+  ON CONFLICT (user_id, dedupe_key) DO UPDATE
+    SET kind = EXCLUDED.kind, title = EXCLUDED.title, body = EXCLUDED.body, link = EXCLUDED.link,
+        read_at = NULL
+  WHERE notifications.kind = 'new_quote'`;
 
 const SQL_PRICED = `
   SELECT DISTINCT user_id FROM price_checks
@@ -164,11 +193,30 @@ export class PostgresNotificationRepository implements NotificationRepository {
   }
 
   async addEnquiryUpdate(userId: string, n: NewNotification): Promise<boolean> {
+    const values = [userId, n.title, n.body, n.link, n.dedupeKey];
+    return this.insertForOpen(userId, SQL_ENQUIRY_UPDATE, values);
+  }
+
+  /** Whatever their settings are: for an answer to something they asked. */
+  async add(userId: string, n: NewNotification): Promise<boolean> {
+    const values = [userId, n.kind, n.title, n.body, n.link, n.dedupeKey];
+    return this.insertForOpen(userId, SQL_ADD, values);
+  }
+
+  async addLowerPrice(event: LowerPriceFound): Promise<boolean> {
+    const { userId, offerId, variantId, pincode, ownerType, paymentMode } = event;
+    return this.insertForOpen(userId, SQL_LOWER_PRICE, [
+      ...[userId, offerId, variantId, pincode, ownerType, paymentMode, NEARBY_RADIUS_KM],
+      formatPaise(paise(event.previousPaise - event.payablePaise)),
+      formatPaise(event.payablePaise),
+    ]);
+  }
+
+  /** Nothing for an account closed since. */
+  private insertForOpen(userId: string, sql: string, values: unknown[]): Promise<boolean> {
     return withTransaction(this.pool, async (client) => {
-      const open = await lockOpenAccounts(client, [userId]);
-      if (open.length === 0) return false; // closed since: nobody to tell
-      const values = [userId, n.title, n.body, n.link, n.dedupeKey];
-      const { rowCount } = await client.query(SQL_ENQUIRY_UPDATE, values);
+      if ((await lockOpenAccounts(client, [userId])).length === 0) return false;
+      const { rowCount } = await client.query(sql, values);
       return (rowCount ?? 0) > 0;
     });
   }

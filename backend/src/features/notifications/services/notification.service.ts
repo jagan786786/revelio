@@ -4,8 +4,10 @@
  */
 import type {
   EnquiryStatusUpdate,
+  LowerPriceFound,
   Notification,
   NotificationPreferences,
+  PriceReportUpdate,
   QuotePublished,
 } from "../models/notification.model.js";
 import type { NotificationRepository } from "../repositories/notification.repository.js";
@@ -71,5 +73,39 @@ export class NotificationService {
   /** Event: a showroom quote was recorded. */
   async quotePublished(event: QuotePublished): Promise<number> {
     return this.repository.addNewQuote(event);
+  }
+
+  /** Event: staff looked into a price the buyer reported. They asked, so no setting hides it. */
+  async priceReportChanged(update: PriceReportUpdate): Promise<void> {
+    if (update.status === "received") return;
+    await this.repository.add(update.userId, {
+      kind: "price_report",
+      ...reportMessage(update.status, update),
+      link: "/price-reports",
+      dedupeKey: `price_report:${update.reportId}:${update.status}`,
+    });
+  }
+
+  /** Event: a shortlisted car can be had for less. */
+  async lowerPriceFound(event: LowerPriceFound): Promise<void> {
+    await this.repository.addLowerPrice(event);
+  }
+}
+
+function reportMessage(
+  status: Exclude<PriceReportUpdate["status"], "received">,
+  { reference, variantName }: PriceReportUpdate,
+): { title: string; body: string } {
+  const about = `your report ${reference} about the ${variantName}`;
+  switch (status) {
+    case "in_review":
+      return { title: "We’re checking the price", body: `Someone is looking into ${about}.` };
+    case "corrected":
+      return {
+        title: "Price corrected",
+        body: `Thank you. The price in ${about} is corrected. See what changed.`,
+      };
+    case "not_changed":
+      return { title: "Price checked", body: `We checked ${about} and kept the amount. See why.` };
   }
 }

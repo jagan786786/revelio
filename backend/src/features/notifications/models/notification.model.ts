@@ -3,6 +3,8 @@
  * Plain data, no I/O. Delivery today is in-app; email or WhatsApp would be another
  * implementation of the same events (see NotificationService).
  */
+import type { Paise } from "../../../shared/utils/money.js";
+
 export type NotificationPreferences = {
   /** New showroom quotes (and lower prices) near a car they priced. */
   priceDrops: boolean;
@@ -19,7 +21,7 @@ export const DEFAULT_PREFERENCES: Readonly<NotificationPreferences> = Object.fre
   whatsappTips: false,
 });
 
-export type NotificationKind = "enquiry_update" | "new_quote";
+export type NotificationKind = "enquiry_update" | "new_quote" | "price_report" | "lower_price";
 
 export type Notification = {
   id: string;
@@ -53,6 +55,27 @@ export type EnquiryStatusUpdate = {
   variantName: string;
   /** Tells two moves to the same status apart. */
   changedAt?: string | undefined;
+};
+
+/** Staff looked into a price a buyer reported (from the price-reports feature). */
+export type PriceReportUpdate = {
+  userId: string;
+  reportId: string;
+  reference: string;
+  status: "received" | "in_review" | "corrected" | "not_changed";
+  variantName: string;
+};
+
+/** A shortlisted car can be had for less (from the wishlist feature). */
+export type LowerPriceFound = {
+  userId: string;
+  variantId: string;
+  pincode: string;
+  ownerType: string;
+  paymentMode: string;
+  offerId: number;
+  payablePaise: Paise;
+  previousPaise: Paise;
 };
 
 /** Buyers near a showroom hear about its new quote if they priced the car this recently. */

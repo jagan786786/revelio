@@ -9,11 +9,12 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { cacheControl, PUBLIC_CACHE_SECONDS } from "../../../shared/http/cache.js";
 import { ok } from "../../../shared/http/reply.js";
+import { paise } from "../../../shared/utils/money.js";
 import { secondsLeftInIndiaDay, systemClock, type Clock } from "../../../shared/utils/time.js";
 import { parseOrThrow } from "../../../shared/validation/parse.js";
 import { toVariantJson } from "../../../shared/http/variant.response.js";
-import { toFairPriceJson } from "../dto/fair-price.response.js";
-import { fairPriceQuery } from "../dto/fair-price.request.js";
+import { toBudgetJson, toFairPriceJson } from "../dto/fair-price.response.js";
+import { budgetQuery, fairPriceQuery } from "../dto/fair-price.request.js";
 import type { FairPriceService } from "../services/fair-price.service.js";
 
 export class FairPriceController {
@@ -45,5 +46,12 @@ export class FairPriceController {
           )
         : cacheControl.public;
     return ok(reply, toFairPriceJson(result), cache);
+  };
+
+  /** GET /v1/budget-matches */
+  matchBudget = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { budgetPaise, ...purchase } = parseOrThrow(budgetQuery, request.query);
+    const found = await this.service.matchBudget({ ...purchase, budget: paise(budgetPaise) });
+    return ok(reply, toBudgetJson(found), cacheControl.noStore);
   };
 }

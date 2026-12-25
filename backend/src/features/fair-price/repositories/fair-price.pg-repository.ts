@@ -76,6 +76,29 @@ export class PostgresFairPriceRepository implements FairPriceRepository {
       : null;
   }
 
+  async listExShowroomPrices(
+    stateCode: string,
+    asOf: IsoDate,
+  ): Promise<Map<string, ExShowroomPrice>> {
+    const { rows } = await this.pool.query<{
+      variant_id: string;
+      amount_paise: number;
+      source: string;
+      valid_from: IsoDate;
+    }>(
+      `SELECT x.variant_id, x.amount_paise, x.source, lower(x.valid_during) AS valid_from
+         FROM ex_showroom_prices x JOIN variants v ON v.id = x.variant_id AND v.is_active
+        WHERE x.state_code = $1 AND x.valid_during @> $2::date AND x.withdrawn_at IS NULL`,
+      [stateCode, asOf],
+    );
+    return new Map(
+      rows.map((row) => [
+        row.variant_id,
+        { amount: paise(row.amount_paise), source: row.source, validFrom: row.valid_from },
+      ]),
+    );
+  }
+
   async listTaxRules(
     location: Pick<Location, "stateCode" | "rtoCode">,
     asOf: IsoDate,

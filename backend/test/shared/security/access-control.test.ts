@@ -38,6 +38,9 @@ describe("roles and permissions", () => {
       "enquiries:create",
       "enquiries:read-own",
       "price-checks:own",
+      "saved-quotes:own",
+      "price-reports:own",
+      "wishlist:own",
       "notifications:own",
     ]);
     for (const adminOnly of [

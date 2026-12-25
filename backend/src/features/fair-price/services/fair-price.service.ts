@@ -1,7 +1,15 @@
 import { systemClock, todayInIndia, type Clock } from "../../../shared/utils/time.js";
 import { OWNER_TYPES, type OwnerType } from "../../../shared/domain/purchase.js";
 import { DomainError } from "../../../shared/errors/problem.js";
-import type { FairPrice, FairPriceRequest, IsoDate, Variant } from "../models/fair-price.model.js";
+import type {
+  BudgetMatch,
+  BudgetMatches,
+  BudgetRequest,
+  FairPrice,
+  FairPriceRequest,
+  IsoDate,
+  Variant,
+} from "../models/fair-price.model.js";
 import { calculateFairPrice } from "../engine/pricing-engine.js";
 import {
   InsuranceBandMissingError,
@@ -10,6 +18,16 @@ import {
   VariantNotFoundError,
 } from "../errors/fair-price.errors.js";
 import type { FairPriceRepository } from "../repositories/fair-price.repository.js";
+
+/** Null when our rules can't price it; any other error is passed on. */
+function priceOrNull<T>(calculate: () => T): T | null {
+  try {
+    return calculate();
+  } catch (error) {
+    if (error instanceof DomainError) return null;
+    throw error;
+  }
+}
 
 type Request = Omit<FairPriceRequest, "asOf"> & { asOf?: IsoDate | undefined };
 
@@ -43,13 +61,40 @@ export class FairPriceService {
     };
     for (const ownerType of OWNER_TYPES) {
       if (prices[ownerType]) continue;
-      try {
-        prices[ownerType] = calculateFairPrice({ ...input, ownerType });
-      } catch (error) {
-        if (!(error instanceof DomainError)) throw error;
-      }
+      const price = priceOrNull(() => calculateFairPrice({ ...input, ownerType }));
+      if (price) prices[ownerType] = price;
     }
     return prices;
+  }
+
+  /**
+   * Cars whose on-road price here is, or may be, within a budget; cheapest first. Rules, insurance
+   * and all prices are read once, however many cars there are. A car we can't price is left out.
+   */
+  async matchBudget(request: BudgetRequest): Promise<BudgetMatches> {
+    const asOf = todayInIndia(this.clock());
+    const location = await this.repository.findLocation(request.pincode);
+    if (location === null) throw new PincodeNotServedError(request.pincode);
+    const [variants, prices, rules, insurance] = await Promise.all([
+      this.repository.listActiveVariants(),
+      this.repository.listExShowroomPrices(location.stateCode, asOf),
+      this.repository.listTaxRules(location, asOf),
+      this.repository.findInsuranceBand(location.stateCode, asOf),
+    ]);
+    if (insurance === null) throw new InsuranceBandMissingError(location.stateCode, asOf);
+    const { budget, ownerType, paymentMode } = request;
+    const matches: BudgetMatch[] = [];
+    for (const variant of variants) {
+      const exShowroom = prices.get(variant.id);
+      if (!exShowroom) continue;
+      const common = { variant, location, ownerType, paymentMode, asOf, rules, insurance };
+      const onRoad = priceOrNull(() => calculateFairPrice({ ...common, exShowroom }).onRoad);
+      if (onRoad === null || onRoad.low > budget) continue;
+      const fit = onRoad.high <= budget ? "full" : "partial";
+      matches.push({ variant, onRoad, fit, priceFrom: exShowroom.validFrom });
+    }
+    matches.sort((a, b) => a.onRoad.low - b.onRoad.low);
+    return { asOf, matches };
   }
 
   private async load(request: Request) {

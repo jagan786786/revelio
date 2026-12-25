@@ -16,6 +16,9 @@ const BUYER_PERMISSIONS: Permission[] = [
   "enquiries:create",
   "enquiries:read-own",
   "price-checks:own",
+  "saved-quotes:own",
+  "price-reports:own",
+  "wishlist:own",
   "notifications:own",
 ];
 

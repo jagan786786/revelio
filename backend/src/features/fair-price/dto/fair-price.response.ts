@@ -6,7 +6,7 @@
  * the unit is never ambiguous and no float ever crosses the wire.
  */
 
-import type { FairPrice } from "../models/fair-price.model.js";
+import type { BudgetMatches, FairPrice } from "../models/fair-price.model.js";
 
 const DISCLAIMER =
   "Statutory charges are calculated from published rules. Insurance is a market range. " +
@@ -40,5 +40,17 @@ export function toFairPriceJson(result: FairPrice) {
     },
     onRoad: { lowPaise: result.onRoad.low, highPaise: result.onRoad.high },
     disclaimer: DISCLAIMER,
+  };
+}
+
+export function toBudgetJson({ asOf, matches }: BudgetMatches) {
+  return {
+    asOf,
+    data: matches.map(({ variant, onRoad, fit, priceFrom }) => ({
+      variant: toVariantJson(variant),
+      onRoad: { lowPaise: onRoad.low, highPaise: onRoad.high },
+      fit,
+      priceFrom,
+    })),
   };
 }

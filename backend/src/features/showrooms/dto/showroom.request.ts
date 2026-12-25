@@ -2,6 +2,7 @@
  * DTO (in): valid queries and bodies for the showrooms endpoints.
  */
 import { z } from "zod";
+import { LINE_CODES } from "../../../shared/domain/charge-lines.js";
 import { NEARBY_RADIUS_KM } from "../../../shared/domain/nearby.js";
 import { paise } from "../../../shared/utils/money.js";
 import { OWNER_TYPES, PAYMENT_MODES } from "../../../shared/domain/purchase.js";
@@ -38,20 +39,6 @@ export const offerPublishedEvent = z.object({
   variantId: slug("variant"),
 });
 
-const CHARGE_CODES = [
-  "ex_showroom",
-  "road_tax",
-  "road_safety_cess",
-  "registration",
-  "hsrp",
-  "smart_card",
-  "tcs",
-  "hypothecation",
-  "insurance",
-  "accessories",
-  "handling",
-  "extended_warranty",
-] as const;
 /** Without these a quote can't be compared (the comparison also checks against the fair lines). */
 const REQUIRED_CHARGES = ["ex_showroom", "road_tax", "registration", "insurance"] as const;
 const amountPaise = z.number().int().min(0).max(10_00_00_000_00);
@@ -63,9 +50,9 @@ const quoteFields = {
   collectedOn: isoDate,
   notes: z.string().trim().max(1000).nullable().default(null),
   charges: z
-    .array(z.strictObject({ code: z.enum(CHARGE_CODES), amountPaise }))
+    .array(z.strictObject({ code: z.enum(LINE_CODES), amountPaise }))
     .min(1)
-    .max(CHARGE_CODES.length)
+    .max(LINE_CODES.length)
     .refine(
       (charges) => new Set(charges.map((c) => c.code)).size === charges.length,
       "each charge code may appear once",

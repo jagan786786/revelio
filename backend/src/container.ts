@@ -85,7 +85,33 @@ import {
   PostgresNotificationRepository,
 } from "./features/notifications/index.js";
 import { PostgresPriceCheckRepository, PriceCheckService } from "./features/price-checks/index.js";
-import { auditQuote, QuoteAuditService, type QuoteLine } from "./features/quote-audit/index.js";
+import {
+  PostgresPriceReportRepository,
+  PRICE_REPORT_CHANGED,
+  PriceReportService,
+  reportChangedEvent,
+} from "./features/price-reports/index.js";
+import {
+  QuoteComparisonService,
+  type OwnedQuoteReader,
+} from "./features/quote-comparison/index.js";
+import {
+  auditQuote,
+  QuoteAuditService,
+  toQuoteAuditJson,
+  type QuoteLine,
+} from "./features/quote-audit/index.js";
+import { PostgresSavedQuoteRepository, SavedQuoteService } from "./features/saved-quotes/index.js";
+import {
+  LOWER_PRICE,
+  lowerPriceEvent,
+  PostgresWishlistRepository,
+  WishlistService,
+  type LowestOfferSource,
+} from "./features/wishlist/index.js";
+import { DomainError } from "./shared/errors/problem.js";
+import { NEARBY_RADIUS_KM } from "./shared/domain/nearby.js";
+import { paise } from "./shared/utils/money.js";
 import { ActivityRoleLog, TeamService } from "./features/team/index.js";
 import {
   OFFER_PUBLISHED,
@@ -169,8 +195,24 @@ export function createContainer(
   const outboxStore = new PostgresOutboxStore(database.pool);
   const outbox = new OutboxDispatcher(outboxStore, {
     handlers: {
-      [OFFER_PUBLISHED]: (payload) =>
-        notificationService.quotePublished(offerPublishedEvent.parse(payload)),
+      [OFFER_PUBLISHED]: async (payload) => {
+        const event = offerPublishedEvent.parse(payload);
+        await notificationService.quotePublished(event);
+        await wishlistService.offerPublished(event);
+      },
+      [LOWER_PRICE]: (payload) => {
+        const { payablePaise, previousPaise, ...event } = lowerPriceEvent.parse(payload);
+        return notificationService.lowerPriceFound({
+          ...event,
+          payablePaise: paise(payablePaise),
+          previousPaise: paise(previousPaise),
+        });
+      },
+      [PRICE_REPORT_CHANGED]: async (payload) => {
+        const { reportId } = reportChangedEvent.parse(payload);
+        const change = await priceReportRepository.findChange(reportId);
+        if (change) await notificationService.priceReportChanged(change);
+      },
       [ENQUIRY_CREATED]: async (payload) => {
         await forwarding.handle(createdEvent.parse(payload).enquiryId);
       },
@@ -214,6 +256,67 @@ export function createContainer(
     clock,
   );
   const offerRecords = new PostgresOfferRecordRepository(database.pool);
+
+  // Ports of the buyer's own tools: the lowest price is the first complete row of the Showrooms
+  // page, and a comparison reads saved quotes as their owner does.
+  const lowestOffers: LowestOfferSource = {
+    find: async (purchase) => {
+      try {
+        const search = { ...purchase, radiusKm: NEARBY_RADIUS_KM, ranking: "price" as const };
+        const { offers } = await showroomService.compare(search);
+        const lowest = offers.find((entry) => entry.evaluation.complete);
+        return lowest
+          ? {
+              offerId: lowest.offer.id,
+              payablePaise: lowest.evaluation.payable,
+              showroomName: lowest.showroom.name,
+            }
+          : null;
+      } catch (error) {
+        // No price or no showrooms there (yet): nothing to compare with.
+        if (error instanceof DomainError) return null;
+        throw error;
+      }
+    },
+  };
+  const wakeOutbox = () => {
+    outbox.wake();
+  };
+  const wishlistService = new WishlistService(
+    new PostgresWishlistRepository(database.pool),
+    lowestOffers,
+    wakeOutbox,
+  );
+  const priceReportRepository = new PostgresPriceReportRepository(database.pool);
+  const quoteAuditService = new QuoteAuditService(fairPriceService, toFairPriceJson);
+  const savedQuoteService = new SavedQuoteService(
+    new PostgresSavedQuoteRepository(database.pool),
+    {
+      audit: async ({ lines, ...purchase }) => {
+        const { audit, fairPrice } = await quoteAuditService.audit({
+          ...purchase,
+          lines: lines.map(({ code, amountPaise }) => ({ code, amount: paise(amountPaise) })),
+        });
+        return { ...toQuoteAuditJson(audit), fairPrice };
+      },
+    },
+    clock,
+  );
+  const ownedQuotes: OwnedQuoteReader = {
+    read: async (userId, { quoteId, version }) => {
+      const quote = await savedQuoteService.get(userId, quoteId, version);
+      const { audit, lines, ...saved } = quote.version;
+      const labels = new Map(audit.lines.map((line) => [line.code, line.label]));
+      return {
+        ...saved,
+        quoteId,
+        name: quote.name,
+        variantName: quote.variantName,
+        lines: lines.map((line) => ({ ...line, label: labels.get(line.code) ?? line.code })),
+        missing: audit.missing,
+      };
+    },
+  };
 
   // The showroom service is the enquiries' ShowroomDirectory. Every event is logged (ids
   // only) and status changes become an in-app notification for the buyer (through the outbox).
@@ -294,7 +397,11 @@ export function createContainer(
     },
     activityService: new ActivityService(new PostgresActivityRepository(database.pool)),
     // The fair-price service is the quote audit's FairPriceSource (port → adapter).
-    quoteAuditService: new QuoteAuditService(fairPriceService, toFairPriceJson),
+    quoteAuditService,
+    savedQuoteService,
+    quoteComparisonService: new QuoteComparisonService(ownedQuotes, clock),
+    priceReportService: new PriceReportService(priceReportRepository, wakeOutbox),
+    wishlistService,
     showroomService,
     enquiryService,
     emailReports: {

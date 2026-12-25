@@ -23,6 +23,9 @@ describe("GET /v1/me", () => {
         "enquiries:create",
         "enquiries:read-own",
         "price-checks:own",
+        "saved-quotes:own",
+        "price-reports:own",
+        "wishlist:own",
         "notifications:own",
       ],
     });

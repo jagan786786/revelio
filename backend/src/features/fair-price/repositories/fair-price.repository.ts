@@ -17,6 +17,8 @@ export interface FairPriceRepository {
     stateCode: string,
     asOf: IsoDate,
   ): Promise<ExShowroomPrice | null>;
+  /** Every active car with a price in this state, by car id. */
+  listExShowroomPrices(stateCode: string, asOf: IsoDate): Promise<Map<string, ExShowroomPrice>>;
   /** Rules valid on `asOf` for the country, the location's state and its RTO. */
   listTaxRules(
     location: Pick<Location, "stateCode" | "rtoCode">,

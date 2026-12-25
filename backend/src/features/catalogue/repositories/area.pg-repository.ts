@@ -10,7 +10,14 @@ import {
 } from "../errors/catalogue.errors.js";
 import { visibleOffer } from "../../../shared/database/visible-offer.js";
 import type { IsoDate } from "../../../shared/utils/types.js";
-import type { Coverage, Pincode, Rto, State } from "../models/area.model.js";
+import type {
+  Coverage,
+  GeoPoint,
+  NearestPincode,
+  Pincode,
+  Rto,
+  State,
+} from "../models/area.model.js";
 import type { AreaRepository } from "./area.repository.js";
 
 const FOREIGN_KEY_VIOLATION = "23503";
@@ -21,6 +28,16 @@ const SQL_PINCODES = `
   SELECT pincode, rto_code AS "rtoCode", locality, latitude::float8 AS latitude,
          longitude::float8 AS longitude
     FROM pincodes ORDER BY pincode`;
+
+const SQL_NEAREST = `
+  SELECT pincode, locality FROM (
+    SELECT p.pincode, p.locality,
+           2 * 6371 * asin(sqrt(
+             power(sin(radians(p.latitude - $1::float8) / 2), 2)
+             + cos(radians($1::float8)) * cos(radians(p.latitude))
+               * power(sin(radians(p.longitude - $2::float8) / 2), 2))) AS km
+      FROM pincodes p WHERE p.latitude IS NOT NULL AND p.longitude IS NOT NULL) near
+   WHERE km <= $3 ORDER BY km, pincode LIMIT 1`;
 
 // A pincode counts only where a car has a price.
 const SQL_COVERED_PLACES = `
@@ -65,6 +82,15 @@ export class PostgresAreaRepository implements AreaRepository {
     /** As on the Showrooms page: buyers don't see a quote older than this. */
     private readonly hideQuotesAfterDays: number,
   ) {}
+
+  async findNearest(
+    { latitude, longitude }: GeoPoint,
+    withinKm: number,
+  ): Promise<NearestPincode | null> {
+    const values = [latitude, longitude, withinKm];
+    const { rows } = await this.pool.query<NearestPincode>(SQL_NEAREST, values);
+    return rows[0] ?? null;
+  }
 
   async list() {
     const [states, rtos, pincodes] = await Promise.all([

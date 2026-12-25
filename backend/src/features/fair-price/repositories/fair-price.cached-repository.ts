@@ -68,6 +68,10 @@ export class CachedFairPriceRepository implements FairPriceRepository {
     return this.inner.findInsuranceBand(stateCode, asOf);
   }
 
+  listExShowroomPrices(stateCode: string, asOf: IsoDate): Promise<Map<string, ExShowroomPrice>> {
+    return this.inner.listExShowroomPrices(stateCode, asOf);
+  }
+
   findExShowroomPrice(
     variantId: string,
     stateCode: string,

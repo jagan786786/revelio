@@ -26,6 +26,8 @@ type LineRule = {
   verdictWhenOver: AuditedLine["verdict"];
 };
 
+const INSURANCE_LABEL = "Insurance (comprehensive + zero-dep)";
+
 const ADD_ON_LABELS: Record<(typeof ADD_ON_LINE_CODES)[number], string> = {
   accessories: "Accessories",
   handling: "Handling / logistics charges",
@@ -51,7 +53,7 @@ const rules: Record<LineKind, LineRule> = {
   },
   range: {
     fairFigure: (_code, fair) => ({
-      label: "Insurance (comprehensive + zero-dep)",
+      label: INSURANCE_LABEL,
       low: fair.insurance.low,
       high: fair.insurance.high,
       basis: fair.insurance.source,
@@ -110,5 +112,17 @@ export function auditQuote(lines: readonly QuoteLine[], fair: FairPriceForAudit)
     dealerTotal: sum((line) => line.dealerAmount),
     fairTotal: sum((line) => line.fairAmount),
     overcharge: sum((line) => line.overcharge),
+    missing: missingCharges(lines, fair),
   };
+}
+
+/** Not on the quote at all. A charge listed at ₹0 is there: the dealer says it costs nothing. */
+function missingCharges(lines: readonly QuoteLine[], fair: FairPriceForAudit) {
+  const quoted = new Set<string>(lines.map((line) => line.code));
+  return [
+    ...fair.fixedLines
+      .filter((line) => line.amount > 0)
+      .map((line) => ({ code: line.component, label: line.label })),
+    { code: "insurance", label: INSURANCE_LABEL },
+  ].filter((charge) => !quoted.has(charge.code));
 }

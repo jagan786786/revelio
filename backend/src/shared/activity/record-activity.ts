@@ -21,6 +21,7 @@ export const ACTIVITY_ENTITIES = [
   "showroom",
   "car",
   "enquiry",
+  "price_report",
   "area",
   "tax_rule",
   "insurance_band",

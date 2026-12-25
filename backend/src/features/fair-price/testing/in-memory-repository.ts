@@ -60,6 +60,18 @@ export class InMemoryFairPriceRepository implements FairPriceRepository {
     );
   }
 
+  async listExShowroomPrices(
+    stateCode: string,
+    asOf: IsoDate,
+  ): Promise<Map<string, ExShowroomPrice>> {
+    const found = new Map<string, ExShowroomPrice>();
+    for (const { id } of this.variants) {
+      const price = await this.findExShowroomPrice(id, stateCode, asOf);
+      if (price) found.set(id, price);
+    }
+    return found;
+  }
+
   listTaxRules(_location: Location, asOf: IsoDate): Promise<TaxRule[]> {
     this.calls.push(`listTaxRules:${asOf}`);
     return Promise.resolve(this.rules);

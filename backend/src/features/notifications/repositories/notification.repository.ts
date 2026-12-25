@@ -2,6 +2,7 @@
  * REPOSITORY (interface): notifications and preferences, scoped to one user.
  */
 import type {
+  LowerPriceFound,
   NewNotification,
   Notification,
   NotificationPreferences,
@@ -16,6 +17,10 @@ export interface NotificationRepository {
   savePreferences(userId: string, preferences: NotificationPreferences): Promise<void>;
   /** Stores it unless the user turned enquiry updates off; false when not stored. */
   addEnquiryUpdate(userId: string, notification: NewNotification): Promise<boolean>;
+  /** Stores it whatever their settings are; false when it was there already. */
+  add(userId: string, notification: NewNotification): Promise<boolean>;
+  /** Unless they turned price alerts off. One notification per quote, together with addNewQuote. */
+  addLowerPrice(event: LowerPriceFound): Promise<boolean>;
   /** Tells every buyer who recently priced the car near the showroom; returns how many. */
   addNewQuote(event: QuotePublished): Promise<number>;
 }
