@@ -5,7 +5,7 @@
 import type { Pool } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { withOpenAccount } from "../../../shared/database/open-account.js";
-import { shownOffer } from "../../../shared/database/visible-offer.js";
+import { offerOnShow, shownOffer } from "../../../shared/database/visible-offer.js";
 import { addToOutbox } from "../../../shared/outbox/outbox.js";
 import {
   PRICE_REPORT_CHANGED,
@@ -41,15 +41,15 @@ const SQL_CREATE = `
   RETURNING id`;
 
 // Every correction of a wrong quote is a new one that replaces it, so the newest is found from here.
-const REPLACEMENT = `
+// Only one the buyer would find now: they get a link to it.
+const replacement = (hideAfterDays: string) => `
   (WITH RECURSIVE later AS (
      SELECT o.id FROM showroom_offers o WHERE o.replaces_id = r.offer_id
      UNION ALL
      SELECT o.id FROM showroom_offers o JOIN later l ON o.replaces_id = l.id
    ) SELECT max(o.id) FROM later JOIN showroom_offers o USING (id)
-      WHERE o.review = 'approved' AND o.withdrawn_at IS NULL
-        AND lower(o.valid_during) <= (now() AT TIME ZONE 'Asia/Kolkata')::date)`;
-const SELECT = `
+      WHERE ${offerOnShow("(now() AT TIME ZONE 'Asia/Kolkata')", hideAfterDays)})`;
+const select = (hideAfterDays: string) => `
   SELECT r.id, r.reference, r.variant_id AS "variantId", r.pincode, r.owner_type AS "ownerType",
          r.payment_mode AS "paymentMode", r.offer_id AS "offerId",
          CASE WHEN r.saved_quote_id IS NOT NULL
@@ -59,7 +59,7 @@ const SELECT = `
          r.expected_paise::float8 AS "expectedPaise", r.message, r.status, r.answer, r.version,
          r.created_at AS "createdAt", r.status_changed_at AS "statusChangedAt",
          concat_ws(' ', b.name, m.name, v.name) AS "variantName", s.name AS "showroomName",
-         ${REPLACEMENT} AS "replacementOfferId"
+         ${replacement(hideAfterDays)} AS "replacementOfferId"
     FROM price_reports r
     JOIN variants v ON v.id = r.variant_id
     JOIN models m ON m.id = v.model_id
@@ -67,12 +67,12 @@ const SELECT = `
     LEFT JOIN showroom_offers o ON o.id = r.offer_id
     LEFT JOIN showrooms s ON s.id = o.showroom_id
    WHERE r.deleted_at IS NULL`;
-const SQL_BY_KEY = `${SELECT} AND r.user_id = $1 AND r.idempotency_key = $2`;
-const SQL_MINE = `${SELECT} AND r.user_id = $1
+const SQL_BY_KEY = `${select("$3")} AND r.user_id = $1 AND r.idempotency_key = $2`;
+const SQL_MINE = `${select("$4")} AND r.user_id = $1
      AND ($2::uuid IS NULL OR (r.created_at, r.id) <
           (SELECT a.created_at, a.id FROM price_reports a WHERE a.id = $2 AND a.user_id = $1))
    ORDER BY r.created_at DESC, r.id DESC LIMIT $3`;
-const SQL_ALL = `${SELECT}
+const SQL_ALL = `${select("$4")}
      AND ($1::price_report_status IS NULL OR r.status = $1)
      AND ($2::uuid IS NULL OR (r.created_at, r.id) <
           (SELECT a.created_at, a.id FROM price_reports a WHERE a.id = $2))
@@ -106,22 +106,28 @@ export class PostgresPriceReportRepository implements PriceReportRepository {
   ) {}
 
   create(report: NewReport): Promise<{ report: PriceReport; created: boolean } | null> {
-    const { userId, key, savedQuote } = report;
+    const { userId, key, subject } = report;
+    const offerId = subject.type === "showroom_quote" ? subject.offerId : null;
+    const saved = subject.type === "saved_quote" ? subject : null;
     return withOpenAccount(this.pool, userId, async (client) => {
       const { rowCount } = await client.query(SQL_CREATE, [
         ...[userId, key, report.reference, report.variantId, report.pincode, report.ownerType],
-        ...[report.paymentMode, report.offerId, savedQuote?.quoteId, savedQuote?.version],
+        ...[report.paymentMode, offerId, saved?.quoteId, saved?.version],
         ...[report.chargeCode, report.shownPaise, report.expectedPaise, report.message],
         this.hideQuotesAfterDays,
       ]);
-      const { rows } = await client.query<Row>(SQL_BY_KEY, [userId, key]);
+      const { rows } = await client.query<Row>(SQL_BY_KEY, [
+        ...[userId, key, this.hideQuotesAfterDays],
+      ]);
       const row = rows[0];
       return row ? { report: withoutVersion(row), created: rowCount === 1 } : null;
     });
   }
 
   async listMine(userId: string, after: string | null, limit: number): Promise<PriceReport[]> {
-    const { rows } = await this.pool.query<Row>(SQL_MINE, [userId, after, limit]);
+    const { rows } = await this.pool.query<Row>(SQL_MINE, [
+      ...[userId, after, limit, this.hideQuotesAfterDays],
+    ]);
     return rows.map(withoutVersion);
   }
 
@@ -130,7 +136,9 @@ export class PostgresPriceReportRepository implements PriceReportRepository {
     after: string | null,
     limit: number,
   ): Promise<StaffReport[]> {
-    const { rows } = await this.pool.query<Row>(SQL_ALL, [status, after, limit]);
+    const { rows } = await this.pool.query<Row>(SQL_ALL, [
+      ...[status, after, limit, this.hideQuotesAfterDays],
+    ]);
     return rows.map((row) => ({
       ...withIsoDates(row),
       savedQuote: null, // the buyer's own paper is none of our business

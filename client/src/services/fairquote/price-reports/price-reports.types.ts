@@ -6,9 +6,11 @@ export type ReportStatus = (typeof REPORT_STATUSES)[number];
 /** What a wrong amount was seen on. Rupees. */
 export type ReportSubject = {
   purchase: FairPriceInput;
-  /** A showroom's quote; without it, our fair price. */
-  offerId?: number;
-  savedQuote?: { quoteId: string; version: number };
+  /** One thing, so that whoever answers knows which. */
+  on:
+    | { type: "fair_price" }
+    | { type: "showroom_quote"; offerId: number }
+    | { type: "saved_quote"; quoteId: string; version: number };
   /** The amounts on that page the buyer can point at. */
   amounts: { code: string; label: string; amount: number }[];
 };

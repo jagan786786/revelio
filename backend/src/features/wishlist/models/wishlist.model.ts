@@ -17,23 +17,39 @@ export type WishlistItem = ShortlistedPurchase & {
   createdAt: string;
 };
 
-/** The lowest complete quote a buyer would see on the Showrooms page. */
-export type LowestOffer = { offerId: number; payablePaise: number; showroomName: string };
+/** A complete quote, and what this buyer would pay for it. */
+export type Offered = { offerId: number; payablePaise: number };
 
-/** PORT: met by the showrooms feature (container.ts). Null when there is no complete quote. */
-export interface LowestOfferSource {
-  find(purchase: ShortlistedPurchase): Promise<LowestOffer | null>;
+/** PORT: met by the showrooms feature (container.ts). */
+export interface OfferSource {
+  /** The complete quotes on the buyer's Showrooms page now, lowest first. */
+  find(purchase: ShortlistedPurchase): Promise<Offered[]>;
 }
 
-/** A shortlisted car as it was at `version`, whose lowest price is about to be looked up. */
-export type Watched = ShortlistedPurchase & { userId: string; version: number };
+/** What the last look at a car's offers left behind. */
+export type PriceMemory = {
+  lowest: Offered | null;
+  /** Every offer there was; null = nobody has looked yet. */
+  seen: number[] | null;
+  /**
+   * If the lowest one ended because the same showroom has a new quote: whether that one is approved
+   * already. "none": it didn't, or it was withdrawn or turned down.
+   */
+  replacement: "none" | "waiting" | "approved";
+};
 
-/** Stored when a car is saved: its lowest price is still to be looked up. */
+/** A shortlisted car as it was at `version`, whose offers are about to be looked at. */
+export type Watched = ShortlistedPurchase & { id: string; userId: string; version: number };
+
+/** The rest of the buyers to look at after a change, from this item on: a page of them at a time. */
+export const MORE_WATCHERS = "wishlist.more_watchers";
+/** Stored when a car is saved, or a look failed: its lowest price is still to be looked up. */
 export const PRICE_WANTED = "wishlist.price_wanted";
 export const LOWER_PRICE = "wishlist.lower_price";
 /** Stored for the outbox with the new lowest price, one per buyer. */
 export type LowerPrice = ShortlistedPurchase & {
   userId: string;
+  subscription: number;
   offerId: number;
   payablePaise: number;
   previousPaise: number;

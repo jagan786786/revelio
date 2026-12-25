@@ -9,16 +9,21 @@ export const visibleOffer = (asOf: string, hideAfterDays: string): string => `
   o.review = 'approved' AND o.withdrawn_at IS NULL AND o.valid_during @> ${asOf}::date
   AND ${asOf}::date - o.collected_on <= ${hideAfterDays}::int`;
 
+/** visibleOffer(), and its showroom is open: what a buyer really finds. For a single quote. */
+export const offerOnShow = (asOf: string, hideAfterDays: string): string => `
+  ${visibleOffer(asOf, hideAfterDays)}
+  AND EXISTS (SELECT 1 FROM showrooms open WHERE open.id = o.showroom_id AND open.is_active)`;
+
 // The moment a day begins in India.
 const dayBegins = (day: string) => `(${day})::timestamp AT TIME ZONE 'Asia/Kolkata'`;
 
 /**
- * SQL for "there was a moment when buyers could see this quote" (alias `o`): visibleOffer() over
+ * SQL for "there was a moment when buyers could see this quote" (alias `o`): offerOnShow() over
  * its whole past. For what a buyer says about a quote (a report, an enquiry): it may have ended or
  * been corrected since they opened the page, but one that was never shown is unknown to them.
  *
  * An approval counts from when it was given until the next decision. In that time the quote must
- * have started, and not yet ended, been withdrawn or become too old.
+ * have started, and not yet ended, been withdrawn or become too old, and its showroom been open.
  */
 export const shownOffer = (hideAfterDays: string): string => `
   EXISTS (
@@ -27,7 +32,11 @@ export const shownOffer = (hideAfterDays: string): string => `
              lead(r.reviewed_at) OVER (ORDER BY r.id) AS until
         FROM offer_reviews r WHERE r.offer_id = o.id
     ) decided
+    JOIN (
+      SELECT a.active, a.since, lead(a.since) OVER (ORDER BY a.id) AS until
+        FROM showroom_activity a WHERE a.showroom_id = o.showroom_id
+    ) showroom ON showroom.active
     WHERE decided.decision = 'approved'
-      AND greatest(decided.since, ${dayBegins("lower(o.valid_during)")})
-          < least(now(), decided.until, o.withdrawn_at, ${dayBegins("upper(o.valid_during)")},
+      AND greatest(decided.since, showroom.since, ${dayBegins("lower(o.valid_during)")})
+          < least(now(), decided.until, showroom.until, o.withdrawn_at, ${dayBegins("upper(o.valid_during)")},
                   ${dayBegins(`o.collected_on + ${hideAfterDays}::int + 1`)}))`;

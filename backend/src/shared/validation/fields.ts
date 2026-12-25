@@ -25,3 +25,19 @@ export const idempotencyHeaders = z.object({
     .string({ error: "send an Idempotency-Key header" })
     .regex(/^[A-Za-z0-9_-]{8,64}$/, "8 to 64 letters, digits, - or _"),
 });
+
+/** A place in a list ordered by time: when that row was made, to the microsecond, and its id. */
+export type MomentCursor = { at: string; id: string };
+const moment = z.iso
+  .datetime({ precision: 6 })
+  .refine((at) => at >= "2000", "must be in this century");
+
+/** `nextAfter` of such a list, "<time>_<id>", read back. Anything else is a 400, not a failed query. */
+export const momentCursor = z.string().transform((text, context): MomentCursor => {
+  const [at, id, ...rest] = text.split("_");
+  const cursor = z.object({ at: moment, id: z.uuid() }).safeParse({ at, id });
+  if (cursor.success && rest.length === 0) return cursor.data;
+  context.addIssue({ code: "custom", message: "must be the nextAfter of a page" });
+  return z.NEVER;
+});
+export const toMomentCursor = ({ at, id }: MomentCursor): string => `${at}_${id}`;

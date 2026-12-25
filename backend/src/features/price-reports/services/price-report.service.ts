@@ -12,6 +12,7 @@ import type {
   NewReport,
   PriceReport,
   ReportStatus,
+  ReportSubject,
   StaffReport,
 } from "../models/price-report.model.js";
 import type { PriceReportRepository } from "../repositories/price-report.repository.js";
@@ -69,12 +70,21 @@ function sameReport(stored: PriceReport, input: Omit<NewReport, "reference">): b
     stored.pincode === input.pincode &&
     stored.ownerType === input.ownerType &&
     stored.paymentMode === input.paymentMode &&
-    stored.offerId === input.offerId &&
-    stored.savedQuote?.quoteId === input.savedQuote?.quoteId &&
-    stored.savedQuote?.version === input.savedQuote?.version &&
+    sameSubject(stored, input.subject) &&
     stored.chargeCode === input.chargeCode &&
     stored.shownPaise === input.shownPaise &&
     stored.expectedPaise === input.expectedPaise &&
     stored.message === input.message
   );
+}
+
+function sameSubject({ offerId, savedQuote }: PriceReport, subject: ReportSubject): boolean {
+  switch (subject.type) {
+    case "fair_price":
+      return offerId === null && savedQuote === null;
+    case "showroom_quote":
+      return offerId === subject.offerId;
+    case "saved_quote":
+      return savedQuote?.quoteId === subject.quoteId && savedQuote.version === subject.version;
+  }
 }

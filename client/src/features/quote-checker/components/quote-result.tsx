@@ -99,7 +99,13 @@ export function QuoteResult({ quote, onEdit, keep }: QuoteResultProps) {
             <AuditedLinesTable lines={quote.lines} />
           </SectionCard>
           {keep}
-          <ReportPrice subject={{ purchase: quote.fair, amounts: fairAmounts(quote.lines) }} />
+          <ReportPrice
+            subject={{
+              purchase: quote.fair,
+              on: { type: "fair_price" },
+              amounts: fairAmounts(quote.lines),
+            }}
+          />
         </div>
         <div className="order-1 lg:sticky lg:top-24 lg:order-2">
           <SavingsSummary

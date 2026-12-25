@@ -1,8 +1,10 @@
 /** DTO (in): what valid shortlist requests look like. */
 import { z } from "zod";
 import { OWNER_TYPES, PAYMENT_MODES } from "../../../shared/domain/purchase.js";
+import { offersChangedEvent } from "../../../shared/domain/offers-changed.js";
 import {
   amountPaise,
+  momentCursor,
   pincode,
   purchaseFields,
   variantId,
@@ -17,29 +19,25 @@ export const wishlistBody = z.strictObject({
   /** Off unless the buyer asks for it. */
   priceAlerts: z.boolean().default(false),
 });
-/** Where a page ended: when that car was added, and its id. */
-const CURSOR = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z_[0-9a-f-]{36}$/;
 /** GET /v1/wishlist */
-export const listQuery = z.strictObject({
-  after: z
-    .string()
-    .regex(CURSOR, "must be a nextAfter")
-    .refine((after) => !Number.isNaN(Date.parse(after.split("_")[0] ?? "")), "must be a nextAfter")
-    .optional(),
-});
+export const listQuery = z.strictObject({ after: momentCursor.optional() });
 /** GET and DELETE /v1/wishlist/:variantId?pincode= */
 export const placeQuery = z.strictObject({ pincode });
 
 /** The stored "price wanted" event, checked when it is read back. */
 export const priceWantedEvent = z.object({
+  id: z.uuid(),
   userId: z.string().min(1),
   ...purchaseFields,
   version: z.number().int().positive(),
 });
+/** The stored "more watchers" event, checked when it is read back. */
+export const moreWatchersEvent = offersChangedEvent.extend({ after: z.uuid() });
 /** The stored "lower price" event, checked when it is read back. */
 export const lowerPriceEvent = z.object({
   userId: z.string().min(1),
   ...purchaseFields,
+  subscription: z.number().int().positive(),
   offerId: z.number().int().positive(),
   payablePaise: amountPaise,
   previousPaise: amountPaise,

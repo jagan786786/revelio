@@ -184,7 +184,7 @@ export function CompareView({ state }: { state: ComparePageState }) {
                           <ReportPrice
                             subject={{
                               purchase,
-                              offerId: showroom.offerId,
+                              on: { type: "showroom_quote", offerId: showroom.offerId },
                               amounts: [
                                 { code: "total", label: "On-road price", amount: showroom.price },
                               ],

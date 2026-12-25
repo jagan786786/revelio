@@ -17,6 +17,7 @@ import { createLogger } from "./shared/logging/logger.js";
 
 const SHUTDOWN_GRACE_MS = 10_000;
 const SETTLE_ROLES_MS = 5 * 60 * 1_000;
+const CHECK_PRICES_MS = 10 * 60 * 1_000;
 const DAY_MS = 24 * 60 * 60 * 1_000;
 
 const config = loadConfig();
@@ -29,6 +30,7 @@ const {
   alerts,
   blankOldEnquiries,
   finishClosedAccounts,
+  lookAtUncheckedPrices,
   settleRoleChanges,
   ...dependencies
 } = createContainer(config, logger);
@@ -54,6 +56,21 @@ async function finishClosing(): Promise<void> {
     if (finished > 0) app.log.info({ finished }, "finished closing accounts for an older API");
   } catch (error) {
     app.log.error({ err: error }, "finishing closed accounts failed; it runs again tomorrow");
+  }
+}
+
+let checkingPrices = false;
+/** Cheap when there is nothing left to do; after midnight in India there is. */
+async function checkPrices(): Promise<void> {
+  if (checkingPrices) return;
+  checkingPrices = true;
+  try {
+    const checked = await lookAtUncheckedPrices();
+    if (checked > 0) app.log.info({ checked }, "looked at the prices of shortlisted cars");
+  } catch (error) {
+    app.log.warn({ err: error }, "looking at shortlisted cars failed; it runs again soon");
+  } finally {
+    checkingPrices = false;
   }
 }
 
@@ -122,6 +139,8 @@ try {
   }
   void settleRoles();
   setInterval(() => void settleRoles(), SETTLE_ROLES_MS).unref();
+  void checkPrices();
+  setInterval(() => void checkPrices(), CHECK_PRICES_MS).unref();
   void applyRetention();
   setInterval(() => void applyRetention(), DAY_MS).unref();
   void finishClosing();

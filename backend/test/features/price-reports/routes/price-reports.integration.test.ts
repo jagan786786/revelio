@@ -24,8 +24,10 @@ const wrong = (over: object = {}) => ({
   ...{ variantId: "thar-lx-4wd-at", pincode: "500084", ownerType: "individual" },
   ...{ paymentMode: "cash", chargeCode: "road_tax", shownPaise: 2_74_500_00 },
   ...{ expectedPaise: 2_50_000_00, message: "My cousin Ravi paid less" },
+  subject: { type: "fair_price" },
   ...over,
 });
+const quoteOf = (offerId: number) => ({ type: "showroom_quote", offerId });
 const report = async (body: object, key: string = crypto.randomUUID(), token = "user-token") => {
   const response = await api.app.inject({
     method: "POST",
@@ -65,9 +67,11 @@ describe("reporting a wrong price", () => {
 
   it("refuses an unknown car, a quote for another car, and somebody else's saved quote", async () => {
     expect((await report(wrong({ variantId: "nothing" }))).status).toBe(404);
-    expect((await report(wrong({ offerId: 999_999 }))).status).toBe(404);
+    expect((await report(wrong({ subject: quoteOf(999_999) }))).status).toBe(404);
     const quoteId = crypto.randomUUID();
-    expect((await report(wrong({ savedQuote: { quoteId, version: 1 } }))).status).toBe(404);
+    expect(
+      (await report(wrong({ subject: { type: "saved_quote", quoteId, version: 1 } }))).status,
+    ).toBe(404);
   });
 });
 
@@ -87,7 +91,11 @@ describe("a showroom's quote that buyers haven't seen", () => {
       return id;
     })[0];
   const about = (offerId: number | undefined) =>
-    report(wrong({ variantId: "nexon-creative-plus", offerId }), undefined, "reviewer-token");
+    report(
+      wrong({ variantId: "nexon-creative-plus", subject: quoteOf(offerId ?? 0) }),
+      undefined,
+      "reviewer-token",
+    );
 
   it("is as unknown as one that doesn't exist", async () => {
     const nothing = await about(999_999);
@@ -129,6 +137,38 @@ describe("a showroom's quote that buyers haven't seen", () => {
     expect((await about(offerId)).status).toBe(404);
   });
 
+  it("also one of a showroom that was closed all the time", async () => {
+    const offerId = await unseen("approved", 0);
+    const { rows } = await api.pool.query<{ showroom_id: string }>(
+      "SELECT showroom_id FROM showroom_offers WHERE id = $1",
+      [offerId],
+    );
+    const showroom = rows[0]?.showroom_id;
+    const closedSince = (when: string) =>
+      api.pool.query(
+        `WITH gone AS (UPDATE showroom_activity SET active = false WHERE showroom_id = $1)
+         INSERT INTO showroom_activity (showroom_id, active, since)
+         SELECT $1, false, now() - $2::interval`,
+        [showroom, when],
+      );
+    await closedSince("0 days");
+    expect((await about(offerId)).status).toBe(404);
+    // Open for a while since: buyers have seen it.
+    await api.pool.query("UPDATE showrooms SET is_active = false WHERE id = $1", [showroom]);
+    await api.pool.query("UPDATE showrooms SET is_active = true WHERE id = $1", [showroom]);
+    await api.pool.query("UPDATE showrooms SET is_active = false WHERE id = $1", [showroom]);
+    expect((await about(offerId)).status).toBe(201);
+    await api.pool.query("UPDATE showrooms SET is_active = true WHERE id = $1", [showroom]);
+    await api.pool.query(
+      "UPDATE showroom_offers SET withdrawn_at = now(), withdrawn_reason = 'x x' WHERE id = $1",
+      [offerId],
+    );
+    await api.pool.query(
+      "UPDATE showroom_activity SET active = true, since = since - interval '30 days' WHERE showroom_id = $1",
+      [showroom],
+    );
+  });
+
   it("can still be reported once it was shown, also after it ended", async () => {
     const offerId = await unseen("approved", 0);
     expect((await about(offerId)).status).toBe(201);
@@ -156,9 +196,9 @@ it("a saved quote goes with a report about that car and purchase only", async ()
       lines: [{ code: "ex_showroom", amountPaise: 15_25_000_00 }],
     },
   });
-  const savedQuote = { quoteId: saved.json<{ id: string }>().id, version: 1 };
+  const subject = { type: "saved_quote", quoteId: saved.json<{ id: string }>().id, version: 1 };
   const send = async (over: object) =>
-    (await report(wrong({ savedQuote, ...over }), undefined, "editor-token")).status;
+    (await report(wrong({ subject, ...over }), undefined, "editor-token")).status;
   expect(await send({ variantId: "nexon-creative-plus" })).toBe(404);
   expect(await send({ pincode: "500081" })).toBe(404);
   expect(await send({ ownerType: "company" })).toBe(404);
@@ -191,6 +231,19 @@ describe("my reports", () => {
     expect(seen).toHaveLength(60);
     expect(new Set(seen).size).toBe(60);
   });
+});
+
+it("a report is about one thing, and says which", async () => {
+  const quoteId = crypto.randomUUID();
+  for (const subject of [
+    undefined,
+    { type: "showroom_quote" },
+    { type: "showroom_quote", offerId: 1, quoteId, version: 1 },
+    { type: "saved_quote", offerId: 1 },
+  ]) {
+    const response = await report({ ...wrong(), subject }, undefined, "support-token");
+    expect(response.status).toBe(400);
+  }
 });
 
 describe("answering", () => {
@@ -232,7 +285,7 @@ describe("answering", () => {
         ORDER BY id LIMIT 1`,
     );
     const offerId = rows[0]?.id ?? 0;
-    const sent = await report(wrong({ offerId }));
+    const sent = await report(wrong({ subject: quoteOf(offerId) }));
     expect(sent.status, JSON.stringify(sent.body)).toBe(201);
     const { id } = sent.body;
     expect((await mine(id))?.replacementOfferId).toBeNull();
@@ -248,6 +301,13 @@ describe("answering", () => {
       [offerId],
     );
     expect(await mine(id)).toMatchObject({ offerId, replacementOfferId: next.rows[0]?.id });
+    // Ended since: a link to it would find nothing.
+    await api.pool.query(
+      `UPDATE showroom_offers SET valid_during = daterange(lower(valid_during), $2::date)
+        WHERE id = $1`,
+      [next.rows[0]?.id, inDays(0)],
+    );
+    expect((await mine(id))?.replacementOfferId).toBeNull();
   });
 
   it("privacy: the message goes with the account", async () => {

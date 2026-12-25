@@ -125,6 +125,7 @@ backend/src/
     ├── email/email-sender.ts         sends email (through Brevo)
     ├── middleware/auth.ts            requireUser, requireRole, principalOf
     ├── errors/idempotency.ts         one retry key, one change: a second use with other content is refused
+    ├── domain/offers-changed.ts      the event that a showroom's quotes on show may have changed
     ├── domain/charge-lines.ts        the charges a quote can have, for every feature that reads one
     ├── errors/problem.ts             error → problem+json
     ├── errors/http-errors.ts         httpErrors.unauthorized(), .forbidden(), .notFound(), …

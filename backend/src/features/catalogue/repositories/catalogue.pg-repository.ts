@@ -6,6 +6,7 @@
  */
 import type { Pool, PoolClient } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
+import { announceOffersChanged } from "../../../shared/domain/offers-changed.js";
 import { contactConfirmed } from "../../../shared/database/confirmed-contact.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import type {
@@ -79,7 +80,9 @@ const SQL_UPDATE_SHOWROOM = `
             ${contactConfirmed("whatsapp", "showrooms")} AS whatsapp_confirmed`;
 
 // Locked: of two saves at once, the second compares with what the first one left.
-const SQL_CONTACT_BEFORE = `SELECT email, whatsapp FROM showrooms WHERE id = $1 FOR UPDATE`;
+const SQL_BEFORE = `
+  SELECT email, whatsapp, is_active, latitude::float8 AS latitude, longitude::float8 AS longitude
+    FROM showrooms WHERE id = $1 FOR UPDATE`;
 
 // Who answers for the address and number it has now: whoever typed them. If that isn't on record,
 // whoever saves the showroom next.
@@ -288,9 +291,11 @@ async function writeShowroom(
   const located = await locate(client, showroom);
   if (!located.ok) return located;
   const brandId = await brandIdFor(client, showroom.brand);
-  const before = await client.query<Pick<ShowroomRow, "email" | "whatsapp">>(SQL_CONTACT_BEFORE, [
-    showroom.id,
-  ]);
+  const {
+    rows: [before],
+  } = await client.query<
+    Pick<ShowroomRow, "email" | "whatsapp" | "is_active"> & { latitude: number; longitude: number }
+  >(SQL_BEFORE, [showroom.id]);
   const { rows } = await client.query<
     Pick<ShowroomRow, "version" | "email_confirmed" | "whatsapp_confirmed">
   >(sql, [
@@ -320,8 +325,14 @@ async function writeShowroom(
   const { id, name, brand, area, pincode, isActive } = showroom;
   await client.query(SQL_CONTACT_ENTRIES, [id, by]);
   const contact = (["email", "whatsapp"] as const).filter(
-    (channel) => showroom[channel] !== (before.rows[0]?.[channel] ?? null),
+    (channel) => showroom[channel] !== (before?.[channel] ?? null),
   );
+  const shownElsewhere =
+    before &&
+    (before.is_active !== isActive ||
+      before.latitude !== located.latitude ||
+      before.longitude !== located.longitude);
+  if (shownElsewhere) await announceOffersChanged(client, { showroomId: id });
   await recordActivity(client, {
     by,
     action: isNew ? "showroom.added" : "showroom.updated",

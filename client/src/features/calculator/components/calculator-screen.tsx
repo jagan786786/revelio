@@ -79,7 +79,13 @@ export function CalculatorScreen() {
                 </Button>
                 <ShortlistButton purchase={price} />
               </div>
-              <ReportPrice subject={{ purchase: price, amounts: fairAmounts(price.lines) }} />
+              <ReportPrice
+                subject={{
+                  purchase: price,
+                  on: { type: "fair_price" },
+                  amounts: fairAmounts(price.lines),
+                }}
+              />
             </>
           )}
         </div>

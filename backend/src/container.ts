@@ -19,6 +19,7 @@
  *   systemClock ───────────▶ service and controller (one clock, so "today" agrees)
  */
 import type { Config } from "./config/env.js";
+import { OFFERS_CHANGED, offersChangedEvent } from "./shared/domain/offers-changed.js";
 import type { AppLogger } from "./shared/logging/logger.js";
 import type { RouteDependencies } from "./routes.js";
 import { Clerk } from "./shared/auth/clerk.js";
@@ -104,12 +105,14 @@ import {
 import { PostgresSavedQuoteRepository, SavedQuoteService } from "./features/saved-quotes/index.js";
 import {
   LOWER_PRICE,
+  MORE_WATCHERS,
+  moreWatchersEvent,
   PRICE_WANTED,
   priceWantedEvent,
   lowerPriceEvent,
   PostgresWishlistRepository,
   WishlistService,
-  type LowestOfferSource,
+  type OfferSource,
 } from "./features/wishlist/index.js";
 import { DomainError } from "./shared/errors/problem.js";
 import { NEARBY_RADIUS_KM } from "./shared/domain/nearby.js";
@@ -142,6 +145,8 @@ export function createContainer(
   blankOldEnquiries: () => Promise<number>;
   /** Accounts closed through an older API: takes their id out of tables it didn't know. */
   finishClosedAccounts: () => Promise<number>;
+  /** Looks at the prices of shortlisted cars that nobody has looked at today. */
+  lookAtUncheckedPrices: () => Promise<number>;
 } {
   const metrics = new Metrics();
   const database = Database.connect({
@@ -203,8 +208,11 @@ export function createContainer(
       [OFFER_PUBLISHED]: async (payload) => {
         const event = offerPublishedEvent.parse(payload);
         await notificationService.quotePublished(event);
-        await wishlistService.offerPublished(event);
+        await wishlistService.offersChanged(event);
       },
+      [OFFERS_CHANGED]: (payload) =>
+        wishlistService.offersChanged(offersChangedEvent.parse(payload)),
+      [MORE_WATCHERS]: (payload) => wishlistService.offersChanged(moreWatchersEvent.parse(payload)),
       [PRICE_WANTED]: (payload) => wishlistService.priceWanted(priceWantedEvent.parse(payload)),
       [LOWER_PRICE]: (payload) => {
         const { payablePaise, previousPaise, ...event } = lowerPriceEvent.parse(payload);
@@ -263,24 +271,22 @@ export function createContainer(
   );
   const offerRecords = new PostgresOfferRecordRepository(database.pool);
 
-  // Ports of the buyer's own tools: the lowest price is the first complete row of the Showrooms
+  // Ports of the buyer's own tools: the offers for a shortlisted car are the complete rows of the Showrooms
   // page, and a comparison reads saved quotes as their owner does.
-  const lowestOffers: LowestOfferSource = {
+  const completeOffers: OfferSource = {
     find: async (purchase) => {
       try {
         const search = { ...purchase, radiusKm: NEARBY_RADIUS_KM, ranking: "price" as const };
         const { offers } = await showroomService.compare(search);
-        const lowest = offers.find((entry) => entry.evaluation.complete);
-        return lowest
-          ? {
-              offerId: lowest.offer.id,
-              payablePaise: lowest.evaluation.payable,
-              showroomName: lowest.showroom.name,
-            }
-          : null;
+        return offers
+          .filter((entry) => entry.evaluation.complete)
+          .map(({ offer, evaluation }) => ({
+            offerId: offer.id,
+            payablePaise: evaluation.payable,
+          }));
       } catch (error) {
         // No price or no showrooms there (yet): nothing to compare with.
-        if (error instanceof DomainError) return null;
+        if (error instanceof DomainError) return [];
         throw error;
       }
     },
@@ -290,7 +296,7 @@ export function createContainer(
   };
   const wishlistService = new WishlistService(
     new PostgresWishlistRepository(database.pool),
-    lowestOffers,
+    completeOffers,
     wakeOutbox,
     (error) => {
       logger.warn({ err: error }, "a shortlisted car's price wasn't found; it will be retried");
@@ -455,6 +461,7 @@ export function createContainer(
     verifier: clerk?.verifier ?? null,
     closedAccounts: personalData,
     outbox,
+    lookAtUncheckedPrices: () => wishlistService.lookAtUnchecked(),
     finishClosedAccounts: () => personalData.finishClosedAccounts(),
     blankOldEnquiries: () =>
       config.enquiryKeepDays === null

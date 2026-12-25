@@ -89,11 +89,36 @@ CREATE TABLE price_reports (
   CHECK ((offer_id IS NULL) = (offer_version IS NULL)),
   CHECK ((saved_quote_id IS NULL) = (saved_version IS NULL)),
   CHECK (status IN ('received', 'in_review') OR answer IS NOT NULL),
+  -- About one thing: whoever answers must know which.
+  CHECK (offer_id IS NULL OR saved_quote_id IS NULL),
   FOREIGN KEY (saved_quote_id, saved_version) REFERENCES saved_quote_versions (quote_id, version)
 );
 CREATE INDEX price_reports_mine_idx ON price_reports (user_id, created_at DESC, id DESC);
 CREATE INDEX price_reports_open_idx ON price_reports (created_at DESC, id DESC) WHERE deleted_at IS NULL;
 CREATE INDEX price_reports_handled_by_idx ON price_reports (handled_by);
+
+-- When each showroom was open to buyers: with it, a quote's past can be told (visible-offer.ts).
+CREATE TABLE showroom_activity (
+  id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  showroom_id  text NOT NULL REFERENCES showrooms (id),
+  active       boolean NOT NULL,
+  since        timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX showroom_activity_showroom_idx ON showroom_activity (showroom_id, id);
+-- What is closed now may have been open before. That isn't on record, so it counts as closed.
+INSERT INTO showroom_activity (showroom_id, active, since)
+SELECT id, is_active, created_at FROM showrooms;
+CREATE FUNCTION record_showroom_activity() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO showroom_activity (showroom_id, active) VALUES (NEW.id, NEW.is_active);
+  RETURN NULL;
+END $$;
+CREATE TRIGGER showrooms_activity_added AFTER INSERT ON showrooms
+  FOR EACH ROW EXECUTE FUNCTION record_showroom_activity();
+CREATE TRIGGER showrooms_activity_changed AFTER UPDATE OF is_active ON showrooms
+  FOR EACH ROW WHEN (OLD.is_active IS DISTINCT FROM NEW.is_active)
+  EXECUTE FUNCTION record_showroom_activity();
+
 CREATE INDEX showroom_offers_replaces_idx ON showroom_offers (replaces_id);
 
 -- A car the buyer is thinking about, at a place. One row however often it is tapped.
@@ -105,18 +130,28 @@ CREATE TABLE wishlist_items (
   owner_type          owner_type NOT NULL,
   payment_mode        text NOT NULL CHECK (payment_mode IN ('cash', 'loan')),
   price_alerts        boolean NOT NULL DEFAULT false,
-  -- The lowest complete price when we last looked: an alert is for one below it.
+  -- Goes up when alerts are turned on or off, or the purchase changes: an alert that was stored for
+  -- an earlier subscription is not for this one.
+  subscription        integer NOT NULL DEFAULT 1,
+  -- The last look: the lowest complete price, whose it was, and every offer there was. An alert is
+  -- for one that wasn't there yet. seen_offer_ids null = never looked.
   lowest_paise        bigint CHECK (lowest_paise > 0),
+  lowest_offer_id     bigint,
+  seen_offer_ids      bigint[],
+  checked_at          timestamptz,
   -- Up by one with every change, so that a price looked up before one is never written over it.
   version             integer NOT NULL DEFAULT 1,
   created_at          timestamptz NOT NULL DEFAULT now(),
   updated_at          timestamptz NOT NULL DEFAULT now(),
   deleted_at          timestamptz,
-  PRIMARY KEY (user_id, variant_id, pincode)
+  PRIMARY KEY (user_id, variant_id, pincode),
+  CHECK ((lowest_paise IS NULL) = (lowest_offer_id IS NULL))
 );
 CREATE INDEX wishlist_items_mine_idx ON wishlist_items (user_id, created_at DESC, id DESC)
   WHERE deleted_at IS NULL;
-CREATE INDEX wishlist_items_alerts_idx ON wishlist_items (variant_id)
+CREATE INDEX wishlist_items_page_idx ON wishlist_items (variant_id, pincode, user_id)
+  WHERE deleted_at IS NULL;
+CREATE INDEX wishlist_items_alerts_idx ON wishlist_items (variant_id, pincode, user_id)
   WHERE price_alerts AND deleted_at IS NULL;
 
 ALTER TYPE notification_kind ADD VALUE 'price_report';

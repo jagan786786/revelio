@@ -7,11 +7,15 @@ import { NEXT_STATUSES, REPORT_STATUSES } from "../models/price-report.model.js"
 /** POST /v1/price-reports */
 export const priceReportBody = z.strictObject({
   ...purchaseFields,
-  offerId: z.number().int().positive().nullable().default(null),
-  savedQuote: z
-    .strictObject({ quoteId: z.uuid(), version: z.number().int().positive() })
-    .nullable()
-    .default(null),
+  subject: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("fair_price") }),
+    z.strictObject({ type: z.literal("showroom_quote"), offerId: z.number().int().positive() }),
+    z.strictObject({
+      type: z.literal("saved_quote"),
+      quoteId: z.uuid(),
+      version: z.number().int().positive(),
+    }),
+  ]),
   chargeCode: z.enum([...LINE_CODES, "total"]),
   shownPaise: amountPaise,
   expectedPaise: amountPaise.nullable().default(null),

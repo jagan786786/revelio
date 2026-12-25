@@ -69,6 +69,8 @@ export type PriceReportUpdate = {
 /** A shortlisted car can be had for less (from the wishlist feature). */
 export type LowerPriceFound = {
   userId: string;
+  /** The subscription it was stored for: turning alerts off and on again makes a new one. */
+  subscription: number;
   variantId: string;
   pincode: string;
   ownerType: string;

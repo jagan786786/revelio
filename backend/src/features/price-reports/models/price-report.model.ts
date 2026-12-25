@@ -7,6 +7,13 @@ export type ReportStatus = (typeof REPORT_STATUSES)[number];
 export const NEXT_STATUSES = ["in_review", "corrected", "not_changed"] as const;
 export type NextStatus = (typeof NEXT_STATUSES)[number];
 
+/** What the wrong amount was on. Always one thing, so that whoever answers knows which. */
+export type ReportSubject =
+  | { type: "fair_price" }
+  | { type: "showroom_quote"; offerId: number }
+  /** The buyer's own. */
+  | { type: "saved_quote"; quoteId: string; version: number };
+
 export type NewReport = {
   userId: string;
   key: string;
@@ -15,10 +22,7 @@ export type NewReport = {
   pincode: string;
   ownerType: OwnerType;
   paymentMode: PaymentMode;
-  /** The showroom's quote it is about; null = our fair price. */
-  offerId: number | null;
-  /** The buyer's own saved quote they saw it in. */
-  savedQuote: { quoteId: string; version: number } | null;
+  subject: ReportSubject;
   /** A charge's code, or "total". */
   chargeCode: string;
   shownPaise: number;
@@ -26,9 +30,13 @@ export type NewReport = {
   message: string | null;
 };
 
-type Details = Omit<NewReport, "userId" | "key">;
+type Details = Omit<NewReport, "userId" | "key" | "subject">;
 
 export type PriceReport = Details & {
+  /** The showroom's quote it is about, if it is. */
+  offerId: number | null;
+  /** The saved quote it is about, if it is. */
+  savedQuote: { quoteId: string; version: number } | null;
   id: string;
   variantName: string;
   showroomName: string | null;

@@ -56,14 +56,13 @@ const toStaffReport = (api: ApiPriceReport & { version: number }): StaffReport =
 export function createPriceReportsApi(request: ApiRequest) {
   return {
     async reportPrice(report: NewPriceReport, key: string): Promise<PriceReport> {
-      const { purchase, offerId, savedQuote, code, shown, expected, message } = report;
+      const { purchase, on, code, shown, expected, message } = report;
       const body = {
         variantId: purchase.variantId,
         pincode: purchase.pincode,
         ownerType: purchase.ownerType,
         paymentMode: purchase.payment,
-        offerId: offerId ?? null,
-        savedQuote: savedQuote ?? null,
+        subject: on,
         chargeCode: code,
         shownPaise: toPaise(shown),
         expectedPaise: expected === null ? null : toPaise(expected),

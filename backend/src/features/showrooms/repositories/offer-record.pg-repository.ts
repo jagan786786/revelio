@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import { AlreadyWithdrawnError, RecordNotFoundError } from "../../../shared/domain/admin-entry.js";
+import { announceOffersChanged } from "../../../shared/domain/offers-changed.js";
 import { DomainError } from "../../../shared/errors/problem.js";
 import type { NewShowroomOffer, ReviewDecision, ShowroomOffer } from "../models/showroom.model.js";
 import {
@@ -213,5 +214,9 @@ async function takeAway(client: PoolClient, id: number, reason: string): Promise
   if (!version) throw new RecordNotFoundError("quote", id);
   if (version.withdrawn) throw new AlreadyWithdrawnError("quote");
   await client.query(SQL_WITHDRAW, [id, reason]);
+  await announceOffersChanged(client, {
+    showroomId: version.showroom_id,
+    variantId: version.variant_id,
+  });
   return version;
 }

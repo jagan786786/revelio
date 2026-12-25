@@ -1,6 +1,9 @@
 /** REPOSITORY (interface): shortlisted cars. Everything but the alerts is scoped to one user. */
+import type { OffersChanged } from "../../../shared/domain/offers-changed.js";
+import type { MomentCursor } from "../../../shared/validation/fields.js";
+import type { Look } from "../engine/price-news.js";
 import type {
-  LowestOffer,
+  PriceMemory,
   ShortlistedPurchase,
   Watched,
   WishlistItem,
@@ -8,9 +11,9 @@ import type {
 
 export interface WishlistRepository {
   /**
-   * One row per car and pincode, however often it is sent. Sent again as it is, it keeps its lowest
-   * price. Without one (`lowestPaise` null) it is still to be looked up, and an event that says so
-   * is stored with it. Null: unknown car or pincode.
+   * One row per car and pincode, however often it is sent. Sent again as it is, it keeps what we
+   * know of its price. If that is nothing (`lowestPaise` null), an event is stored with it that says
+   * so. Null: unknown car or pincode.
    */
   save(
     userId: string,
@@ -22,19 +25,29 @@ export interface WishlistRepository {
    */
   list(
     userId: string,
-    after: string | null,
+    after: MomentCursor | null,
     limit: number,
-  ): Promise<{ item: WishlistItem; position: string }[]>;
+  ): Promise<{ item: WishlistItem; position: MomentCursor }[]>;
   find(userId: string, variantId: string, pincode: string): Promise<WishlistItem | null>;
   remove(userId: string, variantId: string, pincode: string): Promise<void>;
-  /** Buyers who want alerts for this car, near this showroom. */
-  findWatchers(variantId: string, showroomId: string): Promise<Watched[]>;
+
+  /**
+   * Cars with alerts on that this change may touch: this car (or any of the showroom's), near the
+   * showroom. In a fixed order, a page at a time, after the item with this id.
+   */
+  findWatchers(change: OffersChanged, after: string | null, limit: number): Promise<Watched[]>;
+  /** Cars nobody has looked at today (India), in the same order. */
+  findUnchecked(after: string | null, limit: number): Promise<Watched[]>;
   /** The same item as it is now. Null: taken off, or for another purchase. */
   findWatched(watched: Watched): Promise<Watched | null>;
   /**
-   * Remembers the lowest price found for the item at `watched.version` (null: no showroom has one),
-   * and stores an alert if it is below the one before. In one step, so a repeated event finds nothing lower and alerts nobody
-   * again. False: the item has changed since that version, so the price may be old; look again.
+   * Remembers what `look` makes of the offers found for the item at `watched.version`, and stores an
+   * alert if there is news and the buyer wants it: in one step. False: the item has changed since that
+   * version, so the offers may be old; look again.
    */
-  recordLowest(watched: Watched, lowest: LowestOffer | null): Promise<boolean>;
+  settle(watched: Watched, look: (memory: PriceMemory) => Look): Promise<boolean>;
+  /** Stores that this item's price must be looked up again. */
+  wantPrice(watched: Watched): Promise<void>;
+  /** Stores that the watchers after this item are still to be looked at. */
+  leaveRest(change: OffersChanged, after: string): Promise<void>;
 }

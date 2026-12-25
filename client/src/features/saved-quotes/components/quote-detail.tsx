@@ -105,7 +105,7 @@ export function QuoteDetail({ id, version, onVersion, onClose }: QuoteDetailProp
           <ReportPrice
             subject={{
               purchase: quote.check.fair,
-              savedQuote: { quoteId: quote.id, version: quote.version },
+              on: { type: "saved_quote", quoteId: quote.id, version: quote.version },
               amounts: fairAmounts(quote.check.lines),
             }}
           />
