@@ -10,10 +10,13 @@ export type LoanEstimate = {
   monthly: number;
   totalInterest: number;
   totalRepayment: number;
+  /** Of it, in the first five years, and what is still owed then. */
+  within: { months: number; interest: number; balance: number };
   assumptions: string[];
 };
 export type OwnershipInput = {
   purchase: number;
+  /** Paid within the five years, not over a longer loan. */
   loanInterest: number;
   kmPerYear: number;
   kmPerUnit: number;

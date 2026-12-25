@@ -1,7 +1,7 @@
 /** A wrong price, from the buyer's report to the answer, on real Postgres. */
 import { beforeAll, describe, expect, it } from "vitest";
 import { bearer } from "../../../../src/testing/test-app.js";
-import { createIntegrationApp } from "../../../../src/testing/integration-app.js";
+import { createIntegrationApp, inDays } from "../../../../src/testing/integration-app.js";
 
 type Report = {
   id: string;
@@ -68,6 +68,77 @@ describe("reporting a wrong price", () => {
     expect((await report(wrong({ offerId: 999_999 }))).status).toBe(404);
     const quoteId = crypto.randomUUID();
     expect((await report(wrong({ savedQuote: { quoteId, version: 1 } }))).status).toBe(404);
+  });
+});
+
+describe("a showroom's quote that buyers haven't seen", () => {
+  const unseen = async (review: string, from: number) =>
+    (
+      await api.pool.query<{ id: number }>(
+        `INSERT INTO showroom_offers (showroom_id, variant_id, owner_type, valid_during, source,
+                                      collected_on, created_by)
+         SELECT showroom_id, 'nexon-creative-plus', owner_type, daterange($1::date, $2::date),
+                source, $1::date, 'user_x'
+           FROM showroom_offers ORDER BY id LIMIT 1 RETURNING id`,
+        [inDays(from), inDays(from + 5)],
+      )
+    ).rows.map(async ({ id }) => {
+      if (review === "approved") await api.approve(id);
+      return id;
+    })[0];
+  const about = (offerId: number | undefined) =>
+    report(wrong({ variantId: "nexon-creative-plus", offerId }), undefined, "reviewer-token");
+
+  it("is as unknown as one that doesn't exist", async () => {
+    const nothing = await about(999_999);
+    for (const [review, from] of [
+      ["pending", -200],
+      ["approved", 200],
+    ] as const) {
+      const hidden = await about(await unseen(review, from));
+      expect(hidden.status).toBe(404);
+      expect(hidden.body).toMatchObject({ code: "unknown_subject" });
+      expect(JSON.stringify(hidden.body)).not.toMatch(/motors|auto|hyundai/i);
+      expect({ ...hidden.body, requestId: "" }).toEqual({ ...nothing.body, requestId: "" });
+    }
+  });
+
+  it("can still be reported once it was shown, also after it ended", async () => {
+    const offerId = await unseen("approved", 0);
+    expect((await about(offerId)).status).toBe(201);
+    await api.pool.query(
+      `UPDATE showroom_offers SET valid_during = daterange($2::date, $3::date), collected_on = $2
+        WHERE id = $1`,
+      [offerId, inDays(-9), inDays(-4)],
+    );
+    expect((await about(offerId)).status).toBe(201);
+  });
+});
+
+describe("my reports", () => {
+  it("are all there, a page at a time, and only mine", async () => {
+    await api.pool.query(
+      `INSERT INTO price_reports (reference, user_id, idempotency_key, variant_id, pincode,
+                                  owner_type, payment_mode, charge_code, shown_paise)
+       SELECT 'R-PAGE' || lpad(n::text, 4, '0'), 'user_support', 'page-key-' || n, 'thar-lx-4wd-at',
+              '500084', 'individual', 'cash', 'total', 100
+         FROM generate_series(1, 60) n`,
+    );
+    const seen: string[] = [];
+    let after: string | null = null;
+    do {
+      const query: string = after ? `?after=${after}` : "";
+      const page: { body: { data: Report[]; nextAfter: string | null } } = await api.call(
+        "support-token",
+        "GET",
+        `/v1/price-reports${query}`,
+      );
+      expect(page.body.data.length).toBeLessThanOrEqual(25);
+      seen.push(...page.body.data.map((one) => one.reference));
+      after = page.body.nextAfter;
+    } while (after);
+    expect(seen).toHaveLength(60);
+    expect(new Set(seen).size).toBe(60);
   });
 });
 

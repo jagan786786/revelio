@@ -31,7 +31,7 @@ export function useCosts() {
   const usable = (these: CostInputs) => Object.keys(findProblems(these)).length === 0;
   const ready = live && usable(inputs) && usable(asked);
   const loan = useQuery({ ...loanQuery(toLoan(asked)), enabled: ready });
-  const interest = loan.data?.totalInterest ?? 0;
+  const interest = loan.data?.within.interest ?? 0;
   const cost = useQuery({
     ...ownershipQuery(toOwnership(asked, interest)),
     enabled: ready && loan.isSuccess,

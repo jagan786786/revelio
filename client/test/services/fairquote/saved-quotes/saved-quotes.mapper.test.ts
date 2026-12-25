@@ -103,4 +103,20 @@ describe("a saved quote", () => {
       paymentMode: "loan",
     });
   });
+
+  it("keeps an extended warranty among the listed lines, with an amount or at ₹0", () => {
+    for (const amountPaise of [18_000_00, 0]) {
+      const withWarranty = structuredClone(api);
+      withWarranty.version.lines.push({ code: "extended_warranty", amountPaise });
+      const again = toSavedQuote(withWarranty);
+      if (amountPaise > 0) {
+        const listed = again.check.lines.filter((l) => again.details.listedLines.includes(l.id));
+        expect(listed.map((line) => line.dealerAmount)).toContain(18_000);
+      }
+      expect(toQuoteBody(again.check, again.details).lines).toContainEqual({
+        code: "extended_warranty",
+        amountPaise,
+      });
+    }
+  });
 });

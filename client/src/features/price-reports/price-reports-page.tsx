@@ -1,12 +1,11 @@
 "use client";
 
-import { useAuth } from "@clerk/nextjs";
-import { useQuery } from "@tanstack/react-query";
 import { Flag, RefreshCw } from "lucide-react";
 import Link from "next/link";
 
 import { CardSkeleton } from "@/components/shared/card-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
+import { LoadMore } from "@/components/shared/load-more";
 import { NeedsLiveApi } from "@/components/shared/needs-live-api";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionCard } from "@/components/shared/section-card";
@@ -16,17 +15,13 @@ import { routes } from "@/config/navigation";
 import { formatMoment } from "@/lib/dates";
 import { formatRupees } from "@/lib/format";
 import { purchaseHref } from "@/lib/purchase-link";
-import { isLiveApi, myReportsQuery, type PriceReport } from "@/services/fairquote";
+import type { PriceReport } from "@/services/fairquote";
+import { useMyReports } from "./hooks/use-my-reports";
 import { chargeName, statusBadge } from "./lib/describe-report";
 
 /** What became of the prices this buyer reported. */
 export function PriceReportsPage() {
-  const { sessionId } = useAuth();
-  const live = isLiveApi();
-  const { data, isPending, isError, refetch } = useQuery({
-    ...myReportsQuery(sessionId),
-    enabled: live && Boolean(sessionId),
-  });
+  const { live, reports, failed, retry, more } = useMyReports();
   return (
     <>
       <PageHeader
@@ -34,29 +29,30 @@ export function PriceReportsPage() {
         description="Amounts you told us are wrong, and what we found."
       />
       {!live && <NeedsLiveApi what="Reporting a price" />}
-      {live && isPending && <CardSkeleton label="Loading your reports…" rows={2} />}
-      {isError && (
+      {live && !reports && !failed && <CardSkeleton label="Loading your reports…" rows={2} />}
+      {failed && (
         <EmptyState
           icon={RefreshCw}
           title="Your reports didn’t load"
           description="Please try again."
-          action={<Button onClick={() => void refetch()}>Try again</Button>}
+          action={<Button onClick={retry}>Try again</Button>}
         />
       )}
-      {data?.length === 0 && (
+      {reports?.length === 0 && (
         <EmptyState
           icon={Flag}
           title="Nothing reported"
           description="See a wrong amount? Use “Is one of our amounts wrong?” right where it is shown."
         />
       )}
-      {data && data.length > 0 && (
+      {reports && reports.length > 0 && (
         <SectionCard id="my-reports" icon={Flag} title="Your reports" bodyClassName="p-0 sm:p-0">
           <ul className="divide-y">
-            {data.map((report) => (
+            {reports.map((report) => (
               <ReportRow key={report.id} report={report} />
             ))}
           </ul>
+          <LoadMore label="Show older reports" {...more} />
         </SectionCard>
       )}
     </>

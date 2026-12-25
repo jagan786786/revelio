@@ -1,9 +1,10 @@
 import { toRupees } from "../http/money";
 import type { ApiRequest } from "../http/request";
 import type { FairPriceInput } from "../pricing/pricing.types";
-import type { WishlistItem } from "./wishlist.types";
+import type { WishlistItem, WishlistPage } from "./wishlist.types";
 
 type ApiWishlistItem = {
+  id: string;
   variantId: string;
   variantName: string;
   pincode: string;
@@ -14,6 +15,7 @@ type ApiWishlistItem = {
 };
 
 const toItem = (api: ApiWishlistItem): WishlistItem => ({
+  id: api.id,
   variantId: api.variantId,
   variantName: api.variantName,
   pincode: api.pincode,
@@ -26,8 +28,21 @@ const path = (variantId: string) => `/v1/wishlist/${encodeURIComponent(variantId
 
 export function createWishlistApi(request: ApiRequest) {
   return {
-    async listWishlist(): Promise<WishlistItem[]> {
-      return (await request<{ data: ApiWishlistItem[] }>("/v1/wishlist")).data.map(toItem);
+    async listWishlist(after: string | null): Promise<WishlistPage> {
+      const query = after ? `?after=${encodeURIComponent(after)}` : "";
+      const body = await request<{ data: ApiWishlistItem[]; nextAfter: string | null }>(
+        `/v1/wishlist${query}`,
+      );
+      return { items: body.data.map(toItem), nextAfter: body.nextAfter };
+    },
+
+    /** Null when that car isn't on the list for that pincode. */
+    async findOnWishlist(variantId: string, pincode: string): Promise<WishlistItem | null> {
+      const query = `?pincode=${encodeURIComponent(pincode)}`;
+      const { data } = await request<{ data: ApiWishlistItem | null }>(
+        `${path(variantId)}${query}`,
+      );
+      return data && toItem(data);
     },
 
     /** Idempotent: a car is on the list once for a pincode, however often this is sent. */

@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { CardSkeleton } from "@/components/shared/card-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
+import { LoadMore } from "@/components/shared/load-more";
 import { NeedsLiveApi } from "@/components/shared/needs-live-api";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionCard } from "@/components/shared/section-card";
@@ -18,7 +19,7 @@ import { isLiveApi, type WishlistItem } from "@/services/fairquote";
 import { useWishlist } from "./hooks/use-wishlist";
 
 export function WishlistPage() {
-  const { items, loaded, failed, retry, save, remove, busy } = useWishlist();
+  const { items, loaded, failed, retry, more, save, remove, busy } = useWishlist();
   const live = isLiveApi();
   return (
     <>
@@ -53,7 +54,7 @@ export function WishlistPage() {
           <ul className="divide-y">
             {items.map((item) => (
               <Item
-                key={`${item.variantId}|${item.pincode}`}
+                key={item.id}
                 item={item}
                 busy={busy}
                 onAlerts={(priceAlerts) => save({ ...toPurchase(item), priceAlerts })}
@@ -61,6 +62,7 @@ export function WishlistPage() {
               />
             ))}
           </ul>
+          <LoadMore label="Show more cars" {...more} />
           <p className="border-t bg-muted/30 px-5 py-3 text-xs text-muted-foreground sm:px-6">
             Alerts compare complete on-road quotes for the same car, place, buyer and payment. You
             can turn all price alerts off in{" "}

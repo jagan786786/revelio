@@ -6,6 +6,7 @@ export const YEARS = 5;
 export type OwnershipInput = {
   /** On-road: with the first year's insurance and all taxes. */
   purchase: Paise;
+  /** Paid within the five years; a longer loan has more to come. */
   loanInterest: Paise;
   kmPerYear: number;
   /** Kilometres on one litre, kilogram or kilowatt-hour. */

@@ -4,6 +4,7 @@ import type { FairPriceInput } from "../pricing/pricing.types";
 import type {
   NewPriceReport,
   PriceReport,
+  MyReportsPage,
   ReportAnswer,
   ReportStatus,
   StaffReport,
@@ -72,10 +73,12 @@ export function createPriceReportsApi(request: ApiRequest) {
       return toPriceReport(await request<ApiPriceReport>("/v1/price-reports", body, { headers }));
     },
 
-    async listMyReports(): Promise<PriceReport[]> {
-      return (await request<{ data: ApiPriceReport[] }>("/v1/price-reports")).data.map(
-        toPriceReport,
+    async listMyReports(after: string | null): Promise<MyReportsPage> {
+      const query = after ? `?after=${encodeURIComponent(after)}` : "";
+      const body = await request<{ data: ApiPriceReport[]; nextAfter: string | null }>(
+        `/v1/price-reports${query}`,
       );
+      return { reports: body.data.map(toPriceReport), nextAfter: body.nextAfter };
     },
 
     /** price-reports:manage */

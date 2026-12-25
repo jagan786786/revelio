@@ -3,12 +3,13 @@ import { estimateLoan } from "../../../../src/features/finance/engine/loan.js";
 import { loanBody } from "../../../../src/features/finance/dto/loan.request.js";
 import { basisPoints, rupees } from "../../../../src/shared/utils/money.js";
 
-const loan = (price: number, down: number, rate: number, months: number) =>
+const loan = (price: number, down: number, rate: number, months: number, within = 60) =>
   estimateLoan({
     price: rupees(price),
     downPayment: rupees(down),
     annualRate: basisPoints(rate),
     months,
+    within,
   });
 
 describe("estimateLoan", () => {
@@ -45,6 +46,22 @@ describe("estimateLoan", () => {
       expect(totalInterest).toBeGreaterThanOrEqual(0);
     },
   );
+
+  it("tells the first five years of a longer loan apart", () => {
+    // ₹10 lakh at 10% over ten years: ₹5,85,8xx of interest, ₹4,14,8xx of it in the first five.
+    const { within, totalInterest, monthly } = loan(10_00_000, 0, 1_000, 120);
+    expect(Math.round(totalInterest / 100_000)).toBe(586); // thousands
+    expect(Math.round(within.interest / 100_000)).toBe(415);
+    // What was paid is the interest and the part of the loan that is gone.
+    expect(60 * monthly).toBe(within.interest + rupees(10_00_000) - within.balance);
+  });
+
+  it("a loan that ends within them has all its interest there, and nothing left", () => {
+    for (const months of [12, 60]) {
+      const { within, totalInterest } = loan(10_00_000, 0, 1_000, months);
+      expect(within).toEqual({ months: 60, interest: totalInterest, balance: 0 });
+    }
+  });
 
   it("nothing is owed when it is paid in full", () => {
     expect(loan(5_00_000, 5_00_000, 900, 12)).toMatchObject({ monthly: 0, totalRepayment: 0 });

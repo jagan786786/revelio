@@ -1,7 +1,7 @@
 /**
  * ROUTES:
  *   POST  /v1/price-reports                    price-reports:own      report a wrong amount, 10/min
- *   GET   /v1/price-reports                    price-reports:own      mine, with their answers
+ *   GET   /v1/price-reports                    price-reports:own      mine, with their answers, a page at a time
  *   GET   /v1/admin/price-reports              price-reports:manage   everybody's (admin network)
  *   PATCH /v1/admin/price-reports/:reportId    price-reports:manage   look into it, or answer
  */

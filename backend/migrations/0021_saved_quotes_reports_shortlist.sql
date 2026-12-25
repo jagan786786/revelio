@@ -98,6 +98,7 @@ CREATE INDEX showroom_offers_replaces_idx ON showroom_offers (replaces_id);
 
 -- A car the buyer is thinking about, at a place. One row however often it is tapped.
 CREATE TABLE wishlist_items (
+  id                  uuid NOT NULL DEFAULT gen_random_uuid() UNIQUE,  -- for paging
   user_id             text NOT NULL,
   variant_id          text NOT NULL REFERENCES variants (id),
   pincode             char(6) NOT NULL REFERENCES pincodes (pincode),
@@ -106,11 +107,15 @@ CREATE TABLE wishlist_items (
   price_alerts        boolean NOT NULL DEFAULT false,
   -- The lowest complete price when we last looked: an alert is for one below it.
   lowest_paise        bigint CHECK (lowest_paise > 0),
+  -- Up by one with every change, so that a price looked up before one is never written over it.
+  version             integer NOT NULL DEFAULT 1,
   created_at          timestamptz NOT NULL DEFAULT now(),
   updated_at          timestamptz NOT NULL DEFAULT now(),
   deleted_at          timestamptz,
   PRIMARY KEY (user_id, variant_id, pincode)
 );
+CREATE INDEX wishlist_items_mine_idx ON wishlist_items (user_id, created_at DESC, id DESC)
+  WHERE deleted_at IS NULL;
 CREATE INDEX wishlist_items_alerts_idx ON wishlist_items (variant_id)
   WHERE price_alerts AND deleted_at IS NULL;
 

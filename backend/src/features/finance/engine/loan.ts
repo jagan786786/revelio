@@ -6,17 +6,24 @@
 import { paise, roundToRupee, type Paise } from "../../../shared/utils/money.js";
 import type { LoanEstimate, LoanInput } from "../models/loan.model.js";
 
-export function estimateLoan({ price, downPayment, annualRate, months }: LoanInput): LoanEstimate {
+export function estimateLoan(input: LoanInput): LoanEstimate {
+  const { price, downPayment, annualRate, months } = input;
   const loan = paise(price - downPayment);
   const monthly = instalment(loan, annualRate, months);
   let balance: number = loan;
   let paid = 0;
   let lastMonth = 0;
+  const within = { months: input.within, interest: 0, balance: 0 };
   for (let month = 1; month <= months && balance > 0; month += 1) {
-    balance += Math.round((balance * annualRate) / 120_000);
+    const interest = Math.round((balance * annualRate) / 120_000);
+    balance += interest;
     lastMonth = month === months ? balance : Math.min(monthly, balance);
     balance -= lastMonth;
     paid += lastMonth;
+    if (month <= within.months) {
+      within.interest += interest;
+      within.balance = balance;
+    }
   }
   return {
     loan,
@@ -24,6 +31,11 @@ export function estimateLoan({ price, downPayment, annualRate, months }: LoanInp
     lastMonth: paise(lastMonth),
     totalInterest: paise(paid - loan),
     totalRepayment: paise(paid),
+    within: {
+      months: within.months,
+      interest: paise(within.interest),
+      balance: paise(within.balance),
+    },
     assumptions: [
       "The rate stays the same for the whole loan, on the balance still owed.",
       "Instalments are paid on time at the end of each month, rounded up to a whole rupee.",

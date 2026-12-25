@@ -43,6 +43,8 @@ export function useSavedQuote(id: string | null, version: number | null = null) 
 
 /** Saves a new quote, or the next version of `revising`. */
 export function useSaveQuote(revising: SavedQuote | undefined, onSaved: (q: SavedQuote) => void) {
+  const { sessionId } = useAuth();
+  const queryClient = useQueryClient();
   const changed = useQuotesChanged();
   const keyFor = useRetryKey();
   return useMutation({
@@ -52,8 +54,10 @@ export function useSaveQuote(revising: SavedQuote | undefined, onSaved: (q: Save
         : savedQuotes().saveQuote(check, details, keyFor([check.fair, check.lines, details])),
     onSuccess: async (saved) => {
       toast.success(revising ? `Saved as version ${String(saved.version)}` : "Quote saved");
-      await changed();
+      queryClient.setQueryData(savedQuoteQuery(sessionId, saved.id, null).queryKey, saved);
+      // First, so that the version we just made isn't taken for one from another device.
       onSaved(saved);
+      await changed();
     },
     // Also after a refusal: another device may have changed it.
     onError: (error) => {

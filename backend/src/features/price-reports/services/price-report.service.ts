@@ -16,7 +16,6 @@ import type {
 } from "../models/price-report.model.js";
 import type { PriceReportRepository } from "../repositories/price-report.repository.js";
 
-const MINE_LIMIT = 50;
 export const PAGE_SIZE = 25;
 /** No 0/O or 1/I: buyers read it out on the phone. */
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -40,8 +39,12 @@ export class PriceReportService {
     return stored;
   }
 
-  listMine(userId: string): Promise<PriceReport[]> {
-    return this.reports.listMine(userId, MINE_LIMIT);
+  async listMine(
+    userId: string,
+    after: string | null,
+  ): Promise<{ reports: PriceReport[]; nextAfter: string | null }> {
+    const page = toPage(await this.reports.listMine(userId, after, PAGE_SIZE + 1), PAGE_SIZE);
+    return { reports: page.items, nextAfter: page.nextAfter };
   }
 
   async listAll(

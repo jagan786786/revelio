@@ -35,6 +35,7 @@ export type PriceReport = FairPriceInput & {
   replacementOfferId: number | null;
   createdAt: string;
 };
+export type MyReportsPage = { reports: PriceReport[]; nextAfter: string | null };
 export type StaffReport = PriceReport & { version: number };
 export type StaffReportsPage = { reports: StaffReport[]; nextAfter: string | null };
 export type ReportAnswer = {

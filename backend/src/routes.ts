@@ -88,6 +88,7 @@
  *   GET  /v1/admin/price-reports         price-reports  staff: all of them
  *   PATCH /v1/admin/price-reports/:reportId  price-reports  staff: look into it, or answer
  *   GET  /v1/wishlist                    wishlist    my shortlisted cars
+ *   GET  /v1/wishlist/:variantId         wishlist    is this car on it?
  *   PUT  /v1/wishlist/:variantId         wishlist    add or change one
  *   DELETE /v1/wishlist/:variantId       wishlist    take it off
  *

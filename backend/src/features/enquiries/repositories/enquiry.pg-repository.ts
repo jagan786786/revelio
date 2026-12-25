@@ -11,6 +11,7 @@ import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { contactConfirmed } from "../../../shared/database/confirmed-contact.js";
 import { withOpenAccount } from "../../../shared/database/open-account.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
+import { SHOWN_OFFER } from "../../../shared/database/visible-offer.js";
 import { addToOutbox } from "../../../shared/outbox/outbox.js";
 import {
   ENQUIRY_CREATED,
@@ -169,7 +170,8 @@ const SQL_STATUS_CHANGE = `
   SELECT x.user_id, x.showroom_name, x.variant_name, x.status_changed_at FROM (${SQL_ONE}) x`;
 
 const SQL_OFFER_MATCHES = `
-  SELECT 1 FROM showroom_offers WHERE id = $1 AND showroom_id = $2 AND variant_id = $3`;
+  SELECT 1 FROM showroom_offers o
+   WHERE o.id = $1 AND o.showroom_id = $2 AND o.variant_id = $3 AND ${SHOWN_OFFER}`;
 
 export class PostgresEnquiryRepository implements EnquiryRepository {
   constructor(private readonly pool: Pool) {}

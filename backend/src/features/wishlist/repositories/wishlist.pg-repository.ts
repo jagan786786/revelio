@@ -8,35 +8,39 @@ import {
   LOWER_PRICE,
   type LowestOffer,
   type ShortlistedPurchase,
-  type Watcher,
+  type Watched,
   type WishlistItem,
 } from "../models/wishlist.model.js";
 import type { WishlistRepository } from "./wishlist.repository.js";
 
 const COLUMNS = `
-  w.variant_id AS "variantId", w.pincode, w.owner_type AS "ownerType",
+  w.id, w.variant_id AS "variantId", w.pincode, w.owner_type AS "ownerType",
   w.payment_mode AS "paymentMode", w.price_alerts AS "priceAlerts",
   w.lowest_paise::float8 AS "lowestPaise", w.created_at AS "createdAt",
   (SELECT concat_ws(' ', b.name, m.name, v.name)
      FROM variants v JOIN models m ON m.id = v.model_id JOIN brands b ON b.id = m.brand_id
     WHERE v.id = w.variant_id) AS "variantName"`;
 
-// A car taken off and put back is new again: at the top, with its own alert choice.
+// A car taken off and put back is new again: at the top, with its own alert choice. No lowest price
+// yet: the first one found is where alerts start from, not news.
 const SQL_SAVE = `
-  WITH saved AS (
-    INSERT INTO wishlist_items AS w
-      (user_id, variant_id, pincode, owner_type, payment_mode, price_alerts, lowest_paise)
-    VALUES ($1, $2, $3, $4, $5, $6, $7)
-    ON CONFLICT (user_id, variant_id, pincode) DO UPDATE
-      SET owner_type = EXCLUDED.owner_type, payment_mode = EXCLUDED.payment_mode,
-          price_alerts = EXCLUDED.price_alerts, lowest_paise = EXCLUDED.lowest_paise,
-          created_at = CASE WHEN w.deleted_at IS NULL THEN w.created_at ELSE now() END,
-          updated_at = now(), deleted_at = NULL
-    RETURNING *)
-  SELECT ${COLUMNS} FROM saved w`;
+  INSERT INTO wishlist_items AS w
+    (user_id, variant_id, pincode, owner_type, payment_mode, price_alerts)
+  VALUES ($1, $2, $3, $4, $5, $6)
+  ON CONFLICT (user_id, variant_id, pincode) DO UPDATE
+    SET owner_type = EXCLUDED.owner_type, payment_mode = EXCLUDED.payment_mode,
+        price_alerts = EXCLUDED.price_alerts, lowest_paise = NULL, version = w.version + 1,
+        created_at = CASE WHEN w.deleted_at IS NULL THEN w.created_at ELSE now() END,
+        updated_at = now(), deleted_at = NULL
+  RETURNING version`;
 const SQL_LIST = `
   SELECT ${COLUMNS} FROM wishlist_items w WHERE w.user_id = $1 AND w.deleted_at IS NULL
-   ORDER BY w.created_at DESC, w.variant_id, w.pincode LIMIT $2`;
+     AND ($2::uuid IS NULL OR (w.created_at, w.id) <
+          (SELECT a.created_at, a.id FROM wishlist_items a WHERE a.id = $2 AND a.user_id = $1))
+   ORDER BY w.created_at DESC, w.id DESC LIMIT $3`;
+const SQL_FIND = `
+  SELECT ${COLUMNS} FROM wishlist_items w
+   WHERE w.user_id = $1 AND w.variant_id = $2 AND w.pincode = $3 AND w.deleted_at IS NULL`;
 const SQL_REMOVE = `
   UPDATE wishlist_items SET deleted_at = now(), price_alerts = false
    WHERE user_id = $1 AND variant_id = $2 AND pincode = $3 AND deleted_at IS NULL`;
@@ -44,7 +48,7 @@ const SQL_REMOVE = `
 // As near as the Showrooms page shows by default. The setting for price alerts counts for all.
 const SQL_WATCHERS = `
   SELECT w.user_id AS "userId", w.variant_id AS "variantId", w.pincode,
-         w.owner_type AS "ownerType", w.payment_mode AS "paymentMode"
+         w.owner_type AS "ownerType", w.payment_mode AS "paymentMode", w.version
     FROM wishlist_items w
     JOIN pincodes p ON p.pincode = w.pincode AND p.latitude IS NOT NULL
     JOIN showrooms s ON s.id = $2
@@ -57,12 +61,16 @@ const SQL_WATCHERS = `
              * power(sin(radians(s.longitude - p.longitude) / 2), 2))) <= $3
    ORDER BY w.user_id, w.pincode`;
 
+const SAME_ITEM = `
+  user_id = $1 AND variant_id = $2 AND pincode = $3 AND owner_type = $4 AND payment_mode = $5
+  AND deleted_at IS NULL`;
+const SQL_VERSION = `SELECT version FROM wishlist_items WHERE ${SAME_ITEM}`;
 const SQL_LOCK = `
-  SELECT lowest_paise::float8 AS previous FROM wishlist_items
-   WHERE user_id = $1 AND variant_id = $2 AND pincode = $3 AND owner_type = $4 AND payment_mode = $5
-     AND price_alerts AND deleted_at IS NULL FOR UPDATE`;
+  SELECT version, price_alerts AS alerts, lowest_paise::float8 AS previous
+    FROM wishlist_items WHERE ${SAME_ITEM} FOR UPDATE`;
+// A new version also when the price is the same: someone still holding an older one must look again.
 const SQL_LOWEST = `
-  UPDATE wishlist_items SET lowest_paise = $4
+  UPDATE wishlist_items SET lowest_paise = $4, version = version + 1
    WHERE user_id = $1 AND variant_id = $2 AND pincode = $3`;
 
 const FOREIGN_KEY_VIOLATION = "23503";
@@ -75,53 +83,72 @@ export class PostgresWishlistRepository implements WishlistRepository {
   async save(
     userId: string,
     item: ShortlistedPurchase & { priceAlerts: boolean },
-    lowestPaise: number | null,
-  ): Promise<WishlistItem | null> {
+  ): Promise<{ version: number } | null> {
     const { variantId, pincode, ownerType, paymentMode, priceAlerts } = item;
-    const values = [userId, variantId, pincode, ownerType, paymentMode, priceAlerts, lowestPaise];
+    const values = [userId, variantId, pincode, ownerType, paymentMode, priceAlerts];
     try {
       const { rows } = await withOpenAccount(this.pool, userId, (client) =>
-        client.query<Row>(SQL_SAVE, values),
+        client.query<{ version: number }>(SQL_SAVE, values),
       );
-      return rows[0] ? toItem(rows[0]) : null;
+      return rows[0] ?? null;
     } catch (error) {
       if ((error as { code?: string }).code === FOREIGN_KEY_VIOLATION) return null;
       throw error;
     }
   }
 
-  async list(userId: string, limit: number): Promise<WishlistItem[]> {
-    const { rows } = await this.pool.query<Row>(SQL_LIST, [userId, limit]);
+  async list(userId: string, after: string | null, limit: number): Promise<WishlistItem[]> {
+    const { rows } = await this.pool.query<Row>(SQL_LIST, [userId, after, limit]);
     return rows.map(toItem);
+  }
+
+  async find(userId: string, variantId: string, pincode: string): Promise<WishlistItem | null> {
+    const { rows } = await this.pool.query<Row>(SQL_FIND, [userId, variantId, pincode]);
+    return rows[0] ? toItem(rows[0]) : null;
   }
 
   async remove(userId: string, variantId: string, pincode: string): Promise<void> {
     await this.pool.query(SQL_REMOVE, [userId, variantId, pincode]);
   }
 
-  async findWatchers(variantId: string, showroomId: string): Promise<Watcher[]> {
+  async findWatchers(variantId: string, showroomId: string): Promise<Watched[]> {
     const values = [variantId, showroomId, NEARBY_RADIUS_KM];
-    return (await this.pool.query<Watcher>(SQL_WATCHERS, values)).rows;
+    return (await this.pool.query<Watched>(SQL_WATCHERS, values)).rows;
   }
 
-  async recordLowest(watcher: Watcher, lowest: LowestOffer): Promise<void> {
-    const { userId, variantId, pincode, ownerType, paymentMode } = watcher;
-    await withTransaction(this.pool, async (client) => {
-      if ((await lockOpenAccounts(client, [userId])).length === 0) return;
-      const { rows } = await client.query<{ previous: number | null }>(SQL_LOCK, [
-        ...[userId, variantId, pincode, ownerType, paymentMode],
-      ]);
-      // Taken off, or changed to another purchase, since the event.
-      if (!rows[0]) return;
-      const { previous } = rows[0];
-      if (previous === lowest.payablePaise) return;
-      await client.query(SQL_LOWEST, [userId, variantId, pincode, lowest.payablePaise]);
-      if (previous === null || lowest.payablePaise > previous) return;
+  async findWatched(watched: Watched): Promise<Watched | null> {
+    const { rows } = await this.pool.query<{ version: number }>(SQL_VERSION, keyOf(watched));
+    return rows[0] ? { ...watched, version: rows[0].version } : null;
+  }
+
+  async recordLowest(watched: Watched, lowest: LowestOffer): Promise<boolean> {
+    const { userId, variantId, pincode, ownerType, paymentMode } = watched;
+    return withTransaction(this.pool, async (client) => {
+      if ((await lockOpenAccounts(client, [userId])).length === 0) return true;
+      const { rows } = await client.query<{
+        version: number;
+        alerts: boolean;
+        previous: number | null;
+      }>(SQL_LOCK, keyOf(watched));
+      const now = rows[0];
+      // Taken off, or changed to another purchase, since: nothing to remember.
+      if (!now) return true;
+      if (now.version !== watched.version) return false;
       const { offerId, payablePaise } = lowest;
-      await addToOutbox(client, {
-        kind: LOWER_PRICE,
-        payload: { ...watcher, offerId, payablePaise, previousPaise: previous },
-      });
+      await client.query(SQL_LOWEST, [userId, variantId, pincode, payablePaise]);
+      const { previous } = now;
+      if (now.alerts && previous !== null && payablePaise < previous) {
+        const purchase = { variantId, pincode, ownerType, paymentMode };
+        await addToOutbox(client, {
+          kind: LOWER_PRICE,
+          payload: { userId, ...purchase, offerId, payablePaise, previousPaise: previous },
+        });
+      }
+      return true;
     });
   }
 }
+
+const keyOf = ({ userId, variantId, pincode, ownerType, paymentMode }: Watched) => [
+  ...[userId, variantId, pincode, ownerType, paymentMode],
+];

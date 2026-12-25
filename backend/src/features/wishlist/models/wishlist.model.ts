@@ -9,6 +9,7 @@ export type ShortlistedPurchase = {
 };
 
 export type WishlistItem = ShortlistedPurchase & {
+  id: string;
   variantName: string;
   priceAlerts: boolean;
   /** The lowest complete showroom price when we last looked; null when there was none. */
@@ -24,8 +25,8 @@ export interface LowestOfferSource {
   find(purchase: ShortlistedPurchase): Promise<LowestOffer | null>;
 }
 
-/** Who asked to hear about a lower price for a car. */
-export type Watcher = ShortlistedPurchase & { userId: string };
+/** A shortlisted car as it was at `version`, whose lowest price is about to be looked up. */
+export type Watched = ShortlistedPurchase & { userId: string; version: number };
 
 export const LOWER_PRICE = "wishlist.lower_price";
 /** Stored for the outbox with the new lowest price, one per buyer. */

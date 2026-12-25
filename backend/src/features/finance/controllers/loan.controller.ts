@@ -16,6 +16,7 @@ export class LoanController {
       downPayment: paise(body.downPaymentPaise),
       annualRate: basisPoints(body.annualRateBps),
       months: body.months,
+      within: body.withinMonths,
     });
     const json = {
       loanPaise: estimate.loan,
@@ -23,6 +24,11 @@ export class LoanController {
       lastMonthPaise: estimate.lastMonth,
       totalInterestPaise: estimate.totalInterest,
       totalRepaymentPaise: estimate.totalRepayment,
+      within: {
+        months: estimate.within.months,
+        interestPaise: estimate.within.interest,
+        balancePaise: estimate.within.balance,
+      },
       assumptions: estimate.assumptions,
     };
     return ok(reply, json, cacheControl.private);

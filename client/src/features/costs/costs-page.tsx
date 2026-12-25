@@ -113,7 +113,7 @@ export function CostsPage() {
               </p>
             )}
             {loan && <LoanResult loan={loan} />}
-            {cost && <OwnershipResult cost={cost} />}
+            {cost && <OwnershipResult cost={cost} stillOwed={loan?.within.balance ?? 0} />}
             {!loan && !error && (
               <SectionCard id="costs-waiting" icon={PiggyBank} title="Your costs">
                 <p className="text-sm text-muted-foreground">

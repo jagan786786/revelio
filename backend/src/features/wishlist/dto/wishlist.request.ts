@@ -17,8 +17,10 @@ export const wishlistBody = z.strictObject({
   /** Off unless the buyer asks for it. */
   priceAlerts: z.boolean().default(false),
 });
-/** DELETE /v1/wishlist/:variantId?pincode= */
-export const removeQuery = z.strictObject({ pincode });
+/** GET /v1/wishlist */
+export const listQuery = z.strictObject({ after: z.uuid("must be a shortlist id").optional() });
+/** GET and DELETE /v1/wishlist/:variantId?pincode= */
+export const placeQuery = z.strictObject({ pincode });
 
 /** The stored "lower price" event, checked when it is read back. */
 export const lowerPriceEvent = z.object({

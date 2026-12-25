@@ -1,6 +1,7 @@
 /**
  * ROUTES (all wishlist:own, the caller's own only):
- *   GET    /v1/wishlist                        my shortlisted cars
+ *   GET    /v1/wishlist                        my shortlisted cars, a page at a time
+ *   GET    /v1/wishlist/:variantId?pincode=    is this one on it?
  *   PUT    /v1/wishlist/:variantId             add or change one (idempotent), 60/min
  *   DELETE /v1/wishlist/:variantId?pincode=    take it off (soft delete)
  */
@@ -14,6 +15,7 @@ export function wishlistRoutes(
   { controller }: { controller: WishlistController },
 ): void {
   app.get("/v1/wishlist", { config: OWN }, controller.list);
+  app.get("/v1/wishlist/:variantId", { config: OWN }, controller.find);
   app.put(
     "/v1/wishlist/:variantId",
     { config: { ...OWN, rateLimit: { max: 60, timeWindow: "1 minute" } } },

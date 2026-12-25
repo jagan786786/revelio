@@ -6,6 +6,8 @@ export type LoanInput = {
   downPayment: Paise;
   annualRate: BasisPoints;
   months: number;
+  /** Also split off what is paid in the first so many months. */
+  within: number;
 };
 
 export type LoanEstimate = {
@@ -17,5 +19,12 @@ export type LoanEstimate = {
   totalInterest: Paise;
   /** Every instalment together; the down payment isn't in it. */
   totalRepayment: Paise;
+  /** Only the first months, for someone who sells the car then. */
+  within: {
+    months: number;
+    interest: Paise;
+    /** Still owed on the loan after them. */
+    balance: Paise;
+  };
   assumptions: string[];
 };

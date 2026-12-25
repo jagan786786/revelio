@@ -25,6 +25,10 @@ export const priceReportBody = z.strictObject({
 });
 
 export const reportIdParams = z.object({ reportId: z.uuid("must be a report id") });
+/** GET /v1/price-reports */
+export const myReportsQuery = z.strictObject({
+  after: z.uuid("must be a report id").optional(),
+});
 /** GET /v1/admin/price-reports */
 export const reportsQuery = z.strictObject({
   status: z.enum(REPORT_STATUSES).optional(),

@@ -7,6 +7,7 @@ import { idempotencyHeaders } from "../../../shared/validation/fields.js";
 import { parseOrThrow } from "../../../shared/validation/parse.js";
 import {
   answerBody,
+  myReportsQuery,
   priceReportBody,
   reportIdParams,
   reportsQuery,
@@ -24,10 +25,12 @@ export class PriceReportController {
     return stored.created ? created(reply, stored.report) : ok(reply, stored.report);
   };
 
-  /** GET /v1/price-reports */
+  /** GET /v1/price-reports?after= */
   listMine = async (request: FastifyRequest, reply: FastifyReply) => {
-    const data = await this.service.listMine(principalOf(request).userId);
-    return ok(reply, { data }, cacheControl.private);
+    const { after } = parseOrThrow(myReportsQuery, request.query);
+    const { userId } = principalOf(request);
+    const { reports, nextAfter } = await this.service.listMine(userId, after ?? null);
+    return ok(reply, { data: reports, nextAfter }, cacheControl.private);
   };
 
   /** GET /v1/admin/price-reports?status=&after= */

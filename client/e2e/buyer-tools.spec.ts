@@ -67,6 +67,36 @@ test("two dealers' quotes: saved, reopened on another device, compared, and take
   await expect(page.getByRole("link", { name: "Metro offer" })).toHaveCount(0);
 });
 
+test("a change on another device never replaces what is being typed", async ({ page, openAs }) => {
+  await saveQuote(page, "Shared offer", "12000");
+  const phone = await openAs("user");
+  const typeHere = async (on: Page, amount: string) => {
+    await on.goto("/saved-quotes");
+    await on.getByRole("link", { name: "Shared offer" }).click();
+    await on.getByRole("link", { name: "Edit as a new version" }).click();
+    const handling = on.getByRole("spinbutton", { name: /Handling \/ logistics/ });
+    await expect(handling).toHaveValue("12000");
+    await handling.fill(amount);
+  };
+  await typeHere(page, "7000");
+  await typeHere(phone, "3000");
+  await phone.getByRole("button", { name: "See the full audit" }).click();
+  await phone.getByRole("button", { name: "Save new version" }).click();
+  await expect(phone.getByRole("combobox", { name: "Version" })).toBeVisible();
+
+  // The laptop finds out when it saves: refused, told, and nothing typed is lost.
+  await page.getByRole("button", { name: "See the full audit" }).click();
+  await page.getByRole("button", { name: "Save new version" }).click();
+  await expect(page.getByText("was changed somewhere else")).toBeVisible();
+  await expect(page.getByText("+₹7,000")).toBeVisible();
+  await page.getByRole("button", { name: "Keep mine" }).click();
+  await page.getByRole("button", { name: "Save new version" }).click();
+  await page.getByRole("combobox", { name: "Version" }).click();
+  await expect(page.getByRole("option")).toHaveCount(3);
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("+₹7,000")).toBeVisible();
+});
+
 test("a wrong amount is reported, and the buyer follows it to the answer", async ({
   page,
   openAs,
@@ -123,6 +153,16 @@ test("a loan without interest is the amount over the months", async ({ page }) =
   await page.getByLabel("Loan for").fill("1");
   await expect(page.getByRole("region", { name: "Each month" })).toContainText("₹10,000");
   await expect(page.getByRole("region", { name: "Over 5 years" })).toContainText("Resale value");
+  await expect(page.getByText("You still owe")).toHaveCount(0);
+  // Ten years: only the first five years' interest is in the five-year cost.
+  await page.getByLabel("On-road price").fill("1000000");
+  await page.getByLabel("Down payment").fill("0");
+  await page.getByLabel("Interest a year").fill("10");
+  await page.getByLabel("Loan for").fill("10");
+  await expect(page.getByRole("region", { name: "Each month" })).toContainText("₹5,85,");
+  const five = page.getByRole("region", { name: "Over 5 years" });
+  await expect(five).toContainText("Loan interest in 5 years₹4,14,");
+  await expect(five).toContainText("You still owe ₹6,21,");
   await page.getByLabel("Loan for").fill("0");
   await expect(page.getByText("Whole months, up to 10 years")).toBeVisible();
   await expect(page.getByRole("region", { name: "Each month" })).toHaveCount(0);

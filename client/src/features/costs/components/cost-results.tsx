@@ -1,5 +1,6 @@
 import { Landmark, PiggyBank } from "lucide-react";
 
+import { InfoNote } from "@/components/shared/info-note";
 import { SectionCard } from "@/components/shared/section-card";
 import { formatRupees } from "@/lib/format";
 import type { LoanEstimate, OwnershipEstimate } from "@/services/fairquote";
@@ -49,25 +50,41 @@ const perKm = new Intl.NumberFormat("en-IN", {
   minimumFractionDigits: 2,
 });
 
-export function OwnershipResult({ cost }: { cost: OwnershipEstimate }) {
+type OwnershipResultProps = {
+  cost: OwnershipEstimate;
+  /** On a loan that runs longer. Not a cost: the whole price is in the total already. */
+  stillOwed: number;
+};
+
+export function OwnershipResult({ cost, stillOwed }: OwnershipResultProps) {
+  const years = `${String(cost.years)} years`;
   return (
     <SectionCard
       id="ownership-result"
       icon={PiggyBank}
-      title={`Over ${String(cost.years)} years`}
+      title={`Over ${years}`}
       description={`${formatRupees(cost.perMonth)} a month, ${perKm.format(cost.perKm)} a kilometre`}
     >
       <p className="font-display text-4xl leading-none">{formatRupees(cost.total)}</p>
       <Lines
         lines={[
           ["On-road price", formatRupees(cost.purchase)],
-          ["Loan interest", formatRupees(cost.loanInterest)],
+          [
+            stillOwed > 0 ? `Loan interest in ${years}` : "Loan interest",
+            formatRupees(cost.loanInterest),
+          ],
           ["Fuel or power", formatRupees(cost.energy)],
           ["Insurance renewals", formatRupees(cost.insurance)],
           ["Servicing", formatRupees(cost.servicing)],
           ["Resale value", `− ${formatRupees(cost.resale)}`],
         ]}
       />
+      {stillOwed > 0 && (
+        <InfoNote icon={Landmark} className="mt-4 rounded-md bg-muted/60 p-3">
+          You still owe <strong>{formatRupees(stillOwed)}</strong> on the loan after {years}. It
+          isn’t added here, because the whole price is. If you sell the car then, pay it off first.
+        </InfoNote>
+      )}
       <Assumptions items={cost.assumptions} />
     </SectionCard>
   );

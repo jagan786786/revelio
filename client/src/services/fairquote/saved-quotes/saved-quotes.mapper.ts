@@ -64,6 +64,16 @@ export const toSavedQuoteSummary = (api: ApiSavedQuoteSummary): SavedQuoteSummar
 
 export function toSavedQuote(api: ApiSavedQuote): SavedQuote {
   const { version } = api;
+  const check = toAuditedQuote(version.audit, {
+    fair: { pincode: version.pincode },
+    lines: version.lines.map(({ code, amountPaise }) => ({
+      id: code,
+      label: version.audit.lines.find((line) => line.code === code)?.label,
+      dealerAmount: toRupees(amountPaise),
+    })),
+  });
+  // The audit names some lines its own way ("extended-warranty"): here by the id they have on it.
+  const idOf = new Map(check.lines.map((line) => [toAuditCode(line.id), line.id]));
   return {
     id: api.id,
     name: api.name,
@@ -76,14 +86,7 @@ export function toSavedQuote(api: ApiSavedQuote): SavedQuote {
     })),
     version: version.version,
     savedAt: version.createdAt,
-    check: toAuditedQuote(version.audit, {
-      fair: { pincode: version.pincode },
-      lines: version.lines.map(({ code, amountPaise }) => ({
-        id: code,
-        label: version.audit.lines.find((line) => line.code === code)?.label,
-        dealerAmount: toRupees(amountPaise),
-      })),
-    }),
+    check,
     details: {
       name: api.name,
       dealerName: version.dealerName,
@@ -94,7 +97,7 @@ export function toSavedQuote(api: ApiSavedQuote): SavedQuote {
         amount: toRupees(amountPaise),
         applies,
       })),
-      listedLines: version.lines.map((line) => line.code),
+      listedLines: version.lines.map(({ code }) => idOf.get(code) ?? code),
     },
     payable: toRupees(version.payablePaise),
     missing: version.audit.missing.map((charge) => charge.label),

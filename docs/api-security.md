@@ -35,7 +35,7 @@ startup. Keep this table in step with the routes.
 | `GET /v1/me/notification-preferences`, `PUT`                                                                      | signed in            | `notifications:own`                  | —             | PUT 60/min           |
 | `POST /v1/saved-quotes`, `GET`, `GET …/:quoteId`, `POST …/versions`, `DELETE`                                     | signed in            | `saved-quotes:own` (own rows only)   | —             | POST 30/min          |
 | `POST /v1/quote-comparisons` (2 to 4 own versions)                                                                | signed in            | `saved-quotes:own` (own rows only)   | —             | global               |
-| `GET /v1/wishlist`, `PUT …/:variantId`, `DELETE`                                                                  | signed in            | `wishlist:own` (own rows only)       | —             | PUT 60/min           |
+| `GET /v1/wishlist`, `GET …/:variantId`, `PUT`, `DELETE`                                                           | signed in            | `wishlist:own` (own rows only)       | —             | PUT 60/min           |
 | `POST /v1/price-reports`, `GET` (own reports and our answers)                                                     | signed in            | `price-reports:own` (own rows only)  | —             | POST 10/min          |
 | `GET /v1/admin/ex-showroom-prices`, `POST`, `POST …/:priceId/correct`, `…/withdraw`                               | staff                | `prices:publish`                     | yes           | writes 10/min        |
 | `GET /v1/admin/showroom-offers`, `POST`, `POST …/:offerId/correct`, `…/withdraw`                                  | staff                | `offers:publish`                     | yes           | writes 10/min        |
@@ -137,6 +137,9 @@ sign-out: that protects a shared computer and deletes nothing on the server.)
 - **Someone else's saved quote** is "not found", like one that never was, whatever the link says.
 - **A price report** shows staff the amounts and the buyer's words, not who they are. The form asks
   for no document and no contact details, and says so.
+- **A showroom's quote that buyers have never seen** (waiting for approval, turned down, or not started) is "not found" in a
+  price report, like an id that doesn't exist: otherwise the report would name its showroom. An enquiry
+  that mentions one is refused too. One that was shown and has ended since can still be reported.
 - **Location:** asked for only when a buyer presses "Use my location", rounded to about a kilometre in the browser, sent in
   a body (never in an address, which logs could keep), and not stored.
 - **The map** loads its tiles from OpenStreetMap, the only other site the app's pages fetch pictures from besides Clerk, and

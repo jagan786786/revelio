@@ -5,6 +5,7 @@
 import type { Pool } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { withOpenAccount } from "../../../shared/database/open-account.js";
+import { SHOWN_OFFER } from "../../../shared/database/visible-offer.js";
 import { addToOutbox } from "../../../shared/outbox/outbox.js";
 import {
   PRICE_REPORT_CHANGED,
@@ -17,7 +18,8 @@ import {
 } from "../models/price-report.model.js";
 import type { PriceReportRepository } from "./price-report.repository.js";
 
-// The quote must be for this car and the saved version the reporter's own; else nothing is stored.
+// The quote must be for this car and one buyers have seen, and the saved version the reporter's own;
+// else nothing is stored, and the answer is the same as for a quote that doesn't exist.
 const SQL_CREATE = `
   INSERT INTO price_reports
     (user_id, idempotency_key, reference, variant_id, pincode, owner_type, payment_mode, offer_id,
@@ -27,6 +29,7 @@ const SQL_CREATE = `
     FROM variants v
     JOIN pincodes p ON p.pincode = $5
     LEFT JOIN showroom_offers o ON o.id = $8::bigint AND o.variant_id = v.id
+                              AND ${SHOWN_OFFER}
     LEFT JOIN saved_quote_versions s
       ON s.quote_id = $9::uuid AND s.version = $10::int AND s.user_id = $1 AND s.deleted_at IS NULL
    WHERE v.id = $4
@@ -37,10 +40,11 @@ const SQL_CREATE = `
 // Every correction of a wrong quote is a new one that replaces it, so the newest is found from here.
 const REPLACEMENT = `
   (WITH RECURSIVE later AS (
-     SELECT o.id, o.review, o.withdrawn_at FROM showroom_offers o WHERE o.replaces_id = r.offer_id
+     SELECT o.id FROM showroom_offers o WHERE o.replaces_id = r.offer_id
      UNION ALL
-     SELECT o.id, o.review, o.withdrawn_at FROM showroom_offers o JOIN later l ON o.replaces_id = l.id
-   ) SELECT max(id) FROM later WHERE review = 'approved' AND withdrawn_at IS NULL)`;
+     SELECT o.id FROM showroom_offers o JOIN later l ON o.replaces_id = l.id
+   ) SELECT max(o.id) FROM later JOIN showroom_offers o USING (id)
+      WHERE o.review = 'approved' AND o.withdrawn_at IS NULL AND ${SHOWN_OFFER})`;
 const SELECT = `
   SELECT r.id, r.reference, r.variant_id AS "variantId", r.pincode, r.owner_type AS "ownerType",
          r.payment_mode AS "paymentMode", r.offer_id AS "offerId",
@@ -60,7 +64,10 @@ const SELECT = `
     LEFT JOIN showrooms s ON s.id = o.showroom_id
    WHERE r.deleted_at IS NULL`;
 const SQL_BY_KEY = `${SELECT} AND r.user_id = $1 AND r.idempotency_key = $2`;
-const SQL_MINE = `${SELECT} AND r.user_id = $1 ORDER BY r.created_at DESC, r.id DESC LIMIT $2`;
+const SQL_MINE = `${SELECT} AND r.user_id = $1
+     AND ($2::uuid IS NULL OR (r.created_at, r.id) <
+          (SELECT a.created_at, a.id FROM price_reports a WHERE a.id = $2 AND a.user_id = $1))
+   ORDER BY r.created_at DESC, r.id DESC LIMIT $3`;
 const SQL_ALL = `${SELECT}
      AND ($1::price_report_status IS NULL OR r.status = $1)
      AND ($2::uuid IS NULL OR (r.created_at, r.id) <
@@ -105,8 +112,8 @@ export class PostgresPriceReportRepository implements PriceReportRepository {
     });
   }
 
-  async listMine(userId: string, limit: number): Promise<PriceReport[]> {
-    const { rows } = await this.pool.query<Row>(SQL_MINE, [userId, limit]);
+  async listMine(userId: string, after: string | null, limit: number): Promise<PriceReport[]> {
+    const { rows } = await this.pool.query<Row>(SQL_MINE, [userId, after, limit]);
     return rows.map(withoutVersion);
   }
 

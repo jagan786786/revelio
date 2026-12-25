@@ -1,9 +1,11 @@
-import { queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions } from "@tanstack/react-query";
 import { fairquoteKeys } from "../query-keys";
 import { priceReports } from "./price-reports.service";
 
 export const myReportsQuery = (session: string | null | undefined) =>
-  queryOptions({
+  infiniteQueryOptions({
     queryKey: fairquoteKeys.priceReports(session),
-    queryFn: () => priceReports().listMyReports(),
+    queryFn: ({ pageParam }) => priceReports().listMyReports(pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextAfter,
   });

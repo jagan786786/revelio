@@ -2,10 +2,15 @@ import { toPaise, toRupees } from "../http/money";
 import type { ApiRequest } from "../http/request";
 import type { LoanEstimate, LoanInput, OwnershipEstimate, OwnershipInput } from "./costs.types";
 
+/** The ownership estimate is for five years. */
+const OWNERSHIP_MONTHS = 60;
+
 const toBasisPoints = (percent: number) => Math.round(percent * 100);
 
 type InPaise<K extends string> = Record<`${K}Paise`, number> & { assumptions: string[] };
-type ApiLoan = InPaise<"loan" | "monthly" | "totalInterest" | "totalRepayment">;
+type ApiLoan = InPaise<"loan" | "monthly" | "totalInterest" | "totalRepayment"> & {
+  within: { months: number; interestPaise: number; balancePaise: number };
+};
 type ApiOwnership = { years: number } & InPaise<
   | "purchase"
   | "loanInterest"
@@ -26,12 +31,18 @@ export function createCostsApi(request: ApiRequest) {
         downPaymentPaise: toPaise(input.downPayment),
         annualRateBps: toBasisPoints(input.annualRatePercent),
         months: input.months,
+        withinMonths: OWNERSHIP_MONTHS,
       });
       return {
         loan: toRupees(api.loanPaise),
         monthly: toRupees(api.monthlyPaise),
         totalInterest: toRupees(api.totalInterestPaise),
         totalRepayment: toRupees(api.totalRepaymentPaise),
+        within: {
+          months: api.within.months,
+          interest: toRupees(api.within.interestPaise),
+          balance: toRupees(api.within.balancePaise),
+        },
         assumptions: api.assumptions,
       };
     },

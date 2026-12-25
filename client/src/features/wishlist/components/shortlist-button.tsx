@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { RequirePermission } from "@/features/account";
 import { cn } from "@/lib/utils";
 import { isLiveApi, type FairPriceInput } from "@/services/fairquote";
-import { useWishlist } from "../hooks/use-wishlist";
+import { useShortlisted } from "../hooks/use-wishlist";
 
 /** Puts this car, for this pincode, on the shortlist or takes it off. */
 export function ShortlistButton({ purchase }: { purchase: FairPriceInput }) {
@@ -19,9 +19,8 @@ export function ShortlistButton({ purchase }: { purchase: FairPriceInput }) {
 }
 
 function Toggle({ purchase }: { purchase: FairPriceInput }) {
-  const { items, loaded, busy, save, remove } = useWishlist();
+  const { listed, loaded, busy, save, remove } = useShortlisted(purchase);
   const { variantId, pincode, ownerType, payment } = purchase;
-  const listed = items.some((item) => item.variantId === variantId && item.pincode === pincode);
   return (
     <Button
       variant="outline"
