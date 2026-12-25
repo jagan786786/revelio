@@ -3,7 +3,7 @@
 import { useSignUp } from "@clerk/nextjs";
 import { Loader2 } from "lucide-react";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { authRoutes } from "@/config/clerk";
@@ -28,6 +28,20 @@ export function ContinueSignUpForm() {
   const missing = signUp.missingFields;
   const needsName = missing.includes("first_name") || missing.includes("last_name");
   const unsupported = missing.filter((field) => field !== "first_name" && field !== "last_name");
+  const stuck = unsupported.length > 0 || (!needsName && signUp.status !== "complete");
+
+  // Clerk is asking for something this form cannot collect. Say which field in the console:
+  // without it the dead end below is undiagnosable, and the fix is a dashboard setting.
+  // Field names only, never a value, so nothing about the person is logged.
+  useEffect(() => {
+    if (!stuck) return;
+    console.warn(
+      "[auth] Google sign-up could not be finished here.",
+      `status=${signUp.status ?? "null"}`,
+      `missingFields=[${missing.join(", ")}]`,
+      `unverifiedFields=[${signUp.unverifiedFields.join(", ")}]`,
+    );
+  }, [stuck, signUp.status, signUp.unverifiedFields, missing]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -40,7 +54,7 @@ export function ContinueSignUpForm() {
     else setAlert("We still need more details. Please sign up with your email instead.");
   };
 
-  if (unsupported.length > 0 || (!needsName && signUp.status !== "complete")) {
+  if (stuck) {
     return (
       <AuthCard
         title="One more step"
@@ -53,6 +67,13 @@ export function ContinueSignUpForm() {
           </Link>{" "}
           instead.
         </p>
+        {process.env.NODE_ENV !== "production" && (
+          <p className="mt-4 border-t pt-4 font-mono text-xs leading-5 text-muted-foreground">
+            Development only: Clerk returned status <b>{signUp.status ?? "null"}</b> and still wants{" "}
+            <b>{missing.length > 0 ? missing.join(", ") : "nothing"}</b>. Turn that requirement off,
+            or make it optional, in the Clerk dashboard under User &amp; authentication.
+          </p>
+        )}
       </AuthCard>
     );
   }
