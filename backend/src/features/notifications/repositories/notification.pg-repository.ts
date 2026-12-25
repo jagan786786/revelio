@@ -73,6 +73,9 @@ const SQL_ADD = `
 
 // For the quote a buyer may have heard about already as a new one: that notification then says what
 // it means to them, instead of a second one. Only while their price alerts are on.
+const TODAY = "(now() AT TIME ZONE 'Asia/Kolkata')";
+// Checked again now, not only when the alert was stored: the car is still on their list for this
+// purchase with alerts on, this is still its lowest price, and the quote can still be seen.
 const SQL_LOWER_PRICE = `
   INSERT INTO notifications (user_id, kind, title, body, link, dedupe_key)
   SELECT $1, 'lower_price',
@@ -86,7 +89,11 @@ const SQL_LOWER_PRICE = `
     JOIN variants v ON v.id = o.variant_id
     JOIN models m ON m.id = v.model_id
     JOIN brands b ON b.id = m.brand_id
-   WHERE o.id = $2 AND o.variant_id = $3
+   WHERE o.id = $2 AND o.variant_id = $3 AND s.is_active AND ${visibleOffer(TODAY, "$11")}
+     AND EXISTS (SELECT 1 FROM wishlist_items w
+                  WHERE w.user_id = $1 AND w.variant_id = $3 AND w.pincode = $4
+                    AND w.owner_type = $5::owner_type AND w.payment_mode = $6
+                    AND w.price_alerts AND w.deleted_at IS NULL AND w.lowest_paise = $10::bigint)
      AND coalesce((SELECT price_drops FROM notification_preferences
                     WHERE user_id = $1 AND deleted_at IS NULL), true)
   ON CONFLICT (user_id, dedupe_key) DO UPDATE
@@ -104,7 +111,6 @@ const SQL_PRICED = `
 // one they would see on the page the alert opens (visible-offer; $7 = the age limit), at a
 // showroom that is listed, and only for the kinds of buyer who get to see this one of its quotes. The link carries the check it is about (their latest here), the same
 // distance, and the quote, so the page can point it out or say what became of it. $6 = the buyers whose accounts are open (and locked).
-const TODAY = "(now() AT TIME ZONE 'Asia/Kolkata')";
 // One at a time for a showroom's car, so that a quote and its correction see each other's alerts.
 const SQL_ONE_AT_A_TIME = `
   SELECT pg_advisory_xact_lock(hashtextextended(concat('new_quote:', $1::text, ':', $2::text), 0))`;
@@ -209,6 +215,8 @@ export class PostgresNotificationRepository implements NotificationRepository {
       ...[userId, offerId, variantId, pincode, ownerType, paymentMode, NEARBY_RADIUS_KM],
       formatPaise(paise(event.previousPaise - event.payablePaise)),
       formatPaise(event.payablePaise),
+      event.payablePaise,
+      this.hideQuotesAfterDays,
     ]);
   }
 

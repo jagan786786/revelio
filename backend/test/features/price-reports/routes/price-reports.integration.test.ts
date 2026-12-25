@@ -103,6 +103,32 @@ describe("a showroom's quote that buyers haven't seen", () => {
     }
   });
 
+  it("also one whose approval was taken back before it started", async () => {
+    const offerId = (await unseen("approved", 1)) ?? 0; // from tomorrow
+    const { rows } = await api.pool.query<{ version: number }>(
+      "SELECT version FROM showroom_offers WHERE id = $1",
+      [offerId],
+    );
+    const rejected = await api.call(
+      "reviewer-token",
+      "POST",
+      `/v1/admin/showroom-offers/${String(offerId)}/reviews`,
+      { decision: "rejected", version: rows[0]?.version, reason: "wrong car" },
+    );
+    expect(rejected.status).toBe(201);
+    // Two weeks later.
+    await api.pool.query(
+      "UPDATE offer_reviews SET reviewed_at = reviewed_at - interval '14 days' WHERE offer_id = $1",
+      [offerId],
+    );
+    await api.pool.query(
+      `UPDATE showroom_offers SET valid_during = daterange($2::date, $3::date), collected_on = $2
+        WHERE id = $1`,
+      [offerId, inDays(-13), inDays(-10)],
+    );
+    expect((await about(offerId)).status).toBe(404);
+  });
+
   it("can still be reported once it was shown, also after it ended", async () => {
     const offerId = await unseen("approved", 0);
     expect((await about(offerId)).status).toBe(201);
@@ -111,8 +137,33 @@ describe("a showroom's quote that buyers haven't seen", () => {
         WHERE id = $1`,
       [offerId, inDays(-9), inDays(-4)],
     );
+    await api.pool.query(
+      "UPDATE offer_reviews SET reviewed_at = now() - interval '8 days' WHERE offer_id = $1",
+      [offerId],
+    );
     expect((await about(offerId)).status).toBe(201);
   });
+});
+
+it("a saved quote goes with a report about that car and purchase only", async () => {
+  const saved = await api.app.inject({
+    method: "POST",
+    url: "/v1/saved-quotes",
+    headers: { ...bearer("editor-token"), "idempotency-key": crypto.randomUUID() },
+    payload: {
+      ...{ name: "Mine", quotedOn: inDays(-1), variantId: "thar-lx-4wd-at", pincode: "500084" },
+      ...{ ownerType: "individual", paymentMode: "cash" },
+      lines: [{ code: "ex_showroom", amountPaise: 15_25_000_00 }],
+    },
+  });
+  const savedQuote = { quoteId: saved.json<{ id: string }>().id, version: 1 };
+  const send = async (over: object) =>
+    (await report(wrong({ savedQuote, ...over }), undefined, "editor-token")).status;
+  expect(await send({ variantId: "nexon-creative-plus" })).toBe(404);
+  expect(await send({ pincode: "500081" })).toBe(404);
+  expect(await send({ ownerType: "company" })).toBe(404);
+  expect(await send({ paymentMode: "loan" })).toBe(404);
+  expect(await send({})).toBe(201);
 });
 
 describe("my reports", () => {
@@ -177,10 +228,13 @@ describe("answering", () => {
   it("links a wrong showroom quote to the one that replaced it", async () => {
     const { rows } = await api.pool.query<{ id: number }>(
       `SELECT id FROM showroom_offers
-        WHERE variant_id = 'thar-lx-4wd-at' AND review = 'approved' ORDER BY id LIMIT 1`,
+        WHERE variant_id = 'thar-lx-4wd-at' AND review = 'approved' AND valid_during @> now()::date
+        ORDER BY id LIMIT 1`,
     );
     const offerId = rows[0]?.id ?? 0;
-    const { id } = (await report(wrong({ offerId }))).body;
+    const sent = await report(wrong({ offerId }));
+    expect(sent.status, JSON.stringify(sent.body)).toBe(201);
+    const { id } = sent.body;
     expect((await mine(id))?.replacementOfferId).toBeNull();
     await api.pool.query(
       "UPDATE showroom_offers SET withdrawn_at = now(), withdrawn_reason = 'typo' WHERE id = $1",

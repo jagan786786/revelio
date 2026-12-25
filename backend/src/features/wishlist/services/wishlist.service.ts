@@ -2,7 +2,6 @@
  * SERVICE: a buyer's shortlist, and alerts when a car on it gets cheaper. "Cheaper" compares like
  * with like: the lowest complete quote for the same car, place, buyer and payment.
  */
-import { toPage } from "../../../shared/http/paging.js";
 import { UnknownCarOrPlaceError } from "../errors/wishlist.errors.js";
 import type {
   LowestOffer,
@@ -23,6 +22,7 @@ export class WishlistService {
     private readonly offers: LowestOfferSource,
     /** Something was stored for the outbox. */
     private readonly deliver: () => void = () => undefined,
+    private readonly onLookUpError: (error: unknown) => void = () => undefined,
   ) {}
 
   /** Puts it on the list, or changes it there. */
@@ -32,21 +32,38 @@ export class WishlistService {
   ): Promise<WishlistItem> {
     const saved = await this.repository.save(userId, item);
     if (!saved) throw new UnknownCarOrPlaceError();
+    if (saved.item.lowestPaise !== null) return saved.item;
     // From here on a price below this one is news. Looked up after saving: a quote published in
     // between then finds the item, or is found by it.
     const { variantId, pincode, ownerType, paymentMode } = item;
-    const purchase = { variantId, pincode, ownerType, paymentMode };
-    await this.lookUp({ userId, ...purchase, version: saved.version });
-    const now = await this.repository.find(userId, variantId, pincode);
-    if (!now) throw new UnknownCarOrPlaceError(); // taken off again meanwhile
-    return now;
+    try {
+      const { version } = saved;
+      await this.lookUp({ userId, variantId, pincode, ownerType, paymentMode, version });
+      return (await this.repository.find(userId, variantId, pincode)) ?? saved.item;
+    } catch (error) {
+      // It is on the list, so the answer is yes. The stored event looks its price up again.
+      this.onLookUpError(error);
+      this.deliver();
+      return saved.item;
+    }
+  }
+
+  /** Event: a car was saved without a price. Nothing to do if one was looked up since. */
+  async priceWanted(saved: Watched): Promise<void> {
+    const current = await this.repository.findWatched(saved);
+    if (current?.version === saved.version) await this.lookUp(current);
   }
 
   async list(
     userId: string,
     after: string | null,
   ): Promise<{ items: WishlistItem[]; nextAfter: string | null }> {
-    return toPage(await this.repository.list(userId, after, PAGE_SIZE + 1), PAGE_SIZE);
+    const found = await this.repository.list(userId, after, PAGE_SIZE + 1);
+    const page = found.slice(0, PAGE_SIZE);
+    return {
+      items: page.map(({ item }) => item),
+      nextAfter: found.length > PAGE_SIZE ? (page.at(-1)?.position ?? null) : null,
+    };
   }
 
   find(userId: string, variantId: string, pincode: string): Promise<WishlistItem | null> {
@@ -69,8 +86,7 @@ export class WishlistService {
         lowest = await this.offers.find(watcher);
         answers.set(question, lowest);
       }
-      const settled = !lowest || (await this.repository.recordLowest(watcher, lowest));
-      if (settled) continue;
+      if (await this.repository.recordLowest(watcher, lowest)) continue;
       const current = await this.repository.findWatched(watcher);
       if (current) await this.lookUp(current);
     }
@@ -86,7 +102,7 @@ export class WishlistService {
     let current: Watched | null = item;
     for (let look = 0; look < MOST_LOOKS && current; look += 1) {
       const lowest = await this.offers.find(current);
-      if (!lowest || (await this.repository.recordLowest(current, lowest))) return;
+      if (await this.repository.recordLowest(current, lowest)) return;
       current = await this.repository.findWatched(current);
     }
     if (current) throw new Error("a shortlisted car kept changing"); // the outbox tries again

@@ -4,6 +4,7 @@ import { useAuth } from "@clerk/nextjs";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { uniqueById } from "@/lib/unique-by-id";
 import {
   fairquoteKeys,
   isLiveApi,
@@ -18,7 +19,7 @@ export function useWishlist() {
   const { sessionId } = useAuth();
   const query = useInfiniteQuery({ ...wishlistQuery(sessionId), enabled: ready(sessionId) });
   return {
-    items: query.data?.pages.flatMap((page) => page.items) ?? [],
+    items: uniqueById(query.data?.pages.flatMap((page) => page.items) ?? []),
     loaded: query.data !== undefined,
     failed: query.isError && !query.data,
     retry: () => void query.refetch(),

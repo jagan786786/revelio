@@ -5,9 +5,12 @@ import { useState } from "react";
 
 import { usePurchase, usePurchaseParams } from "@/features/purchase";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { isLiveApi, loanQuery, ownershipQuery, quoteTemplateQuery } from "@/services/fairquote";
+import { costsQuery, isLiveApi, quoteTemplateQuery } from "@/services/fairquote";
 import { fuelOf, FUELS, type FuelKind } from "../lib/fuels";
-import { findProblems, startingInputs, toLoan, toOwnership, type CostInputs } from "../lib/inputs";
+import { findProblems, startingInputs, toQuestion, type CostInputs } from "../lib/inputs";
+
+const sameQuestion = (a: CostInputs, b: CostInputs) =>
+  JSON.stringify(toQuestion(a)) === JSON.stringify(toQuestion(b));
 
 /**
  * Loan and running cost for the car they are looking at: starts from the top of its fair on-road
@@ -30,12 +33,7 @@ export function useCosts() {
   // Neither what is on screen nor what is still to be asked may have a problem.
   const usable = (these: CostInputs) => Object.keys(findProblems(these)).length === 0;
   const ready = live && usable(inputs) && usable(asked);
-  const loan = useQuery({ ...loanQuery(toLoan(asked)), enabled: ready });
-  const interest = loan.data?.within.interest ?? 0;
-  const cost = useQuery({
-    ...ownershipQuery(toOwnership(asked, interest)),
-    enabled: ready && loan.isSuccess,
-  });
+  const answer = useQuery({ ...costsQuery(toQuestion(asked)), enabled: ready });
 
   return {
     live,
@@ -44,9 +42,10 @@ export function useCosts() {
     problems,
     change: (next: Partial<CostInputs>) => setChanges((now) => ({ ...now, ...next })),
     changeFuel: (fuel: FuelKind) => setChanges((now) => ({ ...now, fuel, ...FUELS[fuel].start })),
-    loan: ready ? loan.data : undefined,
-    cost: ready ? cost.data : undefined,
-    error: loan.error ?? cost.error,
-    updating: loan.isPlaceholderData || cost.isPlaceholderData || loan.isFetching,
+    loan: ready ? answer.data?.loan : undefined,
+    cost: ready ? answer.data?.cost : undefined,
+    error: ready ? answer.error : null,
+    /** What is shown is for the figures before these. */
+    updating: ready && (answer.isPlaceholderData || !sameQuestion(inputs, asked)),
   };
 }

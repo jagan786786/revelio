@@ -38,3 +38,8 @@ export type OwnershipEstimate = {
   perKm: number;
   assumptions: string[];
 };
+/** A loan and the running costs of the same car; the interest between them is worked out. */
+export type CostsQuestion = {
+  loan: LoanInput;
+  running: Omit<OwnershipInput, "loanInterest">;
+};

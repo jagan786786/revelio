@@ -2,25 +2,35 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { needsApi } from "../http/request";
 import { fairquoteKeys } from "../query-keys";
 import { liveApi } from "../session";
-import type { LoanInput, OwnershipInput } from "./costs.types";
+import type { CostsQuestion, LoanInput } from "./costs.types";
 
 const api = () => {
   if (!liveApi) throw needsApi("work out costs");
   return liveApi;
 };
-// The same question always has the same answer. The last answer stays on screen, dimmed, until the
-// next one is here.
-const pure = { staleTime: Infinity, placeholderData: keepPreviousData, retry: false } as const;
+// The same question always has the same answer.
+const pure = { staleTime: Infinity, retry: false } as const;
 
-export const loanQuery = (input: LoanInput) =>
+const loanQuery = (input: LoanInput) =>
   queryOptions({
     queryKey: [...fairquoteKeys.all, "loan", input] as const,
     queryFn: () => api().estimateLoan(input),
     ...pure,
   });
-export const ownershipQuery = (input: OwnershipInput) =>
+
+/**
+ * The loan, and the five years with that very loan's interest: one question with one answer, so the
+ * two on screen always belong together. The last answer stays, as a whole, until the next is here.
+ */
+export const costsQuery = ({ loan, running }: CostsQuestion) =>
   queryOptions({
-    queryKey: [...fairquoteKeys.all, "ownership", input] as const,
-    queryFn: () => api().estimateOwnership(input),
+    queryKey: [...fairquoteKeys.all, "costs", loan, running] as const,
+    queryFn: async ({ client }) => {
+      // Kept by itself: another mileage doesn't change the loan.
+      const estimate = await client.fetchQuery(loanQuery(loan));
+      const loanInterest = estimate.within.interest;
+      return { loan: estimate, cost: await api().estimateOwnership({ ...running, loanInterest }) };
+    },
+    placeholderData: keepPreviousData,
     ...pure,
   });

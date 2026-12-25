@@ -9,14 +9,25 @@ export const visibleOffer = (asOf: string, hideAfterDays: string): string => `
   o.review = 'approved' AND o.withdrawn_at IS NULL AND o.valid_during @> ${asOf}::date
   AND ${asOf}::date - o.collected_on <= ${hideAfterDays}::int`;
 
+// The moment a day begins in India.
+const dayBegins = (day: string) => `(${day})::timestamp AT TIME ZONE 'Asia/Kolkata'`;
+
 /**
- * SQL for "buyers have been able to see this quote" (alias `o`): approved once, and it started
- * while it was still offered. For what a buyer says about a quote (a report, an enquiry): it may
- * have ended or been corrected since they opened the page, but one that was never shown is unknown.
+ * SQL for "there was a moment when buyers could see this quote" (alias `o`): visibleOffer() over
+ * its whole past. For what a buyer says about a quote (a report, an enquiry): it may have ended or
+ * been corrected since they opened the page, but one that was never shown is unknown to them.
+ *
+ * An approval counts from when it was given until the next decision. In that time the quote must
+ * have started, and not yet ended, been withdrawn or become too old.
  */
-export const SHOWN_OFFER = `
-  (o.review = 'approved'
-   OR EXISTS (SELECT 1 FROM offer_reviews r WHERE r.offer_id = o.id AND r.decision = 'approved'))
-  AND lower(o.valid_during) <= (now() AT TIME ZONE 'Asia/Kolkata')::date
-  AND (o.withdrawn_at IS NULL
-       OR (o.withdrawn_at AT TIME ZONE 'Asia/Kolkata')::date >= lower(o.valid_during))`;
+export const shownOffer = (hideAfterDays: string): string => `
+  EXISTS (
+    SELECT 1 FROM (
+      SELECT r.decision, r.reviewed_at AS since,
+             lead(r.reviewed_at) OVER (ORDER BY r.id) AS until
+        FROM offer_reviews r WHERE r.offer_id = o.id
+    ) decided
+    WHERE decided.decision = 'approved'
+      AND greatest(decided.since, ${dayBegins("lower(o.valid_during)")})
+          < least(now(), decided.until, o.withdrawn_at, ${dayBegins("upper(o.valid_during)")},
+                  ${dayBegins(`o.collected_on + ${hideAfterDays}::int + 1`)}))`;

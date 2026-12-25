@@ -104,6 +104,8 @@ import {
 import { PostgresSavedQuoteRepository, SavedQuoteService } from "./features/saved-quotes/index.js";
 import {
   LOWER_PRICE,
+  PRICE_WANTED,
+  priceWantedEvent,
   lowerPriceEvent,
   PostgresWishlistRepository,
   WishlistService,
@@ -169,7 +171,10 @@ export function createContainer(
     new PostgresNotificationRepository(database.pool, config.quoteAge.hiddenAfterDays),
   );
 
-  const enquiryRepository = new PostgresEnquiryRepository(database.pool);
+  const enquiryRepository = new PostgresEnquiryRepository(
+    database.pool,
+    config.quoteAge.hiddenAfterDays,
+  );
 
   const sender = config.email && new BrevoEmailSender(config.email);
   const appUrl = config.email?.appUrl ?? "";
@@ -200,6 +205,7 @@ export function createContainer(
         await notificationService.quotePublished(event);
         await wishlistService.offerPublished(event);
       },
+      [PRICE_WANTED]: (payload) => wishlistService.priceWanted(priceWantedEvent.parse(payload)),
       [LOWER_PRICE]: (payload) => {
         const { payablePaise, previousPaise, ...event } = lowerPriceEvent.parse(payload);
         return notificationService.lowerPriceFound({
@@ -286,8 +292,14 @@ export function createContainer(
     new PostgresWishlistRepository(database.pool),
     lowestOffers,
     wakeOutbox,
+    (error) => {
+      logger.warn({ err: error }, "a shortlisted car's price wasn't found; it will be retried");
+    },
   );
-  const priceReportRepository = new PostgresPriceReportRepository(database.pool);
+  const priceReportRepository = new PostgresPriceReportRepository(
+    database.pool,
+    config.quoteAge.hiddenAfterDays,
+  );
   const quoteAuditService = new QuoteAuditService(fairPriceService, toFairPriceJson);
   const savedQuoteService = new SavedQuoteService(
     new PostgresSavedQuoteRepository(database.pool),

@@ -1,6 +1,6 @@
 import type { FuelKind } from "./fuels";
 import { FUELS } from "./fuels";
-import type { LoanInput, OwnershipInput } from "@/services/fairquote";
+import type { CostsQuestion, LoanInput } from "@/services/fairquote";
 
 export type CostInputs = {
   price: number;
@@ -59,20 +59,24 @@ export function findProblems(inputs: CostInputs): Problems {
   return problems;
 }
 
-export const toLoan = (inputs: CostInputs): LoanInput => ({
+const toLoan = (inputs: CostInputs): LoanInput => ({
   price: inputs.price,
   downPayment: inputs.downPayment,
   annualRatePercent: inputs.annualRatePercent,
   months: Math.round(inputs.years * 12),
 });
 
-export const toOwnership = (inputs: CostInputs, loanInterest: number): OwnershipInput => ({
+const toRunning = (inputs: CostInputs): CostsQuestion["running"] => ({
   purchase: inputs.price,
-  loanInterest,
   kmPerYear: inputs.kmPerYear,
   kmPerUnit: inputs.kmPerUnit,
   pricePerUnit: inputs.pricePerUnit,
   insurancePerYear: inputs.insurancePerYear,
   servicingPerYear: inputs.servicingPerYear,
   resalePercent: inputs.resalePercent,
+});
+
+export const toQuestion = (inputs: CostInputs): CostsQuestion => ({
+  loan: toLoan(inputs),
+  running: toRunning(inputs),
 });

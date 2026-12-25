@@ -7,8 +7,8 @@ import { WishlistController } from "./controllers/wishlist.controller.js";
 import { wishlistRoutes } from "./routes/wishlist.routes.js";
 import type { WishlistService } from "./services/wishlist.service.js";
 
-export { lowerPriceEvent } from "./dto/wishlist.request.js";
-export { LOWER_PRICE, type LowestOfferSource } from "./models/wishlist.model.js";
+export { lowerPriceEvent, priceWantedEvent } from "./dto/wishlist.request.js";
+export { LOWER_PRICE, PRICE_WANTED, type LowestOfferSource } from "./models/wishlist.model.js";
 export { PostgresWishlistRepository } from "./repositories/wishlist.pg-repository.js";
 export { WishlistService } from "./services/wishlist.service.js";
 

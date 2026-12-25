@@ -137,7 +137,7 @@ sign-out: that protects a shared computer and deletes nothing on the server.)
 - **Someone else's saved quote** is "not found", like one that never was, whatever the link says.
 - **A price report** shows staff the amounts and the buyer's words, not who they are. The form asks
   for no document and no contact details, and says so.
-- **A showroom's quote that buyers have never seen** (waiting for approval, turned down, or not started) is "not found" in a
+- **A showroom's quote that buyers have never seen** (waiting for approval, turned down before it started, not started, or already too old) is "not found" in a
   price report, like an id that doesn't exist: otherwise the report would name its showroom. An enquiry
   that mentions one is refused too. One that was shown and has ended since can still be reported.
 - **Location:** asked for only when a buyer presses "Use my location", rounded to about a kilometre in the browser, sent in

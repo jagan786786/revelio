@@ -9,6 +9,7 @@ import { SectionCard } from "@/components/shared/section-card";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { LoanResult, OwnershipResult } from "./components/cost-results";
 import { useCosts } from "./hooks/use-costs";
+import { cn } from "@/lib/utils";
 import { FUEL_KINDS, FUELS } from "./lib/fuels";
 
 export function CostsPage() {
@@ -106,7 +107,11 @@ export function CostsPage() {
               />
             </SectionCard>
           </div>
-          <aside aria-live="polite" aria-busy={updating} className="space-y-4 lg:sticky lg:top-24">
+          <aside
+            aria-live="polite"
+            aria-busy={updating}
+            className={cn("space-y-4 lg:sticky lg:top-24", updating && "opacity-60")}
+          >
             {error && (
               <p role="alert" className="text-sm text-destructive">
                 {error.message}

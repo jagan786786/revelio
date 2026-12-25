@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { fuelOf } from "@/features/costs/lib/fuels";
-import { findProblems, startingInputs, toLoan } from "@/features/costs/lib/inputs";
+import { findProblems, startingInputs, toQuestion } from "@/features/costs/lib/inputs";
 
 describe("the figures for a loan and running costs", () => {
   const start = startingInputs(12_00_000);
@@ -30,6 +30,6 @@ describe("the figures for a loan and running costs", () => {
   });
 
   it("takes half years", () => {
-    expect(toLoan({ ...start, years: 2.5 }).months).toBe(30);
+    expect(toQuestion({ ...start, years: 2.5 }).loan.months).toBe(30);
   });
 });

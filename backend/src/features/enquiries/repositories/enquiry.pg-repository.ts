@@ -11,7 +11,7 @@ import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { contactConfirmed } from "../../../shared/database/confirmed-contact.js";
 import { withOpenAccount } from "../../../shared/database/open-account.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
-import { SHOWN_OFFER } from "../../../shared/database/visible-offer.js";
+import { shownOffer } from "../../../shared/database/visible-offer.js";
 import { addToOutbox } from "../../../shared/outbox/outbox.js";
 import {
   ENQUIRY_CREATED,
@@ -171,10 +171,14 @@ const SQL_STATUS_CHANGE = `
 
 const SQL_OFFER_MATCHES = `
   SELECT 1 FROM showroom_offers o
-   WHERE o.id = $1 AND o.showroom_id = $2 AND o.variant_id = $3 AND ${SHOWN_OFFER}`;
+   WHERE o.id = $1 AND o.showroom_id = $2 AND o.variant_id = $3 AND ${shownOffer("$4")}`;
 
 export class PostgresEnquiryRepository implements EnquiryRepository {
-  constructor(private readonly pool: Pool) {}
+  constructor(
+    private readonly pool: Pool,
+    /** Buyers don't see a quote collected longer ago than this. */
+    private readonly hideQuotesAfterDays = 45,
+  ) {}
 
   /** The enquiry and the event that alerts the team are stored together. */
   createOnce(enquiry: NewEnquiry): Promise<{ enquiry: Enquiry; created: boolean }> {
@@ -383,7 +387,8 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
   }
 
   async offerMatches(offerId: number, showroomId: string, variantId: string): Promise<boolean> {
-    const { rowCount } = await this.pool.query(SQL_OFFER_MATCHES, [offerId, showroomId, variantId]);
+    const values = [offerId, showroomId, variantId, this.hideQuotesAfterDays];
+    const { rowCount } = await this.pool.query(SQL_OFFER_MATCHES, values);
     return (rowCount ?? 0) > 0;
   }
 }

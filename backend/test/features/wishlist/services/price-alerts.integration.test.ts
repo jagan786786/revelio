@@ -141,6 +141,7 @@ describe("two workers looking up the same car's lowest price", () => {
   const offer = (rupees: number) => ({
     ...{ offerId: rupees, payablePaise: rupees * 100, showroomName: "Any" },
   });
+  type Offer = ReturnType<typeof offer>;
   const stored = async () => (await list())[0]?.lowestPaise;
   const alerts = async () =>
     (
@@ -150,7 +151,7 @@ describe("two workers looking up the same car's lowest price", () => {
       )
     ).rows.map((row) => row.paise);
   /** A worker whose first look answers only when told to; later looks see `now`. */
-  const slowWorker = (old: ReturnType<typeof offer>, now: ReturnType<typeof offer>) => {
+  const slowWorker = (old: Offer, now: Offer | null) => {
     let answer = () => {};
     let started = () => {};
     const looking = new Promise<void>((resolve) => (started = resolve));
@@ -177,7 +178,7 @@ describe("two workers looking up the same car's lowest price", () => {
     };
   };
   const event = { variantId: CAR, showroomId: "deccan-auto" };
-  const worker = (found: ReturnType<typeof offer>) =>
+  const worker = (found: Offer | null) =>
     new WishlistService(new PostgresWishlistRepository(api.pool), {
       find: () => Promise.resolve(found),
     });
@@ -199,8 +200,20 @@ describe("two workers looking up the same car's lowest price", () => {
     expect((await alerts()).slice(before.length)).not.toContain(14_00_000_00);
   });
 
-  it("nor does saving the car again", async () => {
+  it("nor over the news that there is none any more", async () => {
     await put();
+    const slow = slowWorker(offer(14_00_000), null);
+    const running = slow.service.offerPublished(event);
+    await slow.looking;
+    await worker(null).offerPublished(event); // withdrawn: nothing to find
+    expect(await stored()).toBeNull();
+    slow.answer();
+    await running;
+    expect(await stored()).toBeNull();
+    expect(await alerts()).toEqual([]);
+  });
+
+  it("nor does the buyer's own save", async () => {
     const slow = slowWorker(offer(14_00_000), offer(15_00_000));
     const saving = slow.service.save("user_buyer", {
       ...{ variantId: CAR, pincode: "500084", ownerType: "individual", paymentMode: "cash" },
@@ -244,4 +257,124 @@ describe("a long shortlist", () => {
     expect((await one("500084")).body.data).toBeNull();
     expect((await one("600001", "other-token")).body.data).toBeNull();
   });
+});
+
+describe("an alert that waited", () => {
+  /** A lower price is found and its alert stored, but not delivered yet. */
+  const waiting = async () => {
+    await put();
+    const offerId = await publishQuietly(14_00_000_00);
+    await new WishlistService(new PostgresWishlistRepository(api.pool), {
+      find: () =>
+        Promise.resolve({ offerId, payablePaise: 17_56_650_00, showroomName: "Deccan Auto" }),
+    }).offerPublished({ variantId: CAR, showroomId: "deccan-auto" });
+    const { rowCount } = await api.pool.query(
+      "SELECT 1 FROM outbox_events WHERE kind = 'wishlist.lower_price' AND delivered_at IS NULL",
+    );
+    expect(rowCount).toBe(1);
+    return offerId;
+  };
+  /** Visible, without the events that publishing it sends. */
+  const publishQuietly = async (exShowroomPaise: number) => {
+    await put({ priceAlerts: false });
+    const id = await publish("deccan-auto", exShowroomPaise);
+    await put();
+    await api.pool.query("UPDATE wishlist_items SET lowest_paise = 9999999900");
+    return id;
+  };
+
+  it("is delivered if nothing changed", async () => {
+    await waiting();
+    await settle();
+    expect((await told()).map((one) => one.kind)).toEqual(["lower_price"]);
+  });
+
+  it.each([
+    ["alerts were turned off for the car", () => put({ priceAlerts: false })],
+    [
+      "the car was taken off",
+      () => api.call("user-token", "DELETE", `/v1/wishlist/${CAR}?pincode=500084`),
+    ],
+    ["the purchase was changed", () => put({ paymentMode: "loan" })],
+    [
+      "the quote was withdrawn",
+      (offerId: number) =>
+        api.pool.query(
+          "UPDATE showroom_offers SET withdrawn_at = now(), withdrawn_reason = 'typo' WHERE id = $1",
+          [offerId],
+        ),
+    ],
+  ])("is dropped if %s", async (_, change) => {
+    await change(await waiting());
+    await settle();
+    expect(await told()).toEqual([]);
+  });
+});
+
+describe("saving a car while its price can't be looked up", () => {
+  const purchase = {
+    ...{ variantId: CAR, pincode: "500084", ownerType: "individual" as const },
+    ...{ paymentMode: "cash" as const, priceAlerts: true },
+  };
+  const broken = () =>
+    new WishlistService(new PostgresWishlistRepository(api.pool), {
+      find: () => Promise.reject(new Error("no connection")),
+    });
+
+  it("says it is saved, and finds the price later", async () => {
+    expect(await broken().save("user_buyer", purchase)).toMatchObject({
+      ...{ variantId: CAR, priceAlerts: true, lowestPaise: null },
+    });
+    expect((await list())[0]?.lowestPaise).toBeNull();
+    await settle();
+    expect((await list())[0]?.lowestPaise).toBeGreaterThan(0);
+    expect(await told()).toEqual([]); // where alerts start from isn't news
+  });
+
+  it("keeps the price we have when the same is sent again, or alerts go off", async () => {
+    const before = (await put()).body.lowestPaise;
+    expect(before).toBeGreaterThan(0);
+    expect((await broken().save("user_buyer", purchase)).lowestPaise).toBe(before);
+    const off = await broken().save("user_buyer", { ...purchase, priceAlerts: false });
+    expect(off).toMatchObject({ priceAlerts: false, lowestPaise: before });
+  });
+});
+
+it("a car that moves to the top doesn't bring the pages after it back", async () => {
+  await api.pool.query(
+    `INSERT INTO pincodes (pincode, locality, rto_code)
+     SELECT (600000 + n)::text, 'Place ' || n, p.rto_code
+       FROM pincodes p, generate_series(1, 60) n WHERE p.pincode = '500084'`,
+  );
+  await api.pool.query(
+    `INSERT INTO wishlist_items (user_id, variant_id, pincode, owner_type, payment_mode, created_at)
+     SELECT 'user_buyer', $1, (600000 + n)::text, 'individual', 'cash',
+            now() - n * interval '1 microsecond' - interval '1 day'
+       FROM generate_series(1, 60) n`,
+    [CAR],
+  );
+  type Page = { data: (Item & { id: string })[]; nextAfter: string | null };
+  const page = async (after: string | null) =>
+    (
+      await api.call<Page>(
+        "user-token",
+        "GET",
+        `/v1/wishlist${after ? `?after=${encodeURIComponent(after)}` : ""}`,
+      )
+    ).body;
+  const first = await page(null);
+  const last = first.data.at(-1);
+  if (!last) throw new Error("no page");
+  await api.call("user-token", "DELETE", `/v1/wishlist/${last.variantId}?pincode=${last.pincode}`);
+  await put({ pincode: last.pincode }, "user-token", last.variantId);
+  const second = await page(first.nextAfter);
+  const seen = new Set(first.data.map((item) => item.id));
+  expect(second.data).toHaveLength(25);
+  expect(second.data.filter((item) => seen.has(item.id))).toEqual([]);
+  const third = await page(second.nextAfter);
+  expect(third.data).toHaveLength(10);
+  expect(third.nextAfter).toBeNull();
+  for (const wrong of ["nonsense", `2026-13-45T00:00:00.000000Z_${last.id}`]) {
+    expect((await api.call("user-token", "GET", `/v1/wishlist?after=${wrong}`)).status).toBe(400);
+  }
 });

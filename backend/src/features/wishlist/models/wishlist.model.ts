@@ -28,6 +28,8 @@ export interface LowestOfferSource {
 /** A shortlisted car as it was at `version`, whose lowest price is about to be looked up. */
 export type Watched = ShortlistedPurchase & { userId: string; version: number };
 
+/** Stored when a car is saved: its lowest price is still to be looked up. */
+export const PRICE_WANTED = "wishlist.price_wanted";
 export const LOWER_PRICE = "wishlist.lower_price";
 /** Stored for the outbox with the new lowest price, one per buyer. */
 export type LowerPrice = ShortlistedPurchase & {

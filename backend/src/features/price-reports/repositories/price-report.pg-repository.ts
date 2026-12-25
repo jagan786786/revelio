@@ -5,7 +5,7 @@
 import type { Pool } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { withOpenAccount } from "../../../shared/database/open-account.js";
-import { SHOWN_OFFER } from "../../../shared/database/visible-offer.js";
+import { shownOffer } from "../../../shared/database/visible-offer.js";
 import { addToOutbox } from "../../../shared/outbox/outbox.js";
 import {
   PRICE_REPORT_CHANGED,
@@ -18,7 +18,8 @@ import {
 } from "../models/price-report.model.js";
 import type { PriceReportRepository } from "./price-report.repository.js";
 
-// The quote must be for this car and one buyers have seen, and the saved version the reporter's own;
+// The quote must be for this car and one buyers have seen, and the saved version the reporter's
+// own, for the same car, place, buyer and payment;
 // else nothing is stored, and the answer is the same as for a quote that doesn't exist.
 const SQL_CREATE = `
   INSERT INTO price_reports
@@ -29,9 +30,11 @@ const SQL_CREATE = `
     FROM variants v
     JOIN pincodes p ON p.pincode = $5
     LEFT JOIN showroom_offers o ON o.id = $8::bigint AND o.variant_id = v.id
-                              AND ${SHOWN_OFFER}
+                              AND ${shownOffer("$15")}
     LEFT JOIN saved_quote_versions s
       ON s.quote_id = $9::uuid AND s.version = $10::int AND s.user_id = $1 AND s.deleted_at IS NULL
+     AND s.pincode = $5 AND s.owner_type = $6::owner_type AND s.payment_mode = $7
+     AND EXISTS (SELECT 1 FROM saved_quotes q WHERE q.id = s.quote_id AND q.variant_id = v.id)
    WHERE v.id = $4
      AND ($8::bigint IS NULL OR o.id IS NOT NULL) AND ($9::uuid IS NULL OR s.quote_id IS NOT NULL)
   ON CONFLICT (user_id, idempotency_key) DO NOTHING
@@ -44,7 +47,8 @@ const REPLACEMENT = `
      UNION ALL
      SELECT o.id FROM showroom_offers o JOIN later l ON o.replaces_id = l.id
    ) SELECT max(o.id) FROM later JOIN showroom_offers o USING (id)
-      WHERE o.review = 'approved' AND o.withdrawn_at IS NULL AND ${SHOWN_OFFER})`;
+      WHERE o.review = 'approved' AND o.withdrawn_at IS NULL
+        AND lower(o.valid_during) <= (now() AT TIME ZONE 'Asia/Kolkata')::date)`;
 const SELECT = `
   SELECT r.id, r.reference, r.variant_id AS "variantId", r.pincode, r.owner_type AS "ownerType",
          r.payment_mode AS "paymentMode", r.offer_id AS "offerId",
@@ -96,7 +100,10 @@ type Row = Omit<StaffReport, "createdAt" | "statusChangedAt"> & {
 };
 
 export class PostgresPriceReportRepository implements PriceReportRepository {
-  constructor(private readonly pool: Pool) {}
+  constructor(
+    private readonly pool: Pool,
+    private readonly hideQuotesAfterDays: number,
+  ) {}
 
   create(report: NewReport): Promise<{ report: PriceReport; created: boolean } | null> {
     const { userId, key, savedQuote } = report;
@@ -105,6 +112,7 @@ export class PostgresPriceReportRepository implements PriceReportRepository {
         ...[userId, key, report.reference, report.variantId, report.pincode, report.ownerType],
         ...[report.paymentMode, report.offerId, savedQuote?.quoteId, savedQuote?.version],
         ...[report.chargeCode, report.shownPaise, report.expectedPaise, report.message],
+        this.hideQuotesAfterDays,
       ]);
       const { rows } = await client.query<Row>(SQL_BY_KEY, [userId, key]);
       const row = rows[0];
