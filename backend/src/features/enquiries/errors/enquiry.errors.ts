@@ -36,6 +36,17 @@ export class EnquiryNotFoundError extends DomainError {
   }
 }
 
+/** Staff may not send this enquiry to its showroom on WhatsApp, as things are now. */
+export class EnquiryNotForWhatsAppError extends DomainError {
+  readonly status = 409;
+  constructor(
+    readonly code: "no_consent" | "not_waiting" | "whatsapp_not_confirmed",
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 /** The move isn't allowed from where the enquiry is now (maybe another admin moved it). */
 export class EnquiryStatusNotAllowedError extends DomainError {
   readonly code = "status_not_allowed";

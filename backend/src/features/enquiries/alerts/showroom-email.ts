@@ -4,13 +4,8 @@
  * subject holds none, because it shows on locked phones and in other people's lists.
  */
 import type { EmailSender } from "../../../shared/email/email-sender.js";
-import type { AdminEnquiry, ContactChannel } from "../models/enquiry.model.js";
-
-const PREFERS: Record<ContactChannel, string> = {
-  call: "a phone call",
-  whatsapp: "WhatsApp",
-  email: "email (ask for the address when you call)",
-};
+import type { AdminEnquiry } from "../models/enquiry.model.js";
+import { enquiryLines, referenceOf } from "./enquiry-text.js";
 
 /** The tag that says which enquiry a returned email was about. */
 export const ENQUIRY_TAG = "enquiry_id";
@@ -19,7 +14,7 @@ export class ShowroomEmail {
   constructor(private readonly email: EmailSender) {}
 
   send(enquiry: AdminEnquiry, address: string): Promise<void> {
-    const reference = enquiry.id.slice(0, 8).toUpperCase();
+    const reference = referenceOf(enquiry);
     return this.email.send({
       to: [address],
       subject: `FairQuote enquiry ${reference}: ${enquiry.variantName}`,
@@ -28,11 +23,7 @@ export class ShowroomEmail {
         "",
         `A buyer on FairQuote would like to hear from you about the ${enquiry.variantName}.`,
         "",
-        `Name: ${enquiry.buyerName}`,
-        `Mobile: ${enquiry.phone}`,
-        `Prefers: ${PREFERS[enquiry.preferredContact]}`,
-        ...(enquiry.message ? [`Message: ${enquiry.message}`] : []),
-        `Reference: ${reference}`,
+        ...enquiryLines(enquiry),
         "",
         "They agreed to share their name and number with your showroom, for this car only. Please",
         "contact them directly: a reply to this email doesn't reach them.",

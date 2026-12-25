@@ -4,45 +4,45 @@ import { withOpenAccount } from "../../../shared/database/open-account.js";
 import type {
   CheckedChannel,
   ConfirmOutcome,
-  ContactCheck,
   ContactCheckRepository,
   ContactToCheck,
+  EmailCheck,
+  Refusal,
   StartOutcome,
+  StatementOutcome,
+  WhatsAppStatement,
 } from "./contact-check.repository.js";
 
 const MAX_TRIES = 5;
 
-type ShowroomRow = { name: string; address: string | null; version: number };
+/** `channel` is one of two fixed words, never input. Locked, so that it can't change meanwhile. */
+const showroomSql = (channel: CheckedChannel) => `
+  SELECT s.name, s.${channel} AS address, s.${channel}_version AS version, entered.created_by AS author
+    FROM showrooms s
+    LEFT JOIN showroom_contact_entries entered
+      ON entered.showroom_id = s.id AND entered.channel = '${channel}'
+     AND entered.contact_version = s.${channel}_version
+   WHERE s.id = $1 FOR SHARE OF s`;
+const SQL_SHOWROOM = { email: showroomSql("email"), whatsapp: showroomSql("whatsapp") } as const;
 
-/** The same statements for both; `channel` is one of two fixed words, never input. */
-const statements = (channel: CheckedChannel) => ({
-  // Locked, so that it can't change between reading it and using it.
-  showroom: `SELECT name, ${channel} AS address, ${channel}_version AS version
-               FROM showrooms WHERE id = $1 FOR SHARE`,
-  start: `
-    INSERT INTO showroom_${channel}_checks
-      (showroom_id, ${channel}, ${channel}_version, code_hash, created_by)
-    VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-  // Only the latest code counts, for a day, and only while the address hasn't been changed.
-  latest: `
-    SELECT id, code_hash, tries < ${String(MAX_TRIES)} AND confirmed_at IS NULL
-           AND ${channel}_version = $2 AND created_at > now() - interval '1 day' AS usable
-      FROM showroom_${channel}_checks WHERE showroom_id = $1
-     ORDER BY id DESC LIMIT 1 FOR UPDATE`,
-  wrong: `UPDATE showroom_${channel}_checks SET tries = tries + 1 WHERE id = $1`,
-  confirmed: `UPDATE showroom_${channel}_checks SET confirmed_at = now() WHERE id = $1`,
-});
-const SQL = { email: statements("email"), whatsapp: statements("whatsapp") } as const;
+const SQL_START = `
+  INSERT INTO showroom_email_checks (showroom_id, email, email_version, code_hash, created_by)
+  VALUES ($1, $2, $3, $4, $5) RETURNING id`;
+// Only the latest code counts, for a day, and only while the address hasn't been changed.
+const SQL_LATEST = `
+  SELECT id, code_hash, tries < ${String(MAX_TRIES)} AND confirmed_at IS NULL
+         AND email_version = $2 AND created_at > now() - interval '1 day' AS usable
+    FROM showroom_email_checks WHERE showroom_id = $1
+   ORDER BY id DESC LIMIT 1 FOR UPDATE`;
+const SQL_WRONG = `UPDATE showroom_email_checks SET tries = tries + 1 WHERE id = $1`;
+const SQL_CONFIRMED = `UPDATE showroom_email_checks SET confirmed_at = now() WHERE id = $1`;
+const SQL_STATE = `
+  INSERT INTO showroom_whatsapp_checks
+    (showroom_id, whatsapp, whatsapp_version, confirmed_how, created_by, confirmed_at)
+  VALUES ($1, $2, $3, $4, $5, now())`;
 
-// Who typed what the showroom has now: the last save that changed it. Showrooms saved before that
-// was recorded: everybody who ever saved them.
-const SQL_TYPED_BY = `
-  WITH saves AS (
-    SELECT id, created_by, coalesce(details->'contact' ? $2, false) AS typed FROM admin_activity
-     WHERE entity_type = 'showroom' AND entity_id = $1
-       AND action IN ('showroom.added', 'showroom.updated'))
-  SELECT coalesce((SELECT created_by = $3 FROM saves WHERE typed ORDER BY id DESC LIMIT 1),
-                  (SELECT bool_or(created_by = $3) FROM saves), false) AS own`;
+type ShowroomRow = { name: string; address: string | null; version: number; author: string | null };
+type Checkable = ContactToCheck & { version: number };
 
 export class PostgresContactCheckRepository implements ContactCheckRepository {
   constructor(
@@ -51,59 +51,81 @@ export class PostgresContactCheckRepository implements ContactCheckRepository {
     private readonly secondPerson: boolean,
   ) {}
 
-  start(
-    { channel, showroomId, codeHash, by }: ContactCheck,
+  startEmail(
+    { showroomId, codeHash, by }: EmailCheck,
     send: (contact: ContactToCheck, checkId: number) => Promise<void>,
   ): Promise<StartOutcome> {
     return withOpenAccount(this.pool, by, async (client) => {
-      const { rows } = await client.query<ShowroomRow>(SQL[channel].showroom, [showroomId]);
-      const showroom = rows[0];
-      if (!showroom) return "not_found";
-      const { name, address, version } = showroom;
-      if (address === null) return "no_address";
-      if (await this.isOwn(client, channel, showroomId, by)) return "own";
+      const found = await this.checkable(client, "email", showroomId, by);
+      if (typeof found === "string") return found;
+      const { name, address, version } = found;
       const values = [showroomId, address, version, codeHash, by];
-      const stored = await client.query<{ id: number }>(SQL[channel].start, values);
+      const stored = await client.query<{ id: number }>(SQL_START, values);
       await send({ name, address }, stored.rows[0]?.id ?? 0);
       return "sent";
     });
   }
 
-  confirm({ channel, showroomId, codeHash, by }: ContactCheck): Promise<ConfirmOutcome> {
-    const sql = SQL[channel];
+  confirmEmail({ showroomId, codeHash, by }: EmailCheck): Promise<ConfirmOutcome> {
     return withOpenAccount(this.pool, by, async (client) => {
-      const showroom = await client.query<ShowroomRow>(sql.showroom, [showroomId]);
-      if (!showroom.rows[0]) return "not_found";
-      if (await this.isOwn(client, channel, showroomId, by)) return "own";
+      const found = await this.checkable(client, "email", showroomId, by);
+      // An address that is gone has no code any more either.
+      if (found === "no_address") return "no_code";
+      if (typeof found === "string") return found;
       const { rows } = await client.query<{ id: number; code_hash: string; usable: boolean }>(
-        sql.latest,
-        [showroomId, showroom.rows[0].version],
+        SQL_LATEST,
+        [showroomId, found.version],
       );
       const check = rows[0];
       if (!check?.usable) return "no_code";
       if (check.code_hash !== codeHash) {
-        await client.query(sql.wrong, [check.id]);
+        await client.query(SQL_WRONG, [check.id]);
         return "wrong_code";
       }
-      await client.query(sql.confirmed, [check.id]);
-      await recordActivity(client, {
-        by,
-        action: `showroom.${channel}_confirmed`,
-        entity: "showroom",
-        entityId: showroomId,
-      });
+      await client.query(SQL_CONFIRMED, [check.id]);
+      await recordConfirmed(client, "email", showroomId, by);
       return "confirmed";
     });
   }
 
-  private async isOwn(
+  confirmWhatsApp({ showroomId, whatsapp, how, by }: WhatsAppStatement): Promise<StatementOutcome> {
+    return withOpenAccount(this.pool, by, async (client) => {
+      const found = await this.checkable(client, "whatsapp", showroomId, by);
+      if (typeof found === "string") return found;
+      if (found.address !== whatsapp) return "changed";
+      await client.query(SQL_STATE, [showroomId, whatsapp, found.version, how, by]);
+      await recordConfirmed(client, "whatsapp", showroomId, by);
+      return "confirmed";
+    });
+  }
+
+  /** What the showroom has now, if this person may confirm it. */
+  private async checkable(
     client: PoolClient,
     channel: CheckedChannel,
     showroomId: string,
     by: string,
-  ): Promise<boolean> {
-    if (!this.secondPerson) return false;
-    const { rows } = await client.query<{ own: boolean }>(SQL_TYPED_BY, [showroomId, channel, by]);
-    return rows[0]?.own ?? false;
+  ): Promise<Checkable | Refusal> {
+    const { rows } = await client.query<ShowroomRow>(SQL_SHOWROOM[channel], [showroomId]);
+    const showroom = rows[0];
+    if (!showroom) return "not_found";
+    const { name, address, version, author } = showroom;
+    if (address === null) return "no_address";
+    if (this.secondPerson && author === null) return "unknown_author";
+    if (this.secondPerson && author === by) return "own";
+    return { name, address, version };
   }
 }
+
+const recordConfirmed = (
+  client: PoolClient,
+  channel: CheckedChannel,
+  showroomId: string,
+  by: string,
+) =>
+  recordActivity(client, {
+    by,
+    action: `showroom.${channel}_confirmed`,
+    entity: "showroom",
+    entityId: showroomId,
+  });

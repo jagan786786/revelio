@@ -7,48 +7,54 @@ import { toast } from "sonner";
 import { usePermissions } from "@/features/account";
 import {
   adminKeys,
-  confirmShowroomContact,
+  confirmShowroomEmail,
+  confirmShowroomWhatsApp,
   sendShowroomEmailCode,
-  writeShowroomWhatsAppCode,
   type AdminShowroom,
   type CheckedChannel,
 } from "@/services/fairquote";
 
-/** Confirming a showroom's email address or WhatsApp number: send a code, enter what they read out. */
+/** The API's shortest answer to "how did you check it?". */
+const SHORTEST_HOW = 10;
+
+/** What the admin enters: the code from the email, or how they checked the WhatsApp number. */
+const CHANNELS = {
+  email: {
+    how: "by email",
+    clean: (text: string) => text.replace(/\D/g, "").slice(0, 6),
+    complete: (proof: string) => proof.length === 6,
+    confirm: (showroom: AdminShowroom, proof: string) => confirmShowroomEmail(showroom.id, proof),
+  },
+  whatsapp: {
+    how: "on WhatsApp",
+    clean: (text: string) => text,
+    complete: (proof: string) => proof.trim().length >= SHORTEST_HOW,
+    // With the number that is on the screen: another one, saved meanwhile, wasn't checked.
+    confirm: (showroom: AdminShowroom, proof: string) =>
+      confirmShowroomWhatsApp(showroom.id, showroom.whatsapp ?? "", proof.trim()),
+  },
+} as const;
+
+/** Confirming that a showroom's email address or WhatsApp number is really the showroom's. */
 export function useContactCheck(showroom: AdminShowroom, channel: CheckedChannel) {
   const { can } = usePermissions();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [code, setCode] = useState("");
+  const [proof, setProof] = useState("");
+  const { how, clean, complete, confirm } = CHANNELS[channel];
   const onError = (error: Error) => toast.error(error.message);
 
   const sending = useMutation({
-    mutationFn: async (tab: Window | null) => {
-      if (channel === "email") return sendShowroomEmailCode(showroom.id);
-      if (!tab) throw new Error("Your browser blocked the new tab. Allow it and try again.");
-      const { link } = await writeShowroomWhatsAppCode(showroom.id);
-      tab.opener = null;
-      tab.location.replace(link);
-    },
-    onSuccess: () =>
-      toast.success(
-        channel === "email"
-          ? `Code sent to ${showroom.email ?? ""}`
-          : "Send the message in WhatsApp, then ring the showroom.",
-      ),
-    onError: (error, tab) => {
-      tab?.close();
-      onError(error);
-    },
+    mutationFn: () => sendShowroomEmailCode(showroom.id),
+    onSuccess: () => toast.success(`Code sent to ${showroom.email ?? ""}`),
+    onError,
   });
   const confirming = useMutation({
-    mutationFn: () => confirmShowroomContact(showroom.id, channel, code),
+    mutationFn: () => confirm(showroom, proof),
     onSuccess: () => {
-      toast.success(
-        `Confirmed. ${showroom.name} can get buyers’ enquiries ${channel === "email" ? "by email" : "on WhatsApp"} now.`,
-      );
+      toast.success(`Confirmed. ${showroom.name} can get buyers’ enquiries ${how} now.`);
       setOpen(false);
-      setCode("");
+      setProof("");
       void queryClient.invalidateQueries({ queryKey: adminKeys.all });
     },
     onError,
@@ -59,11 +65,11 @@ export function useContactCheck(showroom: AdminShowroom, channel: CheckedChannel
     allowed: can("showroom-contacts:confirm"),
     open,
     toggle: () => setOpen((now) => !now),
-    code,
-    setCode: (value: string) => setCode(value.replace(/\D/g, "").slice(0, 6)),
+    proof,
+    setProof: (text: string) => setProof(clean(text)),
+    complete: complete(proof),
     busy: sending.isPending || confirming.isPending,
-    // The tab is opened by the click itself: browsers block one that opens after an answer.
-    send: () => sending.mutate(channel === "whatsapp" ? window.open("", "_blank") : null),
+    sendCode: () => sending.mutate(),
     confirm: () => confirming.mutate(),
   };
 }

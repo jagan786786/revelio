@@ -1,25 +1,38 @@
-/** REPOSITORY (interface): codes sent to showrooms' email addresses and WhatsApp numbers. */
+/** REPOSITORY (interface): is a showroom's email address or WhatsApp number really the showroom's? */
 export type CheckedChannel = "email" | "whatsapp";
 export type ContactToCheck = { name: string; address: string };
-/** `own`: refused, because this admin typed the address or number. */
-export type StartOutcome = "sent" | "not_found" | "no_address" | "own";
-export type ConfirmOutcome = "confirmed" | "wrong_code" | "no_code" | "not_found" | "own";
-export type ContactCheck = {
-  channel: CheckedChannel;
+
+/**
+ * Why nothing can be confirmed. `own`: this admin typed it. `unknown_author`: nobody is on record
+ * as having typed it, so we can't tell whether this admin did.
+ */
+export type Refusal = "not_found" | "no_address" | "own" | "unknown_author";
+export type StartOutcome = "sent" | Refusal;
+export type ConfirmOutcome = "confirmed" | "wrong_code" | "no_code" | Refusal;
+/** `changed`: the showroom has another number now than the one that was checked. */
+export type StatementOutcome = "confirmed" | "changed" | Refusal;
+
+export type EmailCheck = { showroomId: string; codeHash: string; by: string };
+export type WhatsAppStatement = {
   showroomId: string;
-  codeHash: string;
+  /** The number that was checked. */
+  whatsapp: string;
+  /** How, in the admin's words. */
+  how: string;
   by: string;
 };
 
 export interface ContactCheckRepository {
   /**
-   * Stores a new code for what the showroom has now, then calls `send`. If that throws, nothing is
-   * stored and the code before it still counts.
+   * Stores a new code for the address the showroom has now, then calls `send`. If that throws,
+   * nothing is stored and the code before it still counts.
    */
-  start(
-    check: ContactCheck,
+  startEmail(
+    check: EmailCheck,
     send: (contact: ContactToCheck, checkId: number) => Promise<void>,
   ): Promise<StartOutcome>;
   /** Compares with the latest code. Every wrong try counts, also of two at once. */
-  confirm(attempt: ContactCheck): Promise<ConfirmOutcome>;
+  confirmEmail(attempt: EmailCheck): Promise<ConfirmOutcome>;
+  /** Keeps an admin's word that they checked the number. */
+  confirmWhatsApp(statement: WhatsAppStatement): Promise<StatementOutcome>;
 }

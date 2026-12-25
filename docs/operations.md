@@ -103,9 +103,24 @@ themselves. So you need two accounts of two people: an editor who enters and an 
 two admins. While one person really does everything, set `SECOND_PERSON=off` on the API (it warns at
 start), and set it back as soon as there are two.
 
-The inbox offers a showroom's WhatsApp number only once it is confirmed, on Showrooms and cars:
-"Confirm it", "Send code" (you send the message in WhatsApp), then ring the showroom and enter the code.
-After migration 0019 none is confirmed yet.
+The inbox offers a showroom's WhatsApp number only once an admin has confirmed it, on Showrooms and
+cars: ring the showroom on a number you found somewhere else, ask for its WhatsApp number, then
+"Confirm it" and write down how you checked. We can't prove it for you: your word is what is kept.
+After migration 0020 none is confirmed yet.
+
+"We don't know who entered this": the showroom is from before that was recorded. One person opens it,
+checks the address and number, and saves; then another confirms.
+
+## Releasing with more than one API process
+
+Migrate, replace every API process, and only then put the new app out. Meanwhile:
+
+- An admin page of the older app can't confirm a WhatsApp number, and one that was open before still
+  writes to the number it shows. Ask staff to reload the page once the release is done.
+- The new app with an older API hides showrooms' WhatsApp numbers and email addresses in the inbox, and
+  "Send on WhatsApp" fails; nothing is sent.
+- An account closed through an older API is finished by the newer one, when it starts and once a day.
+  Restart one API process when the last older one is gone, and it is done at once.
 
 ## Check by hand
 

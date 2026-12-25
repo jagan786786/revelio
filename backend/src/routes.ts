@@ -24,8 +24,8 @@
  *   POST /v1/admin/showrooms             catalogue   admin: add a showroom
  *   PUT  /v1/admin/showrooms/:showroomId catalogue   admin: edit or deactivate a showroom
  *   POST /v1/admin/showrooms/:showroomId/email-check  catalogue  admin: send a code to its email
- *   POST /v1/admin/showrooms/:showroomId/whatsapp-check  catalogue  admin: write one for WhatsApp
- *   POST /v1/admin/showrooms/:showroomId/{email,whatsapp}-check/confirm  catalogue  admin: the code
+ *   POST /v1/admin/showrooms/:showroomId/email-check/confirm  catalogue  admin: the code
+ *   POST /v1/admin/showrooms/:showroomId/whatsapp-check  catalogue  admin: how the number was checked
  *   GET  /v1/admin/variants              catalogue   admin: every car, offered or not
  *   POST /v1/admin/variants              catalogue   admin: add a car
  *   PUT  /v1/admin/variants/:variantId   catalogue   admin: edit or hide a car
@@ -63,6 +63,7 @@
  *   GET  /v1/admin/enquiries/:enquiryId  enquiries   admin: one with notes and history
  *   PATCH /v1/admin/enquiries/:enquiryId enquiries   admin: mark sent / closed, reopen
  *   POST /v1/admin/enquiries/:enquiryId/contact  enquiries  admin: a buyer's number (logged)
+ *   POST /v1/admin/enquiries/:enquiryId/whatsapp-message  enquiries  admin: write it to the showroom
  *   POST /v1/admin/enquiries/:enquiryId/notes  enquiries  admin: add a note
  *   POST /v1/webhooks/resend             enquiries   the email provider: an email came back
  *   PUT  /v1/price-checks                price-checks save a check (idempotent)

@@ -6,6 +6,7 @@
  * the buyer's request: the enquiry is already stored and can be forwarded again.
  */
 import {
+  EnquiryNotForWhatsAppError,
   EnquiryNotFoundError,
   EnquiryShowroomNotFoundError,
   EnquiryStatusNotAllowedError,
@@ -29,6 +30,7 @@ import {
   type ShowroomDirectory,
 } from "../models/enquiry.model.js";
 import { toPage } from "../../../shared/http/paging.js";
+import { whatsAppToShowroom } from "../alerts/enquiry-text.js";
 import type { EnquiryRepository } from "../repositories/enquiry.repository.js";
 
 const LIST_LIMIT = 50;
@@ -117,11 +119,46 @@ export class EnquiryService {
     return { phone };
   }
 
+  /**
+   * A WhatsApp chat with the showroom, the enquiry written out in it. Made here and not from what the
+   * inbox shows: that page can be hours old, and the number changed or no longer confirmed.
+   */
+  async writeWhatsApp(enquiryId: string, by: string): Promise<{ link: string }> {
+    const enquiry = await this.repository.viewForWhatsApp(enquiryId, by, whatsAppAllowed);
+    if (!enquiry) throw new EnquiryNotFoundError(enquiryId);
+    return { link: whatsAppToShowroom(enquiry, confirmedWhatsApp(enquiry)) };
+  }
+
   async addNote(enquiryId: string, body: string, by: string): Promise<EnquiryNote> {
     const note = await this.repository.addNote(enquiryId, body, by);
     if (!note) throw new EnquiryNotFoundError(enquiryId);
     return note;
   }
+}
+
+function whatsAppAllowed(enquiry: AdminEnquiry): void {
+  if (!enquiry.consentedAt) {
+    throw new EnquiryNotForWhatsAppError(
+      "no_consent",
+      "There is no consent on record for this enquiry, so it can't be shared.",
+    );
+  }
+  if (enquiry.status !== "new") {
+    throw new EnquiryNotForWhatsAppError(
+      "not_waiting",
+      "This enquiry has already been passed on or closed. Reload the inbox.",
+    );
+  }
+  confirmedWhatsApp(enquiry);
+}
+
+function confirmedWhatsApp({ showroomContact }: AdminEnquiry): string {
+  const { whatsapp, whatsappConfirmed } = showroomContact;
+  if (whatsapp !== null && whatsappConfirmed) return whatsapp;
+  throw new EnquiryNotForWhatsAppError(
+    "whatsapp_not_confirmed",
+    "This showroom has no confirmed WhatsApp number any more. Reload the inbox.",
+  );
 }
 
 function sameRequest(stored: Enquiry, input: NewEnquiry): boolean {

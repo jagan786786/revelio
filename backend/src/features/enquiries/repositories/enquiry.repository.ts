@@ -33,6 +33,15 @@ export interface EnquiryRepository {
   findDetail(enquiryId: string): Promise<EnquiryDetail | null>;
   /** The buyer's number; `by` having seen it is logged with it. Null when not found. */
   viewPhone(enquiryId: string, by: string): Promise<string | null>;
+  /**
+   * The enquiry with the buyer's number, for `by` to send to the showroom's WhatsApp number; that is
+   * logged. `check` sees it as it is now and throws if it may not go there; then nothing is logged.
+   */
+  viewForWhatsApp(
+    enquiryId: string,
+    by: string,
+    check: (enquiry: AdminEnquiry) => void,
+  ): Promise<AdminEnquiry | null>;
   /** Null when there is no such enquiry. */
   addNote(enquiryId: string, body: string, by: string): Promise<EnquiryNote | null>;
   /**

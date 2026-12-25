@@ -1,7 +1,10 @@
 /**
  * SERVICE: is this email address or WhatsApp number really the showroom's? Buyers' names and numbers
- * go there, so what was only typed in isn't enough. A code goes to it; an admin (not the one who
- * typed it) rings the showroom, which reads it out; entering it confirms the address.
+ * go there, so what was only typed in isn't enough. Never confirmed by the admin who typed it.
+ *
+ * Email: we send a code there; the admin rings the showroom, which reads it out.
+ * WhatsApp: we can't send anything without a Meta business account, and a code the admin sends is
+ * one the admin already knows. So it is what it is: the admin's word, with how they checked it.
  */
 import { createHash, randomInt } from "node:crypto";
 import { EmailRefusedError, type EmailSender } from "../../../shared/email/email-sender.js";
@@ -10,8 +13,8 @@ import { CatalogueShowroomNotFoundError, ContactCheckError } from "../errors/cat
 import type {
   CheckedChannel,
   ContactCheckRepository,
-  ContactToCheck,
-  StartOutcome,
+  Refusal,
+  WhatsAppStatement,
 } from "../repositories/contact-check.repository.js";
 
 const WORDS = { email: "email address", whatsapp: "WhatsApp number" } as const;
@@ -20,11 +23,11 @@ const newCode = () => String(randomInt(1_000_000)).padStart(6, "0");
 const hash = (showroomId: string, code: string) =>
   createHash("sha256").update(`${showroomId}:${code}`).digest("hex");
 
-const message = (name: string, where: string, code: string) =>
+const message = (name: string, code: string) =>
   [
     `Hello ${name},`,
     "",
-    `FairQuote would like to send you car buyers' enquiries at this ${where}, each with the`,
+    "FairQuote would like to send you car buyers' enquiries at this email address, each with the",
     "buyer's name and number.",
     "",
     `Your code: ${code}`,
@@ -46,12 +49,14 @@ export class ContactCheckService {
     if (!email) {
       throw httpErrors.serviceUnavailable("email_off", "Email isn't set up on this server.");
     }
-    await this.start("email", showroomId, by, async ({ name, address }, code, checkId) => {
+    const code = newCode();
+    const check = { showroomId, codeHash: hash(showroomId, code), by };
+    const outcome = await this.checks.startEmail(check, async ({ name, address }, checkId) => {
       try {
         await email.send({
           to: [address],
           subject: "FairQuote: please confirm this address",
-          text: message(name, WORDS.email, code),
+          text: message(name, code),
           idempotencyKey: `showroom-email-check-${String(checkId)}`,
         });
       } catch (error) {
@@ -62,30 +67,13 @@ export class ContactCheckService {
         );
       }
     });
+    if (outcome !== "sent") throw refusal(outcome, "email", showroomId);
   }
 
-  /**
-   * A WhatsApp chat with the code written out, for the admin to send: we can't send it ourselves
-   * without a Meta business account.
-   */
-  async writeWhatsAppCode(showroomId: string, by: string): Promise<{ link: string }> {
-    let link = "";
-    await this.start("whatsapp", showroomId, by, ({ name, address }, code) => {
-      const text = encodeURIComponent(message(name, WORDS.whatsapp, code));
-      link = `https://wa.me/${address.replace(/\D/g, "")}?text=${text}`;
-      return Promise.resolve();
-    });
-    return { link };
-  }
-
-  async confirm(
-    channel: CheckedChannel,
-    showroomId: string,
-    code: string,
-    by: string,
-  ): Promise<void> {
-    const codeHash = hash(showroomId, code);
-    const outcome = await this.checks.confirm({ channel, showroomId, codeHash, by });
+  async confirmEmail(showroomId: string, code: string, by: string): Promise<void> {
+    const check = { showroomId, codeHash: hash(showroomId, code), by };
+    const outcome = await this.checks.confirmEmail(check);
+    if (outcome === "confirmed") return;
     if (outcome === "wrong_code") {
       throw new ContactCheckError("wrong_code", "That isn't the latest code we sent there.");
     }
@@ -95,36 +83,39 @@ export class ContactCheckService {
         "There is no code to confirm any more. Send a new one.",
       );
     }
-    if (outcome !== "confirmed") throw refusal(outcome, channel, showroomId);
+    throw refusal(outcome, "email", showroomId);
   }
 
-  private async start(
-    channel: CheckedChannel,
-    showroomId: string,
-    by: string,
-    send: (contact: ContactToCheck, code: string, checkId: number) => Promise<void>,
-  ): Promise<void> {
-    const code = newCode();
-    const outcome = await this.checks.start(
-      { channel, showroomId, codeHash: hash(showroomId, code), by },
-      (contact, checkId) => send(contact, code, checkId),
-    );
-    if (outcome !== "sent") throw refusal(outcome, channel, showroomId);
+  /** The admin says that they checked the number, and how. */
+  async confirmWhatsApp(statement: WhatsAppStatement): Promise<void> {
+    const outcome = await this.checks.confirmWhatsApp(statement);
+    if (outcome === "confirmed") return;
+    if (outcome === "changed") {
+      throw new ContactCheckError(
+        "contact_changed",
+        "This showroom has another WhatsApp number now. Reload the page and check that one.",
+      );
+    }
+    throw refusal(outcome, "whatsapp", statement.showroomId);
   }
 }
 
-function refusal(
-  outcome: Exclude<StartOutcome, "sent">,
-  channel: CheckedChannel,
-  showroomId: string,
-): Error {
+function refusal(outcome: Refusal, channel: CheckedChannel, showroomId: string): Error {
   const what = WORDS[channel];
-  if (outcome === "not_found") return new CatalogueShowroomNotFoundError(showroomId);
-  if (outcome === "no_address") {
-    return new ContactCheckError("no_address", `This showroom has no ${what}. Add it first.`);
+  switch (outcome) {
+    case "not_found":
+      return new CatalogueShowroomNotFoundError(showroomId);
+    case "no_address":
+      return new ContactCheckError("no_address", `This showroom has no ${what}. Add it first.`);
+    case "own":
+      return new ContactCheckError(
+        "own_entry",
+        `You entered this ${what}, so another admin has to confirm it.`,
+      );
+    case "unknown_author":
+      return new ContactCheckError(
+        "unknown_author",
+        `We don't know who entered this ${what}. One person opens the showroom, checks it and saves; then another admin can confirm it.`,
+      );
   }
-  return new ContactCheckError(
-    "own_entry",
-    `You entered this ${what}, so another admin has to confirm it.`,
-  );
 }

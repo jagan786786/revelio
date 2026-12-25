@@ -2,13 +2,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const api = vi.hoisted(() => ({ send: vi.fn(), confirm: vi.fn(), write: vi.fn(), allowed: true }));
+const api = vi.hoisted(() => ({ send: vi.fn(), confirm: vi.fn(), state: vi.fn(), allowed: true }));
 vi.mock("@/features/account", () => ({ usePermissions: () => ({ can: () => api.allowed }) }));
 vi.mock("@/services/fairquote", async (original) => ({
   ...(await original<object>()),
   sendShowroomEmailCode: api.send,
-  writeShowroomWhatsAppCode: api.write,
-  confirmShowroomContact: api.confirm,
+  confirmShowroomEmail: api.confirm,
+  confirmShowroomWhatsApp: api.state,
 }));
 
 import { ContactCheck } from "@/features/admin-catalogue/components/contact-check";
@@ -31,6 +31,7 @@ const show = (over?: Partial<AdminShowroom>, channel: CheckedChannel = "email") 
 beforeEach(() => {
   api.send.mockReset().mockResolvedValue(undefined);
   api.confirm.mockReset().mockResolvedValue(undefined);
+  api.state.mockReset().mockResolvedValue(undefined);
 });
 
 describe("a showroom's email address in the list", () => {
@@ -48,23 +49,27 @@ describe("a showroom's email address in the list", () => {
     });
     await waitFor(() => expect((confirm as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(confirm);
-    await waitFor(() => expect(api.confirm).toHaveBeenCalledWith("deccan-auto", "email", "123456"));
+    await waitFor(() => expect(api.confirm).toHaveBeenCalledWith("deccan-auto", "123456"));
   });
 
-  it("opens WhatsApp with the code written out, and closes the tab when it is refused", async () => {
-    const tab = { opener: {}, location: { replace: vi.fn() }, close: vi.fn() };
-    vi.stubGlobal("open", () => tab);
-    api.write.mockResolvedValueOnce({ link: "https://wa.me/919849012302?text=code" });
+  it("a WhatsApp number is confirmed by saying how it was checked", async () => {
     show({ whatsapp: "+919849012302", whatsappConfirmed: false }, "whatsapp");
     fireEvent.click(screen.getByRole("button", { name: /^Confirm the WhatsApp number/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    expect(screen.queryByRole("button", { name: "Send code" })).toBeNull();
+    const confirm = screen.getByRole("button", { name: "Confirm" });
+    const how = screen.getByLabelText("How you checked the WhatsApp number of Deccan Auto");
+    fireEvent.change(how, { target: { value: "yes" } });
+    expect((confirm as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(how, { target: { value: "Rang the number on the brand's site " } });
+    fireEvent.click(confirm);
+    // With the number that was on the screen.
     await waitFor(() =>
-      expect(tab.location.replace).toHaveBeenCalledWith("https://wa.me/919849012302?text=code"),
+      expect(api.state).toHaveBeenCalledWith(
+        "deccan-auto",
+        "+919849012302",
+        "Rang the number on the brand's site",
+      ),
     );
-    api.write.mockRejectedValueOnce(new Error("You entered this WhatsApp number"));
-    await waitFor(() => fireEvent.click(screen.getByRole("button", { name: "Send code" })));
-    await waitFor(() => expect(tab.close).toHaveBeenCalled());
-    vi.unstubAllGlobals();
   });
 
   it("an editor sees that an admin has to confirm it", () => {

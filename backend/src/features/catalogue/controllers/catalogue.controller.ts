@@ -10,7 +10,7 @@ import { systemClock, todayInIndia, type Clock } from "../../../shared/utils/tim
 import { parseOrThrow } from "../../../shared/validation/parse.js";
 import {
   carBody,
-  contactCodeBody,
+  emailCodeBody,
   newPincodeBody,
   newRtoBody,
   newShowroomBody,
@@ -20,10 +20,10 @@ import {
   showroomBody,
   showroomIdParams,
   variantIdParams,
+  whatsAppStatementBody,
 } from "../dto/catalogue.request.js";
 import type { CatalogueImporter, ImportKind } from "../repositories/catalogue-import.repository.js";
 import type { AreaRepository } from "../repositories/area.repository.js";
-import type { CheckedChannel } from "../repositories/contact-check.repository.js";
 import type { ContactCheckService } from "../services/contact-check.service.js";
 import type { CatalogueService } from "../services/catalogue.service.js";
 
@@ -71,21 +71,22 @@ export class CatalogueController {
     return reply.code(204).send();
   };
 
-  /** POST /v1/admin/showrooms/:showroomId/whatsapp-check: a chat with a code in it, to be sent. */
-  writeWhatsAppCode = async (request: FastifyRequest, reply: FastifyReply) => {
+  /** POST /v1/admin/showrooms/:showroomId/email-check/confirm { code } */
+  confirmEmail = async (request: FastifyRequest, reply: FastifyReply) => {
     const { showroomId } = parseOrThrow(showroomIdParams, request.params);
-    const { userId } = principalOf(request);
-    return created(reply, await this.contactCheck.writeWhatsAppCode(showroomId, userId));
+    const { code } = parseOrThrow(emailCodeBody, request.body);
+    await this.contactCheck.confirmEmail(showroomId, code, principalOf(request).userId);
+    return reply.code(204).send();
   };
 
-  /** POST /v1/admin/showrooms/:showroomId/{email,whatsapp}-check/confirm { code } */
-  confirmContact =
-    (channel: CheckedChannel) => async (request: FastifyRequest, reply: FastifyReply) => {
-      const { showroomId } = parseOrThrow(showroomIdParams, request.params);
-      const { code } = parseOrThrow(contactCodeBody, request.body);
-      await this.contactCheck.confirm(channel, showroomId, code, principalOf(request).userId);
-      return reply.code(204).send();
-    };
+  /** POST /v1/admin/showrooms/:showroomId/whatsapp-check { whatsapp, how }: the admin's word */
+  confirmWhatsApp = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { showroomId } = parseOrThrow(showroomIdParams, request.params);
+    const checked = parseOrThrow(whatsAppStatementBody, request.body);
+    const { userId } = principalOf(request);
+    await this.contactCheck.confirmWhatsApp({ ...checked, showroomId, by: userId });
+    return reply.code(204).send();
+  };
 
   /** POST /v1/admin/variants */
   createVariant = async (request: FastifyRequest, reply: FastifyReply) => {

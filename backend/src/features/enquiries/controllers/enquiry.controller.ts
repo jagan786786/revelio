@@ -82,6 +82,13 @@ export class EnquiryController {
     return ok(reply, await this.service.viewContact(enquiryId, userId), cacheControl.noStore);
   };
 
+  /** POST /v1/admin/enquiries/:enquiryId/whatsapp-message: a chat with the showroom; logged */
+  writeWhatsApp = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { enquiryId } = parseOrThrow(enquiryIdParams, request.params);
+    const { userId } = principalOf(request);
+    return ok(reply, await this.service.writeWhatsApp(enquiryId, userId), cacheControl.noStore);
+  };
+
   /** POST /v1/admin/enquiries/:enquiryId/notes */
   addNote = async (request: FastifyRequest, reply: FastifyReply) => {
     const { enquiryId } = parseOrThrow(enquiryIdParams, request.params);

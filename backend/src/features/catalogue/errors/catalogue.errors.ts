@@ -106,7 +106,14 @@ export class UnknownStateError extends DomainError {
 export class ContactCheckError extends DomainError {
   readonly status = 409;
   constructor(
-    readonly code: "no_address" | "email_refused" | "own_entry" | "wrong_code" | "no_code",
+    readonly code:
+      | "no_address"
+      | "email_refused"
+      | "own_entry"
+      | "unknown_author"
+      | "contact_changed"
+      | "wrong_code"
+      | "no_code",
     message: string,
   ) {
     super(message);

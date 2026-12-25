@@ -33,13 +33,13 @@ export function createCatalogueApi(request: ApiRequest) {
       return request<void>(contactCheck(id, "email"), undefined, { method: "POST" });
     },
 
-    /** A WhatsApp chat with a code written out, to be sent by the admin. */
-    writeShowroomWhatsAppCode(id: string): Promise<{ link: string }> {
-      return request<{ link: string }>(contactCheck(id, "whatsapp"), undefined, { method: "POST" });
+    confirmShowroomEmail(id: string, code: string): Promise<void> {
+      return request<void>(`${contactCheck(id, "email")}/confirm`, { code });
     },
 
-    confirmShowroomContact(id: string, channel: CheckedChannel, code: string): Promise<void> {
-      return request<void>(`${contactCheck(id, channel)}/confirm`, { code });
+    /** The admin's word that they checked this number, and how. */
+    confirmShowroomWhatsApp(id: string, whatsapp: string, how: string): Promise<void> {
+      return request<void>(contactCheck(id, "whatsapp"), { whatsapp, how });
     },
 
     /** Replaces every editable field (PUT); refused if someone else saved since `version`. */

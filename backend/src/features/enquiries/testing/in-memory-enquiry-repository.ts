@@ -108,6 +108,16 @@ export class InMemoryEnquiryRepository implements EnquiryRepository {
     return Promise.resolve(this.find(enquiryId)?.enquiry.phone ?? null);
   }
 
+  async viewForWhatsApp(
+    enquiryId: string,
+    _by: string,
+    check: (enquiry: AdminEnquiry) => void,
+  ): Promise<AdminEnquiry | null> {
+    const enquiry = await this.findForAdmin(enquiryId);
+    if (enquiry) check(enquiry);
+    return enquiry;
+  }
+
   addNote(enquiryId: string, body: string, by: string): Promise<EnquiryNote | null> {
     const entry = this.find(enquiryId);
     if (!entry) return Promise.resolve(null);

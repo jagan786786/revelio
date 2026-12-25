@@ -1,5 +1,7 @@
 import {
   safeContactLinks,
+  toAdminEnquiry,
+  type ApiAdminEnquiry,
   toEnquiryReceipt,
 } from "@/services/fairquote/enquiries/enquiries.mapper";
 import { describe, expect, it } from "vitest";
@@ -31,5 +33,19 @@ describe("contact links", () => {
       contactLinks: { call: "tel:+914012345678", whatsapp: null, email: null },
     });
     expect(receipt.reference).toBe("AB12CD34");
+  });
+});
+
+describe("a showroom's contact in the inbox", () => {
+  const contact = { phone: "+914012345678", whatsapp: "+919849012302", email: null };
+  const read = (showroomContact: object) =>
+    toAdminEnquiry({ showroomContact } as ApiAdminEnquiry).showroomContact;
+
+  it("is held back when an older API doesn't say whether it was confirmed", () => {
+    expect(read(contact)).toEqual({ ...contact, whatsapp: null, unconfirmed: ["whatsapp"] });
+  });
+
+  it("is shown as sent by an API that holds back unconfirmed ones itself", () => {
+    expect(read({ ...contact, unconfirmed: [] })).toEqual({ ...contact, unconfirmed: [] });
   });
 });

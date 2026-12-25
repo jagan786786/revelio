@@ -256,6 +256,28 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
     });
   }
 
+  viewForWhatsApp(
+    enquiryId: string,
+    by: string,
+    check: (enquiry: AdminEnquiry) => void,
+  ): Promise<AdminEnquiry | null> {
+    return withOpenAccount(this.pool, by, async (client) => {
+      const { rows } = await client.query<AdminEnquiryRow>(SQL_ONE, [enquiryId]);
+      if (!rows[0]) return null;
+      const enquiry = toAdminEnquiry(rows[0]);
+      check(enquiry);
+      await recordActivity(client, {
+        by,
+        action: "enquiry.contact_viewed",
+        entity: "enquiry",
+        entityId: enquiryId,
+        // The showroom's number, not the buyer's: where these details were meant to go.
+        details: { via: "whatsapp", to: enquiry.showroomContact.whatsapp },
+      });
+      return enquiry;
+    });
+  }
+
   addNote(enquiryId: string, body: string, by: string): Promise<EnquiryNote | null> {
     return withOpenAccount(this.pool, by, async (client) => {
       const { rows } = await client.query<EnquiryNote>(SQL_ADD_NOTE, [enquiryId, body, by]);
