@@ -9,11 +9,13 @@ import { lockOpenAccounts, withOpenAccount } from "../../../shared/database/open
 import { withTransaction } from "../../../shared/database/transaction.js";
 import { quoteVersions } from "../../../shared/database/quote-versions.js";
 import { quoteForBuyer } from "../../../shared/database/quote-for-buyer.js";
-import { visibleOffer } from "../../../shared/database/visible-offer.js";
+import { offerOnShow, visibleOffer } from "../../../shared/database/visible-offer.js";
+import { formatPaise, paise } from "../../../shared/utils/money.js";
 import { NEARBY_RADIUS_KM } from "../../../shared/domain/nearby.js";
 import {
   DEFAULT_PREFERENCES,
   NEW_QUOTE_LOOKBACK_DAYS,
+  type LowerPriceFound,
   type NewNotification,
   type Notification,
   type NotificationPreferences,
@@ -49,6 +51,12 @@ const SQL_PREFERENCES = `
   SELECT price_drops, enquiry_updates, weekly_digest, whatsapp_tips
     FROM notification_preferences WHERE user_id = $1 AND deleted_at IS NULL`;
 
+// Price alerts turned off or on for everything: like doing it car by car.
+const SQL_END_SUBSCRIPTIONS = `
+  UPDATE wishlist_items SET subscription = subscription + 1
+   WHERE user_id = $1 AND price_alerts AND deleted_at IS NULL
+     AND $2 <> coalesce((SELECT price_drops FROM notification_preferences
+                          WHERE user_id = $1 AND deleted_at IS NULL), true)`;
 const SQL_SAVE_PREFERENCES = `
   INSERT INTO notification_preferences
     (user_id, price_drops, enquiry_updates, weekly_digest, whatsapp_tips)
@@ -65,6 +73,42 @@ const SQL_ENQUIRY_UPDATE = `
                     WHERE user_id = $1 AND deleted_at IS NULL), true)
   ON CONFLICT (user_id, dedupe_key) DO NOTHING`;
 
+const SQL_ADD = `
+  INSERT INTO notifications (user_id, kind, title, body, link, dedupe_key)
+  VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (user_id, dedupe_key) DO NOTHING`;
+
+// For the quote a buyer may have heard about already as a new one: that notification then says what
+// it means to them, instead of a second one. Only while their price alerts are on.
+const TODAY = "(now() AT TIME ZONE 'Asia/Kolkata')";
+// Checked again now, not only when the alert was stored: the same subscription is still on, and this
+// is still the lowest price. Locked, so that turning alerts off either comes first and is seen, or
+// waits until the notification is there.
+const SQL_STILL_WANTED = `
+  SELECT 1 FROM wishlist_items
+   WHERE user_id = $1 AND variant_id = $2 AND pincode = $3 AND subscription = $4
+     AND lowest_paise = $5 AND price_alerts AND deleted_at IS NULL
+     FOR SHARE`;
+const SQL_LOWER_PRICE = `
+  INSERT INTO notifications (user_id, kind, title, body, link, dedupe_key)
+  SELECT $1, 'lower_price',
+         left(concat('Lower price: ', b.name, ' ', m.name, ' ', v.name), 140),
+         left(concat(s.name, ', ', s.area, ' now quotes ', $9::text, ' on-road, ', $8::text, ' less than the lowest price before.'), 500),
+         concat('/compare?car=', v.id, '&pincode=', $4::text, '&buyer=', $5::text,
+                '&payment=', $6::text, '&radius=', $7::int, '&offer=', o.id),
+         'new_quote:' || o.id
+    FROM showroom_offers o
+    JOIN showrooms s ON s.id = o.showroom_id
+    JOIN variants v ON v.id = o.variant_id
+    JOIN models m ON m.id = v.model_id
+    JOIN brands b ON b.id = m.brand_id
+   WHERE o.id = $2 AND o.variant_id = $3 AND ${offerOnShow(TODAY, "$10")}
+     AND coalesce((SELECT price_drops FROM notification_preferences
+                    WHERE user_id = $1 AND deleted_at IS NULL), true)
+  ON CONFLICT (user_id, dedupe_key) DO UPDATE
+    SET kind = EXCLUDED.kind, title = EXCLUDED.title, body = EXCLUDED.body, link = EXCLUDED.link,
+        read_at = NULL
+  WHERE notifications.kind = 'new_quote'`;
+
 const SQL_PRICED = `
   SELECT DISTINCT user_id FROM price_checks
    WHERE variant_id = $1 AND deleted_at IS NULL
@@ -75,7 +119,6 @@ const SQL_PRICED = `
 // one they would see on the page the alert opens (visible-offer; $7 = the age limit), at a
 // showroom that is listed, and only for the kinds of buyer who get to see this one of its quotes. The link carries the check it is about (their latest here), the same
 // distance, and the quote, so the page can point it out or say what became of it. $6 = the buyers whose accounts are open (and locked).
-const TODAY = "(now() AT TIME ZONE 'Asia/Kolkata')";
 // One at a time for a showroom's car, so that a quote and its correction see each other's alerts.
 const SQL_ONE_AT_A_TIME = `
   SELECT pg_advisory_xact_lock(hashtextextended(concat('new_quote:', $1::text, ':', $2::text), 0))`;
@@ -158,17 +201,47 @@ export class PostgresNotificationRepository implements NotificationRepository {
 
   async savePreferences(userId: string, p: NotificationPreferences): Promise<void> {
     const values = [userId, p.priceDrops, p.enquiryUpdates, p.weeklyDigest, p.whatsappTips];
-    await withOpenAccount(this.pool, userId, (client) =>
-      client.query(SQL_SAVE_PREFERENCES, values),
-    );
+    await withOpenAccount(this.pool, userId, async (client) => {
+      await client.query(SQL_END_SUBSCRIPTIONS, [userId, p.priceDrops]);
+      await client.query(SQL_SAVE_PREFERENCES, values);
+    });
   }
 
   async addEnquiryUpdate(userId: string, n: NewNotification): Promise<boolean> {
+    const values = [userId, n.title, n.body, n.link, n.dedupeKey];
+    return this.insertForOpen(userId, SQL_ENQUIRY_UPDATE, values);
+  }
+
+  /** Whatever their settings are: for an answer to something they asked. */
+  async add(userId: string, n: NewNotification): Promise<boolean> {
+    const values = [userId, n.kind, n.title, n.body, n.link, n.dedupeKey];
+    return this.insertForOpen(userId, SQL_ADD, values);
+  }
+
+  async addLowerPrice(event: LowerPriceFound): Promise<boolean> {
+    const { userId, offerId, variantId, pincode, ownerType, paymentMode } = event;
+    const { subscription, payablePaise } = event;
     return withTransaction(this.pool, async (client) => {
-      const open = await lockOpenAccounts(client, [userId]);
-      if (open.length === 0) return false; // closed since: nobody to tell
-      const values = [userId, n.title, n.body, n.link, n.dedupeKey];
-      const { rowCount } = await client.query(SQL_ENQUIRY_UPDATE, values);
+      if ((await lockOpenAccounts(client, [userId])).length === 0) return false;
+      const wanted = await client.query(SQL_STILL_WANTED, [
+        ...[userId, variantId, pincode, subscription, payablePaise],
+      ]);
+      if (wanted.rowCount === 0) return false;
+      const { rowCount } = await client.query(SQL_LOWER_PRICE, [
+        ...[userId, offerId, variantId, pincode, ownerType, paymentMode, NEARBY_RADIUS_KM],
+        formatPaise(paise(event.previousPaise - payablePaise)),
+        formatPaise(payablePaise),
+        this.hideQuotesAfterDays,
+      ]);
+      return (rowCount ?? 0) > 0;
+    });
+  }
+
+  /** Nothing for an account closed since. */
+  private insertForOpen(userId: string, sql: string, values: unknown[]): Promise<boolean> {
+    return withTransaction(this.pool, async (client) => {
+      if ((await lockOpenAccounts(client, [userId])).length === 0) return false;
+      const { rowCount } = await client.query(sql, values);
       return (rowCount ?? 0) > 0;
     });
   }

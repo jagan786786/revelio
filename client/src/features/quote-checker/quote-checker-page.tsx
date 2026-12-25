@@ -1,12 +1,17 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { Suspense } from "react";
 
+import { SaveQuote, savedQuoteHref } from "@/features/saved-quotes";
 import { PageHeader } from "@/components/shared/page-header";
+import { RestoreSavedQuote } from "./components/restore-saved-quote";
 import { PurchaseFromLink } from "./components/purchase-from-link";
 import { QuoteResult } from "./components/quote-result";
+import { NewerVersionNotice } from "./components/newer-version-notice";
 import { QuoteEntry } from "./components/quote-entry";
 import { useQuoteChecker } from "./hooks/use-quote-checker";
+import { useRevising } from "./hooks/use-revising";
 
 const copy = {
   entry: {
@@ -23,13 +28,21 @@ const copy = {
 
 export function QuoteCheckerPage() {
   const checker = useQuoteChecker();
+  const router = useRouter();
+  const { base, newer, loaded, keepMine, openNewer, saved } = useRevising(checker.restore);
   const { state, dispatch, problem, retry, loading, handleConfirm, variants, confirming } = checker;
+  // Another car is another quote.
+  const revising = base?.check.fair.variantId === state.quote.fair.variantId ? base : undefined;
   return (
     <>
       <Suspense fallback={null}>
         <PurchaseFromLink onFound={checker.startWith} />
+        <RestoreSavedQuote onLoaded={loaded} />
       </Suspense>
       <PageHeader {...copy[state.stage]} />
+      {newer && revising && (
+        <NewerVersionNotice newer={newer} onKeepMine={keepMine} onOpenNewer={openNewer} />
+      )}
       {state.stage === "entry" && (
         <QuoteEntry
           quote={state.quote}
@@ -45,7 +58,20 @@ export function QuoteCheckerPage() {
         />
       )}
       {state.stage === "result" && (
-        <QuoteResult quote={state.quote} onEdit={() => dispatch({ type: "edit" })} />
+        <QuoteResult
+          quote={state.quote}
+          onEdit={() => dispatch({ type: "edit" })}
+          keep={
+            <SaveQuote
+              check={state.quote}
+              revising={revising}
+              onSaved={(quote) => {
+                if (revising) saved(quote);
+                router.push(savedQuoteHref(quote.id));
+              }}
+            />
+          }
+        />
       )}
     </>
   );

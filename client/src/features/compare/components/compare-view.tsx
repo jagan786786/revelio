@@ -5,23 +5,29 @@ import {
   BadgeCheck,
   CircleHelp,
   Info,
+  List,
+  Map as MapIcon,
   MapPin,
   ShieldCheck,
   Store,
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { InfoNote } from "@/components/shared/info-note";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionCard } from "@/components/shared/section-card";
+import { SegmentedControl } from "@/components/shared/segmented-control";
 import { StatGrid, StatTile } from "@/components/shared/stat-tile";
 import { SourceNote } from "@/components/shared/source-note";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
 import { ContactShowroom } from "@/features/enquiries";
+import { ReportPrice } from "@/features/price-reports";
+import { ShortlistButton } from "@/features/wishlist";
 import { CoverageNote, PriceProblem } from "@/features/purchase";
 import { formatLakhs, formatRupees } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -33,6 +39,12 @@ import { ShowroomRow } from "./showroom-row";
 import { DEFAULT_RADIUS_KM } from "../hooks/use-compare-filters";
 import type { ComparePageState } from "../hooks/use-compare-page";
 
+/** With its library, only for those who open the map; it needs a browser to draw in. */
+const ShowroomMap = dynamic(() => import("./showroom-map"), {
+  ssr: false,
+  loading: () => <p className="p-6 text-sm text-muted-foreground">Loading the map…</p>,
+});
+
 /**
  * The compare screen, presentational half: renders what useComparePage() worked out and
  * reports clicks back. No fetching, no URL, no storage, so it is tested with plain props.
@@ -42,12 +54,15 @@ export function CompareView({ state }: { state: ComparePageState }) {
   const showrooms = data?.showrooms ?? [];
   const { range, verifiedCount, nearest, notListed } = summary;
   const { purchase } = filters;
+  const mapped = showrooms.some((showroom) => showroom.location);
+  const onMap = mapped && filters.view === "map";
 
   return (
     <>
       <PageHeader
         title="Showrooms"
         description={`On-road prices for the same car at dealers near ${origin.label}. Verified quotes and estimates are always labelled.`}
+        actions={<ShortlistButton purchase={purchase} />}
       />
       {showrooms.length > 0 && (
         <StatGrid className="mb-6">
@@ -134,9 +149,24 @@ export function CompareView({ state }: { state: ComparePageState }) {
             icon={Store}
             title={`${String(data.total)} ${data.total === 1 ? "showroom" : "showrooms"} near you`}
             description={`${data.variant.name} · lowest price first${notListed > 0 ? ` · the first ${String(showrooms.length)} of ${String(data.total)}` : ""}`}
+            aside={
+              mapped && (
+                <SegmentedControl
+                  label="Show as"
+                  hideLabel
+                  value={filters.view}
+                  onValueChange={filters.setView}
+                  options={[
+                    { value: "list", label: "List", icon: List },
+                    { value: "map", label: "Map", icon: MapIcon },
+                  ]}
+                />
+              )
+            }
             bodyClassName="p-0 sm:p-0"
           >
-            <ol className="divide-y">
+            {onMap && <ShowroomMap showrooms={showrooms} onOpen={state.openInList} />}
+            <ol className="divide-y" hidden={onMap}>
               {showrooms.map((showroom, index) => (
                 <ShowroomRow
                   key={showroom.id}
@@ -148,7 +178,20 @@ export function CompareView({ state }: { state: ComparePageState }) {
                   onToggle={() => toggle(showroom.id)}
                   contact={
                     showroom.contact && (
-                      <ContactShowroom showroom={showroom} variant={data.variant} />
+                      <div className="space-y-3">
+                        <ContactShowroom showroom={showroom} variant={data.variant} />
+                        {showroom.offerId !== undefined && (
+                          <ReportPrice
+                            subject={{
+                              purchase,
+                              on: { type: "showroom_quote", offerId: showroom.offerId },
+                              amounts: [
+                                { code: "total", label: "On-road price", amount: showroom.price },
+                              ],
+                            }}
+                          />
+                        )}
+                      </div>
                     )
                   }
                 />

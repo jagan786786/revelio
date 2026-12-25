@@ -99,6 +99,12 @@ backend/src/
 │   ├── overview/             GET /v1/admin/overview: what needs attention
 │   ├── team/                 /v1/admin/team: staff roles, kept in Clerk
 │   ├── price-checks/         a buyer's saved checks (idempotent upsert)
+│   ├── saved-quotes/         a buyer's named quotes; every version kept as it was
+│   ├── quote-comparison/     POST /v1/quote-comparisons   engine/ (which may be ranked, and why not)
+│   ├── price-reports/        "this amount is wrong", the reference, and our answer
+│   ├── wishlist/             the shortlist, and who hears about a lower price
+│   ├── finance/              POST /v1/loan-estimates   engine/ (whole paise)
+│   ├── ownership-cost/       POST /v1/ownership-estimates   uses the loan sum through a port
 │   ├── app-errors/           a page broke in a browser: log, count, alert
 │   ├── notifications/        in-app notifications + settings; listens to enquiries and showrooms
 │   └── health/               GET /healthz, /readyz, /metrics   index.ts, routes/, controllers/
@@ -118,6 +124,9 @@ backend/src/
     ├── monitoring/                   metrics.ts (counts, times), alert-monitor.ts, on-call.ts
     ├── email/email-sender.ts         sends email (through Brevo)
     ├── middleware/auth.ts            requireUser, requireRole, principalOf
+    ├── errors/idempotency.ts         one retry key, one change: a second use with other content is refused
+    ├── domain/offers-changed.ts      the event that a showroom's quotes on show may have changed
+    ├── domain/charge-lines.ts        the charges a quote can have, for every feature that reads one
     ├── errors/problem.ts             error → problem+json
     ├── errors/http-errors.ts         httpErrors.unauthorized(), .forbidden(), .notFound(), …
     ├── http/reply.ts                 ok(reply, body, cache), created(reply, body)
@@ -277,7 +286,8 @@ client/src/
 │   ├── (app)/                    signed-in shell: sidebar, top bar, mobile nav
 │   │   ├── page.tsx              → features/dashboard
 │   │   ├── calculator/ compare/ quote-checker/ negotiation-pack/ settings/ how-we-calculate/
-│   │   ├── notifications/  admin/ (home, prices, offers, enquiries, catalogue, areas, rules, team, activity)
+│   │   ├── saved-quotes/ quote-comparison/ price-reports/ wishlist/ costs/ budget/
+│   │   ├── notifications/  admin/ (home, prices, offers, price-reports, enquiries, catalogue, areas, rules, team, activity)
 │   └── (auth)/                   sign-in, sign-up, reset, sso-callback
 ├── features/
 │   ├── <feature>/
@@ -287,11 +297,13 @@ client/src/
 │   │   └── lib/
 │   ├── auth/  account/  purchase/ (what is being bought, showrooms near it)  dashboard/  calculator/  compare/  quote-checker/
 │   ├── negotiation-pack/  settings/  how-we-calculate/  enquiries/  notifications/  legal/
+│   ├── saved-quotes/  quote-comparison/  price-reports/  wishlist/  costs/ (loan, five years)  budget/
 │   └── admin-shell/ (shared by the admin pages)  admin-home/  admin-prices/  admin-offers/
-│       admin-enquiries/  admin-catalogue/  admin-areas/  admin-rules/  admin-team/  admin-activity/
+│       admin-enquiries/  admin-catalogue/  admin-areas/  admin-rules/  admin-team/  admin-activity/  admin-price-reports/
 ├── services/fairquote/           data layer (import only from "@/services/fairquote")
 │   ├── pricing/                  pricing.api.ts, pricing.mapper.ts, pricing.service.ts, pricing.queries.ts, pricing.types.ts, index.ts
 │   ├── quote-audit/  showrooms/  enquiries/  account/  notifications/  catalogue/  admin/  price-checks/
+│   ├── saved-quotes/  quote-comparison/  price-reports/  wishlist/  costs/
 │   ├── http/                     transport, bearer tokens, errors, currency helpers
 │   ├── config.ts  session.ts  live-api.ts  query-keys.ts  index.ts
 │   └── demo/                     demo-data.ts  demo-pricing.ts  telangana-rules.ts

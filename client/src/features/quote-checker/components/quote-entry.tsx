@@ -31,7 +31,7 @@ import {
   type CarVariant,
   type Purchase,
 } from "@/services/fairquote";
-import { AmountInput } from "./amount-input";
+import { AmountInput } from "@/components/shared/amount-input";
 
 type QuoteEntryProps = {
   quote: QuoteCheck;

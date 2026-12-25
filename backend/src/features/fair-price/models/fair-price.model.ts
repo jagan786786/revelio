@@ -55,3 +55,19 @@ export type FairPrice = {
   insurance: { low: Paise; high: Paise; source: string };
   onRoad: { low: Paise; high: Paise };
 };
+
+export type BudgetRequest = {
+  budget: Paise;
+  pincode: string;
+  ownerType: OwnerType;
+  paymentMode: PaymentMode;
+};
+export type BudgetMatch = {
+  variant: Variant;
+  onRoad: { low: Paise; high: Paise };
+  /** `partial`: only the low end of the range is within the budget. */
+  fit: "full" | "partial";
+  /** Since when the car has this ex-showroom price. */
+  priceFrom: IsoDate;
+};
+export type BudgetMatches = { asOf: IsoDate; matches: BudgetMatch[] };

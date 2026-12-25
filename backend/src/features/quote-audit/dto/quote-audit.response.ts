@@ -24,5 +24,6 @@ export function toQuoteAuditJson(audit: QuoteAudit) {
       fairPaise: audit.fairTotal,
       overchargePaise: audit.overcharge,
     },
+    missing: audit.missing,
   };
 }

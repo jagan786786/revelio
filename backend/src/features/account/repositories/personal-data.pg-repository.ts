@@ -38,6 +38,25 @@ export const PERSONAL_DATA_TABLES = Object.freeze({
               checked_at`,
     blank: [],
   },
+  saved_quotes: {
+    columns: `id, name, variant_id, current_version, created_at, updated_at`,
+    blank: ["name"],
+  },
+  saved_quote_versions: {
+    columns: `quote_id, version, pincode, owner_type, payment_mode, dealer_name, showroom_id,
+              quoted_on, expires_on, lines, discounts, payable_paise, audit, created_at`,
+    blank: ["dealer_name"],
+  },
+  price_reports: {
+    columns: `reference, variant_id, pincode, owner_type, payment_mode, offer_id, saved_quote_id,
+              saved_version, charge_code, shown_paise, expected_paise, message, status, answer,
+              created_at, status_changed_at`,
+    blank: ["message"],
+  },
+  wishlist_items: {
+    columns: `variant_id, pincode, owner_type, payment_mode, price_alerts, created_at`,
+    blank: [],
+  },
   notifications: { columns: `id, kind, title, body, link, read_at, created_at`, blank: [] },
   notification_preferences: {
     columns: `price_drops, enquiry_updates, weekly_digest, whatsapp_tips, updated_at`,
@@ -79,6 +98,7 @@ const SQL_UNLINK_TEAM_MEMBER = `
  */
 export const REVIEWED_TABLES = Object.freeze({
   offer_reviews: { by: "reviewer_id", columns: `id, offer_id, decision, reason, reviewed_at` },
+  price_reports: { by: "handled_by", columns: `reference, status, answer, status_changed_at` },
   tax_rules: { by: "reviewed_by", columns: `id, component, issuing_authority, reviewed_at` },
 } as const);
 

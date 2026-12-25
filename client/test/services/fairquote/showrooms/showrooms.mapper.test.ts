@@ -13,6 +13,7 @@ const row: ApiRankedShowroom = {
     id: "metro-motors",
     name: "Metro Motors",
     area: "Kondapur",
+    location: { latitude: 17.46, longitude: 78.36 },
     contact: { phone: "+914012345678", whatsapp: "+919849012345", email: null, website: null },
   },
   distanceKm: 3.2,

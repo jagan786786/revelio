@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+
 import { PageHeader } from "@/components/shared/page-header";
 import { NegotiationPackScreen } from "./components/negotiation-pack-screen";
 import { PrintButton } from "./components/print-button";
@@ -12,7 +14,10 @@ export function NegotiationPackPage() {
         className="print:hidden"
         actions={<PrintButton />}
       />
-      <NegotiationPackScreen />
+      {/* Which quote is read from the URL, which needs a Suspense boundary to prerender. */}
+      <Suspense>
+        <NegotiationPackScreen />
+      </Suspense>
     </>
   );
 }

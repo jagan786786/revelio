@@ -25,7 +25,21 @@ export function toAuditCode(lineId: string): string | null {
   return AUDIT_CODES.has(code) ? code : null;
 }
 
-export function toAuditedQuote(body: ApiQuoteAudit, quote: QuoteCheck): QuoteCheck {
+const NOT_DUE = {
+  label: "Another charge",
+  bucket: "fixed",
+  source: "Not a charge on this purchase",
+  explanation: "Nothing is due for this on your purchase, so ask what it is for.",
+} as const satisfies Partial<PriceLine>;
+
+/** The dealer's side of a quote: at least which charge, and how much (rupees). */
+export type QuotedLines = {
+  fair: Pick<QuoteCheck["fair"], "pincode">;
+  lines: (Pick<PriceLine, "id" | "dealerAmount"> & Partial<PriceLine>)[];
+};
+
+/** The dealer's amounts next to an audit of them, whenever that was made. */
+export function toAuditedQuote(body: ApiQuoteAudit, quote: QuotedLines): QuoteCheck {
   const fair = toFairPrice(body.fairPrice, quote.fair.pincode);
   const quoted = new Map(quote.lines.map((line) => [toAuditCode(line.id), line]));
   const overcharge = new Map(body.lines.map((line) => [line.code, toRupees(line.overchargePaise)]));
@@ -46,7 +60,7 @@ export function toAuditedQuote(body: ApiQuoteAudit, quote: QuoteCheck): QuoteChe
       // Quoted, but no longer a charge on this purchase: nothing is due.
       ...quote.lines
         .filter((line) => line.dealerAmount > 0 && !known.has(toAuditCode(line.id)))
-        .map((line) => auditedLine({ ...line, fairAmount: 0 })),
+        .map((line) => auditedLine({ ...NOT_DUE, ...line, fairAmount: 0 })),
     ],
   };
 }

@@ -1,3 +1,5 @@
+import { priceReports } from "../price-reports/price-reports.service";
+import type { ReportStatus } from "../price-reports/price-reports.types";
 import { listAdminShowrooms } from "../catalogue/catalogue.service";
 import { listInbox } from "../enquiries/enquiries.service";
 import { adminTools } from "./admin.service";
@@ -19,6 +21,7 @@ export const adminKeys = {
   areas: [...admin, "areas"] as const,
   rules: [...admin, "rules"] as const,
   team: [...admin, "team"] as const,
+  priceReports: [...admin, "price-reports"] as const,
   activity: [...admin, "activity"] as const,
 };
 
@@ -91,3 +94,9 @@ export const activityQuery = (entity: ActivityEntity | null) =>
   paged([...adminKeys.activity, entity], (after: number | null) =>
     adminTools().listActivity(entity, after),
   );
+
+export const staffReportsQuery = (status: ReportStatus | null) =>
+  paged([...adminKeys.priceReports, status], async (after: string | null) => {
+    const { reports, nextAfter } = await priceReports().listReports(status, after);
+    return { items: reports, nextAfter };
+  });

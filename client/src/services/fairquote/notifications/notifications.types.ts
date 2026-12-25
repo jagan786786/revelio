@@ -1,6 +1,6 @@
 export type AppNotification = {
   id: string;
-  kind: "enquiry_update" | "new_quote";
+  kind: "enquiry_update" | "new_quote" | "price_report" | "lower_price";
   title: string;
   body: string;
   /** An in-app path, or null. */

@@ -127,3 +127,12 @@ export const newVariantBody = z.strictObject({
   fuel: z.enum(FUELS),
   transmission: z.enum(TRANSMISSIONS),
 });
+
+/** POST /v1/nearest-pincode. Two decimals (about 1 km) are enough, so nothing finer is kept. */
+export const pointBody = z.strictObject({
+  latitude: z.number().min(6).max(38).transform(toTwoDecimals),
+  longitude: z.number().min(68).max(98).transform(toTwoDecimals),
+});
+function toTwoDecimals(degrees: number): number {
+  return Math.round(degrees * 100) / 100;
+}

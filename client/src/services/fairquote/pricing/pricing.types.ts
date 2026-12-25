@@ -99,3 +99,14 @@ export type RulesInForce = {
   rules: RuleInForce[];
   insurance: { lowPercent: number; highPercent: number; source: string } | null;
 };
+
+export type BudgetMatch = {
+  variant: CarVariant;
+  fairLow: number;
+  fairHigh: number;
+  /** Only the low end of the range is within the budget. */
+  partial: boolean;
+  /** Since when the car has this ex-showroom price. */
+  priceFrom: string;
+};
+export type BudgetMatches = { asOf: string; matches: BudgetMatch[] };

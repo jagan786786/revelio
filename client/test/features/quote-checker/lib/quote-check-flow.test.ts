@@ -117,3 +117,24 @@ describe("quote check flow", () => {
     expect(editing.quote.lines.every((line) => line.overcharge === undefined)).toBe(true);
   });
 });
+
+describe("a saved quote opened again", () => {
+  it("keeps every amount on it, ₹0 too, when the live fair prices arrive", () => {
+    const template = getQuoteForVariant();
+    const saved = {
+      ...template,
+      lines: template.lines.map((line, index) => ({
+        ...line,
+        dealerAmount: index === 0 ? 0 : 777,
+        overcharge: 5,
+      })),
+    };
+    const open = reducer(initialState, { type: "restored", quote: saved });
+    expect(open.stage).toBe("entry");
+    const after = reducer(open, { type: "templateLoaded", quote: template });
+    expect(after.quote.lines.map((line) => line.dealerAmount)).toEqual(
+      saved.lines.map((line) => line.dealerAmount),
+    );
+    expect(after.quote.lines.every((line) => line.overcharge === undefined)).toBe(true);
+  });
+});

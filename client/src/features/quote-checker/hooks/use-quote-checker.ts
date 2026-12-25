@@ -15,6 +15,7 @@ import {
   variantsQuery,
   type FairPriceInput,
   type Purchase,
+  type SavedQuote,
 } from "@/services/fairquote";
 import { initialState, reducer, sameQuestion } from "../lib/quote-check-flow";
 
@@ -58,6 +59,13 @@ export function useQuoteChecker() {
   const changeVariant = (variantId: string) => {
     choose({ variantId });
     dispatch({ type: "variantChanged", variantId });
+  };
+
+  /** Opens a saved quote to change it. */
+  const restore = ({ check }: SavedQuote) => {
+    const { variantId, pincode, ownerType, payment } = check.fair;
+    choose({ variantId, pincode, ownerType, payment });
+    dispatch({ type: "restored", quote: check });
   };
 
   const { variantId, pincode, ownerType, payment } = state.quote.fair;
@@ -104,6 +112,7 @@ export function useQuoteChecker() {
     state,
     dispatch,
     startWith,
+    restore,
     changeVariant,
     changePurchase,
     /** The fair prices for this car and purchase didn't load: why, and trying again. */

@@ -20,7 +20,10 @@ vi.mock("@/services/fairquote", async (original) => ({
   }),
 }));
 vi.mock("@clerk/nextjs", () => ({ useAuth: () => ({ sessionId: null }) }));
-vi.mock("@/features/account", () => ({ useAccount: () => ({ account: null }) }));
+vi.mock("@/features/account", () => ({
+  useAccount: () => ({ account: null }),
+  RequirePermission: () => null,
+}));
 vi.mock("@/features/enquiries", () => ({ ContactShowroom: () => null }));
 
 import { ComparePage } from "@/features/compare/compare-page";

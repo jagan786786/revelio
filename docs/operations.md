@@ -121,6 +121,18 @@ WhatsApp", then "Mark passed to showroom"). To let the API email the showrooms:
 An email that comes back later returns its enquiry to the inbox as new, with a note, and tells
 `ENQUIRY_ALERT_EMAILS` and the buyer, who had read that the showroom has it. Without step 4 it looks passed on. Enquiries made before you switched it on aren't emailed.
 
+## Reported prices
+
+Buyers can say that an amount is wrong, under a fair price, a quote audit or a showroom's quote. Look at **Reported prices**
+in the admin pages every working day; the buyer sees the status and is told when it changes.
+
+1. Look the amount up where it comes from (the price list, the rule, the showroom's proforma).
+2. Wrong: correct the price or quote on its own page first, then answer the report as "Corrected".
+   Right: "Checked, not changed", with the reason. The answer is what the buyer reads: no names, no documents.
+
+Quotes that buyers saved keep the amounts of the day they were saved. They can check one again at
+today's prices.
+
 ## Two people
 
 Nobody approves a quote, or confirms a showroom's email address or WhatsApp number, that they entered
@@ -144,6 +156,9 @@ Migrate, replace every API process, and only then put the new app out. Meanwhile
   writes to the number it shows. Ask staff to reload the page once the release is done.
 - The new app with an older API hides showrooms' WhatsApp numbers and email addresses in the inbox, and
   "Send on WhatsApp" fails; nothing is sent.
+- Shortlisted cars whose price nobody has looked at today are looked at every 10 minutes, so mostly just after midnight in India.
+- Migration 0021 starts the record of when showrooms were open. One that is closed at that moment counts as never open: buyers
+  can't report its old quotes.
 - An account closed through an older API is finished by the newer one, when it starts and once a day.
   Restart one API process when the last older one is gone, and it is done at once.
 

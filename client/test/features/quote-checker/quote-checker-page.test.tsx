@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { QuoteCheckProvider } from "@/providers/quote-check-provider";
 vi.mock("@clerk/nextjs", () => ({ useAuth: () => ({ sessionId: "sess_1" }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/features/account", () => ({ useAccount: () => ({ account: null }) }));
 
 import { purchaseHref } from "@/lib/purchase-link";

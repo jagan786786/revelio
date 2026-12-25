@@ -16,3 +16,6 @@ export type Pincode = {
   latitude: number;
   longitude: number;
 };
+
+export type GeoPoint = { latitude: number; longitude: number };
+export type NearestPincode = { pincode: string; locality: string };

@@ -60,7 +60,7 @@ export class InMemoryNotificationRepository implements NotificationRepository {
     let added = 0;
     for (const userId of this.pricedNearby[event.variantId] ?? []) {
       if (!(await this.getPreferences(userId)).priceDrops) continue;
-      const stored = this.add(userId, {
+      const stored = await this.add(userId, {
         kind: "new_quote",
         title: `New quote for ${event.variantId}`,
         body: `${event.showroomId} has a new on-road quote.`,
@@ -72,8 +72,14 @@ export class InMemoryNotificationRepository implements NotificationRepository {
     return added;
   }
 
-  private add(userId: string, n: NewNotification): boolean {
-    if (this.items.some((i) => i.userId === userId && i.dedupeKey === n.dedupeKey)) return false;
+  addLowerPrice(): Promise<boolean> {
+    throw new Error("needs a database: test it in an integration test");
+  }
+
+  add(userId: string, n: NewNotification): Promise<boolean> {
+    if (this.items.some((i) => i.userId === userId && i.dedupeKey === n.dedupeKey)) {
+      return Promise.resolve(false);
+    }
     this.items.push({
       ...n,
       id: randomUUID(),
@@ -81,6 +87,6 @@ export class InMemoryNotificationRepository implements NotificationRepository {
       readAt: null,
       createdAt: new Date().toISOString(),
     });
-    return true;
+    return Promise.resolve(true);
   }
 }

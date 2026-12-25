@@ -2,28 +2,17 @@
  * MODEL: a dealer's quote, line by line, and the audit of it. Plain data, no I/O.
  * Money is integer paise.
  */
+import type { LineCode } from "../../../shared/domain/charge-lines.js";
 import type { OwnerType, PaymentMode } from "../../../shared/domain/purchase.js";
 import type { Paise } from "../../../shared/utils/money.js";
 import type { IsoDate } from "../../../shared/utils/types.js";
 
-/** Charges fixed by the manufacturer or by law: the same at every showroom. */
-export const FIXED_LINE_CODES = [
-  "ex_showroom",
-  "road_tax",
-  "road_safety_cess",
-  "registration",
-  "hsrp",
-  "smart_card",
-  "tcs",
-  "hypothecation",
-] as const;
-/** A market price with a fair range: the buyer can buy it elsewhere. */
-export const RANGE_LINE_CODES = ["insurance"] as const;
-/** Dealer add-ons: never required to buy the car, so their fair amount is ₹0. */
-export const ADD_ON_LINE_CODES = ["accessories", "handling", "extended_warranty"] as const;
-
-export const LINE_CODES = [...FIXED_LINE_CODES, ...RANGE_LINE_CODES, ...ADD_ON_LINE_CODES] as const;
-export type LineCode = (typeof LINE_CODES)[number];
+export {
+  ADD_ON_LINE_CODES,
+  FIXED_LINE_CODES,
+  LINE_CODES,
+  type LineCode,
+} from "../../../shared/domain/charge-lines.js";
 export type LineKind = "fixed" | "range" | "add_on";
 
 /** Amounts within this of fair are rounding, not overcharging (₹500). */
@@ -65,6 +54,8 @@ export type QuoteAudit = {
   dealerTotal: Paise;
   fairTotal: Paise;
   overcharge: Paise;
+  /** Charges the buyer will have to pay that the quote doesn't list. */
+  missing: { code: string; label: string }[];
 };
 
 /**

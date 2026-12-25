@@ -13,6 +13,9 @@ export const PERMISSIONS = [
   "enquiries:create", // POST /v1/enquiries
   "enquiries:read-own", // GET /v1/enquiries
   "price-checks:own", // GET/PUT/DELETE /v1/price-checks
+  "saved-quotes:own", // /v1/saved-quotes, POST /v1/quote-comparisons
+  "price-reports:own", // POST/GET /v1/price-reports
+  "wishlist:own", // /v1/wishlist
   "notifications:own", // /v1/notifications, /v1/me/notification-preferences
   "prices:publish", // POST /v1/admin/ex-showroom-prices
   "offers:publish", // POST /v1/admin/showroom-offers
@@ -20,6 +23,7 @@ export const PERMISSIONS = [
   "catalogue:manage", // /v1/admin/showrooms, /v1/admin/variants
   "showroom-contacts:confirm", // /v1/admin/showrooms/:showroomId/{email,whatsapp}-check: who gets buyers' numbers
   "enquiries:manage", // /v1/admin/enquiries
+  "price-reports:manage", // /v1/admin/price-reports: which amounts are wrong, never who said so
   "rules:manage", // /v1/admin/tax-rules, /v1/admin/insurance-bands
   "team:manage", // /v1/admin/team
   "overview:read", // GET /v1/admin/overview
@@ -33,6 +37,9 @@ const BUYER: readonly Permission[] = Object.freeze([
   "enquiries:create",
   "enquiries:read-own",
   "price-checks:own",
+  "saved-quotes:own",
+  "price-reports:own",
+  "wishlist:own",
   "notifications:own",
 ] as const);
 
@@ -48,6 +55,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = O
     "prices:publish",
     "offers:publish",
     "catalogue:manage",
+    "price-reports:manage",
     "overview:read",
   ] as const),
   /** Handles enquiries, so sees buyers' contact details. Changes no prices. */
@@ -60,6 +68,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = O
     "catalogue:manage",
     "showroom-contacts:confirm",
     "enquiries:manage",
+    "price-reports:manage",
     "rules:manage",
     "team:manage",
     "overview:read",

@@ -12,6 +12,7 @@ import {
   Store,
 } from "lucide-react";
 import Link from "next/link";
+import { CardSkeleton } from "@/components/shared/card-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { InfoNote } from "@/components/shared/info-note";
 import { SectionCard } from "@/components/shared/section-card";
@@ -23,7 +24,23 @@ import { PackDocument } from "./pack-document";
 import { useNegotiationPack } from "../hooks/use-negotiation-pack";
 
 export function NegotiationPackScreen() {
-  const { usingSample, pack, nearby, sourceNote, copy, whatsappUrl } = useNegotiationPack();
+  const { opening, problem, usingSample, pack, nearby, sourceNote, copy, whatsappUrl } =
+    useNegotiationPack();
+  if (opening) return <CardSkeleton label="Opening your saved quote…" />;
+  if (problem) {
+    return (
+      <EmptyState
+        icon={FileCheck2}
+        title="We can’t open this quote"
+        description={problem}
+        action={
+          <Button asChild>
+            <Link href={routes.savedQuotes}>Your saved quotes</Link>
+          </Button>
+        }
+      />
+    );
+  }
   if (!pack) {
     return (
       <EmptyState

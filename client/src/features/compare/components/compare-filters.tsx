@@ -1,10 +1,7 @@
 "use client";
 
-import { useState } from "react";
-
 import { OwnerTypeField } from "@/components/shared/owner-type-field";
 import { SegmentedControl } from "@/components/shared/segmented-control";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -13,7 +10,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { PINCODE_PATTERN, type CarVariant, type FairPriceInput } from "@/services/fairquote";
+import { PincodeField } from "@/features/purchase";
+import type { CarVariant, FairPriceInput } from "@/services/fairquote";
 
 export const RADIUS_OPTIONS = [5, 10, 20] as const;
 
@@ -92,34 +90,6 @@ export function CompareFilters(props: CompareFiltersProps) {
           ]}
         />
       </div>
-    </div>
-  );
-}
-
-/** Applies a pincode once all six digits are there, so half of one is never looked up. */
-function PincodeField({
-  pincode,
-  onChange,
-}: {
-  pincode: string;
-  onChange: (pincode: string) => void;
-}) {
-  const [draft, setDraft] = useState(pincode);
-  return (
-    <div className="space-y-1.5 sm:w-28">
-      <Label htmlFor="compare-pincode">Pincode</Label>
-      <Input
-        id="compare-pincode"
-        inputMode="numeric"
-        maxLength={6}
-        value={draft}
-        onChange={(event) => {
-          const next = event.target.value.replace(/\D/g, "");
-          setDraft(next);
-          if (PINCODE_PATTERN.test(next) && next !== pincode) onChange(next);
-        }}
-        className="h-10 tabular-nums"
-      />
     </div>
   );
 }

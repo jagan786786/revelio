@@ -2,6 +2,7 @@
  * CONTROLLER: admin catalogue. Parses input, calls the service, shapes the reply.
  */
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { NEARBY_RADIUS_KM } from "../../../shared/domain/nearby.js";
 import { importBody } from "../../../shared/database/import-rows.js";
 import { cacheControl } from "../../../shared/http/cache.js";
 import { created, ok } from "../../../shared/http/reply.js";
@@ -11,6 +12,7 @@ import { parseOrThrow } from "../../../shared/validation/parse.js";
 import {
   carBody,
   emailCodeBody,
+  pointBody,
   newPincodeBody,
   newRtoBody,
   newShowroomBody,
@@ -40,6 +42,16 @@ export class CatalogueController {
   coverage = async (_request: FastifyRequest, reply: FastifyReply) => {
     const coverage = await this.areas.coverage(todayInIndia(this.clock()));
     return ok(reply, coverage, cacheControl.publicFor(60));
+  };
+
+  /**
+   * POST /v1/nearest-pincode { latitude, longitude }: null when we cover nothing near. A POST, so
+   * that where somebody is doesn't end up in an address, a log or a cache.
+   */
+  nearestPincode = async (request: FastifyRequest, reply: FastifyReply) => {
+    const point = parseOrThrow(pointBody, request.body);
+    const nearest = await this.areas.findNearest(point, NEARBY_RADIUS_KM);
+    return ok(reply, { nearest }, cacheControl.noStore);
   };
 
   /** GET /v1/admin/showrooms: every showroom, active or not. */

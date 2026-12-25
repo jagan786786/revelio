@@ -3,6 +3,7 @@
  * with these before the service sees it.
  */
 import { z } from "zod";
+import { amountPaise } from "../../../shared/validation/fields.js";
 import { OWNER_TYPES, PAYMENT_MODES } from "../models/fair-price.model.js";
 
 const isoDate = z.iso.date("must be a date like 2026-12-11");
@@ -15,6 +16,14 @@ export const fairPriceQuery = z.strictObject({
   ownerType: z.enum(OWNER_TYPES).default("individual"),
   paymentMode: z.enum(PAYMENT_MODES).default("cash"),
   asOf: isoDate.optional(),
+});
+
+/** GET /v1/budget-matches?budgetPaise=&pincode=&ownerType=&paymentMode= */
+export const budgetQuery = z.strictObject({
+  budgetPaise: z.coerce.number().pipe(amountPaise.min(1)),
+  pincode: fairPriceQuery.shape.pincode,
+  ownerType: fairPriceQuery.shape.ownerType,
+  paymentMode: fairPriceQuery.shape.paymentMode,
 });
 
 export type FairPriceQuery = z.output<typeof fairPriceQuery>;

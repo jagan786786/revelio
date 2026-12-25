@@ -15,6 +15,7 @@ import {
 import { quoteAuditRoutes } from "./routes/quote-audit.routes.js";
 
 export { auditQuote } from "./engine/audit-engine.js";
+export { toQuoteAuditJson } from "./dto/quote-audit.response.js";
 export type { FairPriceSource, QuoteLine } from "./models/quote-audit.model.js";
 export { QuoteAuditService } from "./services/quote-audit.service.js";
 

@@ -6,6 +6,7 @@ export type ApiVariant = {
   model: string;
   name: string;
   displayName: string;
+  fuel?: CarVariant["fuel"];
 };
 
 export function toVariant(api: ApiVariant, exShowroom = 0): CarVariant {
@@ -16,5 +17,6 @@ export function toVariant(api: ApiVariant, exShowroom = 0): CarVariant {
     variant: api.name,
     name: api.displayName,
     exShowroom,
+    ...(api.fuel && { fuel: api.fuel }),
   };
 }
