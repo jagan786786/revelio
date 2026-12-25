@@ -46,7 +46,7 @@ export function PrivacyPolicy({ business }: { business: Business }) {
             Our staff see an enquiry to pass it on. Each time one opens your number, it is recorded.
           </li>
           <li>
-            Companies that work for us: Clerk (accounts and sign-in), Resend (email), Cloudflare
+            Companies that work for us: Clerk (accounts and sign-in), Brevo (email), Cloudflare
             (keeps robots out at sign-up) and the companies that host our servers. Some of them
             handle data outside India.
           </li>

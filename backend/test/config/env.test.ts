@@ -19,7 +19,7 @@ describe("loadConfig", () => {
       rateLimitPerMinute: 60,
       rateLimitPerIpPerMinute: 600,
       email: null,
-      emailWebhookSecret: null,
+      emailWebhookToken: null,
       secondPerson: true,
       enquiryKeepDays: null,
       metricsToken: null,
@@ -62,9 +62,23 @@ describe("loadConfig", () => {
     [{ ...minimal, CORS_ALLOWED_ORIGINS: "not a url" }, "CORS_ALLOWED_ORIGINS"],
     [{ ...minimal, CLERK_SECRET_KEY: "pk_test_abc" }, "CLERK_SECRET_KEY"],
     [{ ...minimal, CLERK_SECRET_KEY: "sk_test_abc" }, "CLERK_AUTHORIZED_PARTIES"],
+    [{ ...minimal, EMAIL_FROM: "FairQuote" }, "EMAIL_FROM"], // no address
+    [{ ...minimal, BREVO_API_KEY: "xsmtpsib-1" }, "BREVO_API_KEY"], // the SMTP key
+    [{ ...minimal, BREVO_WEBHOOK_TOKEN: "short" }, "BREVO_WEBHOOK_TOKEN"],
     [{ ...minimal, SHOWROOM_ENQUIRY_EMAILS: "on" }, "SHOWROOM_ENQUIRY_EMAILS"], // no provider
     [{ ...minimal, SHOWROOM_ENQUIRY_EMAILS: "true" }, "SHOWROOM_ENQUIRY_EMAILS"],
   ])("rejects bad input and names the variable (%#)", (env, variable) => {
     expect(() => loadConfig(env)).toThrow(variable);
+  });
+
+  it.each([
+    [
+      "FairQuote <hello@fairquote.example>",
+      { name: "FairQuote", email: "hello@fairquote.example" },
+    ],
+    ["hello@fairquote.example", { email: "hello@fairquote.example" }],
+  ])("reads the sender %s", (text, from) => {
+    const config = loadConfig({ ...minimal, BREVO_API_KEY: "xkeysib-1", EMAIL_FROM: text });
+    expect(config.email?.from).toEqual(from);
   });
 });

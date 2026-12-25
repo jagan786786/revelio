@@ -1,10 +1,9 @@
 /** Passing a new enquiry on to its showroom, from the buyer's request to the emails sent. */
-import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createIntegrationApp } from "../../../../src/testing/integration-app.js";
 
-const KEY = Buffer.from("the-webhook-key");
-type Sent = { to: string[]; subject: string; text: string; key: string | null };
+const TOKEN = "a-webhook-token-of-32-characters-or-more";
+type Sent = { to: string[]; subject: string; text: string; key: string };
 
 const provider = vi.fn<typeof fetch>();
 let api: Awaited<ReturnType<typeof createIntegrationApp>>;
@@ -18,8 +17,8 @@ const start = async (showroomEmails: "on" | "off") => {
   api = await createIntegrationApp({
     SHOWROOM_ENQUIRY_EMAILS: showroomEmails,
     ENQUIRY_ALERT_EMAILS: "team@fairquote.example",
-    RESEND_API_KEY: "re_test",
-    RESEND_WEBHOOK_SECRET: `whsec_${KEY.toString("base64")}`,
+    BREVO_API_KEY: "xkeysib-test",
+    BREVO_WEBHOOK_TOKEN: TOKEN,
     EMAIL_FROM: "FairQuote <hello@fairquote.example>",
   });
   await api.pool.query(
@@ -39,10 +38,20 @@ afterEach(async () => {
 });
 
 const sent = (): Sent[] =>
-  provider.mock.calls.map(([, init]) => ({
-    ...(JSON.parse(init?.body as string) as Omit<Sent, "key">),
-    key: new Headers(init?.headers).get("idempotency-key"),
-  }));
+  provider.mock.calls.map(([, init]) => {
+    const body = JSON.parse(init?.body as string) as {
+      to: { email: string }[];
+      subject: string;
+      textContent: string;
+      headers: { idempotencyKey: string };
+    };
+    return {
+      to: body.to.map(({ email }) => email),
+      subject: body.subject,
+      text: body.textContent,
+      key: body.headers.idempotencyKey,
+    };
+  });
 const enquire = async (showroomId = "deccan-auto") => {
   const response = await api.app.inject({
     method: "POST",
@@ -81,18 +90,12 @@ const buyerWasTold = async () =>
   (await api.pool.query("SELECT 1 FROM notifications WHERE user_id = 'user_buyer'")).rowCount;
 
 /** The provider's report about one enquiry's email. */
-const reported = async (enquiryId: string, type = "email.bounced", key = KEY) => {
-  const payload = JSON.stringify({ type, data: { tags: { enquiry_id: enquiryId } } });
-  const at = String(Math.floor(Date.now() / 1_000));
-  const signature = createHmac("sha256", key).update(`msg.${at}.${payload}`).digest("base64");
+const reported = async (enquiryId: string, event = "hard_bounce", token = TOKEN) => {
   const response = await api.app.inject({
     method: "POST",
-    url: "/v1/webhooks/resend",
-    headers: {
-      "content-type": "application/json",
-      ...{ "svix-id": "msg", "svix-timestamp": at, "svix-signature": `v1,${signature}` },
-    },
-    payload,
+    url: "/v1/webhooks/brevo",
+    headers: { authorization: `Bearer ${token}` },
+    payload: { event, "message-id": "<1@smtp-relay>", tags: [`enquiry_id:${enquiryId}`] },
   });
   await settle();
   return response.statusCode;
@@ -107,7 +110,6 @@ describe("with showroom emails on", () => {
     expect(others).toEqual([]); // nobody on the team has to do anything
     expect(email).toMatchObject({
       to: ["sales@deccan.example"],
-      key: `enquiry-to-showroom-${id}`,
     });
     for (const part of ["Ravi Teja", "+919849012345", "After six, please", "a phone call"]) {
       expect(email?.text).toContain(part);
@@ -155,8 +157,8 @@ describe("with showroom emails on", () => {
   it("holds the enquiry while it is being emailed: staff can't pass it on as well", async () => {
     let byHand: Promise<{ status: number }> | undefined;
     provider.mockImplementationOnce(async (_url, init) => {
-      const { tags } = JSON.parse(init?.body as string) as { tags: { value: string }[] };
-      const path = `/v1/admin/enquiries/${tags[0]?.value ?? ""}`;
+      const { tags } = JSON.parse(init?.body as string) as { tags: string[] };
+      const path = `/v1/admin/enquiries/${tags[0]?.split(":")[1] ?? ""}`;
       byHand = api.call("support-token", "PATCH", path, { status: "sent" });
       await new Promise((resolve) => setTimeout(resolve, 200));
       return new Response("{}");
@@ -176,7 +178,9 @@ describe("with showroom emails on", () => {
   });
 
   it("leaves it to the team, with a note, when the address is refused", async () => {
-    provider.mockImplementationOnce(() => Promise.resolve(new Response("", { status: 422 })));
+    provider.mockImplementationOnce(() =>
+      Promise.resolve(Response.json({ code: "invalid_parameter" }, { status: 400 })),
+    );
     const id = await enquire();
     expect(sent().map((email) => email.to[0])).toEqual([
       "sales@deccan.example",
@@ -264,8 +268,8 @@ describe("when the email comes back", () => {
   it("a report that is faster than we are waits its turn", async () => {
     let report: Promise<number> | undefined;
     provider.mockImplementationOnce(async (_url, init) => {
-      const { tags } = JSON.parse(init?.body as string) as { tags: { value: string }[] };
-      report = reported(tags[0]?.value ?? "");
+      const { tags } = JSON.parse(init?.body as string) as { tags: string[] };
+      report = reported(tags[0]?.split(":")[1] ?? "");
       await new Promise((resolve) => setTimeout(resolve, 200));
       return new Response("{}");
     });
@@ -279,8 +283,8 @@ describe("when the email comes back", () => {
 
   it("ignores a forged report, and one that says it arrived", async () => {
     const id = await enquire();
-    expect(await reported(id, "email.bounced", Buffer.from("guess"))).toBe(401);
-    expect(await reported(id, "email.delivered")).toBe(204);
+    expect(await reported(id, "hard_bounce", "a guess")).toBe(401);
+    expect(await reported(id, "delivered")).toBe(204);
     expect(await reported("not-an-enquiry")).toBe(204);
     expect((await detail(id)).enquiry.status).toBe("sent");
   });

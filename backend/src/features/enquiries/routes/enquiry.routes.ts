@@ -8,7 +8,7 @@
  *   POST  /v1/admin/enquiries/:enquiryId/contact  enquiries:manage (admin network) the buyer's number
  *   POST  /v1/admin/enquiries/:enquiryId/whatsapp-message  enquiries:manage (admin network) write it
  *   POST  /v1/admin/enquiries/:enquiryId/notes  enquiries:manage (admin network) add a note
- *   POST  /v1/webhooks/resend              the email provider, by its signature
+ *   POST  /v1/webhooks/brevo               the email provider, by its token
  */
 import type { FastifyInstance } from "fastify";
 import { PUBLIC } from "../../../shared/security/access-control.js";
@@ -45,21 +45,9 @@ export function enquiryRoutes(
   app.post(`${one}/whatsapp-message`, { config: write }, controller.writeWhatsApp);
   app.post(`${one}/notes`, { config: write }, controller.addNote);
 
-  // On its own instance: the signature is over the body as it was sent, so it isn't parsed here.
-  app.register((webhooks, _options, done) => {
-    webhooks.removeContentTypeParser("application/json");
-    webhooks.addContentTypeParser(
-      "application/json",
-      { parseAs: "string" },
-      (_request, body, parsed) => {
-        parsed(null, body);
-      },
-    );
-    webhooks.post(
-      "/v1/webhooks/resend",
-      { config: { access: PUBLIC, rateLimit: { max: 300, timeWindow: "1 minute" } } },
-      options.emailReports.receive,
-    );
-    done();
-  });
+  app.post(
+    "/v1/webhooks/brevo",
+    { config: { access: PUBLIC, rateLimit: { max: 300, timeWindow: "1 minute" } } },
+    options.emailReports.receive,
+  );
 }

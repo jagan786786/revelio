@@ -9,7 +9,7 @@ beforeEach(async () => {
   provider.mockReset();
   provider.mockImplementation(() => Promise.resolve(new Response("{}")));
   api = await createIntegrationApp({
-    RESEND_API_KEY: "re_test",
+    BREVO_API_KEY: "xkeysib-test",
     EMAIL_FROM: "FairQuote <a@b.example>",
   });
   await address("sales@deccan.example");
@@ -57,8 +57,10 @@ const post = (path: string, body?: object, token = "admin-token") =>
 const send = () => post(PATH);
 const confirm = (code: string) => post(`${PATH}/confirm`, { code });
 const codeSent = () => {
-  const body = JSON.parse(provider.mock.calls.at(-1)?.[1]?.body as string) as { text: string };
-  return /Your code: (\d{6})/.exec(body.text)?.[1] ?? "";
+  const body = JSON.parse(provider.mock.calls.at(-1)?.[1]?.body as string) as {
+    textContent: string;
+  };
+  return /Your code: (\d{6})/.exec(body.textContent)?.[1] ?? "";
 };
 const other = (code: string) => (code === "000000" ? "000001" : "000000");
 const confirmed = async () => (await listed()).emailConfirmed;
@@ -96,7 +98,9 @@ describe("a showroom's email address", () => {
   });
 
   it("says why nothing was sent, and keeps no code then", async () => {
-    provider.mockImplementationOnce(() => Promise.resolve(new Response("", { status: 422 })));
+    provider.mockImplementationOnce(() =>
+      Promise.resolve(Response.json({ code: "invalid_parameter" }, { status: 400 })),
+    );
     expect((await send()).body?.code).toBe("email_refused");
     await address(null);
     expect((await send()).body?.code).toBe("no_address");

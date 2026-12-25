@@ -2,11 +2,11 @@
  * CONTROLLER: GET /metrics for a monitoring system. Off (404) until METRICS_TOKEN is set; then
  * it needs that token, since route names and error counts are nobody else's business.
  */
-import { createHash, timingSafeEqual } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { httpErrors } from "../../../shared/errors/http-errors.js";
 import type { JobStats } from "../../../shared/monitoring/alert-monitor.js";
 import type { Metrics } from "../../../shared/monitoring/metrics.js";
+import { hasBearer } from "../../../shared/security/bearer.js";
 
 export type MetricsSource = {
   token: string | null;
@@ -16,16 +16,13 @@ export type MetricsSource = {
   pool: () => { total: number; idle: number; waiting: number };
 };
 
-const digest = (text: string) => createHash("sha256").update(text).digest();
-
 export class MetricsController {
   constructor(private readonly source: MetricsSource) {}
 
   read = async (request: FastifyRequest, reply: FastifyReply) => {
     const { token, metrics, jobs, pool } = this.source;
     if (token === null) throw httpErrors.notFound();
-    const given = request.headers.authorization ?? "";
-    if (!timingSafeEqual(digest(given), digest(`Bearer ${token}`))) throw httpErrors.unauthorized();
+    if (!hasBearer(request.headers.authorization, token)) throw httpErrors.unauthorized();
 
     const { total, idle, waiting } = pool();
     const gauges = [
