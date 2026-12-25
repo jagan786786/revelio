@@ -26,16 +26,20 @@ export interface OfferSource {
   find(purchase: ShortlistedPurchase): Promise<Offered[]>;
 }
 
+/** A quote that ended because the same showroom has a new one from that day on, and which. */
+export type Replacement = {
+  offerId: number;
+  nextOfferId: number;
+  /** Buyers can see the new one; until then it waits for a review. */
+  approved: boolean;
+};
+
 /** What the last look at a car's offers left behind. */
 export type PriceMemory = {
-  lowest: Offered | null;
-  /** Every offer there was; null = nobody has looked yet. */
-  seen: number[] | null;
-  /**
-   * If the lowest one ended because the same showroom has a new quote: whether that one is approved
-   * already. "none": it didn't, or it was withdrawn or turned down.
-   */
-  replacement: "none" | "waiting" | "approved";
+  /** The offers there were, and those replaced since; null = nobody has looked yet. */
+  known: Offered[] | null;
+  /** Of the known ones. */
+  replacements: Replacement[];
 };
 
 /** A shortlisted car as it was at `version`, whose offers are about to be looked at. */

@@ -157,8 +157,11 @@ Migrate, replace every API process, and only then put the new app out. Meanwhile
 - The new app with an older API hides showrooms' WhatsApp numbers and email addresses in the inbox, and
   "Send on WhatsApp" fails; nothing is sent.
 - Shortlisted cars whose price nobody has looked at today are looked at every 10 minutes, so mostly just after midnight in India.
-- Migration 0021 starts the record of when showrooms were open. One that is closed at that moment counts as never open: buyers
-  can't report its old quotes.
+- Migrations 0021 and 0022 start the record of when showrooms were open, from what admins saved before. Where the log says
+  nothing it is unknown, and buyers can't report quotes that ended in that time. Quotes on show today aren't affected.
+  See `SELECT * FROM showroom_activity WHERE source = 'unknown'`.
+- 0022 drops two columns that an API built from 0021 alone uses. Restart every such process after it; until then
+  saving to the shortlist fails there.
 - An account closed through an older API is finished by the newer one, when it starts and once a day.
   Restart one API process when the last older one is gone, and it is done at once.
 
