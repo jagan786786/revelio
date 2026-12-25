@@ -5,6 +5,8 @@
  *   GET   /v1/admin/enquiries               enquiries:manage (admin network) the inbox
  *   GET   /v1/admin/enquiries/:enquiryId    enquiries:manage (admin network) notes and history
  *   PATCH /v1/admin/enquiries/:enquiryId    enquiries:manage (admin network) move it on
+ *   POST  /v1/admin/enquiries/:enquiryId/contact  enquiries:manage (admin network) the buyer's number
+ *   POST  /v1/admin/enquiries/:enquiryId/whatsapp-message  enquiries:manage (admin network) write it
  *   POST  /v1/admin/enquiries/:enquiryId/notes  enquiries:manage (admin network) add a note
  *   POST  /v1/webhooks/resend              the email provider, by its signature
  */
@@ -40,6 +42,7 @@ export function enquiryRoutes(
   app.get(one, { config: inbox }, controller.getDetail);
   app.patch(one, { config: write }, controller.changeStatus);
   app.post(`${one}/contact`, { config: write }, controller.viewContact);
+  app.post(`${one}/whatsapp-message`, { config: write }, controller.writeWhatsApp);
   app.post(`${one}/notes`, { config: write }, controller.addNote);
 
   // On its own instance: the signature is over the body as it was sent, so it isn't parsed here.

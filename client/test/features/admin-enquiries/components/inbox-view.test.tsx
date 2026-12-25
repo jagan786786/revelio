@@ -5,9 +5,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { AdminEnquiry } from "@/services/fairquote";
 
 const viewContact = vi.hoisted(() => vi.fn());
+const writeEnquiryOnWhatsApp = vi.hoisted(() => vi.fn());
 vi.mock("@/services/fairquote", async (original) => ({
   ...(await original<object>()),
-  adminTools: () => ({ viewContact }),
+  adminTools: () => ({ viewContact, writeEnquiryOnWhatsApp }),
 }));
 
 import { InboxView } from "@/features/admin-enquiries/components/inbox-view";
@@ -75,25 +76,23 @@ describe("InboxView", () => {
     expect(state.setFilter).toHaveBeenCalledWith("closed");
   });
 
-  it("writes the enquiry to the showroom on WhatsApp, in a tab the click opened", async () => {
-    viewContact.mockResolvedValue({ phone: "+919849012345" });
+  it("opens the chat the API wrote, in a tab the click opened, or none when it refuses", async () => {
+    const link = "https://wa.me/919000000000?text=Hello";
+    writeEnquiryOnWhatsApp.mockResolvedValue(link);
     const tab = { location: { replace: vi.fn() }, close: vi.fn(), opener: {} };
     const open = vi.spyOn(window, "open").mockReturnValue(tab as never);
     renderInbox([base]);
     fireEvent.click(screen.getByRole("button", { name: "Send on WhatsApp" }));
     expect(open).toHaveBeenCalledOnce(); // before any answer, or the browser blocks it
-    await waitFor(() => expect(tab.location.replace).toHaveBeenCalledOnce());
-    const url = new URL(tab.location.replace.mock.calls[0]?.[0] as string);
-    expect(url.origin + url.pathname).toBe("https://wa.me/919849012302");
-    const text = url.searchParams.get("text");
-    for (const part of ["Sai Krishna", "+919849012345", "Delivery this month?", "AB12CD34"]) {
-      expect(text).toContain(part);
-    }
+    // Not the number this page shows: that may have changed since.
+    await waitFor(() => expect(tab.location.replace).toHaveBeenCalledWith(link));
+    expect(writeEnquiryOnWhatsApp).toHaveBeenCalledWith(base.id);
     expect(tab.opener).toBeNull();
 
-    viewContact.mockRejectedValue(new Error("down"));
+    writeEnquiryOnWhatsApp.mockRejectedValue(new Error("not confirmed any more"));
     fireEvent.click(screen.getByRole("button", { name: "Send on WhatsApp" }));
     await waitFor(() => expect(tab.close).toHaveBeenCalledOnce()); // no empty tab left behind
+    expect(tab.location.replace).toHaveBeenCalledOnce();
     open.mockRestore();
   });
 

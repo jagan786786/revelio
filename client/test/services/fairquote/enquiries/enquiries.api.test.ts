@@ -48,6 +48,7 @@ it("moves an enquiry with PATCH", async () => {
     phone: "+919849012345",
     consentedAt: "2026-12-22T10:00:00Z",
     statusChangedAt: "2026-12-22T11:00:00Z",
+    showroomContact: { phone: "+914012345678", whatsapp: null, email: null, unconfirmed: [] },
   });
   const admin = createLiveApi("https://api.test", patch.fetchImpl);
   const moved = await admin.setEnquiryStatus("e1", "sent");

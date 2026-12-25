@@ -42,9 +42,12 @@ const SAFE_LINK = {
   email: /^mailto:[^\s<>"]+$/,
 } as const;
 
+const keep = (kind: keyof typeof SAFE_LINK, link: string | null) =>
+  link !== null && SAFE_LINK[kind].test(link) ? link : null;
+
+export const safeWhatsAppLink = (link: string) => keep("whatsapp", link);
+
 export function safeContactLinks(links: ApiEnquiryReceipt["contactLinks"]): ContactLinks {
-  const keep = (kind: keyof typeof SAFE_LINK, link: string | null) =>
-    link !== null && SAFE_LINK[kind].test(link) ? link : null;
   return {
     call: keep("call", links.call),
     whatsapp: keep("whatsapp", links.whatsapp),
@@ -66,8 +69,22 @@ export type ApiAdminEnquiry = ApiEnquiry & {
   consentedAt: string | null;
   statusChangedAt: string | null;
   closeReason: AdminEnquiry["closeReason"];
-  showroomContact: AdminEnquiry["showroomContact"];
+  showroomContact: Omit<AdminEnquiry["showroomContact"], "unconfirmed"> &
+    Partial<Pick<AdminEnquiry["showroomContact"], "unconfirmed">>;
 };
+
+/**
+ * An API from before contacts were confirmed (during a release) sends them all and doesn't say so.
+ * Nothing vouches for them then, so they are held back here.
+ */
+function toShowroomContact(
+  api: ApiAdminEnquiry["showroomContact"],
+): AdminEnquiry["showroomContact"] {
+  const { phone, whatsapp, email, unconfirmed } = api;
+  if (unconfirmed) return { phone, whatsapp, email, unconfirmed };
+  const onFile = (["email", "whatsapp"] as const).filter((channel) => api[channel]);
+  return { phone, whatsapp: null, email: null, unconfirmed: onFile };
+}
 
 export const toAdminEnquiry = (api: ApiAdminEnquiry): AdminEnquiry => ({
   ...toEnquiry(api),
@@ -76,5 +93,5 @@ export const toAdminEnquiry = (api: ApiAdminEnquiry): AdminEnquiry => ({
   consentedAt: api.consentedAt,
   statusChangedAt: api.statusChangedAt,
   closeReason: api.closeReason,
-  showroomContact: api.showroomContact,
+  showroomContact: toShowroomContact(api.showroomContact),
 });

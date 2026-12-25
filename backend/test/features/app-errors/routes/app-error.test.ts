@@ -37,7 +37,8 @@ describe("POST /v1/app-errors", () => {
       ...{ digest: "9849012345", reactCode: 98490, places: [secret, `/_next/${secret}.js:1:1`] },
     });
     expect(response.statusCode).toBe(204);
-    const log = lines.join("");
+    // Without the logger's own numbers and ids: they can hold any digits.
+    const log = lines.join("").replace(/"(time|responseTime|pid|reqId)":[^,}]+/g, "");
     expect(log).toContain("a page broke");
     expect(log).not.toMatch(/ravi|teja|984|2345|ring|after/i);
   });

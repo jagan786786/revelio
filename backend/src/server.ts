@@ -24,10 +24,14 @@ const config = loadConfig();
 const logger = createLogger(config);
 
 // Creates the Database and Clerk singletons, then every service from them.
-const { outbox, alerts, blankOldEnquiries, settleRoleChanges, ...dependencies } = createContainer(
-  config,
-  logger,
-);
+const {
+  outbox,
+  alerts,
+  blankOldEnquiries,
+  finishClosedAccounts,
+  settleRoleChanges,
+  ...dependencies
+} = createContainer(config, logger);
 const app = await buildApp({ config, logger, ...dependencies });
 
 // Attached once the logger exists. The pool already ignores these errors safely until then.
@@ -41,6 +45,15 @@ async function applyRetention(): Promise<void> {
     if (blanked > 0) app.log.info({ blanked }, "blanked buyers' details in old enquiries");
   } catch (error) {
     app.log.error({ err: error }, "blanking old enquiries failed; it runs again tomorrow");
+  }
+}
+
+async function finishClosing(): Promise<void> {
+  try {
+    const finished = await finishClosedAccounts();
+    if (finished > 0) app.log.info({ finished }, "finished closing accounts for an older API");
+  } catch (error) {
+    app.log.error({ err: error }, "finishing closed accounts failed; it runs again tomorrow");
   }
 }
 
@@ -111,6 +124,8 @@ try {
   setInterval(() => void settleRoles(), SETTLE_ROLES_MS).unref();
   void applyRetention();
   setInterval(() => void applyRetention(), DAY_MS).unref();
+  void finishClosing();
+  setInterval(() => void finishClosing(), DAY_MS).unref();
 } catch (error) {
   app.log.fatal({ err: error }, "failed to start");
   await Database.disconnect();

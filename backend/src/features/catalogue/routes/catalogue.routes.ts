@@ -5,8 +5,8 @@
  *   POST /v1/admin/showrooms               add a showroom
  *   PUT  /v1/admin/showrooms/:showroomId   edit (or deactivate) a showroom
  *   POST /v1/admin/showrooms/:showroomId/email-check             send a code to its address
- *   POST /v1/admin/showrooms/:showroomId/whatsapp-check          write one for its WhatsApp
- *   POST /v1/admin/showrooms/:showroomId/{email,whatsapp}-check/confirm   the code it read out
+ *   POST /v1/admin/showrooms/:showroomId/email-check/confirm     the code it read out
+ *   POST /v1/admin/showrooms/:showroomId/whatsapp-check          state how its number was checked
  *        (these need showroom-contacts:confirm)
  *   GET  /v1/admin/variants                every car, offered or not
  *   POST /v1/admin/variants                add a car we can price
@@ -42,11 +42,8 @@ export function catalogueRoutes(
     rateLimit: { max: 10, timeWindow: "1 minute" },
   } as const;
   app.post(`${showroom}/email-check`, { config: checking }, controller.sendEmailCode);
-  app.post(`${showroom}/whatsapp-check`, { config: checking }, controller.writeWhatsAppCode);
-  for (const channel of ["email", "whatsapp"] as const) {
-    const path = `${showroom}/${channel}-check/confirm`;
-    app.post(path, { config: checking }, controller.confirmContact(channel));
-  }
+  app.post(`${showroom}/email-check/confirm`, { config: checking }, controller.confirmEmail);
+  app.post(`${showroom}/whatsapp-check`, { config: checking }, controller.confirmWhatsApp);
   app.get("/v1/admin/variants", { config: ADMIN }, controller.listCars);
   app.post("/v1/admin/variants", { config: WRITE }, controller.createVariant);
   app.put("/v1/admin/variants/:variantId", { config: WRITE }, controller.updateCar);

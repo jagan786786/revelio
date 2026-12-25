@@ -53,7 +53,8 @@ export const AUTHORED_TABLES = Object.freeze({
                     collected_on, created_at`,
   enquiry_notes: `id, enquiry_id, created_at`,
   showroom_email_checks: `id, showroom_id, created_at, confirmed_at`,
-  showroom_whatsapp_checks: `id, showroom_id, created_at, confirmed_at`,
+  showroom_whatsapp_checks: `id, showroom_id, confirmed_how, created_at, confirmed_at`,
+  showroom_contact_entries: `id, showroom_id, channel, created_at`,
   admin_activity: `id, action, entity_type, entity_id, details, created_at`,
 } as const);
 
@@ -133,6 +134,19 @@ const SQL_UNLINK_REVIEWED = sqlFor(REVIEWED, (t) => {
   return `UPDATE ${t} SET ${by} = $2 WHERE ${by} = $1`;
 });
 
+// Closed accounts that something still names. Only an API older than a table leaves that behind: it
+// doesn't know the table when it closes the account (two versions run side by side in a release).
+const SQL_NOT_SWEPT = `
+  SELECT a.user_id FROM accounts a WHERE a.deleted_at IS NOT NULL AND (${[
+    ...TABLES.map(
+      (t) => `EXISTS (SELECT 1 FROM ${t} x WHERE x.user_id = a.user_id AND x.deleted_at IS NULL)`,
+    ),
+    ...AUTHORED.map((t) => `EXISTS (SELECT 1 FROM ${t} x WHERE x.created_by = a.user_id)`),
+    ...REVIEWED.map(
+      (t) => `EXISTS (SELECT 1 FROM ${t} x WHERE x.${REVIEWED_TABLES[t].by} = a.user_id)`,
+    ),
+  ].join(" OR ")})`;
+
 // Every table is read as it was at one moment, even if the person is using the app meanwhile.
 const SQL_SNAPSHOT = `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`;
 
@@ -166,6 +180,13 @@ export class PostgresPersonalDataStore implements PersonalDataStore, ClosedAccou
       records.notes_about_your_enquiries = await read(SQL_EXPORT_NOTES_ABOUT);
       return records;
     });
+  }
+
+  /** Finishes closed accounts that an older API couldn't sweep completely. How many there were. */
+  async finishClosedAccounts(): Promise<number> {
+    const { rows } = await this.pool.query<{ user_id: string }>(SQL_NOT_SWEPT);
+    for (const { user_id } of rows) await this.softDelete(user_id);
+    return rows.length;
   }
 
   softDelete(userId: string): Promise<Record<string, number>> {

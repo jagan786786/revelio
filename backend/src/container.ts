@@ -112,6 +112,8 @@ export function createContainer(
   settleRoleChanges: () => Promise<number>;
   /** Blanks buyers' details in enquiries closed long ago; does nothing unless configured. */
   blankOldEnquiries: () => Promise<number>;
+  /** Accounts closed through an older API: takes their id out of tables it didn't know. */
+  finishClosedAccounts: () => Promise<number>;
 } {
   const metrics = new Metrics();
   const database = Database.connect({
@@ -334,6 +336,7 @@ export function createContainer(
     verifier: clerk?.verifier ?? null,
     closedAccounts: personalData,
     outbox,
+    finishClosedAccounts: () => personalData.finishClosedAccounts(),
     blankOldEnquiries: () =>
       config.enquiryKeepDays === null
         ? Promise.resolve(0)

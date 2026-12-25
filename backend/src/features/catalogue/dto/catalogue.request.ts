@@ -66,8 +66,15 @@ export const showroomBody = z.strictObject({
   version: z.number().int().positive().nullable().default(null),
 });
 
-/** POST /v1/admin/showrooms/:showroomId/{email,whatsapp}-check/confirm */
-export const contactCodeBody = z.strictObject({
+/** POST /v1/admin/showrooms/:showroomId/whatsapp-check */
+export const whatsAppStatementBody = z.strictObject({
+  /** The number as the admin saw it, so that a change meanwhile isn't confirmed with it. */
+  whatsapp: z.string().min(1).max(20),
+  how: z.string().trim().min(10).max(300),
+});
+
+/** POST /v1/admin/showrooms/:showroomId/email-check/confirm */
+export const emailCodeBody = z.strictObject({
   code: z
     .string()
     .trim()

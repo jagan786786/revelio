@@ -28,17 +28,21 @@ test("an enquiry reaches the inbox, with the buyer's number covered until it is 
   await expect(item).toContainText("WhatsApp not confirmed yet");
   await expect(item.getByRole("button", { name: "Send on WhatsApp" })).toHaveCount(0);
   const admin = await openAs("admin");
-  await admin.context().route("https://wa.me/**", (route) => route.fulfill({ body: "chat" }));
   await admin.goto("/admin/catalogue");
   await admin.getByRole("button", { name: "Confirm the WhatsApp number of Deccan Auto" }).click();
-  const codeChat = admin.waitForEvent("popup");
-  await admin.getByRole("button", { name: "Send code" }).click();
-  const chatWithCode = await codeChat;
-  await chatWithCode.waitForURL(/^https:\/\/wa\.me\/\d+\?text=/);
-  const message = new URL(chatWithCode.url()).searchParams.get("text") ?? "";
-  const code = /Your code: (\d{6})/.exec(message)?.[1] ?? "";
-  await admin.getByLabel("WhatsApp code for Deccan Auto").fill(code);
-  await admin.getByRole("button", { name: "Confirm", exact: true }).click();
+  const how = admin.getByLabel("How you checked the WhatsApp number of Deccan Auto");
+  await how.fill("Rang the number on the brand's website");
+  const confirm = admin.getByRole("button", { name: "Confirm", exact: true });
+  await confirm.click();
+  // The sample data doesn't say who typed the number: somebody saves the showroom first.
+  await expect(admin.getByText(/We don't know who entered this/)).toBeVisible();
+  const editor = await openAs("editor");
+  await editor.goto("/admin/catalogue");
+  const deccan = editor.getByRole("listitem").filter({ hasText: "Deccan Auto" });
+  await deccan.getByRole("button", { name: "Edit" }).click();
+  await editor.getByRole("button", { name: "Save changes" }).click();
+  await expect(editor.getByRole("button", { name: "Save changes" })).toHaveCount(0);
+  await confirm.click();
   await expect(admin.getByText(/WhatsApp \+91\d+, confirmed/)).toBeVisible();
   await support.reload();
 

@@ -24,5 +24,7 @@ it("then an admin can approve a quote and confirm a number they entered", async 
   };
   const added = await post("showrooms", showroom);
   expect(added.status, JSON.stringify(added.body)).toBe(201);
-  expect((await post("showrooms/alone/whatsapp-check")).status).toBe(201);
+  const statement = { whatsapp: "+919849012399", how: "Rang the number on the brand's site" };
+  const confirmed = await post("showrooms/alone/whatsapp-check", statement);
+  expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(204);
 });

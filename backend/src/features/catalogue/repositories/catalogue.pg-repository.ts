@@ -81,6 +81,18 @@ const SQL_UPDATE_SHOWROOM = `
 // Locked: of two saves at once, the second compares with what the first one left.
 const SQL_CONTACT_BEFORE = `SELECT email, whatsapp FROM showrooms WHERE id = $1 FOR UPDATE`;
 
+// Who answers for the address and number it has now: whoever typed them. If that isn't on record,
+// whoever saves the showroom next.
+const SQL_CONTACT_ENTRIES = `
+  INSERT INTO showroom_contact_entries (showroom_id, channel, contact_version, created_by)
+  SELECT s.id, contact.channel, contact.version, $2
+    FROM showrooms s
+   CROSS JOIN LATERAL (VALUES ('email', s.email, s.email_version),
+                              ('whatsapp', s.whatsapp, s.whatsapp_version))
+              AS contact (channel, address, version)
+   WHERE s.id = $1 AND contact.address IS NOT NULL
+  ON CONFLICT (showroom_id, channel, contact_version) DO NOTHING`;
+
 const SQL_SHOWROOM_EXISTS = `SELECT 1 FROM showrooms WHERE id = $1`;
 
 const SQL_CARS = `
@@ -306,6 +318,7 @@ async function writeShowroom(
     return { ok: false, reason: rowCount ? "changed" : "not_found" };
   }
   const { id, name, brand, area, pincode, isActive } = showroom;
+  await client.query(SQL_CONTACT_ENTRIES, [id, by]);
   const contact = (["email", "whatsapp"] as const).filter(
     (channel) => showroom[channel] !== (before.rows[0]?.[channel] ?? null),
   );
@@ -314,7 +327,7 @@ async function writeShowroom(
     action: isNew ? "showroom.added" : "showroom.updated",
     entity: "showroom",
     entityId: id,
-    // `contact`: which of these this person typed. Somebody else has to confirm them.
+    // `contact`: which of these this person changed.
     details: { name, brand, area, pincode, isActive, contact },
   });
   return {

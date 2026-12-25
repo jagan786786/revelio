@@ -16,13 +16,10 @@ const NOT_YET = {
 
 /** Whether the showroom's email address or WhatsApp number is really theirs, and how to find out. */
 export function ContactCheck({ showroom, channel }: Props) {
-  const { allowed, open, toggle, code, setCode, busy, send, confirm } = useContactCheck(
-    showroom,
-    channel,
-  );
+  const check = useContactCheck(showroom, channel);
+  const { allowed, open, toggle, confirm } = check;
   const address = showroom[channel];
   const shown = channel === "whatsapp" ? `WhatsApp ${address ?? ""}` : address;
-  const word = channel === "whatsapp" ? "WhatsApp" : "Email";
   if (!address) return null;
   if (channel === "whatsapp" ? showroom.whatsappConfirmed : showroom.emailConfirmed) {
     return (
@@ -57,26 +54,68 @@ export function ContactCheck({ showroom, channel }: Props) {
             confirm();
           }}
         >
-          <p className="w-full text-xs text-muted-foreground">
-            Send a code, then ring {showroom.name} on a number you trust and ask for it.
-          </p>
-          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={send}>
-            Send code
-          </Button>
-          <Input
-            aria-label={`${word} code for ${showroom.name}`}
-            inputMode="numeric"
-            autoComplete="off"
-            placeholder="123456"
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-            className="w-28 tabular-nums"
-          />
-          <Button type="submit" size="sm" disabled={busy || code.length !== 6}>
+          {channel === "email" ? (
+            <EmailCode showroom={showroom} check={check} />
+          ) : (
+            <WhatsAppStatement showroom={showroom} check={check} />
+          )}
+          <Button type="submit" size="sm" disabled={check.busy || !check.complete}>
             Confirm
           </Button>
         </form>
       )}
     </div>
+  );
+}
+
+type FieldsProps = { showroom: AdminShowroom; check: ReturnType<typeof useContactCheck> };
+
+function EmailCode({ showroom, check }: FieldsProps) {
+  return (
+    <>
+      <p className="w-full text-xs text-muted-foreground">
+        Send a code, then ring {showroom.name} on a number you trust and ask for it.
+      </p>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={check.busy}
+        onClick={check.sendCode}
+      >
+        Send code
+      </Button>
+      <Input
+        aria-label={`Email code for ${showroom.name}`}
+        inputMode="numeric"
+        autoComplete="off"
+        placeholder="123456"
+        value={check.proof}
+        onChange={(event) => check.setProof(event.target.value)}
+        className="w-28 tabular-nums"
+      />
+    </>
+  );
+}
+
+/** We can't send a WhatsApp message ourselves, so this is the admin's word, and it is kept. */
+function WhatsAppStatement({ showroom, check }: FieldsProps) {
+  return (
+    <>
+      <p className="w-full text-xs text-muted-foreground">
+        Ring {showroom.name} on a number you found somewhere else, such as the brand’s website, and
+        ask for its WhatsApp number. Confirm only if it is this one. Your name and what you write
+        here are kept.
+      </p>
+      <Input
+        aria-label={`How you checked the WhatsApp number of ${showroom.name}`}
+        autoComplete="off"
+        maxLength={300}
+        placeholder="Which number you rang, and where you found it"
+        value={check.proof}
+        onChange={(event) => check.setProof(event.target.value)}
+        className="min-w-60 flex-1"
+      />
+    </>
   );
 }

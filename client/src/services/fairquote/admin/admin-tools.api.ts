@@ -1,6 +1,7 @@
 import type { RuleCharge, TaxRule } from "../pricing/pricing.types";
 import { type ApiCharge, type ApiRuleOf, toRule } from "../pricing/rules.mapper";
 import { toPaise, toRupees } from "../http/money";
+import { safeWhatsAppLink } from "../enquiries/enquiries.mapper";
 import type { ApiRequest } from "../http/request";
 import type {
   ActivityEntity,
@@ -170,6 +171,16 @@ export function createAdminToolsApi(request: ApiRequest) {
     /** The buyer's number. The API logs who asked for it. */
     viewContact: (id: string) =>
       request<{ phone: string }>(`/v1/admin/enquiries/${encodeURIComponent(id)}/contact`, {}),
+    /**
+     * A WhatsApp chat with the showroom, the enquiry written out in it. The API checks again that
+     * it may go there, and logs it.
+     */
+    writeEnquiryOnWhatsApp: async (id: string): Promise<string> => {
+      const path = `/v1/admin/enquiries/${encodeURIComponent(id)}/whatsapp-message`;
+      const link = safeWhatsAppLink((await request<{ link: string }>(path, {})).link);
+      if (link === null) throw new Error("The API sent a link that isn’t a WhatsApp chat.");
+      return link;
+    },
     addEnquiryNote: (id: string, body: string) =>
       request<{ id: number }>(`/v1/admin/enquiries/${encodeURIComponent(id)}/notes`, { body }),
 

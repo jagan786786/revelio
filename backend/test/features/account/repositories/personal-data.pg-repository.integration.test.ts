@@ -50,6 +50,26 @@ describe("account persistence", () => {
     for (const table of userTables) expect(softDeletable).toContain(table);
   });
 
+  it("privacy: finishes an account that an older API closed without knowing a table", async () => {
+    await database.pool.query(
+      `INSERT INTO accounts (user_id, deleted_at)
+       VALUES ('user_left', '2026-12-01'), ('user_open', NULL)`,
+    );
+    await database.pool.query(
+      `INSERT INTO showroom_contact_entries (showroom_id, channel, contact_version, created_by)
+       SELECT min(id), 'email', entry.version, who FROM showrooms,
+              (VALUES (91, 'user_left'), (92, 'user_open')) AS entry (version, who)
+        GROUP BY entry.version, who`,
+    );
+    const store = new PostgresPersonalDataStore(database.pool);
+    expect(await store.finishClosedAccounts()).toBe(1);
+    expect(await store.finishClosedAccounts()).toBe(0);
+    const { rows } = await database.pool.query(
+      "SELECT created_by FROM showroom_contact_entries ORDER BY contact_version",
+    );
+    expect(rows).toEqual([{ created_by: ERASED_AUTHOR }, { created_by: "user_open" }]);
+  });
+
   it("privacy: an admin's entries are exported, and kept but unlinked on erasure", async () => {
     await database.pool.query(
       `UPDATE showroom_offers SET created_by = 'user_admin_x' WHERE id = (SELECT min(id) FROM showroom_offers)`,

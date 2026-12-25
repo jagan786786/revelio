@@ -32,10 +32,14 @@ export async function createIntegrationApp(
     ...env,
   });
   const logger = createLogger(config, log && { write: log });
-  const { outbox, alerts, blankOldEnquiries, settleRoleChanges, ...dependencies } = createContainer(
-    config,
-    logger,
-  );
+  const {
+    outbox,
+    alerts,
+    blankOldEnquiries,
+    finishClosedAccounts,
+    settleRoleChanges,
+    ...dependencies
+  } = createContainer(config, logger);
   const app = await buildApp({ config, logger, ...dependencies, verifier: fakeVerifier });
 
   /** A second admin approves a quote as it is now, so buyers see it. */
@@ -60,6 +64,7 @@ export async function createIntegrationApp(
     alerts,
     settleRoleChanges,
     blankOldEnquiries,
+    finishClosedAccounts,
     pool: database.pool,
     url,
     /** Calls the API; the body comes back parsed, as the type the test says it is. */
