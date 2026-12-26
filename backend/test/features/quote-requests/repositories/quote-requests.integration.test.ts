@@ -185,6 +185,25 @@ describe("one request, two dealers", () => {
           "SELECT count(*)::int AS n FROM outbox_events WHERE kind = 'enquiry.created'",
         )
       ).rows[0]?.n;
+
+    // An enquiry of their own, elsewhere, under the key that a choice once used.
+    const planted = await postOnce<{ id: string }>(
+      api,
+      "user-token",
+      "/v1/enquiries",
+      { showroomId: "city-motors", variantId: "thar-lx-4wd-at", ...contact },
+      `quote-request-${request.id}`,
+    );
+    expect(planted.status).toBe(201);
+    const internal = await postOnce(
+      api,
+      "user-token",
+      "/v1/enquiries",
+      { showroomId: "city-motors", variantId: "thar-lx-4wd-at", ...contact },
+      `quote-request:${request.id}`,
+    );
+    expect(internal.status).toBe(400);
+    await api.outbox.idle();
     const before = (await events()) ?? 0;
 
     const tries = await Promise.all([select({}), select({}), select({})]);
@@ -227,6 +246,16 @@ describe("one request, two dealers", () => {
     );
     expect(rows).toEqual([{ created_by: "user_support", dated: true }]);
 
+    // The buyer answers a question that nobody asked yet: no.
+    const purchase = `/v1/enquiries/${leads.body.data[0]?.id ?? ""}/purchase`;
+    expect(await api.call("user-token", "POST", purchase, { bought: true })).toMatchObject({
+      status: 409,
+      body: { code: "sale_not_reported" },
+    });
+    await expect(
+      api.pool.query("UPDATE enquiries SET purchase_answer = true, purchase_answered_at = now()"),
+    ).rejects.toThrow("check constraint");
+
     // Sold, says the dealer. It counts once the buyer agrees.
     const sold = await api.call<Lead>("support-token", "POST", `${path}/progress`, {
       step: "sold",
@@ -245,7 +274,6 @@ describe("one request, two dealers", () => {
       requests: { received: 1, answered: 1, chosen: 1 },
       leads: { received: 1, contacted: 1, saleReported: 1, purchased: 0 },
     });
-    const purchase = `/v1/enquiries/${leads.body.data[0]?.id ?? ""}/purchase`;
     expect((await api.call("other-token", "POST", purchase, { bought: true })).status).toBe(404);
     expect((await api.call("user-token", "POST", purchase, { bought: true })).status).toBe(204);
     expect(await report()).toMatchObject({ leads: { purchased: 1 } });

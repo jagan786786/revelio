@@ -15,7 +15,7 @@ import type {
   StatusChangeResult,
   StatusMove,
 } from "../models/enquiry.model.js";
-import type { EnquiryRepository } from "../repositories/enquiry.repository.js";
+import type { EnquiryRepository, PurchaseAnswered } from "../repositories/enquiry.repository.js";
 
 export class InMemoryEnquiryRepository implements EnquiryRepository {
   private readonly byKey = new Map<
@@ -29,8 +29,6 @@ export class InMemoryEnquiryRepository implements EnquiryRepository {
       notes: EnquiryNote[];
     }
   >();
-
-  private readonly purchases = new Map<string, boolean>();
 
   constructor(
     private readonly offers: { id: number; showroomId: string; variantId: string }[] = [],
@@ -106,10 +104,10 @@ export class InMemoryEnquiryRepository implements EnquiryRepository {
     );
   }
 
-  answerPurchase(enquiryId: string, userId: string, bought: boolean): Promise<boolean> {
-    if (this.find(enquiryId)?.userId !== userId) return Promise.resolve(false);
-    this.purchases.set(enquiryId, bought);
-    return Promise.resolve(true);
+  /** Dealers aren't kept here, so no sale was ever reported. */
+  answerPurchase(enquiryId: string, userId: string): Promise<PurchaseAnswered> {
+    const mine = this.find(enquiryId)?.userId === userId;
+    return Promise.resolve(mine ? "not_asked" : "not_found");
   }
 
   viewPhone(enquiryId: string): Promise<string | null> {
@@ -173,7 +171,7 @@ export class InMemoryEnquiryRepository implements EnquiryRepository {
       showroomName: this.names.showrooms?.[enquiry.showroomId] ?? enquiry.showroomId,
       variantName: this.names.variants?.[enquiry.variantId] ?? enquiry.variantId,
       saleReportedAt: null,
-      purchaseAnswer: this.purchases.get(enquiry.id) ?? null,
+      purchaseAnswer: null,
     };
   }
 

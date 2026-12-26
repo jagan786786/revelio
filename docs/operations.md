@@ -142,7 +142,7 @@ A new application waits on Admin, Dealers. It is not announced by email, so look
 2. They then ask for their showrooms, one by one, each with its own proof. Ring the showroom on the
    number we have. Approving gives them the enquiries of that showroom, with names and numbers.
 3. Something wrong later: "Suspend" stops the dealer and all their people at once. "End" takes one
-   showroom away. Buyers can't choose their prices any more; a test drive already booked stays, so
+   showroom away, with its enquiries: a dealer who takes the showroom over sees only new ones. Buyers can't choose their prices any more; a test drive already booked stays, so
    tell those buyers yourself.
 
 `ENQUIRY_KEEP_DAYS` also removes the name and number from test drives that long ago.

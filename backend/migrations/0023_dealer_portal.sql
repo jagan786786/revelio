@@ -9,7 +9,8 @@ CREATE TABLE dealers (
   user_id           text NOT NULL,
   idempotency_key   text NOT NULL CHECK (idempotency_key ~ '^[A-Za-z0-9_-]{8,64}$'),
   input_hash        text NOT NULL,
-  business_name     text NOT NULL CHECK (length(business_name) BETWEEN 2 AND 120),
+  -- Null, like the rest of who they are, once the owner's account is closed.
+  business_name     text CHECK (length(business_name) BETWEEN 2 AND 120),
   -- Null once the owner's account is closed: a sole trader's GSTIN names a person.
   gstin             text CHECK (gstin ~ '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]$'),
   contact_name      text CHECK (length(contact_name) BETWEEN 2 AND 80),
@@ -177,14 +178,33 @@ CREATE TRIGGER response_versions_fixed BEFORE UPDATE ON response_versions
 -- What a branch does with an enquiry, and whether the car was really bought there: the dealer says
 -- so, and it counts once the buyer agrees.
 ALTER TABLE enquiries
+  -- The dealer's branch that ran the showroom when the buyer agreed to share their details. Null:
+  -- no dealer did, and it stays with our team. A later dealer of the showroom never gets it.
+  ADD COLUMN branch_id              uuid REFERENCES dealer_branches (id),
   ADD COLUMN assigned_to            uuid REFERENCES dealer_memberships (id),
   ADD COLUMN contacted_at           timestamptz,
   ADD COLUMN sale_reported_at       timestamptz,
   ADD COLUMN purchase_answer        boolean,
   ADD COLUMN purchase_answered_at   timestamptz,
-  ADD CHECK ((purchase_answer IS NULL) = (purchase_answered_at IS NULL));
-CREATE INDEX enquiries_showroom_idx ON enquiries (showroom_id, created_at DESC, id DESC)
+  ADD CHECK ((purchase_answer IS NULL) = (purchase_answered_at IS NULL)),
+  -- The buyer answers a question: without the dealer's report there is none.
+  ADD CHECK (purchase_answer IS NULL OR sale_reported_at IS NOT NULL),
+  -- The enquiry of a chosen price has a key with a colon. A buyer's own key can't have one, so the
+  -- two never meet.
+  DROP CONSTRAINT enquiries_idempotency_key_check,
+  ADD CONSTRAINT enquiries_idempotency_key_check CHECK (
+    idempotency_key ~ '^([A-Za-z0-9_-]{8,64}|quote-request:[0-9a-f-]{36})$');
+CREATE INDEX enquiries_branch_idx ON enquiries (branch_id, created_at DESC, id DESC)
   WHERE deleted_at IS NULL;
+
+CREATE FUNCTION keep_enquiry_recipient() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'who an enquiry was sent to is never changed: the buyer agreed to that one';
+END $$;
+CREATE TRIGGER enquiries_recipient_fixed BEFORE UPDATE ON enquiries
+  FOR EACH ROW WHEN (OLD.branch_id IS DISTINCT FROM NEW.branch_id
+                     OR OLD.showroom_id IS DISTINCT FROM NEW.showroom_id)
+  EXECUTE FUNCTION keep_enquiry_recipient();
 
 -- Test drives: a demo car, the times it can be driven, and who has one of them.
 CREATE TABLE demo_cars (

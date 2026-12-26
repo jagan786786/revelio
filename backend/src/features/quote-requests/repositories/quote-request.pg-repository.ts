@@ -345,7 +345,8 @@ export class PostgresQuoteRequestRepository implements QuoteRequestRepository {
         showroomId,
         assignedTo,
         variantId: request.variantId,
-        idempotencyKey: `quote-request-${requestId}`,
+        // The colon keeps it apart from every key that a buyer can send (0023).
+        idempotencyKey: `quote-request:${requestId}`,
       });
       await client.query(SQL_SELECT, [requestId, responseId, version, enquiryId]);
       return { enquiryId, created: true };

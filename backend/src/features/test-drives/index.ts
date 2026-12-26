@@ -8,6 +8,7 @@ export { changedEvent } from "./dto/test-drive.dto.js";
 export { TEST_DRIVE_CHANGED } from "./models/test-drive.model.js";
 export type { TestDriveChange, TestDriveNews } from "./models/test-drive.model.js";
 export { PostgresTestDriveRepository } from "./repositories/test-drive.pg-repository.js";
+export { cancelTestDrivesOfClosedAccount } from "./repositories/test-drive-closing.js";
 export { blankOldTestDrives } from "./repositories/test-drive-retention.js";
 export { TestDriveService } from "./services/test-drive.service.js";
 

@@ -55,3 +55,12 @@ export class EnquiryStatusNotAllowedError extends DomainError {
     super(`This enquiry is "${current}" now, so it can't be marked "${to}". Reload the inbox.`);
   }
 }
+
+/** There is no sale to confirm: the showroom hasn't said that they bought the car. */
+export class SaleNotReportedError extends DomainError {
+  readonly code = "sale_not_reported";
+  readonly status = 409;
+  constructor() {
+    super("The showroom hasn't told us about a sale, so there is nothing to confirm yet.");
+  }
+}

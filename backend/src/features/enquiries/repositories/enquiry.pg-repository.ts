@@ -33,7 +33,7 @@ import {
   type StatusChangeResult,
   type StatusMove,
 } from "../models/enquiry.model.js";
-import type { EnquiryRepository } from "./enquiry.repository.js";
+import type { EnquiryRepository, PurchaseAnswered } from "./enquiry.repository.js";
 
 type EnquiryRow = {
   id: string;
@@ -53,10 +53,17 @@ const COLUMNS = `id, showroom_id, variant_id, offer_id, buyer_name, phone, prefe
 
 const SQL_INSERT = `
   INSERT INTO enquiries (user_id, idempotency_key, showroom_id, variant_id, offer_id, buyer_name,
-                         phone, preferred_contact, message, consented_at)
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
+                         phone, preferred_contact, message, branch_id, consented_at)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())
   ON CONFLICT (user_id, idempotency_key) DO NOTHING
   RETURNING ${COLUMNS}`;
+
+// The dealer the buyer's details go to, for good. Held, so that ending or suspending them comes
+// before this enquiry or after it. A suspended dealer gets nothing new.
+const SQL_RECIPIENT = `
+  SELECT b.id FROM dealer_branches b
+    JOIN dealers d ON d.id = b.dealer_id AND d.status = 'approved' AND d.deleted_at IS NULL
+   WHERE b.showroom_id = $1 AND b.status = 'approved' FOR SHARE OF b, d`;
 
 const SQL_BY_KEY = `SELECT ${COLUMNS} FROM enquiries WHERE user_id = $1 AND idempotency_key = $2`;
 
@@ -176,7 +183,8 @@ const SQL_STATUS_CHANGE = `
 
 const SQL_ANSWER_PURCHASE = `
   UPDATE enquiries SET purchase_answer = $3, purchase_answered_at = now()
-   WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`;
+   WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL AND sale_reported_at IS NOT NULL`;
+const SQL_MINE = `SELECT 1 FROM enquiries WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`;
 
 const SQL_OFFER_MATCHES = `
   SELECT 1 FROM showroom_offers o
@@ -333,10 +341,12 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
     };
   }
 
-  answerPurchase(enquiryId: string, userId: string, bought: boolean): Promise<boolean> {
+  answerPurchase(enquiryId: string, userId: string, bought: boolean): Promise<PurchaseAnswered> {
     return withOpenAccount(this.pool, userId, async (client) => {
       const answered = await client.query(SQL_ANSWER_PURCHASE, [enquiryId, userId, bought]);
-      return answered.rowCount === 1;
+      if (answered.rowCount === 1) return "answered";
+      const mine = await client.query(SQL_MINE, [enquiryId, userId]);
+      return mine.rowCount === 0 ? "not_found" : "not_asked";
     });
   }
 
@@ -352,6 +362,7 @@ export async function insertEnquiryOnce(
   client: PoolClient,
   enquiry: NewEnquiry,
 ): Promise<{ enquiry: Enquiry; created: boolean }> {
+  const recipient = await client.query<{ id: string }>(SQL_RECIPIENT, [enquiry.showroomId]);
   const inserted = await client.query<EnquiryRow>(SQL_INSERT, [
     enquiry.userId,
     enquiry.idempotencyKey,
@@ -362,6 +373,7 @@ export async function insertEnquiryOnce(
     enquiry.phone,
     enquiry.preferredContact,
     enquiry.message,
+    recipient.rows[0]?.id ?? null,
   ]);
   if (inserted.rows[0]) {
     const stored = toEnquiry(inserted.rows[0]);

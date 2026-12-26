@@ -156,7 +156,7 @@ const SQL_REPORT = `
     (SELECT jsonb_build_object('received', count(*), 'contacted', count(e.contacted_at),
                                'saleReported', count(e.sale_reported_at),
                                'purchased', count(*) FILTER (WHERE e.purchase_answer))
-       FROM enquiries e WHERE e.showroom_id = b.showroom_id AND ${IN_PERIOD("e.created_at")}) AS leads,
+       FROM enquiries e WHERE e.branch_id = b.id AND ${IN_PERIOD("e.created_at")}) AS leads,
     (SELECT jsonb_build_object('booked', count(*), 'done', count(*) FILTER (WHERE x.status = 'done'))
        FROM test_drives x JOIN test_drive_slots l ON l.id = x.slot_id
       WHERE l.branch_id = b.id AND ${IN_PERIOD("x.created_at")}) AS "testDrives"

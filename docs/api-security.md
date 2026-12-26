@@ -130,7 +130,8 @@ two showrooms can't find out that they were asked together. Its view has no buye
 and no other price. Only the buyer reads them side by side. Nothing from here is in the public
 comparison: a public quote is entered and reviewed separately.
 
-**Consent and numbers.** Choosing a price needs consent. It is stored with the version chosen and the
+**Consent and numbers.** An enquiry belongs to the dealer who ran the showroom when the buyer agreed,
+for good; the next dealer of that showroom never sees it. Choosing a price needs consent. It is stored with the version chosen and the
 enquiry it makes, in one transaction. Lists show no numbers; each look at one is a line in the
 activity log with who and when. The evidence of an application is returned to `dealers:verify` only.
 Invitation codes are kept as hashes, and work once, for 7 days.

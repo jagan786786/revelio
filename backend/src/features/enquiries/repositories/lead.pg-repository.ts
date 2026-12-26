@@ -1,6 +1,7 @@
 /**
- * REPOSITORY (Postgres): enquiries, for the people of the branch they are for. Which branch that is
- * comes from the enquiry's showroom; whether the reader works there is checked first, every time.
+ * REPOSITORY (Postgres): enquiries, for the people of the branch they were sent to. Which one that is
+ * was fixed when the buyer agreed (enquiries.branch_id): another dealer who takes over the showroom
+ * never sees them. Whether the reader works there is checked first, every time.
  */
 import type { Pool, PoolClient } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
@@ -42,7 +43,7 @@ const LEADS = `
             JOIN request_branches t ON t.id = q.selected_id AND t.branch_id = b.id
            WHERE q.enquiry_id = e.id AND q.deleted_at IS NULL) AS "quoteRequestId"
     FROM enquiries e
-    JOIN dealer_branches b ON b.showroom_id = e.showroom_id AND b.status = 'approved'
+    JOIN dealer_branches b ON b.id = e.branch_id AND b.status = 'approved'
    WHERE e.deleted_at IS NULL AND e.consented_at IS NOT NULL`;
 const SQL_LIST = `${LEADS} AND b.id = $1 AND ($2::uuid IS NULL OR e.assigned_to = $2)
      AND ($3::uuid IS NULL
@@ -52,7 +53,7 @@ const SQL_FIND = `${LEADS} AND e.id = $1 AND ($2::uuid IS NULL OR e.assigned_to 
 
 const SQL_BRANCH_OF = `
   SELECT b.id FROM enquiries e
-    JOIN dealer_branches b ON b.showroom_id = e.showroom_id AND b.status = 'approved'
+    JOIN dealer_branches b ON b.id = e.branch_id AND b.status = 'approved'
    WHERE e.id = $1 AND e.deleted_at IS NULL AND e.consented_at IS NOT NULL`;
 const SQL_LOCK = `
   SELECT phone, status, sale_reported_at AS "saleReportedAt" FROM enquiries
@@ -69,7 +70,7 @@ const SQL_NEWS = `
          s.name AS "showroomName", ${VARIANT_NAME}
     FROM enquiries e
     JOIN showrooms s ON s.id = e.showroom_id
-    JOIN dealer_branches b ON b.showroom_id = s.id AND b.status = 'approved'
+    JOIN dealer_branches b ON b.id = e.branch_id AND b.status = 'approved'
    WHERE e.id = $1 AND e.deleted_at IS NULL`;
 
 type LockedRow = { phone: string; status: EnquiryStatus; saleReportedAt: Date | null };
@@ -179,7 +180,11 @@ export async function writeEnquiry(
   client: PoolClient,
   { assignedTo, ...enquiry }: Omit<NewEnquiry, "offerId"> & { assignedTo: string | null },
 ): Promise<string> {
-  const { enquiry: stored } = await insertEnquiryOnce(client, { ...enquiry, offerId: null });
+  const made = await insertEnquiryOnce(client, { ...enquiry, offerId: null });
+  // The request has no enquiry yet, and nobody else can use this key: one that was there before is
+  // about something else, and is never linked.
+  if (!made.created) throw new Error("the enquiry of a chosen price was there before the choice");
+  const { enquiry: stored } = made;
   if (assignedTo !== null) await client.query(SQL_ASSIGN, [stored.id, assignedTo]);
   return stored.id;
 }

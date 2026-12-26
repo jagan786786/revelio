@@ -302,6 +302,16 @@ person who reviews the translation.
 | A sale counts only when the buyer says so                                                                         | A dealer's own word would make every number good                                                         |
 | Looking at the number the first time marks the enquiry as passed on                                               | The showroom has it then, and the buyer is told so                                                       |
 
+After a review of the pull request:
+
+| Decision                                                                                                                            | Why                                                                                                                                           |
+| ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| An enquiry keeps the dealer's branch it was sent to (`enquiries.branch_id`), and a trigger keeps that from changing                 | The buyer agreed to that dealer. Found by its showroom, it went to whoever ran the showroom later. One that had no dealer stays with our team |
+| The enquiry of a chosen price has a key with a colon, which a buyer's key can't have, and one that was there before is never linked | A buyer's own enquiry with the same key was taken for it                                                                                      |
+| A buyer confirms a sale only after the dealer reported it; the database checks it too                                               | "Confirmed" out of nothing changed the branch's numbers                                                                                       |
+| Closing an account blanks rows that were deleted earlier too, and the start of the API does it for accounts closed before           | A removed quote or a branch somebody left kept their name                                                                                     |
+| Closing an account cancels the test drives ahead, with the usual message; a dealer who leaves cancels theirs                        | The time was free again and the branch still waited for the buyer                                                                             |
+
 **Not in it:** paying through FairQuote, chat between buyer and showroom, a reminder before a test drive, and moving a
 dealership to another owner. If the owner closes their account, the dealership ends and its showrooms are free again.
 

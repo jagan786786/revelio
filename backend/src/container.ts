@@ -143,6 +143,7 @@ import {
 } from "./features/quote-requests/index.js";
 import {
   blankOldTestDrives,
+  cancelTestDrivesOfClosedAccount,
   changedEvent,
   TEST_DRIVE_CHANGED,
   PostgresTestDriveRepository,
@@ -202,7 +203,10 @@ export function createContainer(
   const insurance = new PostgresInsuranceRepository(database.pool);
   const fairPriceService = new FairPriceService(fairPriceRepository, clock);
   // Personal data, and which accounts are closed (access control refuses their tokens).
-  const personalData = new PostgresPersonalDataStore(database.pool);
+  const personalData = new PostgresPersonalDataStore(
+    database.pool,
+    cancelTestDrivesOfClosedAccount,
+  );
   const notificationService = new NotificationService(
     new PostgresNotificationRepository(database.pool, config.quoteAge.hiddenAfterDays),
   );
@@ -575,6 +579,7 @@ export function createContainer(
       (error) => {
         logger.error({ err: error }, "locking a closed account's sign-in failed");
       },
+      wakeOutbox,
     ),
     verifier: clerk?.verifier ?? null,
     closedAccounts: personalData,

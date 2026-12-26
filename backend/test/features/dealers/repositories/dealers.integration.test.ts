@@ -144,7 +144,27 @@ describe("a branch's people", () => {
   });
 });
 
-it("a dealer who closes their account frees the showroom for another", async () => {
+it("a dealer who closes their account frees the showroom for another, who gets no old buyers", async () => {
+  const old = (await workspace("other-token")).workplaces[0]?.branchId ?? "";
+  const enquire = (key: string) =>
+    postOnce<{ enquiry: { id: string } }>(
+      api,
+      "user-token",
+      "/v1/enquiries",
+      {
+        ...{ showroomId: "city-motors", variantId: "thar-lx-4wd-at" },
+        ...{ buyerName: "Asha Rao", phone: "9849012345", consent: true },
+      },
+      key,
+    );
+  const before = (await enquire("before-the-change")).body.enquiry.id;
+  const leadsOf = (token: string, branch: string) =>
+    api.call<{ data: { id: string }[] }>(token, "GET", `/v1/dealer/branches/${branch}/leads`);
+  expect((await leadsOf("other-token", old)).body.data.map((lead) => lead.id)).toEqual([before]);
+  const invitation = { name: "Never Came", role: "agent" };
+  const invited = `/v1/dealer/branches/${old}/invitations`;
+  expect((await api.call("other-token", "POST", invited, invitation)).status).toBe(201);
+
   expect((await api.call("other-token", "DELETE", "/v1/me")).status).toBe(200);
   const asked = await api.call<{ id: string }>("editor-token", "POST", "/v1/dealer/branches", {
     ...{ showroomId: "city-motors", evidenceRef: "agreement 13" },
@@ -152,11 +172,42 @@ it("a dealer who closes their account frees the showroom for another", async () 
   expect(asked.status).toBe(201);
   const path = `dealer-branches/${asked.body.id}`;
   expect((await decide(path, { decision: "approved", version: 1 })).status).toBe(204);
+
+  const branch = asked.body.id;
+  expect((await leadsOf("editor-token", branch)).body.data).toEqual([]);
+  const one = `/v1/dealer/leads/${before}`;
+  expect((await api.call("editor-token", "GET", one)).status).toBe(404);
+  expect((await api.call("editor-token", "POST", `${one}/contact`)).status).toBe(404);
+  const days = `from=${inDays(-1)}&to=${inDays(0)}`;
+  const report = await api.call(
+    "editor-token",
+    "GET",
+    `/v1/dealer/branches/${branch}/report?${days}`,
+  );
+  expect(report.body).toMatchObject({ leads: { received: 0 } });
+  const after = (await enquire("after-the-change")).body.enquiry.id;
+  expect((await leadsOf("editor-token", branch)).body.data.map((lead) => lead.id)).toEqual([after]);
+  await expect(
+    api.pool.query("UPDATE enquiries SET branch_id = $1 WHERE id = $2", [branch, before]),
+  ).rejects.toThrow("never changed");
+
+  const names = await api.pool.query(
+    `SELECT 1 FROM dealer_invitations WHERE display_name = 'Never Came'
+      UNION ALL SELECT 1 FROM dealer_branches WHERE id = $1 AND evidence_ref IS NOT NULL`,
+    [old],
+  );
+  expect(names.rowCount).toBe(0);
   const { rows } = await api.pool.query(
-    "SELECT gstin, contact_name, contact_phone, evidence_ref FROM dealers WHERE deleted_at IS NOT NULL",
+    "SELECT business_name, gstin, contact_name, contact_phone, evidence_ref FROM dealers WHERE deleted_at IS NOT NULL",
   );
   expect(rows).toEqual([
-    { gstin: null, contact_name: null, contact_phone: null, evidence_ref: null },
+    {
+      business_name: null,
+      gstin: null,
+      contact_name: null,
+      contact_phone: null,
+      evidence_ref: null,
+    },
   ]);
 });
 

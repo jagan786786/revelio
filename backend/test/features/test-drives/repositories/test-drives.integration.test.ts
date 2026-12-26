@@ -170,6 +170,44 @@ describe("the branch's calendar", () => {
   });
 });
 
+it("closing an account cancels what is ahead, and the other side hears of it", async () => {
+  const again = await api.call<{ id: string }>("editor-token", "POST", `${path()}/demo-cars`, {
+    ...{ variantId: "thar-lx-4wd-at", label: "Blue Thar" },
+  });
+  car = again.body.id;
+  await addSlots([at(5, "10:00"), at(5, "11:00")]);
+  const [first, second] = await openSlots();
+  const gone = (await book("other-token", first?.id ?? "")).body.id;
+  const kept = (await book("user-token", second?.id ?? "")).body.id;
+  await api.outbox.idle();
+
+  expect((await api.call("other-token", "DELETE", "/v1/me")).status).toBe(200);
+  await api.outbox.idle();
+  const rowOf = async (id: string) =>
+    (
+      await api.pool.query(
+        "SELECT status, cancelled_by, buyer_name FROM test_drives WHERE id = $1",
+        [id],
+      )
+    ).rows[0] as object;
+  expect(await rowOf(gone)).toEqual({
+    ...{ status: "cancelled", cancelled_by: "buyer", buyer_name: null },
+  });
+  expect((await openSlots()).map((slot) => slot.id)).toEqual([first?.id]);
+  const branchHeard = JSON.stringify(
+    (await api.call("editor-token", "GET", "/v1/notifications")).body,
+  );
+  expect(branchHeard).toContain("A buyer cancelled their test drive");
+  expect(branchHeard).not.toContain("Asha");
+
+  // And the other way round: the dealer leaves.
+  expect((await api.call("editor-token", "DELETE", "/v1/me")).status).toBe(200);
+  await api.outbox.idle();
+  expect(await rowOf(kept)).toMatchObject({ status: "cancelled", cancelled_by: "branch" });
+  const buyerHeard = await api.call("user-token", "GET", "/v1/notifications");
+  expect(JSON.stringify(buyerHeard.body)).toContain("This dealer left FairQuote");
+});
+
 it("every message about it was delivered", async () => {
   await api.outbox.idle();
   const { rows } = await api.pool.query(

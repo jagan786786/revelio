@@ -192,7 +192,9 @@ const SQL_NEWS = `
     JOIN demo_cars k ON k.id = l.demo_car_id
     JOIN dealer_branches b ON b.id = l.branch_id
     JOIN showrooms s ON s.id = b.showroom_id
-   WHERE t.id = $1 AND t.version = $2 AND t.deleted_at IS NULL`;
+   WHERE t.id = $1 AND t.version = $2
+     -- The branch hears of a cancelled one also when the buyer's account is gone since.
+     AND (t.deleted_at IS NULL OR t.cancelled_by = 'buyer')`;
 
 const UNIQUE_VIOLATION = "23505";
 const EXCLUSION_VIOLATION = "23P01";
@@ -457,7 +459,7 @@ async function change(client: PoolClient, sql: string, values: unknown[]): Promi
   return version;
 }
 
-async function announce(
+export async function announce(
   client: PoolClient,
   testDriveId: string,
   version: number,
