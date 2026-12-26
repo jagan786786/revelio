@@ -8,14 +8,8 @@ import { useState } from "react";
 import { SectionCard } from "@/components/shared/section-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { usePurchase } from "@/features/purchase";
 import { formatMoment } from "@/lib/dates";
-import {
-  testDrives,
-  testDriveSlotsQuery,
-  testDrivesQuery,
-  type TestDrive,
-} from "@/services/fairquote";
+import { otherSlotsQuery, testDrives, testDrivesQuery, type TestDrive } from "@/services/fairquote";
 import { useTestDriveMutation } from "../hooks/use-test-drive-mutation";
 import { SlotPicker } from "./slot-picker";
 
@@ -31,7 +25,7 @@ export function MyTestDrives() {
   const { data = [] } = useQuery({ ...testDrivesQuery(sessionId), enabled: Boolean(sessionId) });
   if (data.length === 0) return null;
   return (
-    <SectionCard icon={CalendarClock} title="Yours" bodyClassName="p-0 sm:p-0">
+    <SectionCard id="my-test-drives" icon={CalendarClock} title="Yours" bodyClassName="p-0 sm:p-0">
       <ul className="divide-y">
         {data.map((drive) => (
           <Item key={drive.id} drive={drive} />
@@ -104,9 +98,8 @@ function Item({ drive }: { drive: TestDrive }) {
 /** Another time of the same car at the same showroom. Until it is taken, the old one stays booked. */
 function Move({ drive, onDone }: { drive: TestDrive; onDone: () => void }) {
   const { sessionId } = useAuth();
-  const { pincode } = usePurchase();
-  const { data, isPending } = useQuery({
-    ...testDriveSlotsQuery(sessionId, { variantId: drive.variantId, pincode }),
+  const { data: slots = [], isPending } = useQuery({
+    ...otherSlotsQuery(sessionId, drive.id),
     enabled: Boolean(sessionId),
   });
   const move = useTestDriveMutation(
@@ -114,7 +107,6 @@ function Move({ drive, onDone }: { drive: TestDrive; onDone: () => void }) {
     "Test drive moved",
     onDone,
   );
-  const slots = data?.find((branch) => branch.branchId === drive.branchId)?.slots ?? [];
   return (
     <div className="space-y-3 rounded-lg border p-3">
       <p>

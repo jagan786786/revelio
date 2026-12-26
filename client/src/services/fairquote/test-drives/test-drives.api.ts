@@ -7,6 +7,7 @@ import type {
   DemoCar,
   NewSlots,
   TestDrive,
+  TestDriveSlot,
 } from "./test-drives.types";
 
 const mine = "/v1/test-drives";
@@ -23,6 +24,8 @@ export function createTestDrivesApi(request: ApiRequest) {
         `/v1/test-drive-slots?${new URLSearchParams({ variantId, pincode }).toString()}`,
       ),
     listTestDrives: () => listed<TestDrive>(mine),
+    /** Free times this booking can move to: same showroom, same car. */
+    listOtherSlots: (id: string) => listed<TestDriveSlot>(`${one(id)}/slots`),
     /** Only sent after the buyer ticked the consent box (the form requires it). */
     bookTestDrive: (
       input: { slotId: string; buyerName: string; phone: string },

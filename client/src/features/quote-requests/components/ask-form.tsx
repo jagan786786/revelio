@@ -1,47 +1,25 @@
 "use client";
 
-import { useAuth } from "@clerk/nextjs";
-import { useQuery } from "@tanstack/react-query";
 import { MessagesSquare } from "lucide-react";
-import { useState } from "react";
 
 import { OwnerTypeField } from "@/components/shared/owner-type-field";
 import { SectionCard } from "@/components/shared/section-card";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { CarAndPlace, usePurchase, usePurchaseParams } from "@/features/purchase";
-import { eligibleBranchesQuery, type EligibleBranch } from "@/services/fairquote";
-import { useAskShowrooms } from "../hooks/use-quote-requests";
-import { DEADLINES, deadlineIn, describeAvailability } from "../lib/state";
+import { CarAndPlace } from "@/features/purchase";
+import type { EligibleBranch } from "@/services/fairquote";
+import { MAX_SHOWROOMS, useAskForm, type AskFormState } from "../hooks/use-ask-form";
+import { DEADLINES, describeAvailability } from "../lib/state";
 
-const MAX = 5;
-
-/** What, by when, and from whom. Nothing here says who is asking. */
 export function AskForm({ onAsked }: { onAsked: (id: string) => void }) {
-  const { sessionId } = useAuth();
-  const usual = usePurchase();
-  const { fromAddress, setPurchase } = usePurchaseParams();
-  const purchase = { ...usual, ...fromAddress };
-  const [hasExchange, setHasExchange] = useState(false);
-  const [hours, setHours] = useState<(typeof DEADLINES)[number]["value"]>("48");
-  const [picked, setPicked] = useState<string[]>([]);
-  const [deadline, setDeadline] = useState<{ for: string; at: string } | null>(null);
-  const branches = useQuery({
-    ...eligibleBranchesQuery(sessionId, purchase),
-    enabled: Boolean(sessionId),
-  });
-  const found = branches.data ?? [];
-  // Another car or place: what was ticked there doesn't count here.
-  const branchIds = picked.filter((id) => found.some((branch) => branch.branchId === id));
-  const ask = useAskShowrooms((request) => onAsked(request.id));
+  return <AskFormView state={useAskForm(onAsked)} />;
+}
 
-  const send = () => {
-    // A retry of the same request keeps its deadline, so that it stays the same request.
-    const same = ask.isError && deadline?.for === hours ? deadline.at : deadlineIn(hours);
-    setDeadline({ for: hours, at: same });
-    ask.mutate({ ...purchase, hasExchange, branchIds, deadline: same });
-  };
+/** What, by when, and from whom: as useAskForm() says. Nothing here says who is asking. */
+export function AskFormView({ state }: { state: AskFormState }) {
+  const { purchase, setPurchase, hasExchange, setHasExchange, hours, setHours } = state;
+  const { showrooms, branchIds, pick, sending, send } = state;
   return (
     <SectionCard icon={MessagesSquare} title="Ask for a price">
       <form
@@ -79,39 +57,33 @@ export function AskForm({ onAsked }: { onAsked: (id: string) => void }) {
           className="max-sm:[&_[role=radiogroup]]:grid-flow-row"
         />
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">Which showrooms? (up to {MAX})</legend>
-          {branches.isPending && <p className="text-sm text-muted-foreground">Looking…</p>}
-          {branches.error && (
+          <legend className="text-sm font-medium">Which showrooms? (up to {MAX_SHOWROOMS})</legend>
+          {showrooms.loading && <p className="text-sm text-muted-foreground">Looking…</p>}
+          {showrooms.error && (
             <p role="alert" className="text-sm text-destructive">
-              {branches.error.message}
+              {showrooms.error}
             </p>
           )}
-          {branches.data && found.length === 0 && (
+          {showrooms.found?.length === 0 && (
             <p className="text-sm text-muted-foreground">
               No showroom near this pincode answers private requests for this car yet. The Showrooms
               page has the prices we collected.
             </p>
           )}
           <ul className="divide-y rounded-lg border empty:hidden">
-            {found.map((branch) => (
+            {showrooms.found?.map((branch) => (
               <Choice
                 key={branch.branchId}
                 branch={branch}
                 checked={branchIds.includes(branch.branchId)}
-                disabled={branchIds.length >= MAX}
-                onChange={(on) =>
-                  setPicked(
-                    on
-                      ? [...branchIds, branch.branchId]
-                      : branchIds.filter((id) => id !== branch.branchId),
-                  )
-                }
+                disabled={branchIds.length >= MAX_SHOWROOMS}
+                onChange={(on) => pick(branch.branchId, on)}
               />
             ))}
           </ul>
         </fieldset>
-        <Button type="submit" disabled={ask.isPending || branchIds.length === 0}>
-          {ask.isPending
+        <Button type="submit" disabled={sending || branchIds.length === 0}>
+          {sending
             ? "Sending…"
             : `Ask ${String(branchIds.length)} ${branchIds.length === 1 ? "showroom" : "showrooms"}`}
         </Button>

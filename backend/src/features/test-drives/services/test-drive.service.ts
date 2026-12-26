@@ -22,6 +22,7 @@ import {
   type DemoCar,
   type NewBooking,
   type NewSlots,
+  type OpenSlot,
   type TestDrive,
 } from "../models/test-drive.model.js";
 import type { BranchChange, TestDriveRepository } from "../repositories/test-drive.repository.js";
@@ -37,8 +38,13 @@ export class TestDriveService {
   ) {}
 
   openSlots(variantId: string, pincode: string): Promise<BranchSlots[]> {
-    const notBefore = new Date(this.clock().getTime() + BOOK_AHEAD_MINUTES * 60_000);
-    return this.repository.openSlots(variantId, pincode, notBefore);
+    return this.repository.openSlots(variantId, pincode, this.soonest());
+  }
+
+  /** Where this booking can move to. */
+  async otherSlots(userId: string, id: string): Promise<OpenSlot[]> {
+    await this.getMine(userId, id);
+    return this.repository.otherSlots(userId, id, this.soonest());
   }
 
   listMine(userId: string): Promise<TestDrive[]> {
@@ -146,6 +152,10 @@ export class TestDriveService {
   async assign(userId: string, id: string, membershipId: string | null): Promise<void> {
     await this.repository.assign(userId, id, membershipId);
     this.onEvent();
+  }
+
+  private soonest(): Date {
+    return new Date(this.clock().getTime() + BOOK_AHEAD_MINUTES * 60_000);
   }
 
   private async getMine(userId: string, id: string): Promise<TestDrive> {

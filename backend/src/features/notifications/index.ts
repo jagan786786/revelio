@@ -10,6 +10,7 @@ import { notificationRoutes } from "./routes/notification.routes.js";
 import type { NotificationService } from "./services/notification.service.js";
 
 export { PostgresNotificationRepository } from "./repositories/notification.pg-repository.js";
+export { DealerNews } from "./services/dealer-news.service.js";
 export { NotificationService } from "./services/notification.service.js";
 
 export type NotificationDependencies = { notificationService: NotificationService };

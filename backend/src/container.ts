@@ -10,7 +10,6 @@
  *                                       └▶ EnquiryService (ShowroomDirectory port, notifier)
  *   OfferReviewService ─▶ a quote is public once approved
  *   Metrics ─▶ GET /metrics and AlertMonitor ─▶ OnCall (log, email)
- *   dealer-events.ts ─▶ handlers of the dealer portal's events
  *   OutboxDispatcher ─▶ NotificationService: offer approved (showrooms), enquiry status
  *                       (enquiries). Those features store the event with their change; the
  *                       dispatcher (started in server.ts) delivers it, retrying until it works
@@ -77,6 +76,8 @@ import {
   EnquiryForwarding,
   EnquiryService,
   LeadService,
+  SALE_REPORTED,
+  saleReportedEvent,
   LoggingEnquiryNotifier,
   NewEnquiryAlert,
   PostgresEnquiryRepository,
@@ -86,6 +87,7 @@ import {
   writeEnquiry,
 } from "./features/enquiries/index.js";
 import {
+  DealerNews,
   NotificationService,
   PostgresNotificationRepository,
 } from "./features/notifications/index.js";
@@ -121,15 +123,28 @@ import {
 import { DomainError } from "./shared/errors/problem.js";
 import { NEARBY_RADIUS_KM } from "./shared/domain/nearby.js";
 import { paise } from "./shared/utils/money.js";
-import { dealerEventHandlers, tellBranchOfLead } from "./dealer-events.js";
-import { DealerService, PostgresDealerRepository } from "./features/dealers/index.js";
+import { WORK_ASSIGNED, workAssignedEvent } from "./shared/database/assign-work.js";
+import {
+  BRANCH_DECIDED,
+  branchDecidedEvent,
+  DEALER_DECIDED,
+  dealerDecidedEvent,
+  DealerService,
+  PostgresDealerRepository,
+} from "./features/dealers/index.js";
 import { InventoryService, PostgresInventoryRepository } from "./features/inventory/index.js";
 import {
+  answeredEvent,
+  QUOTE_ANSWERED,
+  QUOTE_REQUESTED,
+  requestedEvent,
   PostgresQuoteRequestRepository,
   QuoteRequestService,
 } from "./features/quote-requests/index.js";
 import {
   blankOldTestDrives,
+  changedEvent,
+  TEST_DRIVE_CHANGED,
   PostgresTestDriveRepository,
   TestDriveService,
 } from "./features/test-drives/index.js";
@@ -203,6 +218,12 @@ export function createContainer(
   const leads = new PostgresLeadRepository(database.pool);
   const testDrives = new PostgresTestDriveRepository(database.pool);
 
+  const dealerNews = new DealerNews(notificationService);
+  const staffOf = async (branchId: string, assignedTo: string | null = null) => ({
+    staff: await dealers.staffToTell(branchId, assignedTo),
+    branchId,
+  });
+
   const sender = config.email && new BrevoEmailSender(config.email);
   const appUrl = config.email?.appUrl ?? "";
   const alertsTo = config.email?.enquiryAlertsTo ?? [];
@@ -227,10 +248,48 @@ export function createContainer(
   const outboxStore = new PostgresOutboxStore(database.pool);
   const outbox = new OutboxDispatcher(outboxStore, {
     handlers: {
-      ...dealerEventHandlers({
-        ...{ dealers, quoteRequests, leads, testDrives },
-        notifications: notificationService,
-      }),
+      [DEALER_DECIDED]: async (payload) => {
+        const event = dealerDecidedEvent.parse(payload);
+        const news = await dealers.dealerNews(event);
+        const key = `dealer:${event.dealerId}:${String(event.version)}`;
+        if (news) await dealerNews.decided(key, event.status, news);
+      },
+      [BRANCH_DECIDED]: async (payload) => {
+        const event = branchDecidedEvent.parse(payload);
+        const news = await dealers.branchNews(event);
+        const key = `branch:${event.branchId}:${String(event.version)}`;
+        if (news) await dealerNews.decided(key, event.status, news);
+      },
+      [WORK_ASSIGNED]: async (payload) => {
+        const work = workAssignedEvent.parse(payload);
+        const worker = await dealers.findWorker(work.membershipId, work.branchId);
+        if (worker) await dealerNews.assigned(work, worker);
+      },
+      [QUOTE_REQUESTED]: async (payload) => {
+        for (const asked of await quoteRequests.invited(requestedEvent.parse(payload))) {
+          await dealerNews.priceWanted(await staffOf(asked.branchId), asked);
+        }
+      },
+      [QUOTE_ANSWERED]: async (payload) => {
+        const event = answeredEvent.parse(payload);
+        const news = await quoteRequests.answerNews(event);
+        if (news) await dealerNews.priceGiven(event, news);
+      },
+      [SALE_REPORTED]: async (payload) => {
+        const { enquiryId } = saleReportedEvent.parse(payload);
+        const news = await leads.news(enquiryId);
+        if (news) await dealerNews.saleReported(enquiryId, news);
+      },
+      [TEST_DRIVE_CHANGED]: async (payload) => {
+        const event = changedEvent.parse(payload);
+        const news = await testDrives.news(event);
+        if (!news) return;
+        await dealerNews.testDriveChanged(
+          event,
+          news,
+          await staffOf(news.branchId, news.assignedTo),
+        );
+      },
       [OFFER_PUBLISHED]: async (payload) => {
         const event = offerPublishedEvent.parse(payload);
         await notificationService.quotePublished(event);
@@ -256,7 +315,11 @@ export function createContainer(
       [ENQUIRY_CREATED]: async (payload) => {
         const { enquiryId } = createdEvent.parse(payload);
         // First: it can be repeated, and doesn't depend on the email getting out.
-        await tellBranchOfLead({ leads, dealers, notifications: notificationService }, enquiryId);
+        const lead = await leads.news(enquiryId);
+        if (lead) {
+          const staff = await staffOf(lead.branchId, lead.assignedTo);
+          await dealerNews.newLead(staff, { ...lead, enquiryId });
+        }
         await forwarding.handle(enquiryId);
       },
       [ENQUIRY_STATUS_CHANGED]: async (payload) => {

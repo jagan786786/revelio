@@ -110,7 +110,7 @@ backend/src/
 │   ├── finance/              POST /v1/loan-estimates   engine/ (whole paise)
 │   ├── ownership-cost/       POST /v1/ownership-estimates   uses the loan sum through a port
 │   ├── app-errors/           a page broke in a browser: log, count, alert
-│   ├── notifications/        in-app notifications + settings; listens to enquiries and showrooms (dealers' events: src/dealer-events.ts)
+│   ├── notifications/        in-app notifications + settings; listens to enquiries and showrooms, and to the dealers' side
 │   └── health/               GET /healthz, /readyz, /metrics   index.ts, routes/, controllers/
 │
 ├── ops/                      run by hand: backup and restore check, load test, test alert

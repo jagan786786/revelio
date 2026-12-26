@@ -21,6 +21,13 @@ export const testDrivesQuery = (session: Session) =>
     queryFn: () => testDrives().listTestDrives(),
   });
 
+export const otherSlotsQuery = (session: Session, id: string) =>
+  queryOptions({
+    queryKey: [...fairquoteKeys.testDrives(session), "other-slots", id] as const,
+    queryFn: () => testDrives().listOtherSlots(id),
+    staleTime: 0,
+  });
+
 export const demoCarsQuery = (session: Session, branchId: string) =>
   queryOptions({
     queryKey: [...fairquoteKeys.dealer(session), "demo-cars", branchId] as const,

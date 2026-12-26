@@ -112,6 +112,11 @@ describe("booking", () => {
 
     await addSlots([at(3, "15:00")]);
     const free = (await openSlots())[0]?.id;
+    // Asked by booking, so it doesn't matter where the buyer is looking now.
+    const others = `/v1/test-drives/${id}/slots`;
+    const offered = await api.call<{ data: Slot[] }>("user-token", "GET", others);
+    expect(offered.body.data.map((slot) => slot.id)).toEqual([free]);
+    expect((await api.call("other-token", "GET", others)).status).toBe(404);
     const moved = await change("user-token", id, { ...move, slotId: free });
     expect(moved.body).toMatchObject({ slotId: free, version: 2 });
     expect((await change("other-token", id, { action: "cancel", version: 2 })).status).toBe(404);

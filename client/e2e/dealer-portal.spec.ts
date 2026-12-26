@@ -137,11 +137,8 @@ test("a test drive is booked, moved, and gone for everyone else", async ({ page,
   await expect(stranger.getByRole("button", { name: /10:00 am, Red Thar/ })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Another time" }).click();
-  await page
-    .getByRole("listitem")
-    .getByRole("button", { name: /11:00 am, Red Thar/ })
-    .first()
-    .click();
+  const mine = page.getByRole("region", { name: "Yours" });
+  await mine.getByRole("button", { name: /11:00 am, Red Thar/ }).click();
   await expect(page.getByRole("heading", { name: /11:00 am/ })).toBeVisible();
   await owner.reload();
   await expect(owner.getByRole("button", { name: "Show the number of Asha Rao" })).toHaveCount(1);

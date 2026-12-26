@@ -46,6 +46,13 @@ export class TestDriveController {
     return made.created ? created(reply, json) : ok(reply, json);
   };
 
+  /** GET /v1/test-drives/:testDriveId/slots */
+  otherSlots = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { testDriveId } = parseOrThrow(testDriveParams, request.params);
+    const { userId } = principalOf(request);
+    return ok(reply, { data: await this.service.otherSlots(userId, testDriveId) });
+  };
+
   /** PATCH /v1/test-drives/:testDriveId: cancel it, or move it to another time */
   change = async (request: FastifyRequest, reply: FastifyReply) => {
     const { testDriveId } = parseOrThrow(testDriveParams, request.params);

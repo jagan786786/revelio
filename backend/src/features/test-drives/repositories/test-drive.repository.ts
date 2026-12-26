@@ -9,6 +9,7 @@ import type {
   DemoCar,
   NewBooking,
   NewSlots,
+  OpenSlot,
   SlotFacts,
   TestDrive,
 } from "../models/test-drive.model.js";
@@ -17,6 +18,8 @@ export type BranchChange = { action: "cancel"; reason: string } | { action: "don
 
 export interface TestDriveRepository {
   openSlots(variantId: string, pincode: string, notBefore: Date): Promise<BranchSlots[]>;
+  /** Free times this booking can move to. */
+  otherSlots(userId: string, id: string, notBefore: Date): Promise<OpenSlot[]>;
   listMine(userId: string, limit: number): Promise<TestDrive[]>;
   findMine(userId: string, id: string): Promise<TestDrive | null>;
   book(

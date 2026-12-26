@@ -126,6 +126,7 @@
  *   GET  /v1/test-drive-slots            test-drives  free times near a pincode
  *   GET  /v1/test-drives                 test-drives  mine
  *   POST /v1/test-drives                 test-drives  take a time
+ *   GET  /v1/test-drives/:testDriveId/slots  test-drives  times it can move to
  *   PATCH /v1/test-drives/:testDriveId   test-drives  cancel or move it
  *   GET  /v1/dealer/branches/:branchId/demo-cars  test-drives  manager
  *   POST /v1/dealer/branches/:branchId/demo-cars  test-drives  manager: add one

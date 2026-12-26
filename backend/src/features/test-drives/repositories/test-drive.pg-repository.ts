@@ -30,6 +30,7 @@ import {
   type DemoCar,
   type NewBooking,
   type NewSlots,
+  type OpenSlot,
   type SlotFacts,
   type TestDrive,
   type TestDriveChange,
@@ -59,6 +60,21 @@ const SQL_OPEN = `
    WHERE l.withdrawn_at IS NULL AND l.starts_at >= $3 AND NOT ${TAKEN}
      AND ${distanceKm("s", "p")} <= $4
    GROUP BY b.id, s.id, p.pincode ORDER BY "distanceKm", s.id LIMIT 20`;
+
+// Other times for this booking: the same car model at the same branch, wherever the buyer is now.
+const SQL_OTHER_SLOTS = `
+  SELECT l.id, l.starts_at AS "startsAt", l.ends_at AS "endsAt", k.label AS car
+    FROM test_drives mine
+    JOIN test_drive_slots old ON old.id = mine.slot_id
+    JOIN demo_cars was ON was.id = old.demo_car_id
+    JOIN test_drive_slots l ON l.branch_id = old.branch_id AND l.withdrawn_at IS NULL
+    JOIN demo_cars k ON k.id = l.demo_car_id AND k.variant_id = was.variant_id
+    JOIN dealer_branches b ON b.id = l.branch_id AND b.status = 'approved'
+    JOIN dealers d ON d.id = b.dealer_id AND d.status = 'approved' AND d.deleted_at IS NULL
+    JOIN showrooms s ON s.id = b.showroom_id AND s.is_active
+   WHERE mine.user_id = $1 AND mine.id = $2 AND mine.deleted_at IS NULL
+     AND l.starts_at >= $3 AND NOT ${TAKEN}
+   ORDER BY l.starts_at, k.label LIMIT 200`;
 
 const MINE = `
   SELECT t.id, b.id AS "branchId", s.id AS "showroomId", s.name AS "showroomName",
@@ -192,6 +208,17 @@ export class PostgresTestDriveRepository implements TestDriveRepository {
   async openSlots(variantId: string, pincode: string, notBefore: Date): Promise<BranchSlots[]> {
     const values = [variantId, pincode, notBefore, NEARBY_RADIUS_KM];
     return (await this.pool.query<BranchSlots>(SQL_OPEN, values)).rows;
+  }
+
+  async otherSlots(userId: string, id: string, notBefore: Date): Promise<OpenSlot[]> {
+    const { rows } = await this.pool.query<
+      Omit<OpenSlot, "startsAt" | "endsAt"> & { startsAt: Date; endsAt: Date }
+    >(SQL_OTHER_SLOTS, [userId, id, notBefore]);
+    return rows.map((row) => ({
+      ...row,
+      startsAt: row.startsAt.toISOString(),
+      endsAt: row.endsAt.toISOString(),
+    }));
   }
 
   async listMine(userId: string, limit: number): Promise<TestDrive[]> {

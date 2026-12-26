@@ -4,6 +4,7 @@
  *   GET   /v1/test-drive-slots              free times near a pincode, by showroom
  *   GET   /v1/test-drives                   mine
  *   POST  /v1/test-drives                   take a time (Idempotency-Key), 10/min; 409 if it's gone
+ *   GET   /v1/test-drives/:testDriveId/slots  other free times at the same showroom
  *   PATCH /v1/test-drives/:testDriveId      cancel or move it, 20/min; 409 keeps the old time
  * The branch (test-drives:manage, and someone who works there):
  *   GET    /v1/dealer/branches/:branchId/demo-cars              manager
@@ -31,6 +32,7 @@ export function testDriveRoutes(
   app.get("/v1/test-drive-slots", { config: OWN }, controller.openSlots);
   app.get(mine, { config: OWN }, controller.listMine);
   app.post(mine, { config: { ...OWN, ...perMinute(10) } }, controller.book);
+  app.get(`${mine}/:testDriveId/slots`, { config: OWN }, controller.otherSlots);
   app.patch(`${mine}/:testDriveId`, { config: { ...OWN, ...perMinute(20) } }, controller.change);
 
   const branch = "/v1/dealer/branches/:branchId";
