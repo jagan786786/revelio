@@ -42,6 +42,15 @@ describe("roles and permissions", () => {
       "price-reports:own",
       "wishlist:own",
       "notifications:own",
+      "quote-requests:own",
+      "test-drives:own",
+      "dealers:apply",
+      "dealer:work",
+      "dealer:team",
+      "inventory:write",
+      "quote-requests:respond",
+      "leads:handle",
+      "test-drives:manage",
     ]);
     for (const adminOnly of [
       "prices:publish",

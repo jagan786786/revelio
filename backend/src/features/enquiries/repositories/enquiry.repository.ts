@@ -16,6 +16,9 @@ import type {
   StatusChangeResult,
 } from "../models/enquiry.model.js";
 
+/** `not_asked`: the dealer hasn't reported a sale. */
+export type PurchaseAnswered = "answered" | "not_found" | "not_asked";
+
 export interface EnquiryRepository {
   /**
    * Stores the enquiry once per (user, idempotency key). A second call with the same key
@@ -72,6 +75,8 @@ export interface EnquiryRepository {
    * on (the later event tells them) or been deleted since.
    */
   findStatusChange(event: EnquiryStatusChanged): Promise<EnquiryStatusChange | null>;
+  /** The buyer says whether they bought the car there, once the dealer said so; they may change it. */
+  answerPurchase(enquiryId: string, userId: string, bought: boolean): Promise<PurchaseAnswered>;
   /** Whether the offer belongs to that showroom and car. */
   offerMatches(offerId: number, showroomId: string, variantId: string): Promise<boolean>;
 }

@@ -22,6 +22,8 @@ export class AccountService {
     private readonly identity: IdentityProvider | null,
     private readonly clock: Clock,
     private readonly onLockError: (error: unknown) => void = () => undefined,
+    /** Others are to be told (a test drive is off): the outbox has it. */
+    private readonly onClosed: () => void = () => undefined,
   ) {}
 
   async exportData(userId: string): Promise<PersonalDataExport> {
@@ -34,6 +36,7 @@ export class AccountService {
 
   async closeAccount(userId: string): Promise<AccountClosure> {
     const softDeleted = await this.store.softDelete(userId);
+    this.onClosed();
     if (!this.identity) return { userId, softDeleted, signInLocked: false };
     try {
       await this.identity.lockUser(userId);

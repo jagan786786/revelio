@@ -1,5 +1,8 @@
 import {
+  BadgeCheck,
   BookOpenCheck,
+  Briefcase,
+  CalendarClock,
   Calculator,
   FileCheck2,
   Flag,
@@ -12,6 +15,7 @@ import {
   Landmark,
   LayoutDashboard,
   MapPinned,
+  MessagesSquare,
   Settings,
   Store,
   Users,
@@ -45,6 +49,15 @@ export const routes = {
   adminCatalogue: "/admin/catalogue",
   adminPriceReports: "/admin/price-reports",
   adminEnquiries: "/admin/enquiries",
+  adminDealers: "/admin/dealers",
+  dealer: "/dealer",
+  dealerInventory: "/dealer/inventory",
+  dealerRequests: "/dealer/requests",
+  dealerLeads: "/dealer/leads",
+  dealerAppointments: "/dealer/appointments",
+  dealerTeam: "/dealer/team",
+  quoteRequests: "/quote-requests",
+  testDrives: "/test-drives",
   notifications: "/notifications",
   home: "/",
   quoteChecker: "/quote-checker",
@@ -70,6 +83,13 @@ export const workspaceNav: NavItem[] = [
   { href: routes.quoteChecker, label: "Quote audit", shortLabel: "Audit", icon: FileCheck2 },
   { href: routes.compare, label: "Showrooms", shortLabel: "Showrooms", icon: Store },
   { href: routes.negotiationPack, label: "Negotiation pack", shortLabel: "Pack", icon: Handshake },
+  {
+    href: routes.quoteRequests,
+    label: "Private offers",
+    shortLabel: "Offers",
+    icon: MessagesSquare,
+  },
+  { href: routes.testDrives, label: "Test drives", shortLabel: "Drives", icon: CalendarClock },
   { href: routes.savedQuotes, label: "Saved quotes", shortLabel: "Saved", icon: FolderHeart },
   { href: routes.wishlist, label: "Shortlist", shortLabel: "Shortlist", icon: Heart },
   { href: routes.budget, label: "Cars in my budget", shortLabel: "Budget", icon: Wallet },
@@ -114,6 +134,13 @@ export const adminNav: NavItem[] = [
     permission: "enquiries:manage",
   },
   {
+    href: routes.adminDealers,
+    label: "Dealers",
+    shortLabel: "Dealers",
+    icon: BadgeCheck,
+    permission: "dealers:verify",
+  },
+  {
     href: routes.adminPriceReports,
     label: "Reported prices",
     shortLabel: "Reports",
@@ -153,6 +180,7 @@ export const adminNav: NavItem[] = [
 export const supportNav: NavItem[] = [
   { href: routes.howWeCalculate, label: "Methodology", shortLabel: "Method", icon: BookOpenCheck },
   { href: routes.priceReports, label: "Reported prices", shortLabel: "Reports", icon: Flag },
+  { href: routes.dealer, label: "For dealers", shortLabel: "Dealer", icon: Briefcase },
   { href: routes.settings, label: "Settings", shortLabel: "Settings", icon: Settings },
 ];
 
@@ -162,7 +190,7 @@ export const mobileNav: NavItem[] = [
   workspaceNav[1]!,
   workspaceNav[2]!,
   workspaceNav[3]!,
-  supportNav[2]!,
+  supportNav.find((item) => item.href === routes.settings)!,
 ];
 
 const allNav = [...workspaceNav, ...supportNav, ...adminNav];

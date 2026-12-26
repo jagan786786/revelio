@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { useHttpApp } from "../../src/testing/http-app.js";
 
 const { start, context } = useHttpApp();
+const ID = "00000000-0000-4000-8000-000000000000";
 
 describe("role-based access, endpoint by endpoint", () => {
   // Every protected endpoint, and the lowest role that may call it.
@@ -24,6 +25,13 @@ describe("role-based access, endpoint by endpoint", () => {
       url: `/v1/admin/enquiries/${"0".repeat(8)}-0000-4000-8000-${"0".repeat(12)}`,
       role: "admin",
     },
+    // Dealers: any signed-in person may ask; their membership decides (…/dealers.integration.test.ts).
+    { method: "GET", url: "/v1/dealer", role: "user" },
+    { method: "GET", url: "/v1/quote-requests", role: "user" },
+    { method: "GET", url: "/v1/test-drives", role: "user" },
+    { method: "GET", url: "/v1/admin/dealer-applications", role: "admin" },
+    { method: "POST", url: `/v1/admin/dealer-applications/${ID}/decision`, role: "admin" },
+    { method: "POST", url: `/v1/admin/dealer-branches/${ID}/decision`, role: "admin" },
     { method: "GET", url: "/v1/me/data", role: "user" },
     { method: "DELETE", url: "/v1/me", role: "user" },
     { method: "PUT", url: "/v1/price-checks", role: "user" },

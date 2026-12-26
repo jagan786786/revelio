@@ -10,6 +10,8 @@ export type ApiEnquiry = {
   message: string | null;
   status: Enquiry["status"];
   createdAt: string;
+  saleReportedAt?: string | null;
+  purchaseAnswer?: boolean | null;
 };
 
 export type ApiEnquiryReceipt = {
@@ -29,6 +31,8 @@ export function toEnquiry(api: ApiEnquiry): Enquiry {
     message: api.message,
     status: api.status,
     createdAt: api.createdAt,
+    saleReported: Boolean(api.saleReportedAt),
+    bought: api.purchaseAnswer ?? null,
   };
 }
 

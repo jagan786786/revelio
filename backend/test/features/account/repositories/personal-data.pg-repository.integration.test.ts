@@ -70,6 +70,43 @@ describe("account persistence", () => {
     expect(rows).toEqual([{ created_by: ERASED_AUTHOR }, { created_by: "user_open" }]);
   });
 
+  it("privacy: closing also blanks what was deleted before, in accounts closed long ago too", async () => {
+    const add = async (user: string) => {
+      await database.pool.query(
+        `WITH dealer AS (
+           INSERT INTO dealers (user_id, idempotency_key, input_hash, business_name)
+           VALUES ('owner_of_' || $1, 'dealer-key-1', 'h', 'Some Motors') RETURNING id),
+         branch AS (
+           INSERT INTO dealer_branches (dealer_id, showroom_id, created_by)
+           SELECT id, 'deccan-auto', 'someone' FROM dealer RETURNING id, dealer_id)
+         INSERT INTO dealer_memberships (dealer_id, branch_id, user_id, role, display_name, deleted_at)
+         SELECT dealer_id, id, $1, 'agent', 'Asha Rao', '2026-12-01' FROM branch`,
+        [user],
+      );
+      await database.pool.query(
+        `INSERT INTO saved_quotes (user_id, idempotency_key, name, variant_id, current_version, deleted_at)
+         VALUES ($1, 'saved-key-1', 'Asha''s quote', 'thar-lx-4wd-at', 1, '2026-12-01')`,
+        [user],
+      );
+    };
+    await add("user_left_a_branch");
+    await add("user_closed_before");
+    await database.pool.query(
+      "INSERT INTO accounts (user_id, deleted_at) VALUES ('user_closed_before', '2026-12-02')",
+    );
+    const store = new PostgresPersonalDataStore(database.pool);
+    await store.softDelete("user_left_a_branch");
+    expect(await store.finishClosedAccounts()).toBe(1); // what an earlier version left
+    expect(await store.finishClosedAccounts()).toBe(0);
+    const { rows } = await database.pool.query(
+      `SELECT display_name AS name, deleted_at::date::text AS day FROM dealer_memberships
+        WHERE user_id IN ('user_left_a_branch', 'user_closed_before')
+       UNION SELECT name, deleted_at::date::text FROM saved_quotes
+        WHERE user_id IN ('user_left_a_branch', 'user_closed_before')`,
+    );
+    expect(rows).toEqual([{ name: null, day: "2026-12-01" }]);
+  });
+
   it("privacy: an admin's entries are exported, and kept but unlinked on erasure", async () => {
     await database.pool.query(
       `UPDATE showroom_offers SET created_by = 'user_admin_x' WHERE id = (SELECT min(id) FROM showroom_offers)`,

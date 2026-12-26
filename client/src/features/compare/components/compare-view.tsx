@@ -3,11 +3,13 @@
 import {
   ArrowRight,
   BadgeCheck,
+  CalendarClock,
   CircleHelp,
   Info,
   List,
   Map as MapIcon,
   MapPin,
+  MessagesSquare,
   ShieldCheck,
   Store,
   TrendingDown,
@@ -30,7 +32,9 @@ import { ReportPrice } from "@/features/price-reports";
 import { ShortlistButton } from "@/features/wishlist";
 import { CoverageNote, PriceProblem } from "@/features/purchase";
 import { formatLakhs, formatRupees } from "@/lib/format";
+import { purchaseHref } from "@/lib/purchase-link";
 import { cn } from "@/lib/utils";
+import { isLiveApi } from "@/services/fairquote";
 import { AlertNotice } from "./alert-notice";
 import { BoardSkeleton } from "./board-skeleton";
 import { CompareFilters } from "./compare-filters";
@@ -62,7 +66,25 @@ export function CompareView({ state }: { state: ComparePageState }) {
       <PageHeader
         title="Showrooms"
         description={`On-road prices for the same car at dealers near ${origin.label}. Verified quotes and estimates are always labelled.`}
-        actions={<ShortlistButton purchase={purchase} />}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {isLiveApi() && (
+              <>
+                <Button asChild variant="outline">
+                  <Link href={purchaseHref(routes.quoteRequests, purchase)}>
+                    <MessagesSquare /> Ask for private offers
+                  </Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link href={purchaseHref(routes.testDrives, purchase)}>
+                    <CalendarClock /> Test drive
+                  </Link>
+                </Button>
+              </>
+            )}
+            <ShortlistButton purchase={purchase} />
+          </div>
+        }
       />
       {showrooms.length > 0 && (
         <StatGrid className="mb-6">

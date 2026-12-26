@@ -67,6 +67,9 @@ FairQuote splits every quote into three buckets:
 | `/calculator`          | Fair price            | Tiles, a "where your money goes" bar and one card per charge type, from your saved preferences                                                     |
 | `/compare`             | Showroom comparison   | Nearby showrooms sorted by price, as a list or on a map, verified vs estimated labels, price history                                               |
 | `/negotiation-pack`    | Negotiation pack      | Script and summary built from **your** checked quote; print, save as PDF, or share on WhatsApp                                                     |
+| `/quote-requests`      | Private offers        | Ask up to five showrooms for a price without saying who you are; choose one, and only that one gets your number                                    |
+| `/test-drives`         | Test drives           | Book a free time at a showroom near you, move it or cancel it                                                                                      |
+| `/dealer`              | For dealers           | Apply, link showrooms, invite people; answer requests, follow up enquiries, keep stock and test drives                                             |
 | `/saved-quotes`        | Saved quotes          | Keep dealers' quotes under a name, with every version; reopen, change, download or take one to the negotiation pack                                |
 | `/quote-comparison`    | Compare quotes        | Two to four saved versions side by side: every charge, discounts, what each leaves out, and which is lowest                                        |
 | `/wishlist`            | Shortlist             | Cars you're thinking about, each for a pincode, with alerts for a lower price if you want them                                                     |

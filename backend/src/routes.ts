@@ -59,6 +59,7 @@
  *   GET  /v1/admin/activity              activity    admin: who changed what
  *   POST /v1/enquiries                   enquiries   contact a showroom (signed in)
  *   GET  /v1/enquiries                   enquiries   my enquiries (signed in)
+ *   POST /v1/enquiries/:enquiryId/purchase  enquiries  did I buy it there? (signed in)
  *   GET  /v1/admin/enquiries             enquiries   admin: the inbox
  *   GET  /v1/admin/enquiries/:enquiryId  enquiries   admin: one with notes and history
  *   PATCH /v1/admin/enquiries/:enquiryId enquiries   admin: mark sent / closed, reopen
@@ -91,10 +92,62 @@
  *   GET  /v1/wishlist/:variantId         wishlist    is this car on it?
  *   PUT  /v1/wishlist/:variantId         wishlist    add or change one
  *   DELETE /v1/wishlist/:variantId       wishlist    take it off
+ *   POST /v1/dealer-applications         dealers     apply as a dealer
+ *   GET  /v1/dealer                      dealers     my dealership, and where I work
+ *   POST /v1/dealer/memberships          dealers     join a branch with a code
+ *   GET  /v1/dealer/showrooms            dealers     owner: showrooms to link
+ *   POST /v1/dealer/branches             dealers     owner: ask for one
+ *   GET  /v1/dealer/branches/:branchId/team  dealers  manager: who works here
+ *   DELETE /v1/dealer/branches/:branchId/team/:membershipId  dealers  owner: take someone off
+ *   POST /v1/dealer/branches/:branchId/invitations  dealers  owner: a code for someone
+ *   DELETE /v1/dealer/branches/:branchId/invitations/:invitationId  dealers  owner
+ *   GET  /v1/dealer/branches/:branchId/report  dealers  manager: the branch's numbers
+ *   GET  /v1/admin/dealer-applications   dealers     admin: applications, with their evidence
+ *   POST /v1/admin/dealer-applications/:dealerId/decision  dealers  admin: approve, reject, suspend
+ *   POST /v1/admin/dealer-branches/:branchId/decision  dealers  admin: is this showroom theirs?
+ *   GET  /v1/dealer/branches/:branchId/inventory  inventory  manager: stock of every car
+ *   PUT  /v1/dealer/branches/:branchId/inventory/:variantId  inventory  manager: count one
+ *   GET  /v1/quote-requests/branches     quote-requests  showrooms that can be asked
+ *   POST /v1/quote-requests              quote-requests  ask up to five for a private price
+ *   GET  /v1/quote-requests              quote-requests  mine, a page at a time
+ *   GET  /v1/quote-requests/:requestId   quote-requests  one, with every price
+ *   POST /v1/quote-requests/:requestId/cancel  quote-requests
+ *   POST /v1/quote-requests/:requestId/select  quote-requests  choose one: consent and an enquiry
+ *   GET  /v1/dealer/branches/:branchId/requests  quote-requests  dealer: what we were asked
+ *   GET  /v1/dealer/requests/:requestId  quote-requests  dealer: one, our own prices only
+ *   POST /v1/dealer/requests/:requestId/responses  quote-requests  dealer: a price, or its next version
+ *   PUT  /v1/dealer/requests/:requestId/assignee  quote-requests  manager: who handles it
+ *   GET  /v1/dealer/branches/:branchId/leads  enquiries  dealer: enquiries to our showroom
+ *   GET  /v1/dealer/branches/:branchId/leads/export  enquiries  manager: as CSV (logged)
+ *   GET  /v1/dealer/leads/:enquiryId     enquiries   dealer: one
+ *   POST /v1/dealer/leads/:enquiryId/contact  enquiries  dealer: the buyer's number (logged)
+ *   POST /v1/dealer/leads/:enquiryId/progress  enquiries  dealer: in touch, or sold
+ *   PUT  /v1/dealer/leads/:enquiryId/assignee  enquiries  manager: who handles it
+ *   GET  /v1/test-drive-slots            test-drives  free times near a pincode
+ *   GET  /v1/test-drives                 test-drives  mine
+ *   POST /v1/test-drives                 test-drives  take a time
+ *   GET  /v1/test-drives/:testDriveId/slots  test-drives  times it can move to
+ *   PATCH /v1/test-drives/:testDriveId   test-drives  cancel or move it
+ *   GET  /v1/dealer/branches/:branchId/demo-cars  test-drives  manager
+ *   POST /v1/dealer/branches/:branchId/demo-cars  test-drives  manager: add one
+ *   DELETE /v1/dealer/branches/:branchId/demo-cars/:demoCarId  test-drives  manager
+ *   POST /v1/dealer/branches/:branchId/slots  test-drives  manager: put times up
+ *   DELETE /v1/dealer/branches/:branchId/slots/:slotId  test-drives  manager
+ *   GET  /v1/dealer/branches/:branchId/appointments  test-drives  dealer: the calendar
+ *   PATCH /v1/dealer/test-drives/:testDriveId  test-drives  dealer: cancel, done, no-show
+ *   POST /v1/dealer/test-drives/:testDriveId/contact  test-drives  dealer: the number (logged)
+ *   PUT  /v1/dealer/test-drives/:testDriveId/assignee  test-drives  manager: who handles it
  *
  * In development the server also logs this table at start-up (see server.ts).
  */
 import type { FastifyInstance } from "fastify";
+import { dealerFeature, type DealerDependencies } from "./features/dealers/index.js";
+import { inventoryFeature, type InventoryDependencies } from "./features/inventory/index.js";
+import {
+  quoteRequestFeature,
+  type QuoteRequestDependencies,
+} from "./features/quote-requests/index.js";
+import { testDriveFeature, type TestDriveDependencies } from "./features/test-drives/index.js";
 import { activityFeature, type ActivityDependencies } from "./features/activity/index.js";
 import { appErrorFeature, type AppErrorDependencies } from "./features/app-errors/index.js";
 import { accountFeature, type AccountDependencies } from "./features/account/index.js";
@@ -150,7 +203,11 @@ export type RouteDependencies = HealthDependencies &
   NotificationDependencies &
   ActivityDependencies &
   OverviewDependencies &
-  TeamDependencies;
+  TeamDependencies &
+  DealerDependencies &
+  InventoryDependencies &
+  QuoteRequestDependencies &
+  TestDriveDependencies;
 
 /** Every feature, in the order its routes are mounted. A new feature is one line here. */
 const features = [
@@ -176,6 +233,10 @@ const features = [
   activityFeature,
   overviewFeature,
   teamFeature,
+  dealerFeature,
+  inventoryFeature,
+  quoteRequestFeature,
+  testDriveFeature,
 ];
 
 export function registerRoutes(app: FastifyInstance, deps: RouteDependencies): void {

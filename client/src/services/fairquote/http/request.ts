@@ -58,7 +58,11 @@ async function requestJson<T>(
     );
   }
   if (response.status === 204) return undefined as T;
-  if (response.ok) return (await response.json()) as T;
+  if (response.ok) {
+    // A download (CSV) comes as it is.
+    const text = response.headers.get("content-type")?.startsWith("text/") ?? false;
+    return (text ? await response.text() : await response.json()) as T;
+  }
 
   let detail = "Something went wrong on our side. Please try again.";
   let code: string | undefined;

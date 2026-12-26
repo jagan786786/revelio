@@ -22,6 +22,8 @@ const base: AdminEnquiry = {
   preferredContact: "call",
   message: "Delivery this month?",
   status: "new",
+  saleReported: false,
+  bought: null,
   createdAt: "2026-12-22T10:00:00Z",
   buyerName: "Sai Krishna",
   phone: "+91••••••2345",

@@ -27,6 +27,15 @@ describe("GET /v1/me", () => {
         "price-reports:own",
         "wishlist:own",
         "notifications:own",
+        "quote-requests:own",
+        "test-drives:own",
+        "dealers:apply",
+        "dealer:work",
+        "dealer:team",
+        "inventory:write",
+        "quote-requests:respond",
+        "leads:handle",
+        "test-drives:manage",
       ],
     });
     expect(response.headers["cache-control"]).toBe("private, no-store");

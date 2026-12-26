@@ -21,7 +21,16 @@ export const DEFAULT_PREFERENCES: Readonly<NotificationPreferences> = Object.fre
   whatsappTips: false,
 });
 
-export type NotificationKind = "enquiry_update" | "new_quote" | "price_report" | "lower_price";
+export type NotificationKind =
+  | "enquiry_update"
+  | "new_quote"
+  | "price_report"
+  | "lower_price"
+  // The dealer portal, on both sides of it.
+  | "dealership"
+  | "quote_request"
+  | "test_drive"
+  | "lead";
 
 export type Notification = {
   id: string;

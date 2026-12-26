@@ -9,3 +9,4 @@ export { useNearbyShowrooms, type NearbyShowrooms } from "./hooks/use-nearby-sho
 export { PincodeField } from "./components/pincode-field";
 export { PriceProblem } from "./components/price-problem";
 export { CoverageNote } from "./components/coverage-note";
+export { CarAndPlace } from "./components/car-and-place";

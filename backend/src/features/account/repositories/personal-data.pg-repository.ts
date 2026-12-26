@@ -5,15 +5,16 @@
  *
  * Nothing is ever removed (soft delete):
  * - PERSONAL_DATA_TABLES: rows that belong to the person (`user_id`). Closing the account
- *   sets `deleted_at` on each and blanks the columns that identify them (`blank`).
+ *   sets `deleted_at` on each and blanks the columns that identify them (`blank`), also in rows
+ *   that were deleted before (a saved quote they removed, a branch they left).
  * - AUTHORED_TABLES: shared reference data an admin entered (`created_by`): prices and
  *   showroom quotes buyers rely on. The record stays; the link to the person goes
  *   (`created_by` → 'erased'). The export lists what they entered.
  *
  * Closing runs in one transaction: all of it happens, or none does. Running it again
- * changes nothing (only live rows are touched).
+ * changes nothing (only rows that are live or still name them are touched).
  */
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import type { ClosedAccounts } from "../../../shared/security/access-control.js";
 import type { PersonalDataStore } from "../models/personal-data.model.js";
@@ -57,6 +58,24 @@ export const PERSONAL_DATA_TABLES = Object.freeze({
     columns: `variant_id, pincode, owner_type, payment_mode, price_alerts, created_at`,
     blank: [],
   },
+  dealers: {
+    columns: `id, business_name, gstin, contact_name, contact_phone, evidence_ref, status, reason,
+              created_at`,
+    blank: ["business_name", "gstin", "contact_name", "contact_phone", "evidence_ref"],
+  },
+  dealer_memberships: {
+    columns: `id, dealer_id, branch_id, role, display_name, created_at`,
+    blank: ["display_name"],
+  },
+  quote_requests: {
+    columns: `id, variant_id, pincode, owner_type, payment_mode, has_exchange, deadline, created_at,
+              cancelled_at, selected_version, consented_at, enquiry_id`,
+    blank: [],
+  },
+  test_drives: {
+    columns: `id, slot_id, buyer_name, phone, consented_at, status, reason, created_at, updated_at`,
+    blank: ["buyer_name", "phone"],
+  },
   notifications: { columns: `id, kind, title, body, link, read_at, created_at`, blank: [] },
   notification_preferences: {
     columns: `price_drops, enquiry_updates, weekly_digest, whatsapp_tips, updated_at`,
@@ -74,6 +93,10 @@ export const AUTHORED_TABLES = Object.freeze({
   showroom_email_checks: `id, showroom_id, created_at, confirmed_at`,
   showroom_whatsapp_checks: `id, showroom_id, confirmed_how, created_at, confirmed_at`,
   showroom_contact_entries: `id, showroom_id, channel, created_at`,
+  dealer_branches: `id, showroom_id, status, created_at`,
+  dealer_invitations: `id, branch_id, role, created_at`,
+  demo_cars: `id, branch_id, variant_id, label, created_at`,
+  test_drive_slots: `id, branch_id, starts_at, created_at`,
   admin_activity: `id, action, entity_type, entity_id, details, created_at`,
 } as const);
 
@@ -88,6 +111,14 @@ const SQL_BLANK_NOTES_ABOUT = `
     FROM enquiries e
    WHERE e.id = n.enquiry_id AND e.user_id = $1 AND n.deleted_at IS NULL`;
 
+// A dealer's papers, and the people they invited who never came. Before the link to them goes.
+const SQL_BLANK_BRANCH_PAPERS = `
+  UPDATE dealer_branches SET evidence_ref = NULL
+   WHERE created_by = $1 AND evidence_ref IS NOT NULL`;
+const SQL_BLANK_INVITED = `
+  UPDATE dealer_invitations SET display_name = NULL, withdrawn_at = coalesce(withdrawn_at, now())
+   WHERE created_by = $1 AND accepted_at IS NULL`;
+
 // The activity log also names people whose role was changed.
 const SQL_UNLINK_TEAM_MEMBER = `
   UPDATE admin_activity SET entity_id = $2 WHERE entity_type = 'team_member' AND entity_id = $1`;
@@ -99,6 +130,11 @@ const SQL_UNLINK_TEAM_MEMBER = `
 export const REVIEWED_TABLES = Object.freeze({
   offer_reviews: { by: "reviewer_id", columns: `id, offer_id, decision, reason, reviewed_at` },
   price_reports: { by: "handled_by", columns: `reference, status, answer, status_changed_at` },
+  inventory: { by: "counted_by", columns: `branch_id, variant_id, available, confirmed_at` },
+  response_versions: {
+    by: "quoted_by",
+    columns: `request_branch_id, version, payable_paise, created_at`,
+  },
   tax_rules: { by: "reviewed_by", columns: `id, component, issuing_authority, reviewed_at` },
 } as const);
 
@@ -119,11 +155,18 @@ const SQL_EXPORT = sqlFor(
     `SELECT ${PERSONAL_DATA_TABLES[t].columns} FROM ${t} WHERE user_id = $1 AND deleted_at IS NULL`,
 );
 
-// Soft delete + blank the identifying columns, live rows only (so it's idempotent).
+// Still to do for this person: live, or deleted earlier with something in it that names them.
+const notErased = (t: Table) =>
+  ["deleted_at", ...PERSONAL_DATA_TABLES[t].blank]
+    .map((column) => (column === "deleted_at" ? "x.deleted_at IS NULL" : `x.${column} IS NOT NULL`))
+    .join(" OR ");
+
+// Soft delete + blank the identifying columns. A row deleted earlier keeps its date.
 const SQL_SOFT_DELETE = sqlFor(TABLES, (t) => {
   const blank: readonly string[] = PERSONAL_DATA_TABLES[t].blank;
   const blanks = blank.map((column) => `, ${column} = NULL`).join("");
-  return `UPDATE ${t} SET deleted_at = now()${blanks} WHERE user_id = $1 AND deleted_at IS NULL`;
+  return `UPDATE ${t} x SET deleted_at = coalesce(x.deleted_at, now())${blanks}
+           WHERE x.user_id = $1 AND (${notErased(t)})`;
 });
 
 // Marks the account closed (creating its row if this is the first we've stored about it).
@@ -159,7 +202,7 @@ const SQL_UNLINK_REVIEWED = sqlFor(REVIEWED, (t) => {
 const SQL_NOT_SWEPT = `
   SELECT a.user_id FROM accounts a WHERE a.deleted_at IS NOT NULL AND (${[
     ...TABLES.map(
-      (t) => `EXISTS (SELECT 1 FROM ${t} x WHERE x.user_id = a.user_id AND x.deleted_at IS NULL)`,
+      (t) => `EXISTS (SELECT 1 FROM ${t} x WHERE x.user_id = a.user_id AND (${notErased(t)}))`,
     ),
     ...AUTHORED.map((t) => `EXISTS (SELECT 1 FROM ${t} x WHERE x.created_by = a.user_id)`),
     ...REVIEWED.map(
@@ -170,8 +213,14 @@ const SQL_NOT_SWEPT = `
 // Every table is read as it was at one moment, even if the person is using the app meanwhile.
 const SQL_SNAPSHOT = `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`;
 
+/** PORT: what other people have to hear about before somebody's rows are blanked (container.ts). */
+export type BeforeErasure = (client: PoolClient, userId: string) => Promise<void>;
+
 export class PostgresPersonalDataStore implements PersonalDataStore, ClosedAccounts {
-  constructor(private readonly pool: Pool) {}
+  constructor(
+    private readonly pool: Pool,
+    private readonly beforeErasure: BeforeErasure = () => Promise.resolve(),
+  ) {}
 
   /** For access control: a closed account's sign-in tokens are refused. One PK lookup. */
   async isClosed(userId: string): Promise<boolean> {
@@ -214,7 +263,10 @@ export class PostgresPersonalDataStore implements PersonalDataStore, ClosedAccou
       // First: from here on, writes for this person wait, and then find the account closed
       // (see withOpenAccount). Closing it last would let one slip in behind the sweep.
       await client.query(SQL_CLOSE_ACCOUNT, [userId]);
+      await this.beforeErasure(client, userId);
       const changed: Record<string, number> = {};
+      await client.query(SQL_BLANK_BRANCH_PAPERS, [userId]);
+      await client.query(SQL_BLANK_INVITED, [userId]);
       for (const table of TABLES) {
         const { rowCount } = await client.query(SQL_SOFT_DELETE[table], [userId]);
         changed[table] = rowCount ?? 0;

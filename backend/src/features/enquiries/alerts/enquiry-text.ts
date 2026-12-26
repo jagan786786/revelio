@@ -1,5 +1,6 @@
 /** An enquiry written out for its showroom: the same facts by email and on WhatsApp. */
-import type { AdminEnquiry, ContactChannel } from "../models/enquiry.model.js";
+import type { ContactChannel } from "../../../shared/domain/contact.js";
+import type { AdminEnquiry } from "../models/enquiry.model.js";
 
 const PREFERS: Record<ContactChannel, string> = {
   call: "a phone call",

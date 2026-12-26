@@ -103,10 +103,14 @@ backend/src/
 │   ├── quote-comparison/     POST /v1/quote-comparisons   engine/ (which may be ranked, and why not)
 │   ├── price-reports/        "this amount is wrong", the reference, and our answer
 │   ├── wishlist/             the shortlist, and who hears about a lower price
+│   ├── dealers/              verification, branches, people, a branch's numbers
+│   ├── inventory/            a branch's stock, and when it was last counted
+│   ├── quote-requests/       private prices from several showrooms   engine/ (deadlines, what can be chosen); makes an enquiry through a port
+│   ├── test-drives/          demo cars, times and bookings   engine/ (when one can be booked or changed)
 │   ├── finance/              POST /v1/loan-estimates   engine/ (whole paise)
 │   ├── ownership-cost/       POST /v1/ownership-estimates   uses the loan sum through a port
 │   ├── app-errors/           a page broke in a browser: log, count, alert
-│   ├── notifications/        in-app notifications + settings; listens to enquiries and showrooms
+│   ├── notifications/        in-app notifications + settings; listens to enquiries and showrooms, and to the dealers' side
 │   └── health/               GET /healthz, /readyz, /metrics   index.ts, routes/, controllers/
 │
 ├── ops/                      run by hand: backup and restore check, load test, test alert
@@ -120,6 +124,10 @@ backend/src/
     ├── database/visible-offer.ts     SQL for "a buyer may see this quote", used by every such read
     ├── database/quote-for-buyer.ts   SQL for which of a showroom's quotes a buyer gets to see
     ├── database/rule-coverage.ts     refuses a change that leaves a car without exactly one rule
+    ├── database/branch-access.ts     who may act for a dealer's branch, held until the change is stored
+    ├── database/assign-work.ts       giving a request, enquiry or test drive to one person of a branch
+    ├── domain/benefits.ts            what a quote gives, and what everyone pays (public and private quotes)
+    ├── domain/stock.ts               when stock is too old to rely on, and what a buyer is told
     ├── domain/nearby.ts              how far "nearby" is, for the Showrooms page and for alerts
     ├── monitoring/                   metrics.ts (counts, times), alert-monitor.ts, on-call.ts
     ├── email/email-sender.ts         sends email (through Brevo)
@@ -287,7 +295,8 @@ client/src/
 │   │   ├── page.tsx              → features/dashboard
 │   │   ├── calculator/ compare/ quote-checker/ negotiation-pack/ settings/ how-we-calculate/
 │   │   ├── saved-quotes/ quote-comparison/ price-reports/ wishlist/ costs/ budget/
-│   │   ├── notifications/  admin/ (home, prices, offers, price-reports, enquiries, catalogue, areas, rules, team, activity)
+│   │   ├── quote-requests/ test-drives/  dealer/ (home, requests, leads, appointments, inventory, team)
+│   │   ├── notifications/  admin/ (home, dealers, prices, offers, price-reports, enquiries, catalogue, areas, rules, team, activity)
 │   └── (auth)/                   sign-in, sign-up, reset, sso-callback
 ├── features/
 │   ├── <feature>/
@@ -298,12 +307,14 @@ client/src/
 │   ├── auth/  account/  purchase/ (what is being bought, showrooms near it)  dashboard/  calculator/  compare/  quote-checker/
 │   ├── negotiation-pack/  settings/  how-we-calculate/  enquiries/  notifications/  legal/
 │   ├── saved-quotes/  quote-comparison/  price-reports/  wishlist/  costs/ (loan, five years)  budget/
+│   ├── quote-requests/  test-drives/ (the buyer's side)  dealer-portal/ (everything under /dealer)
 │   └── admin-shell/ (shared by the admin pages)  admin-home/  admin-prices/  admin-offers/
-│       admin-enquiries/  admin-catalogue/  admin-areas/  admin-rules/  admin-team/  admin-activity/  admin-price-reports/
+│       admin-enquiries/  admin-catalogue/  admin-areas/  admin-rules/  admin-team/  admin-activity/  admin-price-reports/  admin-dealers/
 ├── services/fairquote/           data layer (import only from "@/services/fairquote")
 │   ├── pricing/                  pricing.api.ts, pricing.mapper.ts, pricing.service.ts, pricing.queries.ts, pricing.types.ts, index.ts
 │   ├── quote-audit/  showrooms/  enquiries/  account/  notifications/  catalogue/  admin/  price-checks/
 │   ├── saved-quotes/  quote-comparison/  price-reports/  wishlist/  costs/
+│   ├── dealers/  inventory/  quote-requests/  test-drives/
 │   ├── http/                     transport, bearer tokens, errors, currency helpers
 │   ├── config.ts  session.ts  live-api.ts  query-keys.ts  index.ts
 │   └── demo/                     demo-data.ts  demo-pricing.ts  telangana-rules.ts

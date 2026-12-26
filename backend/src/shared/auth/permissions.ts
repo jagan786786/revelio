@@ -17,12 +17,24 @@ export const PERMISSIONS = [
   "price-reports:own", // POST/GET /v1/price-reports
   "wishlist:own", // /v1/wishlist
   "notifications:own", // /v1/notifications, /v1/me/notification-preferences
+  "quote-requests:own", // /v1/quote-requests: private offers from several showrooms
+  "test-drives:own", // /v1/test-drives, GET /v1/test-drive-slots
+  // Dealers. Everybody signed in may ASK; whether they work at the branch, and as what, is in the
+  // database (shared/database/branch-access.ts), so it can be taken away in the middle of a session.
+  "dealers:apply", // POST /v1/dealer-applications
+  "dealer:work", // /v1/dealer: where I work, joining, the branch's report
+  "dealer:team", // /v1/dealer/branches: link showrooms, invite and remove people, assign work
+  "inventory:write", // /v1/dealer/branches/:branchId/inventory
+  "quote-requests:respond", // /v1/dealer/…/requests
+  "leads:handle", // /v1/dealer/…/leads: enquiries to my branch
+  "test-drives:manage", // /v1/dealer/…: demo cars, slots, appointments
   "prices:publish", // POST /v1/admin/ex-showroom-prices
   "offers:publish", // POST /v1/admin/showroom-offers
   "offers:review", // /v1/admin/showroom-offers/:offerId/reviews: approve, and see the evidence
   "catalogue:manage", // /v1/admin/showrooms, /v1/admin/variants
   "showroom-contacts:confirm", // /v1/admin/showrooms/:showroomId/{email,whatsapp}-check: who gets buyers' numbers
   "enquiries:manage", // /v1/admin/enquiries
+  "dealers:verify", // /v1/admin/dealer-applications, /v1/admin/dealer-branches: with their evidence
   "price-reports:manage", // /v1/admin/price-reports: which amounts are wrong, never who said so
   "rules:manage", // /v1/admin/tax-rules, /v1/admin/insurance-bands
   "team:manage", // /v1/admin/team
@@ -41,6 +53,15 @@ const BUYER: readonly Permission[] = Object.freeze([
   "price-reports:own",
   "wishlist:own",
   "notifications:own",
+  "quote-requests:own",
+  "test-drives:own",
+  "dealers:apply",
+  "dealer:work",
+  "dealer:team",
+  "inventory:write",
+  "quote-requests:respond",
+  "leads:handle",
+  "test-drives:manage",
 ] as const);
 
 /**
@@ -68,6 +89,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = O
     "catalogue:manage",
     "showroom-contacts:confirm",
     "enquiries:manage",
+    "dealers:verify",
     "price-reports:manage",
     "rules:manage",
     "team:manage",

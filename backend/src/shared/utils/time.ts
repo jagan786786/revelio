@@ -23,6 +23,19 @@ export function todayInIndia(now: Date): IsoDate {
   return indiaDate.format(now); // en-CA formats as YYYY-MM-DD
 }
 
+const indiaTime = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
+
+/** "Sat, 9 Jan, 10:30 am": a moment, as a message to someone in India says it. */
+export const timeInIndia = (at: Date): string => indiaTime.format(at);
+
 /**
  * Whole seconds from `now` until `date` ends in India (midnight IST, which is UTC+05:30
  * all year). 0 once the day is over.

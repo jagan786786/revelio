@@ -5,6 +5,7 @@
 import type {
   EnquiryStatusUpdate,
   LowerPriceFound,
+  NewNotification,
   Notification,
   NotificationPreferences,
   PriceReportUpdate,
@@ -84,6 +85,11 @@ export class NotificationService {
       link: "/price-reports",
       dedupeKey: `price_report:${update.reportId}:${update.status}`,
     });
+  }
+
+  /** Something these people asked for or have to do: no setting hides it. */
+  async tell(userIds: readonly string[], notification: NewNotification): Promise<void> {
+    for (const userId of userIds) await this.repository.add(userId, notification);
   }
 
   /** Event: a shortlisted car can be had for less. */

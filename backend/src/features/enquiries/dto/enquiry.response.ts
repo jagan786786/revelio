@@ -67,6 +67,8 @@ export function toEnquirySummaryJson(summary: EnquirySummary) {
     ...toEnquiryJson(summary),
     showroomName: summary.showroomName,
     variantName: summary.variantName,
+    saleReportedAt: summary.saleReportedAt,
+    purchaseAnswer: summary.purchaseAnswer,
   };
 }
 

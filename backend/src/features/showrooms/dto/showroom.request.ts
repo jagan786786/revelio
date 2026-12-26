@@ -2,17 +2,10 @@
  * DTO (in): valid queries and bodies for the showrooms endpoints.
  */
 import { z } from "zod";
-import { LINE_CODES } from "../../../shared/domain/charge-lines.js";
 import { NEARBY_RADIUS_KM } from "../../../shared/domain/nearby.js";
-import { paise } from "../../../shared/utils/money.js";
 import { OWNER_TYPES, PAYMENT_MODES } from "../../../shared/domain/purchase.js";
-import {
-  BENEFIT_KINDS,
-  OFFER_SOURCES,
-  RANKINGS,
-  type OfferBenefit,
-  type OfferCharge,
-} from "../models/showroom.model.js";
+import { quotationFields, waitingDays } from "../../../shared/validation/quotation.js";
+import { OFFER_SOURCES, RANKINGS } from "../models/showroom.model.js";
 
 const slug = (what: string) => z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, `must be a ${what} id`);
 const isoDate = z.iso.date("must be a date like 2026-12-11");
@@ -39,39 +32,13 @@ export const offerPublishedEvent = z.object({
   variantId: slug("variant"),
 });
 
-/** Without these a quote can't be compared (the comparison also checks against the fair lines). */
-const REQUIRED_CHARGES = ["ex_showroom", "road_tax", "registration", "insurance"] as const;
-const amountPaise = z.number().int().min(0).max(10_00_00_000_00);
-
 /** What a showroom quoted: everything but where, which car and from when. */
 const quoteFields = {
-  waitingDays: z.number().int().min(0).max(730).nullable().default(null),
+  waitingDays,
   source: z.enum(OFFER_SOURCES),
   collectedOn: isoDate,
   notes: z.string().trim().max(1000).nullable().default(null),
-  charges: z
-    .array(z.strictObject({ code: z.enum(LINE_CODES), amountPaise }))
-    .min(1)
-    .max(LINE_CODES.length)
-    .refine(
-      (charges) => new Set(charges.map((c) => c.code)).size === charges.length,
-      "each charge code may appear once",
-    )
-    .refine(
-      (charges) => REQUIRED_CHARGES.every((code) => charges.some((c) => c.code === code)),
-      `a quote must include at least ${REQUIRED_CHARGES.join(", ")}`,
-    ),
-  benefits: z
-    .array(
-      z.strictObject({
-        kind: z.enum(BENEFIT_KINDS),
-        description: z.string().trim().min(2).max(200),
-        valuePaise: z.number().int().min(0).max(1_00_00_000_00),
-        conditions: z.string().trim().min(2).max(300).nullable().default(null),
-      }),
-    )
-    .max(20)
-    .default([]),
+  ...quotationFields,
 };
 /** Set after the admin has seen the "this looks wrong" warning. */
 const confirmUnusual = z.boolean().default(false);
@@ -134,16 +101,3 @@ export const importBody = z.strictObject({
   save: z.boolean(),
   confirmUnusual,
 });
-
-type QuoteLines = Pick<z.output<typeof newOfferBody>, "charges" | "benefits">;
-
-/** Quote lines as the domain types them. */
-export function toLines(body: QuoteLines): { charges: OfferCharge[]; benefits: OfferBenefit[] } {
-  return {
-    charges: body.charges.map(({ code, amountPaise: amount }) => ({ code, amount: paise(amount) })),
-    benefits: body.benefits.map(({ valuePaise, ...rest }) => ({
-      ...rest,
-      value: paise(valuePaise),
-    })),
-  };
-}

@@ -8,6 +8,7 @@
 import {
   EnquiryNotForWhatsAppError,
   EnquiryNotFoundError,
+  SaleNotReportedError,
   EnquiryShowroomNotFoundError,
   EnquiryStatusNotAllowedError,
   IdempotencyKeyReusedError,
@@ -66,6 +67,13 @@ export class EnquiryService {
 
   listMine(userId: string): Promise<EnquirySummary[]> {
     return this.repository.listForUser(userId, LIST_LIMIT);
+  }
+
+  /** Whether the buyer bought the car there: only they can say so, and only this counts as a sale. */
+  async answerPurchase(enquiryId: string, userId: string, bought: boolean): Promise<void> {
+    const result = await this.repository.answerPurchase(enquiryId, userId, bought);
+    if (result === "not_found") throw new EnquiryNotFoundError(enquiryId);
+    if (result === "not_asked") throw new SaleNotReportedError();
   }
 
   /** Admin inbox, newest first, one page at a time. */

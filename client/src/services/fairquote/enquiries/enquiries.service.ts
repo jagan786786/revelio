@@ -24,6 +24,11 @@ export async function listMyEnquiries(): Promise<Enquiry[]> {
   return liveApi ? liveApi.listMyEnquiries() : [];
 }
 
+export async function answerPurchase(id: string, bought: boolean): Promise<void> {
+  if (!liveApi) throw needsApi("answer");
+  return liveApi.answerPurchase(id, bought);
+}
+
 /** Admin: one page of the enquiry inbox; `after` is the previous page's `nextAfter`. */
 export async function listInbox(
   query: InboxQuery,

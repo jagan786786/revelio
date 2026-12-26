@@ -19,6 +19,22 @@ export const purchaseFields = {
   paymentMode: z.enum(PAYMENT_MODES),
 };
 
+/** Indian mobile numbers, stored as +91XXXXXXXXXX: accepts "98490 12345" or "+91 98490-12345". */
+export const indianMobile = z
+  .string()
+  .transform((value) => value.replace(/[\s-]/g, ""))
+  .transform((value) => (value.startsWith("+91") ? value : `+91${value.replace(/^0/, "")}`))
+  .pipe(z.string().regex(/^\+91[6-9][0-9]{9}$/, "must be a 10-digit Indian mobile number"));
+
+/** Who a showroom may get in touch with, and that they agreed to it (DPDP consent). */
+export const buyerContactFields = {
+  buyerName: z.string().trim().min(2).max(80),
+  phone: indianMobile,
+  consent: z.literal(true, {
+    error: "the buyer must agree to share their name and number with the showroom",
+  }),
+};
+
 /** The same key again is the same request: a retry or a second tap makes nothing new. */
 export const idempotencyHeaders = z.object({
   "idempotency-key": z

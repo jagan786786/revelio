@@ -75,13 +75,19 @@ import {
   ENQUIRY_STATUS_CHANGED,
   EnquiryForwarding,
   EnquiryService,
+  LeadService,
+  SALE_REPORTED,
+  saleReportedEvent,
   LoggingEnquiryNotifier,
   NewEnquiryAlert,
   PostgresEnquiryRepository,
+  PostgresLeadRepository,
   ShowroomEmail,
   statusChangedEvent,
+  writeEnquiry,
 } from "./features/enquiries/index.js";
 import {
+  DealerNews,
   NotificationService,
   PostgresNotificationRepository,
 } from "./features/notifications/index.js";
@@ -117,6 +123,32 @@ import {
 import { DomainError } from "./shared/errors/problem.js";
 import { NEARBY_RADIUS_KM } from "./shared/domain/nearby.js";
 import { paise } from "./shared/utils/money.js";
+import { WORK_ASSIGNED, workAssignedEvent } from "./shared/database/assign-work.js";
+import {
+  BRANCH_DECIDED,
+  branchDecidedEvent,
+  DEALER_DECIDED,
+  dealerDecidedEvent,
+  DealerService,
+  PostgresDealerRepository,
+} from "./features/dealers/index.js";
+import { InventoryService, PostgresInventoryRepository } from "./features/inventory/index.js";
+import {
+  answeredEvent,
+  QUOTE_ANSWERED,
+  QUOTE_REQUESTED,
+  requestedEvent,
+  PostgresQuoteRequestRepository,
+  QuoteRequestService,
+} from "./features/quote-requests/index.js";
+import {
+  blankOldTestDrives,
+  cancelTestDrivesOfClosedAccount,
+  changedEvent,
+  TEST_DRIVE_CHANGED,
+  PostgresTestDriveRepository,
+  TestDriveService,
+} from "./features/test-drives/index.js";
 import { ActivityRoleLog, TeamService } from "./features/team/index.js";
 import {
   OFFER_PUBLISHED,
@@ -141,7 +173,7 @@ export function createContainer(
   alerts: AlertMonitor;
   /** Writes the end of role changes that were cut off. */
   settleRoleChanges: () => Promise<number>;
-  /** Blanks buyers' details in enquiries closed long ago; does nothing unless configured. */
+  /** Blanks buyers' details in enquiries and test drives over long ago; does nothing unless configured. */
   blankOldEnquiries: () => Promise<number>;
   /** Accounts closed through an older API: takes their id out of tables it didn't know. */
   finishClosedAccounts: () => Promise<number>;
@@ -171,7 +203,10 @@ export function createContainer(
   const insurance = new PostgresInsuranceRepository(database.pool);
   const fairPriceService = new FairPriceService(fairPriceRepository, clock);
   // Personal data, and which accounts are closed (access control refuses their tokens).
-  const personalData = new PostgresPersonalDataStore(database.pool);
+  const personalData = new PostgresPersonalDataStore(
+    database.pool,
+    cancelTestDrivesOfClosedAccount,
+  );
   const notificationService = new NotificationService(
     new PostgresNotificationRepository(database.pool, config.quoteAge.hiddenAfterDays),
   );
@@ -180,6 +215,18 @@ export function createContainer(
     database.pool,
     config.quoteAge.hiddenAfterDays,
   );
+
+  // The dealer portal. A chosen price becomes an ordinary enquiry, on the same transaction.
+  const dealers = new PostgresDealerRepository(database.pool);
+  const quoteRequests = new PostgresQuoteRequestRepository(database.pool, writeEnquiry);
+  const leads = new PostgresLeadRepository(database.pool);
+  const testDrives = new PostgresTestDriveRepository(database.pool);
+
+  const dealerNews = new DealerNews(notificationService);
+  const staffOf = async (branchId: string, assignedTo: string | null = null) => ({
+    staff: await dealers.staffToTell(branchId, assignedTo),
+    branchId,
+  });
 
   const sender = config.email && new BrevoEmailSender(config.email);
   const appUrl = config.email?.appUrl ?? "";
@@ -205,6 +252,48 @@ export function createContainer(
   const outboxStore = new PostgresOutboxStore(database.pool);
   const outbox = new OutboxDispatcher(outboxStore, {
     handlers: {
+      [DEALER_DECIDED]: async (payload) => {
+        const event = dealerDecidedEvent.parse(payload);
+        const news = await dealers.dealerNews(event);
+        const key = `dealer:${event.dealerId}:${String(event.version)}`;
+        if (news) await dealerNews.decided(key, event.status, news);
+      },
+      [BRANCH_DECIDED]: async (payload) => {
+        const event = branchDecidedEvent.parse(payload);
+        const news = await dealers.branchNews(event);
+        const key = `branch:${event.branchId}:${String(event.version)}`;
+        if (news) await dealerNews.decided(key, event.status, news);
+      },
+      [WORK_ASSIGNED]: async (payload) => {
+        const work = workAssignedEvent.parse(payload);
+        const worker = await dealers.findWorker(work.membershipId, work.branchId);
+        if (worker) await dealerNews.assigned(work, worker);
+      },
+      [QUOTE_REQUESTED]: async (payload) => {
+        for (const asked of await quoteRequests.invited(requestedEvent.parse(payload))) {
+          await dealerNews.priceWanted(await staffOf(asked.branchId), asked);
+        }
+      },
+      [QUOTE_ANSWERED]: async (payload) => {
+        const event = answeredEvent.parse(payload);
+        const news = await quoteRequests.answerNews(event);
+        if (news) await dealerNews.priceGiven(event, news);
+      },
+      [SALE_REPORTED]: async (payload) => {
+        const { enquiryId } = saleReportedEvent.parse(payload);
+        const news = await leads.news(enquiryId);
+        if (news) await dealerNews.saleReported(enquiryId, news);
+      },
+      [TEST_DRIVE_CHANGED]: async (payload) => {
+        const event = changedEvent.parse(payload);
+        const news = await testDrives.news(event);
+        if (!news) return;
+        await dealerNews.testDriveChanged(
+          event,
+          news,
+          await staffOf(news.branchId, news.assignedTo),
+        );
+      },
       [OFFER_PUBLISHED]: async (payload) => {
         const event = offerPublishedEvent.parse(payload);
         await notificationService.quotePublished(event);
@@ -228,7 +317,14 @@ export function createContainer(
         if (change) await notificationService.priceReportChanged(change);
       },
       [ENQUIRY_CREATED]: async (payload) => {
-        await forwarding.handle(createdEvent.parse(payload).enquiryId);
+        const { enquiryId } = createdEvent.parse(payload);
+        // First: it can be repeated, and doesn't depend on the email getting out.
+        const lead = await leads.news(enquiryId);
+        if (lead) {
+          const staff = await staffOf(lead.branchId, lead.assignedTo);
+          await dealerNews.newLead(staff, { ...lead, enquiryId });
+        }
+        await forwarding.handle(enquiryId);
       },
       [ENQUIRY_STATUS_CHANGED]: async (payload) => {
         const change = await enquiryRepository.findStatusChange(statusChangedEvent.parse(payload));
@@ -319,6 +415,27 @@ export function createContainer(
       },
     },
     clock,
+  );
+  const quoteRequestService = new QuoteRequestService(
+    quoteRequests,
+    {
+      audit: async ({ charges, ...purchase }) => {
+        try {
+          const lines = charges.map((charge) => ({
+            code: charge.code as QuoteLine["code"],
+            amount: paise(charge.amountPaise),
+          }));
+          const { audit } = await quoteAuditService.audit({ ...purchase, lines });
+          return toQuoteAuditJson(audit);
+        } catch (error) {
+          // We have no price for this car there (yet): the dealer's price stands by itself.
+          if (error instanceof DomainError && error.status < 500) return null;
+          throw error;
+        }
+      },
+    },
+    clock,
+    wakeOutbox,
   );
   const ownedQuotes: OwnedQuoteReader = {
     read: async (userId, { quoteId, version }) => {
@@ -416,6 +533,11 @@ export function createContainer(
     activityService: new ActivityService(new PostgresActivityRepository(database.pool)),
     // The fair-price service is the quote audit's FairPriceSource (port → adapter).
     quoteAuditService,
+    dealerService: new DealerService(dealers, wakeOutbox),
+    inventoryService: new InventoryService(new PostgresInventoryRepository(database.pool)),
+    quoteRequestService,
+    leadService: new LeadService(leads, wakeOutbox),
+    testDriveService: new TestDriveService(testDrives, clock, wakeOutbox),
     savedQuoteService,
     quoteComparisonService: new QuoteComparisonService(ownedQuotes, clock),
     priceReportService: new PriceReportService(priceReportRepository, wakeOutbox),
@@ -457,16 +579,19 @@ export function createContainer(
       (error) => {
         logger.error({ err: error }, "locking a closed account's sign-in failed");
       },
+      wakeOutbox,
     ),
     verifier: clerk?.verifier ?? null,
     closedAccounts: personalData,
     outbox,
     lookAtUncheckedPrices: () => wishlistService.lookAtUnchecked(),
     finishClosedAccounts: () => personalData.finishClosedAccounts(),
-    blankOldEnquiries: () =>
-      config.enquiryKeepDays === null
-        ? Promise.resolve(0)
-        : blankOldEnquiries(database.pool, config.enquiryKeepDays),
+    blankOldEnquiries: async () => {
+      const keepDays = config.enquiryKeepDays;
+      if (keepDays === null) return 0;
+      const enquiries = await blankOldEnquiries(database.pool, keepDays);
+      return enquiries + (await blankOldTestDrives(database.pool, keepDays));
+    },
     checkDatabase: () => database.ping(),
     clock,
   };

@@ -337,6 +337,8 @@ export const ACTIVITY_ENTITIES = [
   "tax_rule",
   "insurance_band",
   "team_member",
+  "dealer",
+  "test_drive",
 ] as const;
 export type ActivityEntity = (typeof ACTIVITY_ENTITIES)[number];
 export type ActivityEntry = {

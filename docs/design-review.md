@@ -280,7 +280,40 @@ Tests (under `backend/test/`): `features/notifications/services/delivery.integra
 | Leaflet with OpenStreetMap's own tiles, loaded when the map is opened                                                                                                                                                                          | No account or key. Their servers are for light use: with real traffic, move to a paid tile provider (`showroom-map.tsx`, `csp.ts`)                                                                                             |
 
 **Left out:** reviews tied to a verified purchase, the purchase tracker, and Hindi and Telugu. The first two need proof
-that someone bought, which nothing records yet; the last needs a person who reviews the translation.
+that someone bought (since section 15 a buyer can confirm a purchase, which they could build on); the last needs a
+person who reviews the translation.
+
+### 15. The dealer portal (December 2026)
+
+| Decision                                                                                                          | Why                                                                                                      |
+| ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Who works where is in the database, not in the sign-in token                                                      | A token lives on for a minute and more. Somebody taken off a branch must be out at the next click        |
+| A branch is a dealer's claim on a showroom we already have; a chosen price becomes an ordinary enquiry            | One catalogue and one enquiry desk. The inbox, emails, consent and deletion work as before               |
+| A showroom only ever gets the id of its own thread                                                                | With the request's id, two showrooms could compare notes and see that they compete                       |
+| Choosing locks the buyer's request, checks the version, then stores choice, consent, enquiry and event together   | Three taps or a lost answer give one enquiry, and never consent without one                              |
+| Locks are always taken in the order account, request, branch                                                      | Choosing, answering and suspending wait for each other instead of deadlocking                            |
+| A quotation is a numbered version that a trigger keeps from changing; a price must stand until the deadline's day | The buyer chose exactly that price, and can still have it when comparing                                 |
+| Totals are worked out by the server; the request has no field for one                                             | The number the buyer compares can't be typed                                                             |
+| Two buyers for one time: a unique index on the slots that are taken                                               | It holds across any number of processes. Moving a booking is one UPDATE, so a refusal keeps the old time |
+| Two buyers who swap times at the same moment can deadlock; Postgres ends one, who is told "taken"                 | Rare, and an honest answer: try again                                                                    |
+| A demo car's times can't overlap (an exclusion constraint)                                                        | A car can't be in two places                                                                             |
+| Buyers see "in stock" or a waiting time, never the count, and "ask" once it is a week old                         | The count is the dealer's business, and an old one misleads                                              |
+| A branch's rates count what began in the period, and what became of just that                                     | An answer to last month's request would push this month's rate over 100%                                 |
+| A sale counts only when the buyer says so                                                                         | A dealer's own word would make every number good                                                         |
+| Looking at the number the first time marks the enquiry as passed on                                               | The showroom has it then, and the buyer is told so                                                       |
+
+After a review of the pull request:
+
+| Decision                                                                                                                            | Why                                                                                                                                           |
+| ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| An enquiry keeps the dealer's branch it was sent to (`enquiries.branch_id`), and a trigger keeps that from changing                 | The buyer agreed to that dealer. Found by its showroom, it went to whoever ran the showroom later. One that had no dealer stays with our team |
+| The enquiry of a chosen price has a key with a colon, which a buyer's key can't have, and one that was there before is never linked | A buyer's own enquiry with the same key was taken for it                                                                                      |
+| A buyer confirms a sale only after the dealer reported it; the database checks it too                                               | "Confirmed" out of nothing changed the branch's numbers                                                                                       |
+| Closing an account blanks rows that were deleted earlier too, and the start of the API does it for accounts closed before           | A removed quote or a branch somebody left kept their name                                                                                     |
+| Closing an account cancels the test drives ahead, with the usual message; a dealer who leaves cancels theirs                        | The time was free again and the branch still waited for the buyer                                                                             |
+
+**Not in it:** paying through FairQuote, chat between buyer and showroom, a reminder before a test drive, and moving a
+dealership to another owner. If the owner closes their account, the dealership ends and its showrooms are free again.
 
 ## Checklist for new backend code
 
