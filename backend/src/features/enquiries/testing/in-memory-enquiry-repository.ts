@@ -30,6 +30,8 @@ export class InMemoryEnquiryRepository implements EnquiryRepository {
     }
   >();
 
+  private readonly purchases = new Map<string, boolean>();
+
   constructor(
     private readonly offers: { id: number; showroomId: string; variantId: string }[] = [],
     /** Display names by id; an unknown id shows as itself. */
@@ -104,6 +106,12 @@ export class InMemoryEnquiryRepository implements EnquiryRepository {
     );
   }
 
+  answerPurchase(enquiryId: string, userId: string, bought: boolean): Promise<boolean> {
+    if (this.find(enquiryId)?.userId !== userId) return Promise.resolve(false);
+    this.purchases.set(enquiryId, bought);
+    return Promise.resolve(true);
+  }
+
   viewPhone(enquiryId: string): Promise<string | null> {
     return Promise.resolve(this.find(enquiryId)?.enquiry.phone ?? null);
   }
@@ -164,6 +172,8 @@ export class InMemoryEnquiryRepository implements EnquiryRepository {
       ...enquiry,
       showroomName: this.names.showrooms?.[enquiry.showroomId] ?? enquiry.showroomId,
       variantName: this.names.variants?.[enquiry.variantId] ?? enquiry.variantId,
+      saleReportedAt: null,
+      purchaseAnswer: this.purchases.get(enquiry.id) ?? null,
     };
   }
 

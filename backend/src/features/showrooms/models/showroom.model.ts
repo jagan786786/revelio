@@ -2,6 +2,7 @@
  * MODEL: showrooms, what they quote, and the evaluation of a quote for a buyer.
  * Plain data, no I/O. Money is integer paise.
  */
+import type { Benefit, Charge } from "../../../shared/domain/benefits.js";
 import type { OwnerType, PaymentMode } from "../../../shared/domain/purchase.js";
 import type { Paise } from "../../../shared/utils/money.js";
 import type { IsoDate } from "../../../shared/utils/types.js";
@@ -23,37 +24,11 @@ export type Showroom = {
 export const OFFER_SOURCES = ["dealer_quote", "mystery_shop", "buyer_report"] as const;
 export type OfferSource = (typeof OFFER_SOURCES)[number];
 
-export const BENEFIT_KINDS = [
-  "cash_discount",
-  "exchange_bonus",
-  "corporate_discount",
-  "accessories",
-  "extended_warranty",
-  "free_service",
-  "insurance_addon",
-  "other",
-] as const;
-export type BenefitKind = (typeof BENEFIT_KINDS)[number];
-
-/** Benefits that are money off the price; the rest are things included in it. */
-export const MONEY_OFF_KINDS: readonly BenefitKind[] = [
-  "cash_discount",
-  "exchange_bonus",
-  "corporate_discount",
-];
+export { BENEFIT_KINDS, MONEY_OFF_KINDS } from "../../../shared/domain/benefits.js";
+export type OfferCharge = Charge;
+export type OfferBenefit = Benefit;
 
 export type ReviewDecision = "approved" | "rejected";
-
-export type OfferCharge = { code: string; amount: Paise };
-
-export type OfferBenefit = {
-  kind: BenefitKind;
-  description: string;
-  /** What the buyer would pay for it elsewhere (or the money off). */
-  value: Paise;
-  /** Who qualifies, if not everyone ("when you trade in a car"). */
-  conditions: string | null;
-};
 
 export type ShowroomOffer = {
   id: number;

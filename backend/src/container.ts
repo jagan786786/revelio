@@ -10,6 +10,7 @@
  *                                       └▶ EnquiryService (ShowroomDirectory port, notifier)
  *   OfferReviewService ─▶ a quote is public once approved
  *   Metrics ─▶ GET /metrics and AlertMonitor ─▶ OnCall (log, email)
+ *   dealer-events.ts ─▶ handlers of the dealer portal's events
  *   OutboxDispatcher ─▶ NotificationService: offer approved (showrooms), enquiry status
  *                       (enquiries). Those features store the event with their change; the
  *                       dispatcher (started in server.ts) delivers it, retrying until it works
@@ -75,11 +76,14 @@ import {
   ENQUIRY_STATUS_CHANGED,
   EnquiryForwarding,
   EnquiryService,
+  LeadService,
   LoggingEnquiryNotifier,
   NewEnquiryAlert,
   PostgresEnquiryRepository,
+  PostgresLeadRepository,
   ShowroomEmail,
   statusChangedEvent,
+  writeEnquiry,
 } from "./features/enquiries/index.js";
 import {
   NotificationService,
@@ -117,6 +121,18 @@ import {
 import { DomainError } from "./shared/errors/problem.js";
 import { NEARBY_RADIUS_KM } from "./shared/domain/nearby.js";
 import { paise } from "./shared/utils/money.js";
+import { dealerEventHandlers, tellBranchOfLead } from "./dealer-events.js";
+import { DealerService, PostgresDealerRepository } from "./features/dealers/index.js";
+import { InventoryService, PostgresInventoryRepository } from "./features/inventory/index.js";
+import {
+  PostgresQuoteRequestRepository,
+  QuoteRequestService,
+} from "./features/quote-requests/index.js";
+import {
+  blankOldTestDrives,
+  PostgresTestDriveRepository,
+  TestDriveService,
+} from "./features/test-drives/index.js";
 import { ActivityRoleLog, TeamService } from "./features/team/index.js";
 import {
   OFFER_PUBLISHED,
@@ -141,7 +157,7 @@ export function createContainer(
   alerts: AlertMonitor;
   /** Writes the end of role changes that were cut off. */
   settleRoleChanges: () => Promise<number>;
-  /** Blanks buyers' details in enquiries closed long ago; does nothing unless configured. */
+  /** Blanks buyers' details in enquiries and test drives over long ago; does nothing unless configured. */
   blankOldEnquiries: () => Promise<number>;
   /** Accounts closed through an older API: takes their id out of tables it didn't know. */
   finishClosedAccounts: () => Promise<number>;
@@ -181,6 +197,12 @@ export function createContainer(
     config.quoteAge.hiddenAfterDays,
   );
 
+  // The dealer portal. A chosen price becomes an ordinary enquiry, on the same transaction.
+  const dealers = new PostgresDealerRepository(database.pool);
+  const quoteRequests = new PostgresQuoteRequestRepository(database.pool, writeEnquiry);
+  const leads = new PostgresLeadRepository(database.pool);
+  const testDrives = new PostgresTestDriveRepository(database.pool);
+
   const sender = config.email && new BrevoEmailSender(config.email);
   const appUrl = config.email?.appUrl ?? "";
   const alertsTo = config.email?.enquiryAlertsTo ?? [];
@@ -205,6 +227,10 @@ export function createContainer(
   const outboxStore = new PostgresOutboxStore(database.pool);
   const outbox = new OutboxDispatcher(outboxStore, {
     handlers: {
+      ...dealerEventHandlers({
+        ...{ dealers, quoteRequests, leads, testDrives },
+        notifications: notificationService,
+      }),
       [OFFER_PUBLISHED]: async (payload) => {
         const event = offerPublishedEvent.parse(payload);
         await notificationService.quotePublished(event);
@@ -228,7 +254,10 @@ export function createContainer(
         if (change) await notificationService.priceReportChanged(change);
       },
       [ENQUIRY_CREATED]: async (payload) => {
-        await forwarding.handle(createdEvent.parse(payload).enquiryId);
+        const { enquiryId } = createdEvent.parse(payload);
+        // First: it can be repeated, and doesn't depend on the email getting out.
+        await tellBranchOfLead({ leads, dealers, notifications: notificationService }, enquiryId);
+        await forwarding.handle(enquiryId);
       },
       [ENQUIRY_STATUS_CHANGED]: async (payload) => {
         const change = await enquiryRepository.findStatusChange(statusChangedEvent.parse(payload));
@@ -319,6 +348,27 @@ export function createContainer(
       },
     },
     clock,
+  );
+  const quoteRequestService = new QuoteRequestService(
+    quoteRequests,
+    {
+      audit: async ({ charges, ...purchase }) => {
+        try {
+          const lines = charges.map((charge) => ({
+            code: charge.code as QuoteLine["code"],
+            amount: paise(charge.amountPaise),
+          }));
+          const { audit } = await quoteAuditService.audit({ ...purchase, lines });
+          return toQuoteAuditJson(audit);
+        } catch (error) {
+          // We have no price for this car there (yet): the dealer's price stands by itself.
+          if (error instanceof DomainError && error.status < 500) return null;
+          throw error;
+        }
+      },
+    },
+    clock,
+    wakeOutbox,
   );
   const ownedQuotes: OwnedQuoteReader = {
     read: async (userId, { quoteId, version }) => {
@@ -416,6 +466,11 @@ export function createContainer(
     activityService: new ActivityService(new PostgresActivityRepository(database.pool)),
     // The fair-price service is the quote audit's FairPriceSource (port → adapter).
     quoteAuditService,
+    dealerService: new DealerService(dealers, wakeOutbox),
+    inventoryService: new InventoryService(new PostgresInventoryRepository(database.pool)),
+    quoteRequestService,
+    leadService: new LeadService(leads, wakeOutbox),
+    testDriveService: new TestDriveService(testDrives, clock, wakeOutbox),
     savedQuoteService,
     quoteComparisonService: new QuoteComparisonService(ownedQuotes, clock),
     priceReportService: new PriceReportService(priceReportRepository, wakeOutbox),
@@ -463,10 +518,12 @@ export function createContainer(
     outbox,
     lookAtUncheckedPrices: () => wishlistService.lookAtUnchecked(),
     finishClosedAccounts: () => personalData.finishClosedAccounts(),
-    blankOldEnquiries: () =>
-      config.enquiryKeepDays === null
-        ? Promise.resolve(0)
-        : blankOldEnquiries(database.pool, config.enquiryKeepDays),
+    blankOldEnquiries: async () => {
+      const keepDays = config.enquiryKeepDays;
+      if (keepDays === null) return 0;
+      const enquiries = await blankOldEnquiries(database.pool, keepDays);
+      return enquiries + (await blankOldTestDrives(database.pool, keepDays));
+    },
     checkDatabase: () => database.ping(),
     clock,
   };

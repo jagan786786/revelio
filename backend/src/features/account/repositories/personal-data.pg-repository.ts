@@ -57,6 +57,24 @@ export const PERSONAL_DATA_TABLES = Object.freeze({
     columns: `variant_id, pincode, owner_type, payment_mode, price_alerts, created_at`,
     blank: [],
   },
+  dealers: {
+    columns: `id, business_name, gstin, contact_name, contact_phone, evidence_ref, status, reason,
+              created_at`,
+    blank: ["gstin", "contact_name", "contact_phone", "evidence_ref"],
+  },
+  dealer_memberships: {
+    columns: `id, dealer_id, branch_id, role, display_name, created_at`,
+    blank: ["display_name"],
+  },
+  quote_requests: {
+    columns: `id, variant_id, pincode, owner_type, payment_mode, has_exchange, deadline, created_at,
+              cancelled_at, selected_version, consented_at, enquiry_id`,
+    blank: [],
+  },
+  test_drives: {
+    columns: `id, slot_id, buyer_name, phone, consented_at, status, reason, created_at, updated_at`,
+    blank: ["buyer_name", "phone"],
+  },
   notifications: { columns: `id, kind, title, body, link, read_at, created_at`, blank: [] },
   notification_preferences: {
     columns: `price_drops, enquiry_updates, weekly_digest, whatsapp_tips, updated_at`,
@@ -74,6 +92,10 @@ export const AUTHORED_TABLES = Object.freeze({
   showroom_email_checks: `id, showroom_id, created_at, confirmed_at`,
   showroom_whatsapp_checks: `id, showroom_id, confirmed_how, created_at, confirmed_at`,
   showroom_contact_entries: `id, showroom_id, channel, created_at`,
+  dealer_branches: `id, showroom_id, status, created_at`,
+  dealer_invitations: `id, branch_id, role, created_at`,
+  demo_cars: `id, branch_id, variant_id, label, created_at`,
+  test_drive_slots: `id, branch_id, starts_at, created_at`,
   admin_activity: `id, action, entity_type, entity_id, details, created_at`,
 } as const);
 
@@ -99,6 +121,11 @@ const SQL_UNLINK_TEAM_MEMBER = `
 export const REVIEWED_TABLES = Object.freeze({
   offer_reviews: { by: "reviewer_id", columns: `id, offer_id, decision, reason, reviewed_at` },
   price_reports: { by: "handled_by", columns: `reference, status, answer, status_changed_at` },
+  inventory: { by: "counted_by", columns: `branch_id, variant_id, available, confirmed_at` },
+  response_versions: {
+    by: "quoted_by",
+    columns: `request_branch_id, version, payable_paise, created_at`,
+  },
   tax_rules: { by: "reviewed_by", columns: `id, component, issuing_authority, reviewed_at` },
 } as const);
 

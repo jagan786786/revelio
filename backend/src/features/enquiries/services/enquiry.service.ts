@@ -68,6 +68,13 @@ export class EnquiryService {
     return this.repository.listForUser(userId, LIST_LIMIT);
   }
 
+  /** Whether the buyer bought the car there: only they can say so, and only this counts as a sale. */
+  async answerPurchase(enquiryId: string, userId: string, bought: boolean): Promise<void> {
+    if (!(await this.repository.answerPurchase(enquiryId, userId, bought))) {
+      throw new EnquiryNotFoundError(enquiryId);
+    }
+  }
+
   /** Admin inbox, newest first, one page at a time. */
   async listInbox(filter: InboxFilter, after: string | null = null): Promise<InboxPage> {
     // One more than a page tells us whether there is a next one, without counting them all.

@@ -3,7 +3,7 @@
  */
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { cacheControl } from "../../../shared/http/cache.js";
-import { created, ok } from "../../../shared/http/reply.js";
+import { created, noContent, ok } from "../../../shared/http/reply.js";
 import { principalOf } from "../../../shared/middleware/auth.js";
 import { parseOrThrow } from "../../../shared/validation/parse.js";
 import {
@@ -12,6 +12,7 @@ import {
   inboxQuery,
   newEnquiryBody,
   noteBody,
+  purchaseBody,
   statusChangeBody,
 } from "../dto/enquiry.request.js";
 import {
@@ -43,6 +44,14 @@ export class EnquiryController {
     const { userId } = principalOf(request);
     const enquiries = await this.service.listMine(userId);
     return ok(reply, { data: enquiries.map(toEnquirySummaryJson) }, cacheControl.private);
+  };
+
+  /** POST /v1/enquiries/:enquiryId/purchase { bought } */
+  answerPurchase = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { enquiryId } = parseOrThrow(enquiryIdParams, request.params);
+    const { bought } = parseOrThrow(purchaseBody, request.body);
+    await this.service.answerPurchase(enquiryId, principalOf(request).userId, bought);
+    return noContent(reply);
   };
 
   /** GET /v1/admin/enquiries?status=&q=&showroomId=&after= */

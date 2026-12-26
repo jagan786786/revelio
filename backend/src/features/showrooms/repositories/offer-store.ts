@@ -7,6 +7,7 @@ import type { Pool, PoolClient } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { addToOutbox } from "../../../shared/outbox/outbox.js";
 import type { OwnerType } from "../../../shared/domain/purchase.js";
+import type { BenefitKind } from "../../../shared/domain/benefits.js";
 import { paise } from "../../../shared/utils/money.js";
 import type { IsoDate } from "../../../shared/utils/types.js";
 import {
@@ -16,7 +17,6 @@ import {
 } from "../errors/showroom.errors.js";
 import {
   OFFER_PUBLISHED,
-  type BenefitKind,
   type NewShowroomOffer,
   type OfferBenefit,
   type OfferCharge,

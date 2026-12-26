@@ -60,7 +60,12 @@ const SQL_INSERT = `
 
 const SQL_BY_KEY = `SELECT ${COLUMNS} FROM enquiries WHERE user_id = $1 AND idempotency_key = $2`;
 
-type EnquirySummaryRow = EnquiryRow & { showroom_name: string; variant_name: string };
+type EnquirySummaryRow = EnquiryRow & {
+  showroom_name: string;
+  variant_name: string;
+  sale_reported_at: Date | null;
+  purchase_answer: boolean | null;
+};
 type AdminEnquiryRow = EnquirySummaryRow & {
   user_id: string;
   consented_at: Date | null;
@@ -79,7 +84,7 @@ type AdminEnquiryRow = EnquirySummaryRow & {
 const SQL_SUMMARIES = `
   SELECT e.id, e.showroom_id, e.variant_id, e.offer_id, e.buyer_name, e.phone,
          e.preferred_contact, e.message, e.status, e.created_at, e.user_id,
-         e.consented_at, e.status_changed_at, e.close_reason,
+         e.consented_at, e.status_changed_at, e.close_reason, e.sale_reported_at, e.purchase_answer,
          e.showroom_email_bounced_at IS NOT NULL AS showroom_email_failed,
          e.left_to_team_at IS NOT NULL AS left_to_team,
          ${contactConfirmed("email", "s")} AS showroom_email_confirmed,
@@ -169,6 +174,10 @@ const NOT_DELIVERED_NOTE =
 const SQL_STATUS_CHANGE = `
   SELECT x.user_id, x.showroom_name, x.variant_name, x.status_changed_at FROM (${SQL_ONE}) x`;
 
+const SQL_ANSWER_PURCHASE = `
+  UPDATE enquiries SET purchase_answer = $3, purchase_answered_at = now()
+   WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`;
+
 const SQL_OFFER_MATCHES = `
   SELECT 1 FROM showroom_offers o
    WHERE o.id = $1 AND o.showroom_id = $2 AND o.variant_id = $3 AND ${shownOffer("$4")}`;
@@ -182,38 +191,9 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
 
   /** The enquiry and the event that alerts the team are stored together. */
   createOnce(enquiry: NewEnquiry): Promise<{ enquiry: Enquiry; created: boolean }> {
-    return withOpenAccount(this.pool, enquiry.userId, (client) => this.insertOnce(client, enquiry));
-  }
-
-  private async insertOnce(
-    client: PoolClient,
-    enquiry: NewEnquiry,
-  ): Promise<{ enquiry: Enquiry; created: boolean }> {
-    const inserted = await client.query<EnquiryRow>(SQL_INSERT, [
-      enquiry.userId,
-      enquiry.idempotencyKey,
-      enquiry.showroomId,
-      enquiry.variantId,
-      enquiry.offerId,
-      enquiry.buyerName,
-      enquiry.phone,
-      enquiry.preferredContact,
-      enquiry.message,
-    ]);
-    if (inserted.rows[0]) {
-      const stored = toEnquiry(inserted.rows[0]);
-      const payload: EnquiryCreated = { enquiryId: stored.id };
-      await addToOutbox(client, { kind: ENQUIRY_CREATED, payload });
-      return { enquiry: stored, created: true };
-    }
-
-    const existing = await client.query<EnquiryRow>(SQL_BY_KEY, [
-      enquiry.userId,
-      enquiry.idempotencyKey,
-    ]);
-    const row = existing.rows[0];
-    if (!row) throw new Error("enquiry conflict without an existing row");
-    return { enquiry: toEnquiry(row), created: false };
+    return withOpenAccount(this.pool, enquiry.userId, (client) =>
+      insertEnquiryOnce(client, enquiry),
+    );
   }
 
   async listForUser(userId: string, limit: number): Promise<EnquirySummary[]> {
@@ -292,40 +272,7 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
   }
 
   changeStatus(enquiryId: string, move: StatusMove): Promise<StatusChangeResult> {
-    return withTransaction(this.pool, (client) => this.moveOn(client, enquiryId, move));
-  }
-
-  private async moveOn(
-    client: PoolClient,
-    enquiryId: string,
-    { to, from, closeReason, by, via }: StatusMove,
-  ): Promise<StatusChangeResult> {
-    const changed = await client.query<{ status_changed_at: Date }>(SQL_CHANGE_STATUS, [
-      enquiryId,
-      to,
-      from,
-      closeReason,
-    ]);
-    const changedAt = changed.rows[0]?.status_changed_at.toISOString();
-    if (changedAt === undefined) {
-      const { rows } = await client.query<{ status: EnquiryStatus }>(SQL_STATUS, [enquiryId]);
-      return rows[0]
-        ? { outcome: "not_allowed", current: rows[0].status }
-        : { outcome: "not_found" };
-    }
-    const { rows } = await client.query<AdminEnquiryRow>(SQL_ONE, [enquiryId]);
-    const row = rows[0];
-    if (!row) throw new Error("the enquiry this transaction just changed is missing");
-    const payload = { enquiryId, status: to, changedAt } satisfies EnquiryStatusChanged;
-    await addToOutbox(client, { kind: ENQUIRY_STATUS_CHANGED, payload });
-    await recordActivity(client, {
-      by,
-      action: to === "new" ? "enquiry.reopened" : `enquiry.${to}`,
-      entity: "enquiry",
-      entityId: enquiryId,
-      details: { ...(closeReason && { reason: closeReason }), ...(via && { via }) },
-    });
-    return { outcome: "changed", enquiry: toAdminEnquiry(row), userId: row.user_id };
+    return withTransaction(this.pool, (client) => moveEnquiryOn(client, enquiryId, move));
   }
 
   forward(
@@ -342,7 +289,7 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
       const outcome = await send(enquiry);
       if (outcome === "sent") {
         const move = { to: "sent", from: ["new"], closeReason: null, by, via: "email" } as const;
-        await this.moveOn(client, enquiryId, { ...move, from: [...move.from] });
+        await moveEnquiryOn(client, enquiryId, { ...move, from: [...move.from] });
       }
       if (outcome === "not_tried") await client.query(SQL_LEAVE_TO_TEAM, [enquiryId]);
       if (outcome === "not_delivered") await noteNotDelivered(client, enquiryId, by);
@@ -386,11 +333,82 @@ export class PostgresEnquiryRepository implements EnquiryRepository {
     };
   }
 
+  answerPurchase(enquiryId: string, userId: string, bought: boolean): Promise<boolean> {
+    return withOpenAccount(this.pool, userId, async (client) => {
+      const answered = await client.query(SQL_ANSWER_PURCHASE, [enquiryId, userId, bought]);
+      return answered.rowCount === 1;
+    });
+  }
+
   async offerMatches(offerId: number, showroomId: string, variantId: string): Promise<boolean> {
     const values = [offerId, showroomId, variantId, this.hideQuotesAfterDays];
     const { rowCount } = await this.pool.query(SQL_OFFER_MATCHES, values);
     return (rowCount ?? 0) > 0;
   }
+}
+
+/** Once per key, with the event that alerts whoever handles it, on the caller's transaction. */
+export async function insertEnquiryOnce(
+  client: PoolClient,
+  enquiry: NewEnquiry,
+): Promise<{ enquiry: Enquiry; created: boolean }> {
+  const inserted = await client.query<EnquiryRow>(SQL_INSERT, [
+    enquiry.userId,
+    enquiry.idempotencyKey,
+    enquiry.showroomId,
+    enquiry.variantId,
+    enquiry.offerId,
+    enquiry.buyerName,
+    enquiry.phone,
+    enquiry.preferredContact,
+    enquiry.message,
+  ]);
+  if (inserted.rows[0]) {
+    const stored = toEnquiry(inserted.rows[0]);
+    const payload: EnquiryCreated = { enquiryId: stored.id };
+    await addToOutbox(client, { kind: ENQUIRY_CREATED, payload });
+    return { enquiry: stored, created: true };
+  }
+
+  const existing = await client.query<EnquiryRow>(SQL_BY_KEY, [
+    enquiry.userId,
+    enquiry.idempotencyKey,
+  ]);
+  const row = existing.rows[0];
+  if (!row) throw new Error("enquiry conflict without an existing row");
+  return { enquiry: toEnquiry(row), created: false };
+}
+
+/** Moves an enquiry on, tells the buyer and writes it down, on the caller's transaction. */
+export async function moveEnquiryOn(
+  client: PoolClient,
+  enquiryId: string,
+  { to, from, closeReason, by, via }: StatusMove,
+): Promise<StatusChangeResult> {
+  const changed = await client.query<{ status_changed_at: Date }>(SQL_CHANGE_STATUS, [
+    enquiryId,
+    to,
+    from,
+    closeReason,
+  ]);
+  const changedAt = changed.rows[0]?.status_changed_at.toISOString();
+  if (changedAt === undefined) {
+    const { rows } = await client.query<{ status: EnquiryStatus }>(SQL_STATUS, [enquiryId]);
+    return rows[0] ? { outcome: "not_allowed", current: rows[0].status } : { outcome: "not_found" };
+  }
+  const { rows } = await client.query<AdminEnquiryRow>(SQL_ONE, [enquiryId]);
+  const row = rows[0];
+  if (!row) throw new Error("the enquiry this transaction just changed is missing");
+  const payload = { enquiryId, status: to, changedAt } satisfies EnquiryStatusChanged;
+  await addToOutbox(client, { kind: ENQUIRY_STATUS_CHANGED, payload });
+  await recordActivity(client, {
+    by,
+    action: to === "new" ? "enquiry.reopened" : `enquiry.${to}`,
+    entity: "enquiry",
+    entityId: enquiryId,
+    details: { ...(closeReason && { reason: closeReason }), ...(via && { via }) },
+  });
+  return { outcome: "changed", enquiry: toAdminEnquiry(row), userId: row.user_id };
 }
 
 /** Marks it and leaves the team a note, together and once. False when that was done before. */
@@ -427,7 +445,13 @@ function searchPatterns(search: string | null): [string | null, string | null, s
 }
 
 function toSummary(row: EnquirySummaryRow): EnquirySummary {
-  return { ...toEnquiry(row), showroomName: row.showroom_name, variantName: row.variant_name };
+  return {
+    ...toEnquiry(row),
+    showroomName: row.showroom_name,
+    variantName: row.variant_name,
+    saleReportedAt: row.sale_reported_at?.toISOString() ?? null,
+    purchaseAnswer: row.purchase_answer,
+  };
 }
 
 function toAdminEnquiry(row: AdminEnquiryRow): AdminEnquiry {

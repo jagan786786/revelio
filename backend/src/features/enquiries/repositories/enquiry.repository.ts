@@ -72,6 +72,8 @@ export interface EnquiryRepository {
    * on (the later event tells them) or been deleted since.
    */
   findStatusChange(event: EnquiryStatusChanged): Promise<EnquiryStatusChange | null>;
+  /** The buyer says whether they bought the car there; they may change it. False: not theirs. */
+  answerPurchase(enquiryId: string, userId: string, bought: boolean): Promise<boolean>;
   /** Whether the offer belongs to that showroom and car. */
   offerMatches(offerId: number, showroomId: string, variantId: string): Promise<boolean>;
 }

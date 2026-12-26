@@ -3,8 +3,9 @@
  * Holds personal data (name, phone), shared only with consent: returned to the buyer who
  * sent it, and to admins (enquiries:manage) who pass it to the showroom.
  */
-export const CONTACT_CHANNELS = ["call", "whatsapp", "email"] as const;
-export type ContactChannel = (typeof CONTACT_CHANNELS)[number];
+import type { ContactChannel } from "../../../shared/domain/contact.js";
+
+export { CONTACT_CHANNELS } from "../../../shared/domain/contact.js";
 export const ENQUIRY_STATUSES = ["new", "sent", "closed"] as const;
 export type EnquiryStatus = (typeof ENQUIRY_STATUSES)[number];
 
@@ -52,7 +53,14 @@ export type Enquiry = Omit<NewEnquiry, "userId" | "idempotencyKey"> & {
 };
 
 /** An enquiry as the buyer's list shows it: with the showroom's and the car's names. */
-export type EnquirySummary = Enquiry & { showroomName: string; variantName: string };
+export type EnquirySummary = Enquiry & {
+  showroomName: string;
+  variantName: string;
+  /** The showroom says they bought it there. */
+  saleReportedAt: string | null;
+  /** What the buyer said about that; null until they do. */
+  purchaseAnswer: boolean | null;
+};
 
 /** An enquiry as the admin inbox shows it. */
 export type AdminEnquiry = EnquirySummary & {
@@ -88,7 +96,7 @@ export type StatusMove = {
   /** The staff member: a Clerk user id. */
   by: string;
   /** Set when it was passed on without anyone doing it. */
-  via?: "email";
+  via?: "email" | "portal";
 };
 
 /** What came of trying to email an enquiry to its showroom. */

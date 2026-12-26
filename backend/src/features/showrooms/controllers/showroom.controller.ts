@@ -17,9 +17,9 @@ import {
   reviewBody,
   showroomParams,
   showroomQuery,
-  toLines,
   withdrawOfferBody,
 } from "../dto/showroom.request.js";
+import { toLines } from "../../../shared/validation/quotation.js";
 import {
   toComparisonJson,
   toOfferJson,
