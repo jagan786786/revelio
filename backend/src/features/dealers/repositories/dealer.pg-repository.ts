@@ -126,7 +126,7 @@ const SQL_OPEN_INVITATION = `
     JOIN dealers d ON d.id = b.dealer_id AND d.status = 'approved' AND d.deleted_at IS NULL
    WHERE i.code_hash = $1 AND i.accepted_at IS NULL AND i.withdrawn_at IS NULL
      AND i.expires_at > now()
-     FOR UPDATE OF i FOR SHARE OF b, d`;
+     FOR SHARE OF d, b FOR UPDATE OF i`;
 const SQL_WORKS_THERE = `
   SELECT 1 FROM dealer_memberships
    WHERE dealer_id = $1 AND user_id = $3 AND deleted_at IS NULL

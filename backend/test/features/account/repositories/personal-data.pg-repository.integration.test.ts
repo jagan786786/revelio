@@ -74,8 +74,10 @@ describe("account persistence", () => {
     const add = async (user: string) => {
       await database.pool.query(
         `WITH dealer AS (
-           INSERT INTO dealers (user_id, idempotency_key, input_hash, business_name)
-           VALUES ('owner_of_' || $1, 'dealer-key-1', 'h', 'Some Motors') RETURNING id),
+           INSERT INTO dealers (user_id, idempotency_key, input_hash, business_name, gstin,
+                                contact_name, contact_phone, evidence_ref)
+           VALUES ('owner_of_' || $1, 'dealer-key-1', 'h', 'Some Motors', '36ABCDE1234F1Z5',
+                   'Ravi Kumar', '+914023456702', 'papers 1') RETURNING id),
          branch AS (
            INSERT INTO dealer_branches (dealer_id, showroom_id, created_by)
            SELECT id, 'deccan-auto', 'someone' FROM dealer RETURNING id, dealer_id)

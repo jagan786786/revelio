@@ -15,6 +15,7 @@
  * changes nothing (only rows that are live or still name them are touched).
  */
 import type { Pool, PoolClient } from "pg";
+import { retryDeadlock } from "../../../shared/database/retry-deadlock.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import type { ClosedAccounts } from "../../../shared/security/access-control.js";
 import type { PersonalDataStore } from "../models/personal-data.model.js";
@@ -259,32 +260,35 @@ export class PostgresPersonalDataStore implements PersonalDataStore, ClosedAccou
   }
 
   softDelete(userId: string): Promise<Record<string, number>> {
-    return withTransaction(this.pool, async (client) => {
-      // First: from here on, writes for this person wait, and then find the account closed
-      // (see withOpenAccount). Closing it last would let one slip in behind the sweep.
-      await client.query(SQL_CLOSE_ACCOUNT, [userId]);
-      await this.beforeErasure(client, userId);
-      const changed: Record<string, number> = {};
-      await client.query(SQL_BLANK_BRANCH_PAPERS, [userId]);
-      await client.query(SQL_BLANK_INVITED, [userId]);
-      for (const table of TABLES) {
-        const { rowCount } = await client.query(SQL_SOFT_DELETE[table], [userId]);
-        changed[table] = rowCount ?? 0;
-      }
-      for (const table of AUTHORED) {
-        const { rowCount } = await client.query(SQL_UNLINK_AUTHORED[table], [
-          userId,
-          ERASED_AUTHOR,
-        ]);
-        changed[`${table}_unlinked`] = rowCount ?? 0;
-      }
-      for (const table of REVIEWED) {
-        await client.query(SQL_UNLINK_REVIEWED[table], [userId, ERASED_AUTHOR]);
-      }
-      await client.query(SQL_UNLINK_TEAM_MEMBER, [userId, ERASED_AUTHOR]);
-      const notes = await client.query(SQL_BLANK_NOTES_ABOUT, [userId]);
-      changed.notes_about_your_enquiries = notes.rowCount ?? 0;
-      return changed;
-    });
+    // It locks more than anything else does. Ended for a deadlock, it is simply done again.
+    return retryDeadlock(() =>
+      withTransaction(this.pool, async (client) => {
+        // First: from here on, writes for this person wait, and then find the account closed
+        // (see withOpenAccount). Closing it last would let one slip in behind the sweep.
+        await client.query(SQL_CLOSE_ACCOUNT, [userId]);
+        await this.beforeErasure(client, userId);
+        const changed: Record<string, number> = {};
+        await client.query(SQL_BLANK_BRANCH_PAPERS, [userId]);
+        await client.query(SQL_BLANK_INVITED, [userId]);
+        for (const table of TABLES) {
+          const { rowCount } = await client.query(SQL_SOFT_DELETE[table], [userId]);
+          changed[table] = rowCount ?? 0;
+        }
+        for (const table of AUTHORED) {
+          const { rowCount } = await client.query(SQL_UNLINK_AUTHORED[table], [
+            userId,
+            ERASED_AUTHOR,
+          ]);
+          changed[`${table}_unlinked`] = rowCount ?? 0;
+        }
+        for (const table of REVIEWED) {
+          await client.query(SQL_UNLINK_REVIEWED[table], [userId, ERASED_AUTHOR]);
+        }
+        await client.query(SQL_UNLINK_TEAM_MEMBER, [userId, ERASED_AUTHOR]);
+        const notes = await client.query(SQL_BLANK_NOTES_ABOUT, [userId]);
+        changed.notes_about_your_enquiries = notes.rowCount ?? 0;
+        return changed;
+      }),
+    );
   }
 }
