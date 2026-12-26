@@ -27,7 +27,6 @@ const newKey = () => crypto.randomUUID();
 export function useContactShowroom(showroom: Showroom, variant: CarVariant) {
   const { sessionId } = useAuth();
   const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState(newKey);
   const [receipt, setReceipt] = useState<EnquiryReceipt | null>(null);
 
@@ -64,8 +63,6 @@ export function useContactShowroom(showroom: Showroom, variant: CarVariant) {
   });
 
   return {
-    open,
-    setOpen,
     form,
     channels,
     sending: send.isPending,

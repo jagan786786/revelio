@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { AdminPricesPage } from "@/features/admin-prices";
 
 export const metadata: Metadata = {
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 export default function Page() {
   // The list filter is read from the URL, which needs a Suspense boundary to prerender.
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton title="Publish ex-showroom prices" />}>
       <AdminPricesPage />
     </Suspense>
   );

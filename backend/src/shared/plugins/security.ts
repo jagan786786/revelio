@@ -90,7 +90,8 @@ export async function registerSecurity(app: FastifyInstance, config: SecurityCon
     allowedHeaders: ["Authorization", "Content-Type", "Idempotency-Key", "X-Request-Id"],
     exposedHeaders: ["X-Request-Id", "Retry-After", "RateLimit-Limit", "RateLimit-Remaining"],
     credentials: false, // auth is a bearer token, never a cookie
-    maxAge: 600,
+    // The longest a browser remembers (Chrome: two hours), so it asks once per address, not each time.
+    maxAge: 7200,
   });
 
   await registerRateLimits(app, config);

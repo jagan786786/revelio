@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { SettingsPage } from "@/features/settings";
 
 export const metadata: Metadata = {
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 export default function Page() {
   // The page reads its section from the URL (?tab=…), which needs a Suspense boundary to prerender.
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton title="Settings" />}>
       <SettingsPage />
     </Suspense>
   );

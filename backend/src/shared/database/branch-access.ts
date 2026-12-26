@@ -21,7 +21,10 @@ const SQL_ACCESS = `
     JOIN showrooms s ON s.id = b.showroom_id
    WHERE m.user_id = $1 AND b.id = $2 AND b.status = 'approved'
    ORDER BY m.role LIMIT 1`;
-const SQL_HOLD_ACCESS = `${SQL_ACCESS} FOR SHARE OF m, b, d`;
+// THE DEALER FIRST, here and wherever a dealer is locked with anything of theirs. Postgres locks in the
+// order written after OF. A dealer who closes their account locks the dealer and then goes through the
+// rest, so whoever holds a branch or a time while waiting for the dealer would deadlock with them.
+const SQL_HOLD_ACCESS = `${SQL_ACCESS} FOR SHARE OF d, b, m`;
 
 const RANK: Readonly<Record<DealerRole, number>> = { owner: 0, manager: 1, agent: 2 };
 

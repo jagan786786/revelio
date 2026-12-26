@@ -72,24 +72,21 @@ describe("toShowroom", () => {
   it("keeps the API's own total and price range, not those of the page it sent", () => {
     const priceRange = { completeQuotes: 51, lowestPaise: 100, highestPaise: 25_00_000_00 };
     const api = { variantId: thar.id, asOf: "2026-12-21", radiusKm: 20, showrooms: [row] };
-    expect(toShowroomComparison({ ...api, total: 51, priceRange }, thar)).toMatchObject({
+    expect(toShowroomComparison({ ...api, total: 51, priceRange })).toMatchObject({
       total: 51,
       priceRange: { completeQuotes: 51, lowest: 1, highest: 25_00_000 },
     });
   });
 
   it("builds the comparison with the API's date in the source note", () => {
-    const comparison = toShowroomComparison(
-      {
-        variantId: thar.id,
-        asOf: "2026-12-21",
-        radiusKm: 20,
-        total: 1,
-        priceRange: null,
-        showrooms: [row],
-      },
-      thar,
-    );
+    const comparison = toShowroomComparison({
+      variantId: thar.id,
+      asOf: "2026-12-21",
+      radiusKm: 20,
+      total: 1,
+      priceRange: null,
+      showrooms: [row],
+    });
     expect(comparison.showrooms).toHaveLength(1);
     expect(comparison.sourceNote).toContain("2026-12-21");
   });

@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import { AccessDeniedCard } from "@/components/shared/access-denied-card";
+import { CardSkeleton } from "@/components/shared/card-skeleton";
 import { PageHeader } from "@/components/shared/page-header";
 import { RequirePermission } from "@/features/account";
 import type { Permission } from "@/lib/permissions";
@@ -25,6 +26,7 @@ export function AdminPage({
       <PageHeader title={title} description={description} />
       <RequirePermission
         permission={permission}
+        loading={<CardSkeleton label="Loading…" />}
         fallback={
           <AccessDeniedCard title="No access">
             Your account can’t open this page. Ask an admin if you need it.

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { SavedQuotesPage } from "@/features/saved-quotes";
 
 export const metadata: Metadata = {
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 export default function Page() {
   // Reads the URL, which needs a Suspense boundary to prerender.
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton title="Saved quotes" />}>
       <SavedQuotesPage />
     </Suspense>
   );

@@ -107,10 +107,8 @@ export function toShowroom(api: ApiRankedShowroom): Showroom {
 
 export function toShowroomComparison(
   api: ApiShowroomComparison,
-  variant: CarVariant,
-): ShowroomComparison {
+): Omit<ShowroomComparison, "variant"> {
   return {
-    variant,
     radiusKm: api.radiusKm,
     total: api.total,
     priceRange: api.priceRange && {
