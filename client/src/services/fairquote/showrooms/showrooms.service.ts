@@ -37,11 +37,16 @@ export async function getShowroomComparison({
 }: Partial<FairPriceInput> & { radiusKm?: number } = {}): Promise<ShowroomComparison> {
   const purchase = { ...defaultFairPriceInput, ...rest };
   if (liveApi) {
-    const variant = (await listVariants()).find((car) => car.id === purchase.variantId);
+    // Both at once: the showrooms don't need to wait for the list of cars.
+    const [variants, compared] = await Promise.all([
+      listVariants(),
+      liveApi.compareShowrooms({ ...purchase, radiusKm }),
+    ]);
+    const variant = variants.find((car) => car.id === purchase.variantId);
     if (!variant) {
       throw new FairQuoteApiError("We don’t price this car yet.", 404, "variant_not_found");
     }
-    return liveApi.compareShowrooms({ ...purchase, radiusKm }, variant);
+    return { ...compared, variant };
   }
   const showrooms = demoShowrooms({ ...purchase, radiusKm });
   return {

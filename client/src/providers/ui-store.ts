@@ -3,8 +3,11 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Layout preferences for this browser: whether the desktop sidebar is collapsed to icons.
- * Stored in localStorage when it's available; otherwise it lasts for the visit.
+ * Layout state for this browser.
+ *
+ * - Collapsed: whether the sidebar shows icons only on a wide window (1280 px). A preference, stored in
+ *   localStorage when it's available; otherwise it lasts for the visit.
+ * - Menu open: whether the full menu lies over the page on anything narrower. Never stored.
  */
 const STORAGE_KEY = "fairquote:sidebar-collapsed";
 
@@ -41,4 +44,26 @@ export function setSidebarCollapsed(next: boolean) {
 
 export function useSidebarCollapsed(): boolean {
   return useSyncExternalStore(subscribe, getSnapshot, () => false);
+}
+
+let menuOpen = false;
+const menuListeners = new Set<() => void>();
+
+function subscribeToMenu(listener: () => void) {
+  menuListeners.add(listener);
+  return () => menuListeners.delete(listener);
+}
+
+export function setMenuOpen(next: boolean) {
+  if (menuOpen === next) return;
+  menuOpen = next;
+  menuListeners.forEach((listener) => listener());
+}
+
+export function useMenuOpen(): boolean {
+  return useSyncExternalStore(
+    subscribeToMenu,
+    () => menuOpen,
+    () => false,
+  );
 }

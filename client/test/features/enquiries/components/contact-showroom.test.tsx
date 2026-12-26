@@ -48,13 +48,14 @@ const showroom: Showroom = {
 };
 const variant = { id: "thar-lx-4wd-at", name: "Mahindra Thar LX" } as CarVariant;
 
-function renderForm() {
+async function renderForm() {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ContactShowroom showroom={showroom} variant={variant} />
     </QueryClientProvider>,
   );
   fireEvent.click(screen.getByRole("button", { name: /contact this showroom/i }));
+  await screen.findByLabelText("Mobile number"); // the form is loaded when it is opened
 }
 
 const send = () => fireEvent.click(screen.getByRole("button", { name: "Send to Metro Motors" }));
@@ -68,7 +69,7 @@ describe("ContactShowroom", () => {
   });
 
   it("sends the enquiry for this showroom's quote and shows how to reach them", async () => {
-    renderForm();
+    await renderForm();
     fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "98490 12345" } });
     fireEvent.click(screen.getByRole("checkbox", { name: /share my name/i }));
     send();
@@ -89,7 +90,7 @@ describe("ContactShowroom", () => {
 
   it("retries with the same Idempotency-Key, so a retry can't create a second enquiry", async () => {
     sent.fail = true;
-    renderForm();
+    await renderForm();
     fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "9849012345" } });
     fireEvent.click(screen.getByRole("checkbox", { name: /share my name/i }));
     send();
@@ -104,7 +105,7 @@ describe("ContactShowroom", () => {
   });
 
   it("won't send without consent to share the number", async () => {
-    renderForm();
+    await renderForm();
     fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "9849012345" } });
     send();
     expect(await screen.findByText("Tick this to send your enquiry")).toBeInTheDocument();
@@ -112,7 +113,7 @@ describe("ContactShowroom", () => {
   });
 
   it("checks the number before sending, and never writes contact details to browser storage", async () => {
-    renderForm();
+    await renderForm();
     fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "12345" } });
     send();
     expect(await screen.findByText("A 10-digit Indian mobile number")).toBeInTheDocument();

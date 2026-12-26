@@ -14,6 +14,7 @@ import {
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useQueryState, parseAsStringLiteral } from "nuqs";
@@ -49,11 +50,7 @@ export function SettingsPage() {
 
   // proxy.ts only lets signed-in buyers reach this page; this covers Clerk still loading.
   if (!isLoaded || !account) {
-    return (
-      <div className="flex min-h-[40vh] items-center justify-center" role="status">
-        <Loader2 className="size-6 animate-spin text-primary" aria-label="Loading your account" />
-      </div>
-    );
+    return <PageSkeleton title="Settings" />;
   }
 
   return (

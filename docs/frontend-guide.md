@@ -126,3 +126,30 @@ Anyone who uses this browser next can read localStorage and sessionStorage, so:
 - [ ] Does the UI look the same? Compare the visible text and markup of the built pages with
       main (see the PR for the script), and take a screenshot for anything visual.
 - [ ] Do `npm run check` and `npm run build` pass, with static routes still static (○)?
+
+## Every window size
+
+- **The sidebar** has three shapes (`components/layout/app-sidebar.tsx`). From 1280 px (`xl`) it stands
+  beside the page, open or folded by choice. From 768 px it is icons, and opens over the page. On a
+  phone it is hidden until **Menu** in the bottom bar opens it. CSS decides which, so the first paint
+  is right; `use-menu.ts` looks after focus, Escape and scrolling while it is open.
+- **Room, not window.** A block's room depends on the sidebar too. Let rows wrap (`PageHeader`) or use
+  container widths (`@container`, `@lg:`) as the carousel does, rather than `sm:`/`lg:`, when a block
+  must fit where it is put.
+- **Test:** `e2e/responsive.spec.ts` opens every page at nine sizes from 320 to 2560 px and fails if
+  anything sticks out. A new page goes in its list.
+
+## Fast pages
+
+- **Keep the shell light.** Whatever `components/layout`, `providers` or `features/account` imports is
+  downloaded before any page can start. No zod or react-hook-form there: `preferences.ts` checks its
+  few fields by hand for this reason.
+- **A form behind a button** is loaded when the button is pressed (`next/dynamic`), with a
+  `CardSkeleton` in its place: see `report-price.tsx`, `save-quote.tsx`, `contact-showroom.tsx`.
+- **A page that reads its URL** needs `<Suspense>`; give it `fallback={<PageSkeleton title="…" />}`.
+  Without one, the page is blank until all its JavaScript has arrived.
+- **Ask for things at once**, not one after another, unless the second needs the first's answer.
+- **Long menus use `IntentLink`**, which fetches a page when someone is about to open it. A plain
+  `<Link>` fetches it as soon as it is on screen.
+- `next dev` compiles each page on its first visit and is always slow. Judge speed on
+  `npm run build && npm start`.

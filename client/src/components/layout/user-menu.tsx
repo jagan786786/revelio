@@ -53,7 +53,7 @@ export function UserMenu() {
         aria-controls={menuId}
         aria-label={`Account menu for ${name}`}
         onClick={() => setOpen((value) => !value)}
-        className="flex items-center gap-2 rounded-full border bg-background p-0.5 pr-2 transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex items-center gap-2 rounded-full border bg-background p-0.5 transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:pr-2"
       >
         {imageUrl ? (
           <img src={imageUrl} alt="" className="size-8 rounded-full object-cover" />
@@ -64,7 +64,7 @@ export function UserMenu() {
         )}
         <ChevronDown
           className={cn(
-            "size-4 text-muted-foreground transition-transform duration-200",
+            "hidden size-4 text-muted-foreground transition-transform duration-200 sm:block",
             open && "rotate-180",
           )}
           aria-hidden
@@ -76,7 +76,7 @@ export function UserMenu() {
           id={menuId}
           role="menu"
           aria-label="Account"
-          className="absolute right-0 top-full z-50 mt-2 w-64 origin-top-right rounded-xl border bg-popover p-1.5 shadow-lg duration-150 animate-in fade-in zoom-in-95 motion-reduce:animate-none"
+          className="absolute right-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] origin-top-right rounded-xl border bg-popover p-1.5 shadow-lg duration-150 animate-in fade-in zoom-in-95 motion-reduce:animate-none"
         >
           <div className="px-3 pb-2.5 pt-2">
             <p className="truncate text-sm font-bold">{name}</p>

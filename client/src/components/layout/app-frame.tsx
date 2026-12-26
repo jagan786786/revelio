@@ -6,22 +6,25 @@ import type { ReactNode } from "react";
 import { LegalLinks } from "@/components/shared/legal-links";
 import { siteConfig } from "@/config/site";
 import { cn } from "@/lib/utils";
-import { useSidebarCollapsed } from "@/providers/ui-store";
+import { useMenuOpen, useSidebarCollapsed } from "@/providers/ui-store";
 import { AppTopbar } from "./app-topbar";
 
 /**
  * Everything right of the sidebar: the top bar, then the page on the desk background.
- * Its left offset follows the sidebar's width, and each page fades in on navigation.
+ * Its left offset follows the sidebar's width (icons only below 1280 px), and each page fades in on navigation.
  */
 export function AppFrame({ children }: { children: ReactNode }) {
   const collapsed = useSidebarCollapsed();
+  const menuOpen = useMenuOpen();
   const pathname = usePathname();
 
   return (
     <div
+      inert={menuOpen}
       className={cn(
-        "flex min-h-dvh flex-1 flex-col transition-[padding] duration-300 ease-out",
-        collapsed ? "md:pl-[4.5rem]" : "md:pl-64",
+        "flex min-h-dvh min-w-0 flex-1 flex-col transition-[padding] duration-300 ease-out",
+        "md:pl-[4.5rem]",
+        !collapsed && "xl:pl-64",
       )}
     >
       <AppTopbar />

@@ -184,13 +184,12 @@ export const supportNav: NavItem[] = [
   { href: routes.settings, label: "Settings", shortLabel: "Settings", icon: Settings },
 ];
 
-/** Five tabs fit a phone's bottom bar; the pack is reached from the audit and the dashboard. */
+/** Five fit a phone's bottom bar: these four, and a Menu button that opens the whole list. */
 export const mobileNav: NavItem[] = [
   workspaceNav[0]!,
   workspaceNav[1]!,
   workspaceNav[2]!,
   workspaceNav[3]!,
-  supportNav.find((item) => item.href === routes.settings)!,
 ];
 
 const allNav = [...workspaceNav, ...supportNav, ...adminNav];

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { ClerkProvider } from "@clerk/nextjs";
 
 import { clerkAppearance } from "@/config/clerk";
+import { apiBaseUrl } from "@/config/api-base-url";
 import { siteConfig } from "@/config/site";
 import { Providers } from "@/providers";
 import "./globals.css";
@@ -35,6 +36,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en-IN">
       <head>
+        {/* The connection to the API is ready by the time a page asks for its first price. */}
+        {apiBaseUrl && (
+          <link rel="preconnect" href={new URL(apiBaseUrl).origin} crossOrigin="anonymous" />
+        )}
         <link
           rel="preload"
           href="/fonts/archivo-text.v1.woff2"

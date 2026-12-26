@@ -51,21 +51,23 @@ function PromoSlide({ slide }: { slide: Slide }) {
   return (
     <div
       className={cn(
-        "relative flex h-full min-h-[11.5rem] overflow-hidden rounded-2xl bg-gradient-to-br px-6 py-6 text-white sm:px-16 sm:py-7",
+        "relative flex h-full min-h-[11.5rem] overflow-hidden rounded-2xl bg-gradient-to-br px-6 py-6 text-white @2xl:px-16 @2xl:py-7",
         slide.tone,
       )}
     >
       <Icon
         aria-hidden
-        className="pointer-events-none absolute -bottom-8 -right-6 size-48 text-white/[0.08] sm:right-10 sm:size-60"
+        className="pointer-events-none absolute -bottom-8 -right-6 size-48 text-white/[0.08] @2xl:right-10 @2xl:size-60"
         strokeWidth={1.5}
       />
       <div className="relative max-w-xl">
         <p className="text-xs font-bold uppercase tracking-[0.12em] text-white/70">
           {slide.eyebrow}
         </p>
-        <h2 className="font-display mt-2 text-2xl leading-tight sm:text-3xl">{slide.title}</h2>
-        <p className="mt-2 text-sm leading-6 text-white/80 sm:text-base">{slide.body}</p>
+        <h2 className="font-display mt-2 text-balance text-xl leading-tight @sm:text-2xl @2xl:text-3xl">
+          {slide.title}
+        </h2>
+        <p className="mt-2 text-sm leading-6 text-white/80 @2xl:text-base">{slide.body}</p>
         <Button asChild variant="secondary" className="mt-5 shadow-md">
           <Link href={slide.href}>
             {slide.cta}

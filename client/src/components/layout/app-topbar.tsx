@@ -21,7 +21,7 @@ export function AppTopbar() {
 
   return (
     <header className="sticky top-0 z-20 border-b bg-card/90 shadow-[0_1px_12px_-6px_rgb(16_34_61/0.18)] backdrop-blur-md supports-[backdrop-filter]:bg-card/80 print:hidden">
-      <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <div className="flex h-16 items-center justify-between gap-3 px-4 sm:gap-4 sm:px-6 lg:px-8">
         <div className="md:hidden">
           <Logo />
         </div>
@@ -50,7 +50,7 @@ export function AppTopbar() {
             <MapPin className="size-3.5 text-primary" aria-hidden />
             {siteConfig.region}
           </span>
-          <DataSourceBadge className="md:hidden lg:inline-flex" />
+          <DataSourceBadge short className="md:hidden lg:inline-flex" />
           {!onAudit && (
             <Button asChild size="sm" className="hidden shadow-sm sm:inline-flex">
               <Link href={routes.quoteChecker}>

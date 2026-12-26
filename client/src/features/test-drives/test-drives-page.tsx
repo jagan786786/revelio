@@ -1,5 +1,6 @@
 "use client";
 
+import { CardSkeleton } from "@/components/shared/card-skeleton";
 import { NeedsLiveApi } from "@/components/shared/needs-live-api";
 import { PageHeader } from "@/components/shared/page-header";
 import { RequirePermission } from "@/features/account";
@@ -15,7 +16,7 @@ export function TestDrivesPage() {
         description="Times that showrooms near you have put up. The one you book is yours alone."
       />
       {isLiveApi() ? (
-        <RequirePermission permission="test-drives:own">
+        <RequirePermission permission="test-drives:own" loading={<CardSkeleton label="Loading…" />}>
           <div className="space-y-6">
             <MyTestDrives />
             <BookTestDrive />
