@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckCircle2 } from "lucide-react";
+import { useState, type ReactNode } from "react";
 
 import { useContactShowroom } from "../hooks/use-contact-showroom";
 import { BuyerContactForm } from "./buyer-contact-form";
@@ -11,8 +12,15 @@ import type { ContactShowroomProps } from "./contact-showroom";
 export default function ContactForm({
   showroom,
   variant,
-  onClose,
-}: ContactShowroomProps & { onClose: () => void }) {
+  closed,
+}: ContactShowroomProps & {
+  /**
+   * What shows while it is closed, given what opens it again. The form stays mounted then: it holds
+   * the key that stops a second send, and the receipt of one still on its way.
+   */
+  closed: (reopen: () => void) => ReactNode;
+}) {
+  const [open, setOpen] = useState(true);
   const { form, channels, sending, receipt, onSubmit } = useContactShowroom(showroom, variant);
 
   if (receipt) {
@@ -30,6 +38,8 @@ export default function ContactForm({
     );
   }
 
+  if (!open) return closed(() => setOpen(true));
+
   return (
     <BuyerContactForm
       form={form}
@@ -38,7 +48,7 @@ export default function ContactForm({
       submitLabel={`Send to ${showroom.name}`}
       sending={sending}
       onSubmit={onSubmit}
-      onCancel={onClose}
+      onCancel={() => setOpen(false)}
     />
   );
 }

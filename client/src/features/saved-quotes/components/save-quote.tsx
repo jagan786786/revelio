@@ -33,8 +33,14 @@ export function SaveQuote(props: SaveQuoteProps) {
   );
 }
 
+const saveButton = (open: () => void) => (
+  <Button onClick={open}>
+    <FolderHeart /> Save quote
+  </Button>
+);
+
 function SaveQuoteCard({ check, revising, onSaved }: SaveQuoteProps) {
-  const [open, setOpen] = useState(revising !== undefined);
+  const [started, setStarted] = useState(revising !== undefined);
 
   return (
     <SectionCard
@@ -49,17 +55,10 @@ function SaveQuoteCard({ check, revising, onSaved }: SaveQuoteProps) {
           : "Only you can see it. Open it on any device, and compare it with other dealers’ quotes."
       }
     >
-      {!open ? (
-        <Button onClick={() => setOpen(true)}>
-          <FolderHeart /> Save quote
-        </Button>
+      {started ? (
+        <SaveQuoteForm check={check} revising={revising} onSaved={onSaved} closed={saveButton} />
       ) : (
-        <SaveQuoteForm
-          check={check}
-          revising={revising}
-          onSaved={onSaved}
-          onCancel={() => setOpen(false)}
-        />
+        saveButton(() => setStarted(true))
       )}
     </SectionCard>
   );

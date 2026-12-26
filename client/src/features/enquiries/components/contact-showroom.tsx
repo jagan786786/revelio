@@ -16,17 +16,21 @@ const ContactForm = dynamic(() => import("./contact-form"), {
   loading: () => <CardSkeleton label="Loading the form…" />,
 });
 
+const contactButton = (open: () => void) => (
+  <Button variant="outline" size="sm" onClick={open}>
+    <Send aria-hidden /> Contact this showroom
+  </Button>
+);
+
 /** "Contact this showroom": an enquiry form for signed-in buyers who may send one. */
 export function ContactShowroom(props: ContactShowroomProps) {
-  const [open, setOpen] = useState(false);
+  const [started, setStarted] = useState(false);
   return (
     <RequirePermission permission="enquiries:create">
-      {open ? (
-        <ContactForm {...props} onClose={() => setOpen(false)} />
+      {started ? (
+        <ContactForm {...props} closed={contactButton} />
       ) : (
-        <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-          <Send aria-hidden /> Contact this showroom
-        </Button>
+        contactButton(() => setStarted(true))
       )}
     </RequirePermission>
   );

@@ -2,6 +2,7 @@
 
 import { CheckCircle2 } from "lucide-react";
 import Link from "next/link";
+import { useState, type ReactNode } from "react";
 
 import { SelectField, TextField } from "@/components/shared/form-fields";
 import { Button } from "@/components/ui/button";
@@ -14,11 +15,16 @@ import { useReportPrice } from "../hooks/use-report-price";
 /** The form, and then the receipt. Loaded when it is opened (report-price.tsx). */
 export default function ReportForm({
   subject,
-  onClose,
+  closed,
 }: {
   subject: ReportSubject;
-  onClose: () => void;
+  /**
+   * What shows while it is closed, given what opens it again. The form stays mounted then: it holds
+   * the key that stops a second send, and the receipt of one still on its way.
+   */
+  closed: (reopen: () => void) => ReactNode;
 }) {
+  const [open, setOpen] = useState(true);
   const { form, onSubmit, sending, receipt } = useReportPrice(subject);
 
   if (receipt) {
@@ -36,6 +42,7 @@ export default function ReportForm({
       </p>
     );
   }
+  if (!open) return closed(() => setOpen(true));
   return (
     <Form {...form}>
       <form
@@ -72,7 +79,7 @@ export default function ReportForm({
           <Button type="submit" disabled={sending}>
             {sending ? "Sending…" : "Send report"}
           </Button>
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
             Cancel
           </Button>
         </div>

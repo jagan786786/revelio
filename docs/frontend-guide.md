@@ -145,7 +145,8 @@ Anyone who uses this browser next can read localStorage and sessionStorage, so:
   downloaded before any page can start. No zod or react-hook-form there: `preferences.ts` checks its
   few fields by hand for this reason.
 - **A form behind a button** is loaded when the button is pressed (`next/dynamic`), with a
-  `CardSkeleton` in its place: see `report-price.tsx`, `save-quote.tsx`, `contact-showroom.tsx`.
+  `CardSkeleton` in its place. Once loaded it stays mounted, also when closed: it holds the key that
+  stops a second send. See `report-price.tsx`, `save-quote.tsx`, `contact-showroom.tsx`.
 - **A page that reads its URL** needs `<Suspense>`; give it `fallback={<PageSkeleton title="…" />}`.
   Without one, the page is blank until all its JavaScript has arrived.
 - **Ask for things at once**, not one after another, unless the second needs the first's answer.

@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useState, type ReactNode } from "react";
 import { useForm, useWatch, type Control } from "react-hook-form";
 
 import { TextField } from "@/components/shared/form-fields";
@@ -23,8 +24,15 @@ export default function SaveQuoteForm({
   check,
   revising,
   onSaved,
-  onCancel,
-}: SaveQuoteProps & { onCancel: () => void }) {
+  closed,
+}: SaveQuoteProps & {
+  /**
+   * What shows while it is closed, given what opens it again. The form stays mounted then: it holds
+   * the key that stops a second send, and the receipt of one still on its way.
+   */
+  closed: (reopen: () => void) => ReactNode;
+}) {
+  const [open, setOpen] = useState(true);
   const save = useSaveQuote(revising, onSaved);
   const form = useForm<QuoteDetailsValues>({
     resolver: zodResolver(quoteDetailsSchema),
@@ -32,6 +40,7 @@ export default function SaveQuoteForm({
   });
   const submit = form.handleSubmit((values) => save.mutate({ check, details: toDetails(values) }));
 
+  if (!open) return closed(() => setOpen(true));
   return (
     <Form {...form}>
       <form
@@ -86,7 +95,7 @@ export default function SaveQuoteForm({
             {save.isPending ? "Saving…" : revising ? "Save new version" : "Save quote"}
           </Button>
           {!revising && (
-            <Button type="button" variant="ghost" onClick={onCancel}>
+            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
               Cancel
             </Button>
           )}

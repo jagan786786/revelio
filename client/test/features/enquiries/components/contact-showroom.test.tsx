@@ -104,6 +104,23 @@ describe("ContactShowroom", () => {
     expect(sent.calls[0]?.key).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
   });
 
+  it("keeps the Idempotency-Key when the form is closed and opened again", async () => {
+    sent.fail = true;
+    await renderForm();
+    fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "9849012345" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /share my name/i }));
+    send();
+    await waitFor(() => expect(sent.calls).toHaveLength(1));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: /contact this showroom/i }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Send to Metro Motors" })).toBeEnabled(),
+    );
+    send();
+    await waitFor(() => expect(sent.calls).toHaveLength(2));
+    expect(sent.calls[1]?.key).toBe(sent.calls[0]?.key);
+  });
+
   it("won't send without consent to share the number", async () => {
     await renderForm();
     fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "9849012345" } });

@@ -14,18 +14,22 @@ const ReportForm = dynamic(() => import("./report-form"), {
   loading: () => <CardSkeleton label="Loading the form…" />,
 });
 
+const reportButton = (open: () => void) => (
+  <Button variant="ghost" size="sm" className="-ml-3" onClick={open}>
+    <Flag /> Is one of our amounts wrong?
+  </Button>
+);
+
 /** "Is an amount wrong?": reports one of the amounts on the page it is on. */
 export function ReportPrice({ subject }: { subject: ReportSubject }) {
-  const [open, setOpen] = useState(false);
+  const [started, setStarted] = useState(false);
   if (!isLiveApi() || subject.amounts.length === 0) return null;
   return (
     <RequirePermission permission="price-reports:own">
-      {open ? (
-        <ReportForm subject={subject} onClose={() => setOpen(false)} />
+      {started ? (
+        <ReportForm subject={subject} closed={reportButton} />
       ) : (
-        <Button variant="ghost" size="sm" className="-ml-3" onClick={() => setOpen(true)}>
-          <Flag /> Is one of our amounts wrong?
-        </Button>
+        reportButton(() => setStarted(true))
       )}
     </RequirePermission>
   );
