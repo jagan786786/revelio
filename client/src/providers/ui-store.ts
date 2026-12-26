@@ -54,10 +54,26 @@ function subscribeToMenu(listener: () => void) {
   return () => menuListeners.delete(listener);
 }
 
-export function setMenuOpen(next: boolean) {
+/** What opened the menu. Kept here at the click: once it is open, the browser has moved the focus. */
+let menuOpener: HTMLElement | null = null;
+
+function setMenuOpen(next: boolean) {
   if (menuOpen === next) return;
   menuOpen = next;
   menuListeners.forEach((listener) => listener());
+}
+
+export function openMenu(opener: HTMLElement) {
+  menuOpener = opener;
+  setMenuOpen(true);
+}
+
+export const closeMenu = () => setMenuOpen(false);
+
+/** Gives the focus back to what opened the menu, if it is still on the page. */
+export function focusMenuOpener() {
+  if (menuOpener?.isConnected) menuOpener.focus();
+  menuOpener = null;
 }
 
 export function useMenuOpen(): boolean {

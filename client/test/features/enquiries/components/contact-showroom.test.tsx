@@ -9,6 +9,8 @@ import { ContactShowroom } from "@/features/enquiries/components/contact-showroo
 const sent = vi.hoisted(() => ({
   calls: [] as { enquiry: NewEnquiry; key: string }[],
   fail: false,
+  /** Set: the answer waits for this. */
+  until: null as Promise<void> | null,
 }));
 
 vi.mock("@clerk/nextjs", () => ({ useAuth: () => ({ sessionId: "sess_1" }) }));
@@ -19,15 +21,16 @@ vi.mock("@/features/account", () => ({
 }));
 vi.mock("@/services/fairquote", async (original) => ({
   ...(await original<typeof import("@/services/fairquote")>()),
-  sendEnquiry: (enquiry: NewEnquiry, key: string) => {
+  sendEnquiry: async (enquiry: NewEnquiry, key: string) => {
     sent.calls.push({ enquiry, key });
-    if (sent.fail) return Promise.reject(new Error("We couldn’t reach FairQuote."));
-    return Promise.resolve({
+    if (sent.until) await sent.until;
+    if (sent.fail) throw new Error("We couldn’t reach FairQuote.");
+    return {
       enquiryId: "ab12cd34-0000",
       reference: "AB12CD34",
       showroomName: "Metro Motors",
       links: { call: "tel:+914012345678", whatsapp: null, email: null },
-    });
+    };
   },
 }));
 
@@ -64,6 +67,7 @@ describe("ContactShowroom", () => {
   beforeEach(() => {
     sent.calls = [];
     sent.fail = false;
+    sent.until = null;
     window.localStorage.clear();
     window.sessionStorage.clear();
   });
@@ -119,6 +123,24 @@ describe("ContactShowroom", () => {
     send();
     await waitFor(() => expect(sent.calls).toHaveLength(2));
     expect(sent.calls[1]?.key).toBe(sent.calls[0]?.key);
+  });
+
+  it("closed and opened while it is still sending: can't be sent again, and shows the receipt", async () => {
+    let answer = () => {};
+    sent.until = new Promise((resolve) => (answer = resolve));
+    await renderForm();
+    fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "9849012345" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /share my name/i }));
+    send();
+    await waitFor(() => expect(sent.calls).toHaveLength(1));
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: /contact this showroom/i }));
+    expect(screen.getByRole("button", { name: /sending/i })).toBeDisabled();
+
+    answer();
+    expect(await screen.findByText(/Your reference is AB12CD34/)).toBeInTheDocument();
+    expect(sent.calls).toHaveLength(1);
   });
 
   it("won't send without consent to share the number", async () => {

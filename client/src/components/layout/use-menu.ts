@@ -2,7 +2,7 @@
 
 import { useEffect, type RefObject } from "react";
 
-import { setMenuOpen, useMenuOpen } from "@/providers/ui-store";
+import { closeMenu, focusMenuOpener, useMenuOpen } from "@/providers/ui-store";
 
 /** From this width the sidebar has its own place beside the page (Tailwind's `xl`). */
 const WIDE = "(min-width: 80rem)";
@@ -15,21 +15,20 @@ const WIDE = "(min-width: 80rem)";
 export function useMenu(menu: RefObject<HTMLElement | null>, pathname: string): boolean {
   const open = useMenuOpen();
 
-  useEffect(() => setMenuOpen(false), [pathname]);
+  useEffect(closeMenu, [pathname]);
 
   useEffect(() => {
     if (!open) return;
-    const opener = document.activeElement;
     menu.current?.focus();
     const { overflow } = document.body.style;
     document.body.style.overflow = "hidden";
 
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
+      if (event.key === "Escape") closeMenu();
     };
     const wide = window.matchMedia(WIDE);
     const onWiden = () => {
-      if (wide.matches) setMenuOpen(false);
+      if (wide.matches) closeMenu();
     };
     document.addEventListener("keydown", onKey);
     wide.addEventListener("change", onWiden);
@@ -38,9 +37,7 @@ export function useMenu(menu: RefObject<HTMLElement | null>, pathname: string): 
       wide.removeEventListener("change", onWiden);
       document.body.style.overflow = overflow;
       // Once the page behind can take focus again.
-      window.setTimeout(() => {
-        if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
-      });
+      window.setTimeout(focusMenuOpener);
     };
   }, [menu, open]);
 

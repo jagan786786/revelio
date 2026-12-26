@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 
 import { isActiveRoute, mobileNav, routes } from "@/config/navigation";
 import { cn } from "@/lib/utils";
-import { setMenuOpen, useMenuOpen } from "@/providers/ui-store";
+import { openMenu, useMenuOpen } from "@/providers/ui-store";
 
 const tabClass =
   "flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-md text-[11px] font-medium outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-ring";
@@ -47,7 +47,7 @@ export function MobileNav() {
         aria-haspopup="true"
         aria-expanded={menuOpen}
         aria-controls="app-menu"
-        onClick={() => setMenuOpen(true)}
+        onClick={(event) => openMenu(event.currentTarget)}
         className={cn(tabClass, "text-muted-foreground")}
       >
         <span className={cn(iconClass, "scale-90")}>

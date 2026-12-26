@@ -99,6 +99,12 @@ test.describe("on a phone", () => {
     await expect(offers).toBeInViewport();
     await page.keyboard.press("Escape");
     await expect(offers).toBeHidden();
+    await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeFocused();
+
+    // The page they are on already: out of the way all the same.
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
+    await page.getByRole("link", { name: "Dashboard", exact: true }).click();
+    await expect(offers).toBeHidden();
 
     await page.getByRole("button", { name: "Menu", exact: true }).click();
     await offers.click();

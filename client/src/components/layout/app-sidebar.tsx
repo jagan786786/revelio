@@ -3,7 +3,7 @@
 import { ArrowUpRight, ChevronsLeft, MapPin, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
-import { useRef } from "react";
+import { useRef, type MouseEvent } from "react";
 
 import {
   adminNav,
@@ -17,7 +17,12 @@ import { usePermissions } from "@/features/account";
 import { siteConfig } from "@/config/site";
 import { cn } from "@/lib/utils";
 import { isLiveApi, overviewQuery } from "@/services/fairquote";
-import { setMenuOpen, setSidebarCollapsed, useSidebarCollapsed } from "@/providers/ui-store";
+import {
+  closeMenu,
+  openMenu,
+  setSidebarCollapsed,
+  useSidebarCollapsed,
+} from "@/providers/ui-store";
 import { DataSourceBadge } from "./data-source-badge";
 import { IntentLink } from "./intent-link";
 import { useMenu } from "./use-menu";
@@ -62,6 +67,7 @@ function NavGroup({
             <li key={href}>
               <IntentLink
                 href={href}
+                onClick={closeMenu} // also for the page they are on
                 title={itemLabel}
                 aria-current={active ? "page" : undefined}
                 className={cn(
@@ -135,7 +141,7 @@ export function AppSidebar() {
       {menuOpen && (
         <div
           aria-hidden
-          onClick={() => setMenuOpen(false)}
+          onClick={closeMenu}
           className="fixed inset-0 z-40 bg-ink/50 duration-200 animate-in fade-in motion-reduce:animate-none xl:hidden print:hidden"
         />
       )}
@@ -173,7 +179,7 @@ export function AppSidebar() {
           {menuOpen && (
             <button
               type="button"
-              onClick={() => setMenuOpen(false)}
+              onClick={closeMenu}
               aria-label="Close menu"
               className="flex size-10 shrink-0 items-center justify-center rounded-lg text-white/70 outline-none transition-colors hover:bg-white/[0.07] hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 xl:hidden"
             >
@@ -226,7 +232,7 @@ export function AppSidebar() {
             className="xl:hidden"
             folded={!menuOpen}
             label={menuOpen ? "Close menu" : "Open menu"}
-            onClick={() => setMenuOpen(!menuOpen)}
+            onClick={(event) => (menuOpen ? closeMenu() : openMenu(event.currentTarget))}
           />
           <RailToggle
             className="max-xl:hidden"
@@ -249,7 +255,7 @@ function RailToggle({
 }: {
   label: string;
   folded: boolean;
-  onClick: () => void;
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
   className: string;
 }) {
   return (

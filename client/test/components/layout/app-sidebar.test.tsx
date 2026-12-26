@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { MobileNav } from "@/components/layout/mobile-nav";
-import { setMenuOpen } from "@/providers/ui-store";
+import { closeMenu } from "@/providers/ui-store";
 
 let pathname = "/";
 vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
@@ -20,7 +20,7 @@ const openMenu = () => fireEvent.click(screen.getByRole("button", { name: "Menu"
 const closeButtons = () => screen.queryAllByRole("button", { name: "Close menu" });
 
 afterEach(() => {
-  act(() => setMenuOpen(false));
+  act(closeMenu);
   pathname = "/";
 });
 
@@ -38,8 +38,7 @@ describe("the menu over the page (phones and tablets)", () => {
 
   it("closes with Escape and gives the focus back", async () => {
     render(app());
-    screen.getByRole("button", { name: "Menu" }).focus();
-    openMenu();
+    openMenu(); // not focused first: Safari doesn't focus a button that is clicked
 
     fireEvent.keyDown(document, { key: "Escape" });
 
@@ -54,6 +53,15 @@ describe("the menu over the page (phones and tablets)", () => {
 
     pathname = "/wishlist";
     rerender(app());
+
+    expect(closeButtons()).toHaveLength(0);
+  });
+
+  it("closes on choosing the page they are already on", () => {
+    render(app());
+    openMenu();
+
+    fireEvent.click(screen.getByRole("link", { name: "Dashboard" }));
 
     expect(closeButtons()).toHaveLength(0);
   });

@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { LegalLinks } from "@/components/shared/legal-links";
 import { siteConfig } from "@/config/site";
+import { useKeepPermissionsFresh } from "@/features/account";
 import { cn } from "@/lib/utils";
 import { useMenuOpen, useSidebarCollapsed } from "@/providers/ui-store";
 import { AppTopbar } from "./app-topbar";
@@ -14,6 +15,7 @@ import { AppTopbar } from "./app-topbar";
  * Its left offset follows the sidebar's width (icons only below 1280 px), and each page fades in on navigation.
  */
 export function AppFrame({ children }: { children: ReactNode }) {
+  useKeepPermissionsFresh();
   const collapsed = useSidebarCollapsed();
   const menuOpen = useMenuOpen();
   const pathname = usePathname();

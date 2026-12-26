@@ -4,9 +4,9 @@ import { queryOptions } from "@tanstack/react-query";
 
 /**
  * Who the API thinks we are: proves the session works end to end. Keyed by the session, so it
- * never shows another session's answer. Asked again after half a minute at most: every part of a
- * page that needs a permission reads this, and must not ask for it each time one appears. A role
- * taken away in between is refused by the API all the same. Never retried.
+ * never shows another session's answer. Every part of a page that needs a permission reads this, so
+ * for half a minute they share one answer. After that it is asked again when a part appears or the
+ * person comes back to the tab, and useKeepPermissionsFresh() asks every minute. Never retried.
  */
 export const apiMeQuery = (sessionId: string | null | undefined) =>
   queryOptions({
@@ -14,4 +14,5 @@ export const apiMeQuery = (sessionId: string | null | undefined) =>
     queryFn: getApiMe,
     retry: false,
     staleTime: 30_000,
+    refetchOnWindowFocus: true,
   });
