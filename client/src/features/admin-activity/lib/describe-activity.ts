@@ -13,6 +13,8 @@ export const entityLabel: Record<ActivityEntity, string> = {
   tax_rule: "Tax rules",
   insurance_band: "Insurance",
   team_member: "Team",
+  dealer: "Dealers",
+  test_drive: "Test drives",
 };
 
 const ACTION: Record<string, string> = {
@@ -48,6 +50,15 @@ const ACTION: Record<string, string> = {
   "tax_rule.undone": "Undid a tax rule change",
   "insurance_band.replaced": "Changed the insurance range",
   "insurance_band.undone": "Undid an insurance range change",
+  "dealer.approved": "Approved a dealer",
+  "dealer.rejected": "Rejected a dealer",
+  "dealer.suspended": "Suspended a dealer",
+  "dealer.branch_approved": "Approved a dealer’s showroom",
+  "dealer.branch_rejected": "Rejected or ended a dealer’s showroom",
+  "dealer.member_joined": "Joined a dealer’s branch",
+  "dealer.member_removed": "Was taken off a dealer’s branch",
+  "dealer.leads_exported": "Downloaded a branch’s enquiries",
+  "test_drive.contact_viewed": "Viewed the number on a test drive",
   "team_member.role_requested": "Asked to change someone’s role (not finished)",
   "team_member.role_failed": "Asked to change someone’s role, but it didn’t happen",
   "team_member.role_unresolved": "Asked to change someone’s role; check what they have now",
@@ -71,11 +82,14 @@ export function describeDetails({ entity, entityId, details }: ActivityEntry): s
     enquiry: [
       `ref ${entityId.slice(0, 8).toUpperCase()}`,
       text("via") === "email" && "by automatic email",
+      text("via") === "portal" && "by the dealer",
     ],
     price_report: [text("reference")],
     area: [entityId, text("locality") ?? text("name")],
     tax_rule: [text("component")?.replaceAll("_", " "), text("source")],
     insurance_band: [text("stateCode"), text("source")],
+    dealer: [`ref ${entityId.slice(0, 8).toUpperCase()}`, text("showroomId"), text("role")],
+    test_drive: [`ref ${entityId.slice(0, 8).toUpperCase()}`],
     team_member: [text("from") && `${text("from")} to ${text("to")}`],
   }[entity];
   const reason = text("reason");

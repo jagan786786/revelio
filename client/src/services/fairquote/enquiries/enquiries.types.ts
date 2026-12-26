@@ -26,6 +26,9 @@ export type Enquiry = {
   message: string | null;
   status: EnquiryStatus;
   createdAt: string;
+  /** The showroom says the buyer bought it there; only the buyer's own answer counts. */
+  saleReported: boolean;
+  bought: boolean | null;
 };
 
 /** Links that open a call, a WhatsApp chat or an email; null when the showroom has none. */

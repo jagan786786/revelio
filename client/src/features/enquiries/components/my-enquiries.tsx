@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RequirePermission } from "@/features/account";
 import type { Enquiry } from "@/services/fairquote";
+import { PurchaseQuestion } from "./purchase-question";
 import { useMyEnquiries } from "../hooks/use-my-enquiries";
 
 const statusLabel: Record<Enquiry["status"], { text: string; variant: "muted" | "success" }> = {
@@ -70,6 +71,7 @@ function EnquiryList() {
                 {enquiry.variantName} · {sentOn.format(new Date(enquiry.createdAt))} · ref{" "}
                 {enquiry.id.slice(0, 8).toUpperCase()}
               </p>
+              <PurchaseQuestion enquiry={enquiry} />
             </div>
             <Badge variant={status.variant}>{status.text}</Badge>
           </li>

@@ -7,7 +7,7 @@ type Api = Awaited<ReturnType<typeof createIntegrationApp>>;
 type Reply<T> = { status: number; body: T };
 
 /** A POST with an Idempotency-Key. */
- 
+
 export async function postOnce<T = Record<string, unknown>>(
   api: Api,
   token: string,

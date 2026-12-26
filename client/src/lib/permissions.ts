@@ -15,12 +15,22 @@ export type Permission =
   | "price-reports:own"
   | "wishlist:own"
   | "notifications:own"
+  | "quote-requests:own"
+  | "test-drives:own"
+  | "dealers:apply"
+  | "dealer:work"
+  | "dealer:team"
+  | "inventory:write"
+  | "quote-requests:respond"
+  | "leads:handle"
+  | "test-drives:manage"
   | "prices:publish"
   | "offers:publish"
   | "offers:review"
   | "catalogue:manage"
   | "showroom-contacts:confirm"
   | "enquiries:manage"
+  | "dealers:verify"
   | "price-reports:manage"
   | "rules:manage"
   | "team:manage"
@@ -37,6 +47,15 @@ const BUYER: readonly Permission[] = [
   "price-reports:own",
   "wishlist:own",
   "notifications:own",
+  "quote-requests:own",
+  "test-drives:own",
+  "dealers:apply",
+  "dealer:work",
+  "dealer:team",
+  "inventory:write",
+  "quote-requests:respond",
+  "leads:handle",
+  "test-drives:manage",
 ];
 
 /**
@@ -62,6 +81,7 @@ export const DEMO_ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>
     "catalogue:manage",
     "showroom-contacts:confirm",
     "enquiries:manage",
+    "dealers:verify",
     "price-reports:manage",
     "rules:manage",
     "team:manage",

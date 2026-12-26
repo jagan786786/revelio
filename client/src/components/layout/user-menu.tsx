@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, ChevronDown, Gauge, LogOut, Settings } from "lucide-react";
+import { Briefcase, ArrowUpRight, ChevronDown, Gauge, LogOut, Settings } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -92,6 +92,17 @@ export function UserMenu() {
             >
               <Gauge className="size-4 text-muted-foreground" aria-hidden />
               Admin tools
+            </Link>
+          )}
+          {can("dealer:work") && (
+            <Link
+              role="menuitem"
+              href={routes.dealer}
+              onClick={() => setOpen(false)}
+              className={itemClass}
+            >
+              <Briefcase className="size-4 text-muted-foreground" aria-hidden />
+              For dealers
             </Link>
           )}
           <Link

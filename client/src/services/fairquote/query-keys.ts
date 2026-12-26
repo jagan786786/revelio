@@ -22,6 +22,14 @@ export const fairquoteKeys = {
     [...fairquoteKeys.all, "price-reports", sessionId ?? null] as const,
   wishlist: (sessionId: string | null | undefined) =>
     [...fairquoteKeys.all, "wishlist", sessionId ?? null] as const,
+  quoteRequests: (sessionId: string | null | undefined) =>
+    [...fairquoteKeys.all, "quote-requests", sessionId ?? null] as const,
+  testDrives: (sessionId: string | null | undefined) =>
+    [...fairquoteKeys.all, "test-drives", sessionId ?? null] as const,
+  /** Everything of the dealers' side: read again as a whole after any change there. */
+  dealer: (sessionId: string | null | undefined) =>
+    [...fairquoteKeys.all, "dealer", sessionId ?? null] as const,
+  dealerApplications: () => [...fairquoteKeys.all, "admin", "dealer-applications"] as const,
   notifications: (sessionId: string | null | undefined) =>
     [...fairquoteKeys.all, "notifications", sessionId ?? null] as const,
   notificationSettings: (sessionId: string | null | undefined) =>

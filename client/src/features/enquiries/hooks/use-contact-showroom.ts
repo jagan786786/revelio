@@ -1,13 +1,10 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useAuth } from "@clerk/nextjs";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-import { useAccount } from "@/features/account";
 import {
   fairquoteKeys,
   sendEnquiry,
@@ -16,7 +13,8 @@ import {
   type EnquiryReceipt,
   type Showroom,
 } from "@/services/fairquote";
-import { enquirySchema, type EnquiryOutput, type EnquiryValues } from "../lib/schema";
+import type { EnquiryOutput } from "../lib/schema";
+import { useBuyerContact } from "./use-buyer-contact";
 
 /** A fresh key per enquiry: retries and double clicks reuse it, so the API stores one. */
 const newKey = () => crypto.randomUUID();
@@ -27,7 +25,6 @@ const newKey = () => crypto.randomUUID();
  * storage, and the form is cleared once sent.
  */
 export function useContactShowroom(showroom: Showroom, variant: CarVariant) {
-  const { account } = useAccount();
   const { sessionId } = useAuth();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -40,16 +37,7 @@ export function useContactShowroom(showroom: Showroom, variant: CarVariant) {
     ...(showroom.contact?.email ? (["email"] as const) : []),
   ];
 
-  const form = useForm<EnquiryValues, unknown, EnquiryOutput>({
-    resolver: zodResolver(enquirySchema),
-    defaultValues: {
-      buyerName: account?.fullName ?? "",
-      phone: "",
-      preferredContact: "call",
-      message: "",
-      consent: false,
-    },
-  });
+  const form = useBuyerContact();
 
   const send = useMutation({
     mutationFn: (values: EnquiryOutput) =>

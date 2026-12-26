@@ -1,3 +1,7 @@
+import { createDealersApi } from "./dealers/dealers.api";
+import { createInventoryApi } from "./inventory/inventory.api";
+import { createQuoteRequestsApi } from "./quote-requests/quote-requests.api";
+import { createTestDrivesApi } from "./test-drives/test-drives.api";
 import { createAccountApi } from "./account/account.api";
 import { createAdminToolsApi } from "./admin/admin-tools.api";
 import { createAdminApi } from "./admin/admin.api";
@@ -33,5 +37,9 @@ export function createLiveApi(baseUrl: string, fetchImpl?: typeof fetch, getToke
     ...createSavedQuotesApi(request),
     ...createWishlistApi(request),
     ...createAdminToolsApi(request),
+    ...createDealersApi(request),
+    ...createInventoryApi(request),
+    ...createQuoteRequestsApi(request),
+    ...createTestDrivesApi(request),
   };
 }

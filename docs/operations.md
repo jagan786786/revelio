@@ -133,6 +133,20 @@ in the admin pages every working day; the buyer sees the status and is told when
 Quotes that buyers saved keep the amounts of the day they were saved. They can check one again at
 today's prices.
 
+## Dealers
+
+A new application waits on Admin, Dealers. It is not announced by email, so look there every day.
+
+1. Read the papers: is the GSTIN theirs (search it on the GST portal), and does the dealership agreement
+   name them? Approve, or reject and say why: they read it, and may apply again.
+2. They then ask for their showrooms, one by one, each with its own proof. Ring the showroom on the
+   number we have. Approving gives them the enquiries of that showroom, with names and numbers.
+3. Something wrong later: "Suspend" stops the dealer and all their people at once. "End" takes one
+   showroom away. Buyers can't choose their prices any more; a test drive already booked stays, so
+   tell those buyers yourself.
+
+`ENQUIRY_KEEP_DAYS` also removes the name and number from test drives that long ago.
+
 ## Two people
 
 Nobody approves a quote, or confirms a showroom's email address or WhatsApp number, that they entered

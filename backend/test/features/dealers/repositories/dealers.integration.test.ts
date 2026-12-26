@@ -144,6 +144,22 @@ describe("a branch's people", () => {
   });
 });
 
+it("a dealer who closes their account frees the showroom for another", async () => {
+  expect((await api.call("other-token", "DELETE", "/v1/me")).status).toBe(200);
+  const asked = await api.call<{ id: string }>("editor-token", "POST", "/v1/dealer/branches", {
+    ...{ showroomId: "city-motors", evidenceRef: "agreement 13" },
+  });
+  expect(asked.status).toBe(201);
+  const path = `dealer-branches/${asked.body.id}`;
+  expect((await decide(path, { decision: "approved", version: 1 })).status).toBe(204);
+  const { rows } = await api.pool.query(
+    "SELECT gstin, contact_name, contact_phone, evidence_ref FROM dealers WHERE deleted_at IS NOT NULL",
+  );
+  expect(rows).toEqual([
+    { gstin: null, contact_name: null, contact_phone: null, evidence_ref: null },
+  ]);
+});
+
 it("every message about it was delivered", async () => {
   await api.outbox.idle();
   const { rows } = await api.pool.query(

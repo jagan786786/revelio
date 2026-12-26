@@ -26,6 +26,14 @@ export function PrivacyPolicy({ business }: { business: Business }) {
             Enquiries you send to a showroom: your name, mobile number, how you want to be contacted
             and your message.
           </li>
+          <li>
+            Private price requests: the car, your pincode and how you buy, what showrooms answered
+            and which one you chose. Test drives you book: your name, mobile number and the time.
+          </li>
+          <li>
+            If you sell cars through us: your business name, GSTIN, contact person and number, where
+            your papers are, and who works at your branches.
+          </li>
           <li>Notifications we showed you, and which ones you want.</li>
           <li>
             Technical records: your IP address and the pages asked for, and what went wrong when a
@@ -44,6 +52,15 @@ export function PrivacyPolicy({ business }: { business: Business }) {
           <li>
             A showroom gets your name, number and message only when you send it an enquiry and agree
             to that. What it does with them afterwards is its own responsibility.
+          </li>
+          <li>
+            When you ask several showrooms for a private price, they see the car, your pincode and
+            how you buy, but not who you are. The one whose price you choose gets your name and
+            number, once you agree. The same goes for the showroom where you book a test drive.
+          </li>
+          <li>
+            Where a showroom’s own people work with FairQuote, each time one opens your number, it
+            is recorded.
           </li>
           <li>
             Our staff see an enquiry to pass it on. Each time one opens your number, it is recorded.
@@ -75,8 +92,8 @@ export function PrivacyPolicy({ business }: { business: Business }) {
       <Section title="How long">
         <p>
           While you have an account. When you delete it, we remove your name, number and messages
-          from your enquiries and hide the rest, and you can’t sign in any more. Backups keep older
-          copies for a limited time.
+          from your enquiries and test drives and hide the rest, and you can’t sign in any more.
+          Backups keep older copies for a limited time.
         </p>
       </Section>
       <Section title="What you can do">

@@ -1,10 +1,11 @@
+import { paged } from "../http/paged";
 import { priceReports } from "../price-reports/price-reports.service";
 import type { ReportStatus } from "../price-reports/price-reports.types";
 import { listAdminShowrooms } from "../catalogue/catalogue.service";
 import { listInbox } from "../enquiries/enquiries.service";
 import { adminTools } from "./admin.service";
 import type { ActivityEntity, InboxQuery, Page, QuoteQuery } from "./admin.types";
-import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import { queryOptions } from "@tanstack/react-query";
 
 /** Server state of the admin screens: one `queryOptions` per read, all under one key. */
 
@@ -24,18 +25,6 @@ export const adminKeys = {
   priceReports: [...admin, "price-reports"] as const,
   activity: [...admin, "activity"] as const,
 };
-
-/** Pages of a list that asks for what comes after the last id it has. */
-const paged = <T, Id extends string | number>(
-  queryKey: readonly unknown[],
-  load: (after: Id | null) => Promise<Page<T, Id>>,
-) =>
-  infiniteQueryOptions({
-    queryKey,
-    queryFn: ({ pageParam }) => load(pageParam as Id | null),
-    initialPageParam: null as Id | null,
-    getNextPageParam: (page) => page.nextAfter,
-  });
 
 /** Re-checked every minute, so the menu's count of waiting enquiries keeps up. */
 export const overviewQuery = () =>

@@ -39,6 +39,10 @@ export function createEnquiriesApi(request: ApiRequest) {
       return body.data.map(toEnquiry);
     },
 
+    /** Whether the buyer bought the car at that showroom. */
+    answerPurchase: (id: string, bought: boolean): Promise<void> =>
+      request(`/v1/enquiries/${encodeURIComponent(id)}/purchase`, { bought }),
+
     /** enquiries:manage: one page of the inbox, newest first. */
     async listInbox(filter: InboxQuery, after: string | null): Promise<InboxPage> {
       const query = new URLSearchParams();
