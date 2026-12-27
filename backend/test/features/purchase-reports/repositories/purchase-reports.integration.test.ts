@@ -93,6 +93,7 @@ describe("telling what was paid", () => {
 
     expect((await decide(sent.body.id, "approved")).status).toBe(204);
     expect(await observation(sent.body.id)).toEqual({
+      ...{ dealer_id: null, dealer_certain: false },
       ...{ quality: "eligible", payable_paise: TOTAL - rs(5_000), quoted_paise: TOTAL },
       ...{ quote_match: "matched", delivery_days: 12, city: "TG-Hyderabad" },
     });
