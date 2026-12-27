@@ -50,7 +50,7 @@ export function DealerPage(props: DealerPageProps) {
     <>
       <PageHeader title={props.title} description={props.description} />
       {isLiveApi() ? (
-        <RequirePermission permission="dealer:work">
+        <RequirePermission permission="dealer:work" loading={<CardSkeleton label="Loading…" />}>
           <AtWork {...props} />
         </RequirePermission>
       ) : (

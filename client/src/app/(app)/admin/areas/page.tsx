@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { AdminAreasPage } from "@/features/admin-areas";
 
 export const metadata: Metadata = { title: "Areas", robots: { index: false } };
@@ -8,7 +9,7 @@ export const metadata: Metadata = { title: "Areas", robots: { index: false } };
 export default function Page() {
   // The list filter is read from the URL, which needs a Suspense boundary to prerender.
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton title="Areas" />}>
       <AdminAreasPage />
     </Suspense>
   );

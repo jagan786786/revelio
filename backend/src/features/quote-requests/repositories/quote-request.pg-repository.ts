@@ -150,7 +150,7 @@ const SQL_CANDIDATE = `
     JOIN dealer_branches b ON b.id = t.branch_id
     JOIN dealers d ON d.id = b.dealer_id
     JOIN showrooms s ON s.id = b.showroom_id
-   WHERE t.id = $1 AND t.request_id = $2 FOR SHARE OF b, d, s`;
+   WHERE t.id = $1 AND t.request_id = $2 FOR SHARE OF d, b, s`;
 const SQL_CURRENT = `
   SELECT v.version AS "currentVersion", v.valid_until::text AS "validUntil", v.input_hash AS "inputHash"
     FROM dealer_responses r

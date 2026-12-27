@@ -1,7 +1,8 @@
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { usePermissions } from "@/features/account/hooks/use-permissions";
+import { useKeepPermissionsFresh, usePermissions } from "@/features/account/hooks/use-permissions";
+import { FairQuoteApiError } from "@/services/fairquote/http/request";
 
 const auth = vi.hoisted(() => ({
   isLoaded: true,
@@ -11,12 +12,20 @@ const auth = vi.hoisted(() => ({
 const query = vi.hoisted(() => ({
   data: undefined as { permissions: string[] } | undefined,
   isPending: false,
+  error: null as Error | null,
 }));
+const asked = vi.hoisted(() => ({ options: {} as Record<string, unknown> }));
 const live = vi.hoisted(() => ({ value: true }));
 
 vi.mock("@clerk/nextjs", () => ({ useAuth: () => auth }));
-vi.mock("@tanstack/react-query", () => ({ useQuery: () => query }));
-vi.mock("@/services/fairquote", () => ({
+vi.mock("@tanstack/react-query", () => ({
+  useQuery: (options: Record<string, unknown>) => {
+    asked.options = options;
+    return query;
+  },
+}));
+vi.mock("@/services/fairquote", async () => ({
+  ...(await import("@/services/fairquote/http/request")),
   apiMeQuery: (sessionId: string) => ({ queryKey: ["me", sessionId] }),
   isLiveApi: () => live.value,
 }));
@@ -28,6 +37,7 @@ describe("usePermissions", () => {
     auth.sessionClaims = { metadata: { role: "admin" } };
     query.data = undefined;
     query.isPending = false;
+    query.error = null;
     live.value = true;
   });
 
@@ -47,6 +57,27 @@ describe("usePermissions", () => {
 
     query.isPending = false; // errored: no data
     expect(renderHook(() => usePermissions()).result.current.permissions).toEqual([]);
+  });
+
+  it("takes everything away when a refresh is refused", () => {
+    query.data = { permissions: ["offers:publish"] }; // from before
+    for (const status of [401, 403]) {
+      query.error = new FairQuoteApiError("No", status, undefined);
+      expect(renderHook(() => usePermissions()).result.current.permissions).toEqual([]);
+    }
+  });
+
+  it("keeps the last answer when a refresh doesn't get through", () => {
+    query.data = { permissions: ["enquiries:create"] };
+    query.error = new FairQuoteApiError("Check your connection.", 0, undefined);
+    expect(renderHook(() => usePermissions()).result.current.can("enquiries:create")).toBe(true);
+  });
+
+  it("asks again every minute on a page that stays open, from the app's frame only", () => {
+    renderHook(() => useKeepPermissionsFresh());
+    expect(asked.options).toMatchObject({ enabled: true, refetchInterval: 60_000 });
+    renderHook(() => usePermissions());
+    expect(asked.options.refetchInterval).toBeUndefined();
   });
 
   it("grants nothing when signed out", () => {

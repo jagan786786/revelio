@@ -85,7 +85,7 @@ export function TipsCarousel() {
           <p className="text-sm text-muted-foreground">Seven checks that save buyers money.</p>
         </>
       }
-      slideClassName="w-[78%] sm:w-[calc(50%-0.5rem)] lg:w-[calc((100%-2rem)/3)]"
+      slideClassName="w-[82%] @lg:w-[calc(50%-0.5rem)] @3xl:w-[calc((100%-2rem)/3)]"
       slides={tips.map((tip, tipIndex) => (
         <TipCard key={tip.title} tip={tip} number={tipIndex + 1} />
       ))}

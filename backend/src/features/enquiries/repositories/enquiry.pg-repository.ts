@@ -63,7 +63,7 @@ const SQL_INSERT = `
 const SQL_RECIPIENT = `
   SELECT b.id FROM dealer_branches b
     JOIN dealers d ON d.id = b.dealer_id AND d.status = 'approved' AND d.deleted_at IS NULL
-   WHERE b.showroom_id = $1 AND b.status = 'approved' FOR SHARE OF b, d`;
+   WHERE b.showroom_id = $1 AND b.status = 'approved' FOR SHARE OF d, b`;
 
 const SQL_BY_KEY = `SELECT ${COLUMNS} FROM enquiries WHERE user_id = $1 AND idempotency_key = $2`;
 

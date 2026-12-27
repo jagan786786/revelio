@@ -12,20 +12,9 @@ it("asks for showrooms near the buyer's pincode, best value first", async () => 
     showrooms: [],
   });
   const api = createLiveApi("https://api.test", fetchImpl);
-  const variant = {
-    id: "thar-lx-4wd-at",
-    brand: "Mahindra",
-    model: "Thar",
-    variant: "LX",
-    name: "Mahindra Thar LX",
-    exShowroom: 0,
-  };
-  const comparison = await api.compareShowrooms(
-    { ...input, ownerType: "company", radiusKm: 15 },
-    variant,
-  );
+  const comparison = await api.compareShowrooms({ ...input, ownerType: "company", radiusKm: 15 });
   expect(calls[0]?.url).toBe(
     "https://api.test/v1/showrooms?variantId=thar-lx-4wd-at&pincode=500084&ownerType=company&paymentMode=loan&radiusKm=15&sort=price",
   );
-  expect(comparison).toMatchObject({ variant, radiusKm: 15, showrooms: [] });
+  expect(comparison).toMatchObject({ radiusKm: 15, showrooms: [] });
 });

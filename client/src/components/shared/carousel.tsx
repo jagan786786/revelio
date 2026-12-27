@@ -9,7 +9,10 @@ type CarouselProps = {
   /** Names the carousel for screen readers, e.g. "Buying tips". */
   label: string;
   slides: ReactNode[];
-  /** Width of one slide, as Tailwind classes. Full width by default. */
+  /**
+   * Width of one slide, as Tailwind classes. Full width by default. The carousel is a container, so
+   * use container widths (`@lg:`): the room it has depends on the sidebar, not only on the window.
+   */
   slideClassName?: string;
   /** Advance every this many ms. Off by default; never runs with reduced motion. */
   autoplayMs?: number;
@@ -29,6 +32,7 @@ function prefersReducedMotion() {
  * A scroll-snap carousel. Touch and trackpad scrolling work natively; the arrows and dots
  * scroll the same track, so there's one source of truth for the position. Autoplay pauses
  * while the pointer or keyboard focus is inside, and loops back to the first slide.
+ * When its own width changes (a turned phone, the sidebar), it stays on the slide it was on.
  */
 export function Carousel({
   label,
@@ -41,6 +45,7 @@ export function Carousel({
 }: CarouselProps) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
+  const indexRef = useRef(0);
   const [atStart, setAtStart] = useState(true);
   const [atEnd, setAtEnd] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -76,6 +81,7 @@ export function Carousel({
         nearest = childIndex;
       }
     });
+    indexRef.current = nearest;
     setIndex(nearest);
     setAtStart(left <= 2);
     setAtEnd(left + track.clientWidth >= track.scrollWidth - 2);
@@ -86,10 +92,21 @@ export function Carousel({
     if (!track) return;
     syncPosition();
     track.addEventListener("scroll", syncPosition, { passive: true });
-    window.addEventListener("resize", syncPosition);
+    // Slides are as wide as the track allows, so a new width leaves it between two of them.
+    let width = track.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (track.clientWidth === width) return;
+      width = track.clientWidth;
+      const slide = track.children[indexRef.current];
+      if (slide instanceof HTMLElement) {
+        track.scrollTo({ left: slide.offsetLeft - track.offsetLeft, behavior: "instant" });
+      }
+      syncPosition();
+    });
+    observer.observe(track);
     return () => {
       track.removeEventListener("scroll", syncPosition);
-      window.removeEventListener("resize", syncPosition);
+      observer.disconnect();
     };
   }, [syncPosition]);
 
@@ -137,7 +154,7 @@ export function Carousel({
     <section
       aria-roledescription="carousel"
       aria-label={label}
-      className={cn("relative", className)}
+      className={cn("@container relative", className)}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -148,7 +165,7 @@ export function Carousel({
       {(header || controls === "header") && (
         <div className="mb-4 flex items-center justify-between gap-4">
           <div className="min-w-0">{header}</div>
-          {controls === "header" && <div className="hidden shrink-0 gap-2 sm:flex">{arrows}</div>}
+          {controls === "header" && <div className="hidden shrink-0 gap-2 @md:flex">{arrows}</div>}
         </div>
       )}
 
@@ -172,14 +189,14 @@ export function Carousel({
         </div>
 
         {controls === "overlay" && (
-          <div className="pointer-events-none absolute inset-y-0 left-3 right-3 hidden items-center justify-between sm:flex [&>button]:pointer-events-auto">
+          <div className="pointer-events-none absolute inset-y-0 left-3 right-3 hidden items-center justify-between @2xl:flex [&>button]:pointer-events-auto">
             {arrows}
           </div>
         )}
       </div>
 
       {controls === "overlay" && slides.length > 1 && (
-        <div className="mt-3 flex justify-center gap-1.5">
+        <div className="mt-1 flex justify-center">
           {slides.map((_, dotIndex) => (
             <button
               key={dotIndex}
@@ -187,13 +204,19 @@ export function Carousel({
               onClick={() => scrollToIndex(dotIndex)}
               aria-label={`Go to slide ${String(dotIndex + 1)}`}
               aria-current={dotIndex === index ? "true" : undefined}
-              className={cn(
-                "h-1.5 rounded-full transition-all duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                dotIndex === index
-                  ? "w-6 bg-primary"
-                  : "w-1.5 bg-border hover:bg-muted-foreground/40",
-              )}
-            />
+              // The dot is small; the button round it is big enough for a thumb.
+              className="group flex h-7 min-w-7 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  "h-1.5 rounded-full transition-all duration-300 ease-out",
+                  dotIndex === index
+                    ? "w-6 bg-primary"
+                    : "w-1.5 bg-border group-hover:bg-muted-foreground/40",
+                )}
+              />
+            </button>
           ))}
         </div>
       )}

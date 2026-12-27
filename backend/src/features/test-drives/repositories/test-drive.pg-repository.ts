@@ -4,6 +4,8 @@
  * Two buyers for one time: the database decides, with a unique index on the slots that are taken
  * (test_drives_slot_idx). The second INSERT waits for the first to commit and then fails, in any
  * number of processes. Moving a booking is ONE UPDATE of its slot, so a failure leaves the old one.
+ * Locks are taken in the order account, dealer, slot, booking: also by a branch, and by an account
+ * that is being closed (test-drive-closing.ts).
  * Every change stores its message for both sides in the same transaction.
  */
 import type { Pool, PoolClient } from "pg";
@@ -17,6 +19,7 @@ import {
 } from "../../../shared/database/branch-access.js";
 import { distanceKm } from "../../../shared/database/distance.js";
 import { withOpenAccount } from "../../../shared/database/open-account.js";
+import { isDeadlock, retryDeadlock } from "../../../shared/database/retry-deadlock.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import { NEARBY_RADIUS_KM } from "../../../shared/domain/nearby.js";
 import { addToOutbox } from "../../../shared/outbox/outbox.js";
@@ -99,6 +102,7 @@ const SQL_UPCOMING = `
   SELECT count(*)::int AS n FROM test_drives t JOIN test_drive_slots l ON l.id = t.slot_id
    WHERE t.user_id = $1 AND t.status = 'confirmed' AND t.deleted_at IS NULL AND l.starts_at > now()`;
 // Held until the booking is stored: withdrawing the time, or suspending the dealer, takes its turn.
+// The dealer first (branch-access.ts).
 const SQL_HOLD_SLOT = `
   SELECT l.starts_at AS "startsAt",
          l.withdrawn_at IS NULL AND b.status = 'approved' AND d.status = 'approved'
@@ -109,7 +113,7 @@ const SQL_HOLD_SLOT = `
     JOIN dealer_branches b ON b.id = l.branch_id
     JOIN dealers d ON d.id = b.dealer_id
     JOIN showrooms s ON s.id = b.showroom_id
-   WHERE l.id = $1 FOR SHARE OF l, b, d, s`;
+   WHERE l.id = $1 FOR SHARE OF d, b, l, s`;
 const SQL_BOOK = `
   INSERT INTO test_drives (user_id, idempotency_key, input_hash, slot_id, buyer_name, phone)
   VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`;
@@ -198,8 +202,6 @@ const SQL_NEWS = `
 
 const UNIQUE_VIOLATION = "23505";
 const EXCLUSION_VIOLATION = "23P01";
-/** Two buyers swapping times wait for each other; Postgres ends one of them. */
-const DEADLOCK = "40P01";
 
 type BookingRow = { status: BookingFacts["status"]; version: number; slot_id: string };
 type SlotRow = SlotFacts & { branchId: string; variantId: string };
@@ -289,10 +291,11 @@ export class PostgresTestDriveRepository implements TestDriveRepository {
   ) {
     return this.takingASlot(() =>
       withOpenAccount(this.pool, userId, async (client) => {
+        // The new time and its dealer before the booking: a dealer who leaves locks them in this order.
+        const slot = (await client.query<SlotRow>(SQL_HOLD_SLOT, [slotId])).rows[0];
         const row = (await client.query<BookingRow>(SQL_LOCK_MINE, [userId, id])).rows[0];
         if (!row) return "not_found" as const;
         if (row.slot_id === slotId && row.status === "confirmed") return "moved" as const;
-        const slot = (await client.query<SlotRow>(SQL_HOLD_SLOT, [slotId])).rows[0];
         const from = (await client.query<SlotRow>(SQL_SLOT_OF, [row.slot_id])).rows[0];
         // Their consent was for this showroom.
         if (!slot || slot.branchId !== from?.branchId || slot.variantId !== from.variantId) {
@@ -429,11 +432,12 @@ export class PostgresTestDriveRepository implements TestDriveRepository {
 
   private async takingASlot<T>(work: () => Promise<T>): Promise<T> {
     try {
-      return await work();
+      return await retryDeadlock(work);
     } catch (error) {
       const { constraint } = error as { constraint?: string };
       const taken = codeOf(error) === UNIQUE_VIOLATION && constraint === "test_drives_slot_idx";
-      if (taken || codeOf(error) === DEADLOCK) throw new SlotTakenError();
+      // Two buyers swapping times wait for each other, and Postgres ends one of them.
+      if (taken || isDeadlock(error)) throw new SlotTakenError();
       throw error;
     }
   }

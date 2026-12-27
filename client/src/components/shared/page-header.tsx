@@ -11,17 +11,13 @@ type PageHeaderProps = {
 
 /**
  * The title row at the top of a page. App-sized, not a landing-page headline: the numbers
- * and sections below it carry the page, so the header stays to one or two lines.
+ * and sections below it carry the page, so the header stays to one or two lines. Its buttons go
+ * under it when they don't fit beside it, however wide the window is.
  */
 export function PageHeader({ title, description, actions, className }: PageHeaderProps) {
   return (
-    <header
-      className={cn(
-        "mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center",
-        className,
-      )}
-    >
-      <div className="min-w-0">
+    <header className={cn("mb-6 flex flex-wrap items-center justify-between gap-4", className)}>
+      <div className="min-w-0 flex-[1_1_20rem]">
         <h1 className="text-balance text-2xl font-extrabold tracking-tight sm:text-[1.75rem]">
           {title}
         </h1>
@@ -31,7 +27,7 @@ export function PageHeader({ title, description, actions, className }: PageHeade
           </p>
         )}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex max-w-full flex-wrap gap-2">{actions}</div>}
     </header>
   );
 }

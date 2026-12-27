@@ -1,4 +1,5 @@
 /** Public API of the auth feature. Routes and other features import only from here. */
+export { AuthSkeleton } from "./components/auth-skeleton";
 export { ContinueSignUpForm } from "./components/continue-sign-up-form";
 export { ResetPasswordForm } from "./components/reset-password-form";
 export { SessionTasks } from "./components/session-tasks";

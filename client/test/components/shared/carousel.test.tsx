@@ -73,6 +73,36 @@ describe("Carousel", () => {
     expect(scrollTo).toHaveBeenCalledTimes(1);
   });
 
+  it("stays on its slide when its own width changes, not only the window's", () => {
+    let resized = () => {};
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    render(<Carousel label="Tips" slides={slides} />);
+    const track = screen.getAllByRole("group")[0]!.parentElement!;
+    let width = 600;
+    Object.defineProperty(track, "clientWidth", { get: () => width });
+    Array.from(track.children).forEach((slide, position) => {
+      Object.defineProperty(slide, "offsetLeft", { get: () => position * width });
+    });
+    act(resized); // the first report, as it is
+    track.scrollLeft = 600;
+    fireEvent.scroll(track);
+    scrollTo.mockClear();
+
+    width = 300; // the sidebar opened
+    act(resized);
+
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: 300, behavior: "instant" });
+  });
+
   it("never autoplays for people who prefer reduced motion", () => {
     stubMotion(true);
     vi.useFakeTimers();
