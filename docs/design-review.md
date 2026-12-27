@@ -395,6 +395,11 @@ worked in, the showroom as it is now stays the best we can say.
 | After a failure Redis is left alone for 5 seconds                                               | Otherwise each request waits a quarter of a second in vain                                                                                        |
 | The worker is the same code with another entry point                                            | A second set of wiring would drift                                                                                                                |
 | A claim on a stored event is extended while it is worked on, and the number of the try names it | One that takes over 30 seconds was handed to a second process, and could write its error over that one's                                          |
+| What a process counted without Redis is added to the caller's next request                      | Redis may come back empty: everybody who had used up their limit got a second one                                                                 |
+| Whether Redis is well is asked by counting something                                            | A full or read-only Redis still answers a PING                                                                                                    |
+| Only the newest claim on an event may say that it is delivered                                  | A late process said it for one that then failed, and nobody tried again                                                                           |
+| Each job writes down when it last got done (`background_jobs`), and every process looks at that | A process that died can't report itself, and with no events waiting nobody missed it                                                              |
+| A shutdown tells the jobs to end, and waits for them before it closes the database              | They were cut off, and the market comparison then stood still for an hour                                                                         |
 | Large repositories stay as they are (FQ-G08)                                                    | Size alone isn't a fault. Splitting them changes much and fixes nothing that anybody noticed. Split one when a change to it is hard               |
 
 ## Checklist for new backend code

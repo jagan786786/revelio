@@ -7,15 +7,20 @@
  */
 import type { FastifyBaseLogger } from "fastify";
 import type { createContainer } from "./container.js";
+import { DELIVERY } from "./shared/monitoring/job-log.js";
 
 const SETTLE_ROLES_MS = 5 * 60 * 1_000;
 const CHECK_PRICES_MS = 10 * 60 * 1_000;
 const COMPARE_MARKET_MS = 30 * 60 * 1_000;
+/** How often delivery says that it is alive, and how long it may be silent. */
+const BEAT_MS = 30_000;
+export const SILENT_MS = 3 * 60_000;
 const DAY_MS = 24 * 60 * 60 * 1_000;
 
 type Work = Pick<
   ReturnType<typeof createContainer>,
   | "outbox"
+  | "jobLog"
   | "blankOldEnquiries"
   | "finishClosedAccounts"
   | "reconcileMarket"
@@ -24,7 +29,8 @@ type Work = Pick<
 >;
 type Job = {
   everyMs: number;
-  run: () => Promise<unknown>;
+  /** `stop`: end soon, at a point where nothing is half done. */
+  run: (stop: AbortSignal) => Promise<unknown>;
   /** What to log when it did something. */
   done: string;
 };
@@ -61,32 +67,50 @@ const jobsOf = (work: Work): Record<string, Job> => ({
 
 /** Starts everything now and keeps it going. Returns how to stop it. */
 export function startBackground(work: Work, log: FastifyBaseLogger): () => Promise<void> {
-  work.outbox.start();
-  let stopped = false;
-  const timers = Object.entries(jobsOf(work)).map(([job, { everyMs, run, done }]) => {
-    let running = false;
-    const once = async () => {
-      if (running) return;
-      running = true;
-      try {
-        const result = await run();
-        if (result) log.info({ job, result }, done);
-      } catch (error) {
-        // Cut off by a shutdown: nothing is lost, the next start does it.
-        if (!stopped) log.error({ err: error, job }, "a regular job failed; it runs again");
-      } finally {
-        running = false;
-      }
+  const { outbox, jobLog } = work;
+  const stop = new AbortController();
+  const running = new Map<string, Promise<void>>();
+
+  const once = async (job: string, { everyMs, run, done }: Job) => {
+    try {
+      const result = await run(stop.signal);
+      if (result) log.info({ job, result }, done);
+      // Cut short isn't done: whoever is next does it.
+      if (!stop.signal.aborted) await jobLog.succeeded(job, everyMs);
+    } catch (error) {
+      log.error({ err: error, job }, "a regular job failed; it runs again");
+      await jobLog.failed(job, everyMs).catch(() => undefined);
+    }
+  };
+  const keepGoing = (name: string, job: Job) => {
+    const start = () => {
+      if (running.has(name) || stop.signal.aborted) return;
+      const run = once(name, job).finally(() => running.delete(name));
+      running.set(name, run);
     };
-    void once();
-    return setInterval(() => void once(), everyMs).unref();
-  });
+    start();
+    return setInterval(start, job.everyMs).unref();
+  };
+
+  outbox.start();
+  const alive: Job = {
+    everyMs: BEAT_MS,
+    run: () =>
+      outbox.isMoving(SILENT_MS)
+        ? Promise.resolve()
+        : Promise.reject(new Error("delivering stored events hangs")),
+    done: "",
+  };
+  const timers = [
+    ...Object.entries(jobsOf(work)).map(([name, job]) => keepGoing(name, job)),
+    keepGoing(DELIVERY, alive),
+  ];
+  // Everything in hand is finished before the caller closes the database.
   return async () => {
-    stopped = true;
+    stop.abort();
     timers.forEach((timer) => {
       clearInterval(timer);
     });
-    // Finishes the event in hand; the rest are stored for the next start.
-    await work.outbox.stop();
+    await Promise.all([outbox.stop(), ...running.values()]);
   };
 }

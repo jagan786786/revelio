@@ -2,13 +2,16 @@
 import { Redis } from "ioredis";
 import type { Count, SharedCounter } from "./shared-limits.js";
 
-// One step in Redis, so two processes never both read 59. Also gives an end to a count without one.
+// One step in Redis, so two processes never both read 59. Also gives an end to a count without one, and
+// keeps what was missed for as long as it counts.
 const HIT = `
-  local count = redis.call('INCR', KEYS[1])
+  local missed = tonumber(ARGV[2])
+  local count = redis.call('INCRBY', KEYS[1], 1 + missed)
   local left = redis.call('PTTL', KEYS[1])
-  if left < 0 then
-    redis.call('PEXPIRE', KEYS[1], ARGV[1])
-    left = tonumber(ARGV[1])
+  local window = tonumber(ARGV[1])
+  if left < 0 or (missed > 0 and left < window) then
+    redis.call('PEXPIRE', KEYS[1], window)
+    left = window
   end
   return {count, left}`;
 
@@ -30,13 +33,16 @@ export class RedisCounter implements SharedCounter {
     this.redis.on("error", onError);
   }
 
-  async hit(key: string, windowMs: number): Promise<Count> {
-    const [current, ttl] = (await this.redis.eval(HIT, 1, key, windowMs)) as [number, number];
+  async hit(key: string, windowMs: number, missed = 0): Promise<Count> {
+    const [current, ttl] = (await this.redis.eval(
+      ...([HIT, 1, key, Math.ceil(windowMs), missed] as const),
+    )) as [number, number];
     return { current, ttl };
   }
 
-  async ping(): Promise<void> {
-    await this.redis.ping();
+  /** Does what a request needs: a Redis that is full, or a read-only copy, still answers a PING. */
+  async check(): Promise<void> {
+    await this.hit("self-check", 1_000);
   }
 
   close(): void {

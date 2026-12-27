@@ -25,8 +25,11 @@ export type Claim = Pick<ClaimedEvent, "id" | "attempts">;
 export interface OutboxStore {
   /** Takes the next due event for this worker, or null when nothing is due. */
   claimNext(): Promise<ClaimedEvent | null>;
-  markDelivered(id: number): Promise<void>;
-  /** Only while this claim is the newest one: a slow worker doesn't write over the next one's. */
+  /**
+   * This and the next two only while the claim is the newest one: a slow worker doesn't speak for the next
+   * one. False: somebody else has the event now, and finishes it.
+   */
+  markDelivered(event: Claim): Promise<boolean>;
   markFailed(event: Claim, reason: string): Promise<void>;
   /** Still being handled: nobody else should take it yet. */
   keep(event: Claim): Promise<void>;
@@ -55,10 +58,10 @@ const SQL_CLAIM = `
                   FOR UPDATE SKIP LOCKED)
   RETURNING id, kind, payload, attempts`;
 
-const SQL_DELIVERED = `
-  UPDATE outbox_events SET delivered_at = now(), last_error = NULL WHERE id = $1`;
-
 const THIS_CLAIM = "id = $1 AND attempts = $2 AND delivered_at IS NULL";
+const SQL_DELIVERED = `
+  UPDATE outbox_events SET delivered_at = now(), last_error = NULL WHERE ${THIS_CLAIM}`;
+
 const SQL_FAILED = `UPDATE outbox_events SET last_error = left($3, 500) WHERE ${THIS_CLAIM}`;
 const SQL_KEEP = `
   UPDATE outbox_events SET next_attempt_at = greatest(next_attempt_at, now() + interval '30 seconds')
@@ -92,8 +95,8 @@ export class PostgresOutboxStore implements OutboxStore {
     return rows[0] ?? { failed: 0, oldestDueAt: null };
   }
 
-  async markDelivered(id: number): Promise<void> {
-    await this.pool.query(SQL_DELIVERED, [id]);
+  async markDelivered({ id, attempts }: Claim): Promise<boolean> {
+    return (await this.pool.query(SQL_DELIVERED, [id, attempts])).rowCount === 1;
   }
 
   async markFailed({ id, attempts }: Claim, reason: string): Promise<void> {

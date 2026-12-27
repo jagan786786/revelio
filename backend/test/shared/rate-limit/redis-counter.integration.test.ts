@@ -1,5 +1,6 @@
 /** FQ-G05 against a real Redis (TEST_REDIS_URL; CI always has one). */
 import { randomUUID } from "node:crypto";
+import { Redis } from "ioredis";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { breakableLine } from "../../../src/shared/testing/breakable-line.js";
 import { RedisCounter } from "../../../src/shared/rate-limit/redis-counter.js";
@@ -11,7 +12,7 @@ async function counterAt(address: string) {
   onTestFinished(() => {
     counter.close();
   });
-  await vi.waitFor(() => counter.ping(), { timeout: 5_000 });
+  await vi.waitFor(() => counter.check(), { timeout: 5_000 });
   return counter;
 }
 
@@ -67,5 +68,30 @@ describe.skipIf(url === "" && !process.env.CI)("the count in Redis", () => {
 
     Object.assign(between.state, { cut: false, silent: false });
     await vi.waitFor(() => counter.hit(key, 60_000), { timeout: 10_000, interval: 100 });
+  });
+
+  it("takes in what it missed, for as long as that counts", async () => {
+    const counter = await counterAt(url);
+    const key = randomUUID();
+    await counter.hit(key, 300);
+    const now = await counter.hit(key, 60_000, 40);
+    expect(now.current).toBe(42);
+    expect(now.ttl).toBeGreaterThan(50_000);
+    expect((await counter.hit(key, 60_000)).current).toBe(43);
+  });
+
+  it("isn't well when it answers but can't count", async () => {
+    const counter = await counterAt(url);
+    const admin = new Redis(url);
+    // As when it is full, or a copy that may only be read: PING still says PONG.
+    await admin.config("SET", "min-replicas-to-write", "1");
+    onTestFinished(async () => {
+      await admin.config("SET", "min-replicas-to-write", "0");
+      admin.disconnect();
+    });
+    expect(await admin.ping()).toBe("PONG");
+    await expect(counter.check()).rejects.toThrow();
+    await admin.config("SET", "min-replicas-to-write", "0");
+    await counter.check();
   });
 });

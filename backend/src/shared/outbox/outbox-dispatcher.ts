@@ -23,6 +23,8 @@ export type OutboxDispatcherOptions = {
 const DEFAULT_POLL_MS = 15_000;
 /** A claim holds 30 seconds at least; one that takes longer says so before that. */
 const KEEP_EVERY_MS = 10_000;
+/** One that takes this long hangs: let another process try. */
+const KEEP_AT_MOST_MS = 10 * 60_000;
 
 export class OutboxDispatcher {
   private readonly handlers: ReadonlyMap<string, OutboxHandler>;
@@ -33,6 +35,7 @@ export class OutboxDispatcher {
   private running: Promise<void> | null = null;
   private wokenAgain = false;
   private stopped = false;
+  private movedAt = 0;
 
   constructor(
     private readonly store: OutboxStore,
@@ -46,6 +49,7 @@ export class OutboxDispatcher {
 
   start(): void {
     if (this.stopped || this.timer) return;
+    this.movedAt = Date.now(); // it gets the same time for its first look
     this.timer = setInterval(() => {
       this.wake();
     }, this.pollMs);
@@ -57,6 +61,11 @@ export class OutboxDispatcher {
     if (this.stopped) return;
     this.wokenAgain = true;
     this.running ??= this.run();
+  }
+
+  /** Has it looked for an event, or finished one, in this time? False if it was never started, or hangs. */
+  isMoving(withinMs: number): boolean {
+    return !this.stopped && Date.now() - this.movedAt < withinMs;
   }
 
   /** Resolves when nothing is being delivered. */
@@ -87,7 +96,9 @@ export class OutboxDispatcher {
   }
 
   private async keeping(event: ClaimedEvent, handle: OutboxHandler): Promise<void> {
+    const until = Date.now() + KEEP_AT_MOST_MS;
     const timer = setInterval(() => {
+      if (Date.now() > until) return;
       // Failing to say so is no reason to stop: another process may handle it too, which is safe.
       void this.store.keep(event).catch(() => undefined);
     }, KEEP_EVERY_MS);
@@ -103,12 +114,13 @@ export class OutboxDispatcher {
     let event: ClaimedEvent | null = null;
     try {
       event = await this.store.claimNext();
+      this.movedAt = Date.now();
       if (!event) return false;
       const handler = this.handlers.get(event.kind);
       if (!handler) throw new Error(`no handler for outbox event "${event.kind}"`);
       await this.keeping(event, handler);
-      await this.store.markDelivered(event.id);
-      this.onDelivered(event);
+      if (await this.store.markDelivered(event)) this.onDelivered(event);
+      this.movedAt = Date.now();
       return true;
     } catch (error) {
       this.onError(error, event && { id: event.id, kind: event.kind, attempts: event.attempts });

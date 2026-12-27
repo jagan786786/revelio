@@ -37,6 +37,7 @@ import { sharedLimits } from "./shared/rate-limit/shared-limits.js";
 import { OutboxDispatcher } from "./shared/outbox/outbox-dispatcher.js";
 import { PostgresOutboxStore } from "./shared/outbox/outbox.js";
 import { AlertMonitor } from "./shared/monitoring/alert-monitor.js";
+import { JobLog } from "./shared/monitoring/job-log.js";
 import { Metrics } from "./shared/monitoring/metrics.js";
 import {
   APP_ERRORS,
@@ -218,6 +219,7 @@ export function createContainer(
   /** Ends the connections that aren't the database's. */
   closeConnections: () => void;
   alerts: AlertMonitor;
+  jobLog: JobLog;
   /** Writes the end of role changes that were cut off. */
   settleRoleChanges: () => Promise<number>;
   /** Blanks buyers' details in enquiries and test drives over long ago; does nothing unless configured. */
@@ -225,9 +227,9 @@ export function createContainer(
   /** Accounts closed through an older API: takes their id out of tables it didn't know. */
   finishClosedAccounts: () => Promise<number>;
   /** Looks at the prices of shortlisted cars that nobody has looked at today. */
-  lookAtUncheckedPrices: () => Promise<number>;
+  lookAtUncheckedPrices: (stop?: AbortSignal) => Promise<number>;
   /** Compares the market figures with their sources, once a day; null = it ran already. */
-  reconcileMarket: () => Promise<{ missed: number; drifted: number } | null>;
+  reconcileMarket: (stop?: AbortSignal) => Promise<{ missed: number; drifted: number } | null>;
 } {
   const metrics = new Metrics();
   const database = Database.connect({
@@ -576,10 +578,12 @@ export function createContainer(
     recipients: config.onCallEmails,
     environment: config.env,
   });
+  const jobLog = new JobLog(database.pool);
   const alerts = new AlertMonitor({
     metrics,
+    lateWork: () => jobLog.late(),
     jobs: () => outboxStore.stats(),
-    sharedLimits: counter ? () => counter.ping() : undefined,
+    sharedLimits: counter ? () => counter.check() : undefined,
     notify: onCall.notify,
     onError: (error) => {
       logger.error({ err: error }, "an alert could not be sent; the next check tries again");
@@ -620,6 +624,7 @@ export function createContainer(
       clock,
     ),
     teamService,
+    jobLog,
     settleRoleChanges: () => teamService.settleInterrupted(),
     alerts,
     metricsSource: {
@@ -704,9 +709,9 @@ export function createContainer(
     closeConnections: () => {
       counter?.close();
     },
-    lookAtUncheckedPrices: () => wishlistService.lookAtUnchecked(),
-    reconcileMarket: async () => {
-      const found = await marketIngestion.reconcile();
+    lookAtUncheckedPrices: (stop) => wishlistService.lookAtUnchecked(stop),
+    reconcileMarket: async (stop) => {
+      const found = await marketIngestion.reconcile(stop);
       if (found) {
         const help = "What the daily comparison of the market figures corrected";
         metrics.count(MARKET_CORRECTIONS, help, { kind: "missed" }, found.missed);

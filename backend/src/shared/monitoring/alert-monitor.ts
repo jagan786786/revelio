@@ -45,6 +45,8 @@ export type AlertMonitorOptions = {
   jobs: () => Promise<JobStats>;
   /** Rejects when processes can't count requests together. Absent: they needn't. */
   sharedLimits?: (() => Promise<void>) | undefined;
+  /** The background work that nobody has got done in time, here or in a worker. */
+  lateWork?: () => Promise<string[]>;
   notify: (alert: Alert) => Promise<unknown>;
   onError?: (error: unknown) => void;
   now?: () => Date;
@@ -168,6 +170,11 @@ export class AlertMonitor {
       }
     } catch {
       problems.set("database_down", "The API can't read its database.");
+    }
+    // Failing means that the database is down, which is said above.
+    const late = (await this.options.lateWork?.().catch(() => [])) ?? [];
+    if (late.length > 0) {
+      problems.set("background_work", `Nobody has done this in time: ${late.join(", ")}.`);
     }
     try {
       await this.options.sharedLimits?.();

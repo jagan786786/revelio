@@ -20,9 +20,9 @@ class FakeStore implements OutboxStore {
       ? Promise.reject(new Error("db down"))
       : Promise.resolve(this.due.shift() ?? null);
   }
-  markDelivered(id: number) {
+  markDelivered({ id }: { id: number }) {
     this.delivered.push(id);
-    return Promise.resolve();
+    return Promise.resolve(true);
   }
   readonly kept: number[] = [];
   keep({ id }: { id: number }) {
@@ -114,5 +114,45 @@ describe("OutboxDispatcher", () => {
     outbox.wake();
     expect(store.delivered).toEqual([1]);
     expect(store.due).toHaveLength(1);
+  });
+
+  it("doesn't count an event as delivered that another process has by now", async () => {
+    const store = new FakeStore();
+    store.markDelivered = () => Promise.resolve(false);
+    store.add(1);
+    const onDelivered = vi.fn();
+    const outbox = new OutboxDispatcher(store, {
+      handlers: { "test.event": () => Promise.resolve() },
+      onDelivered,
+    });
+    outbox.wake();
+    await outbox.idle();
+    expect(onDelivered).not.toHaveBeenCalled();
+  });
+
+  it("says whether it gets anywhere: not before it starts, nor when one event hangs", async () => {
+    vi.useFakeTimers();
+    try {
+      let finish: () => void = () => undefined;
+      const { store, outbox } = setUp(() => new Promise<void>((resolve) => (finish = resolve)));
+      expect(outbox.isMoving(60_000)).toBe(false);
+      store.add(1);
+      outbox.start();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(outbox.isMoving(60_000)).toBe(true);
+      expect(store.kept.length).toBeGreaterThan(1); // nobody else takes it meanwhile
+      await vi.advanceTimersByTimeAsync(20 * 60_000);
+      expect(outbox.isMoving(60_000)).toBe(false);
+      const kept = store.kept.length;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(store.kept).toHaveLength(kept); // it hangs: another process may try
+      finish();
+      await outbox.idle();
+      expect(outbox.isMoving(60_000)).toBe(true);
+      await outbox.stop();
+      expect(outbox.isMoving(60_000)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

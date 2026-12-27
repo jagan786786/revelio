@@ -33,9 +33,9 @@ Database.instance().pool.on("error", (error) => {
 
 let stopBackground = () => Promise.resolve();
 shutDownInOrder(app.log, async () => {
-  await app.close(); // stop accepting connections, finish in-flight requests
   container.alerts.stop();
-  await stopBackground();
+  // Stop accepting connections and finish what is in hand, requests and jobs.
+  await Promise.all([app.close(), stopBackground()]);
   container.closeConnections();
 });
 

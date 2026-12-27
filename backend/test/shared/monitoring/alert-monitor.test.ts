@@ -20,6 +20,7 @@ function setUp() {
     oldestDueAt: null as Date | null,
     databaseUp: true,
     redisUp: true,
+    late: [] as string[],
     emailUp: true,
     /** The one alert that can't be sent. */
     stuck: "",
@@ -31,6 +32,8 @@ function setUp() {
       state.databaseUp
         ? Promise.resolve({ failed: state.failed, oldestDueAt: state.oldestDueAt })
         : Promise.reject(new Error("ECONNREFUSED")),
+    lateWork: () =>
+      state.databaseUp ? Promise.resolve(state.late) : Promise.reject(new Error("ECONNREFUSED")),
     sharedLimits: () =>
       state.redisUp ? Promise.resolve() : Promise.reject(new Error("no answer")),
     notify: (alert) => {
@@ -57,6 +60,16 @@ function setUp() {
 }
 
 describe("AlertMonitor", () => {
+  it("says when nobody does the background work, but not on top of a database that is down", async () => {
+    const { state, nextMinute } = setUp();
+    state.late = ["deliver stored events"];
+    expect(await nextMinute()).toEqual(["background_work firing"]);
+    state.late = [];
+    expect(await nextMinute()).toEqual(["background_work resolved"]);
+    state.databaseUp = false;
+    expect(await nextMinute()).toEqual(["database_down firing"]);
+  });
+
   it("says when requests aren't counted together any more, and when they are again", async () => {
     const { state, nextMinute } = setUp();
     state.redisUp = false;

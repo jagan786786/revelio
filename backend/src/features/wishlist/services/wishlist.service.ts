@@ -107,8 +107,9 @@ export class WishlistService {
     if (last) this.deliver();
   }
 
-  /** Every day: the cars that nobody has looked at yet today. Returns how many there were. */
-  async lookAtUnchecked(): Promise<number> {
+  /** Every day: the cars that nobody has looked at yet today. Returns how many there were.
+   * `stop`: leaves the rest, after a page of them, to the next time. */
+  async lookAtUnchecked(stop?: AbortSignal): Promise<number> {
     let count = 0;
     let after: string | null = null;
     for (;;) {
@@ -116,7 +117,7 @@ export class WishlistService {
       await this.lookUpAll(items);
       count += items.length;
       after = items.at(-1)?.id ?? null;
-      if (items.length < this.watchersAtATime) break;
+      if (items.length < this.watchersAtATime || stop?.aborted) break;
     }
     if (count > 0) this.deliver();
     return count;

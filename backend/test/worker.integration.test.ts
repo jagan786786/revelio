@@ -4,6 +4,7 @@ import { createServer, type AddressInfo } from "node:net";
 import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createIntegrationApp } from "../src/testing/integration-app.js";
+import { DELIVERY, JobLog } from "../src/shared/monitoring/job-log.js";
 import { PostgresOutboxStore } from "../src/shared/outbox/outbox.js";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -127,4 +128,57 @@ it("a claim that ran out can't write over the next one", async () => {
   await api.pool.query("UPDATE outbox_events SET next_attempt_at = now() - interval '1 second'");
   await store.keep(slow);
   expect((await row())?.left).toBeLessThan(0);
+  // Nor say that it is done: the one who has it now may still fail, and has to be able to try again.
+  expect(await store.markDelivered(slow)).toBe(false);
+  if (!next) throw new Error("nothing claimed");
+  expect(await store.markDelivered(next)).toBe(true);
+});
+
+it("notices that nobody does the work, whoever should have", async () => {
+  const api = await createIntegrationApp({ BACKGROUND_JOBS: "off" });
+  onTestFinished(api.close);
+  const log = new JobLog(api.pool);
+  expect(await log.late()).toEqual([DELIVERY]); // never seen at all
+
+  const { worker, ended } = await startWorker(api.url);
+  await vi.waitFor(
+    async () => {
+      expect(await log.late()).toEqual([]);
+    },
+    { timeout: 10_000 },
+  );
+  await vi.waitFor(
+    async () => {
+      const { rows } = await api.pool.query(
+        "SELECT 1 FROM background_jobs WHERE succeeded_at > now() - interval '1 minute'",
+      );
+      expect(rows).toHaveLength(6);
+    },
+    { timeout: 10_000 },
+  );
+  worker.kill("SIGKILL");
+  await ended;
+  // As if minutes had passed: delivery is late, the daily work isn't yet.
+  await api.pool.query(
+    "UPDATE background_jobs SET succeeded_at = succeeded_at - interval '4 minutes'",
+  );
+  expect(await log.late()).toEqual([DELIVERY]);
+}, 60_000);
+
+it("a comparison that is cut short by a shutdown is anybody's to start again at once", async () => {
+  const api = await createIntegrationApp();
+  onTestFinished(api.close);
+  const stop = new AbortController();
+  stop.abort();
+  await api.pool.query(`UPDATE showroom_offers SET review = 'approved'`);
+  await api.pool.query(
+    `INSERT INTO offer_reviews (offer_id, reviewed_version, decision, reviewer_id, evidence_ref)
+     SELECT id, version, 'approved', 'x', 'a paper' FROM showroom_offers ON CONFLICT DO NOTHING`,
+  );
+  expect(await api.reconcileMarket(stop.signal)).toBeNull();
+  const { rows } = await api.pool.query("SELECT finished_at FROM market_reconciliations");
+  expect(rows).toEqual([{ finished_at: null }]);
+  const found = await api.reconcileMarket();
+  expect(found?.missed).toBeGreaterThan(0);
+  expect(await api.reconcileMarket()).toBeNull(); // done for today
 });

@@ -68,6 +68,8 @@ const SQL_START = `
   RETURNING id`;
 const SQL_START_LOCK = `SELECT pg_advisory_xact_lock(hashtextextended('market-reconciliation', 0))`;
 const SQL_BUSY = `UPDATE market_reconciliations SET seen_at = now() WHERE id = $1`;
+const SQL_LEAVE = `
+  UPDATE market_reconciliations SET seen_at = now() - interval '1 hour' WHERE id = $1`;
 const SQL_FINISH = `
   UPDATE market_reconciliations SET finished_at = now(), missed = $2, drifted = $3 WHERE id = $1`;
 
@@ -175,6 +177,10 @@ export class PostgresObservationRepository implements ObservationRepository {
 
   async stillReconciling(id: number): Promise<void> {
     await this.pool.query(SQL_BUSY, [id]);
+  }
+
+  async leaveReconciliation(id: number): Promise<void> {
+    await this.pool.query(SQL_LEAVE, [id]);
   }
 
   async finishReconciliation(id: number, found: { missed: number; drifted: number }) {

@@ -76,7 +76,37 @@ describe("when it doesn't answer", () => {
     redis.state.down = false;
     now += RETRY_AFTER_MS;
     await app.inject({ url: "/v1/variants" });
-    expect(redis.counts.get("address:127.0.0.1")).toBe(1);
+    // With the 20 it wasn't told of.
+    expect(redis.counts.get("address:127.0.0.1")).toBe(21);
+    await app.inject({ url: "/v1/variants" });
+    expect(redis.counts.get("address:127.0.0.1")).toBe(22); // told once
+  });
+
+  it("gives nobody a new allowance when it comes back empty, in any process", async () => {
+    let now = 0;
+    const redis = fakeRedis();
+    const make = () =>
+      createTestApp(
+        { limitStore: process(redis.counter, () => now).limitStore },
+        { rateLimitPerMinute: 4 },
+      );
+    const apps = [await make(), await make()];
+    const ask = async (n: number) =>
+      (await apps[n % 2]?.app.inject({ url: "/v1/variants", headers: bearer("user-token") }))
+        ?.statusCode;
+    redis.state.down = true;
+    // Its own four from each, and then no more.
+    for (let n = 0; n < 8; n += 1) expect(await ask(n)).toBe(200);
+    expect([await ask(0), await ask(1)]).toEqual([429, 429]);
+
+    redis.state.down = false;
+    redis.counts.clear();
+    now += RETRY_AFTER_MS;
+    expect([await ask(0), await ask(1), await ask(0), await ask(1)]).toEqual([429, 429, 429, 429]);
+    // A minute after their first request they start again, as always.
+    now = 60_001;
+    redis.counts.clear();
+    expect(await ask(0)).toBe(200);
   });
 
   it("says 429 with how long to wait", async () => {
