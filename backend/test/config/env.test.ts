@@ -7,6 +7,7 @@ describe("loadConfig", () => {
   it("applies safe defaults", () => {
     expect(loadConfig(minimal)).toEqual({
       env: "development",
+      missingForProduction: [],
       host: "0.0.0.0",
       port: 8080,
       logLevel: "info",
@@ -50,6 +51,45 @@ describe("loadConfig", () => {
     });
   });
 
+  describe("a production server", () => {
+    const ready = {
+      ...{ ...minimal, NODE_ENV: "production", APP_URL: "https://fairquote.in" },
+      ...{ CORS_ALLOWED_ORIGINS: "https://fairquote.in", TRUSTED_PROXY_HOPS: "0" },
+      ...{ CLERK_SECRET_KEY: "sk_live_abc", CLERK_AUTHORIZED_PARTIES: "https://fairquote.in" },
+      ...{ METRICS_TOKEN: "0123456789abcdef", ENQUIRY_KEEP_DAYS: "0" },
+      ...{ ON_CALL_EMAILS: "owner@fairquote.in", BREVO_API_KEY: "xkeysib-1" },
+      EMAIL_FROM: "hello@fairquote.in",
+    };
+    it("starts with everything set, also when the answer is 'none' or 'for ever'", () => {
+      expect(loadConfig(ready)).toMatchObject({ trustedProxyHops: 0, enquiryKeepDays: null });
+    });
+    it.each([
+      ...["METRICS_TOKEN", "ON_CALL_EMAILS", "ENQUIRY_KEEP_DAYS", "TRUSTED_PROXY_HOPS"],
+      ...["CORS_ALLOWED_ORIGINS", "APP_URL", "CLERK_SECRET_KEY"],
+    ])("doesn't start without %s, and says which one", (setting) => {
+      expect(() => loadConfig({ ...ready, [setting]: undefined })).toThrow(setting);
+      if (setting !== "APP_URL") {
+        expect(() => loadConfig({ ...ready, [setting]: "" })).toThrow(setting);
+      }
+    });
+    it.each([
+      [{ CLERK_SECRET_KEY: "sk_test_abc" }, "CLERK_SECRET_KEY"],
+      [{ CORS_ALLOWED_ORIGINS: "http://fairquote.in" }, "CORS_ALLOWED_ORIGINS"],
+      [{ APP_URL: "https://localhost:3000" }, "APP_URL"],
+    ])("isn't fooled by %o", (change, setting) => {
+      expect(() => loadConfig({ ...ready, ...change })).toThrow(setting);
+    });
+    it("names everything at once, and can be tried on purpose", () => {
+      const bare = { ...minimal, NODE_ENV: "production" };
+      expect(() => loadConfig(bare)).toThrow(/METRICS_TOKEN[\s\S]*ENQUIRY_KEEP_DAYS/);
+      const tried = loadConfig({ ...bare, ALLOW_INCOMPLETE_SETUP: "yes" });
+      expect(tried.missingForProduction).toHaveLength(7);
+    });
+    it("asks nothing of a development server", () => {
+      expect(loadConfig(minimal).missingForProduction).toEqual([]);
+    });
+  });
+
   it("market figures need five dealers and ten purchases at least, whatever is set", () => {
     expect(() => loadConfig({ ...minimal, MARKET_MIN_SHOWROOMS: "4" })).toThrow();
     expect(() => loadConfig({ ...minimal, MARKET_MIN_PURCHASES: "9" })).toThrow();
@@ -87,5 +127,29 @@ describe("loadConfig", () => {
   ])("reads the sender %s", (text, from) => {
     const config = loadConfig({ ...minimal, BREVO_API_KEY: "xkeysib-1", EMAIL_FROM: text });
     expect(config.email?.from).toEqual(from);
+  });
+
+  it("takes an origin as a browser sends it, however it was typed", () => {
+    const { corsAllowedOrigins, clerk } = loadConfig({
+      ...minimal,
+      CORS_ALLOWED_ORIGINS:
+        "https://FairQuote.in/, https://www.fairquote.in:443,http://localhost:3000/",
+      ...{ CLERK_SECRET_KEY: "sk_test_abc", CLERK_AUTHORIZED_PARTIES: "https://fairquote.in/" },
+    });
+    expect(corsAllowedOrigins).toEqual([
+      ...["https://fairquote.in", "https://www.fairquote.in", "http://localhost:3000"],
+    ]);
+    expect(clerk?.authorizedParties).toEqual(["https://fairquote.in"]);
+  });
+
+  it.each([
+    "https://fairquote.in/app",
+    "https://*.fairquote.in",
+    "ftp://fairquote.in",
+    "https://a.in?x=1",
+  ])("refuses %s as an origin: no browser would ever send it", (address) => {
+    expect(() => loadConfig({ ...minimal, CORS_ALLOWED_ORIGINS: address })).toThrow(
+      /CORS_ALLOWED_ORIGINS.*without a path/,
+    );
   });
 });

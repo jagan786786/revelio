@@ -3,6 +3,9 @@ import { randomUUID } from "node:crypto";
 import type { createIntegrationApp } from "./integration-app.js";
 import { bearer } from "./test-app.js";
 
+/** What an approver says they looked at. */
+export const CHECKED = "GSTIN active on the portal, agreement seen";
+
 type Api = Awaited<ReturnType<typeof createIntegrationApp>>;
 type Reply<T> = { status: number; body: T };
 
@@ -22,7 +25,7 @@ export async function postOnce<T = Record<string, unknown>>(
 
 export const application = (businessName: string) => ({
   businessName,
-  gstin: "36ABCDE1234F1Z5",
+  gstin: "36ABCDE1234F1Z1",
   contactName: "Ravi Kumar",
   contactPhone: "040 2345 6702",
   evidenceRef: "https://files.example/dealer/secret-papers",
@@ -46,7 +49,7 @@ export async function approvedDealer(
   );
   expectStatus(applied, 201);
   const dealerId = applied.body.id;
-  const decision = { decision: "approved", version: 1 };
+  const decision = { decision: "approved", version: 1, checked: CHECKED };
   const path = `/v1/admin/dealer-applications/${dealerId}/decision`;
   expectStatus(await api.call("admin-token", "POST", path, decision), 204);
   const branches: string[] = [];

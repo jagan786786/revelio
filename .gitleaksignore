@@ -1,0 +1,8 @@
+# Looked at one by one: made-up keys in tests, never a real secret. Each line is one place in one commit,
+# so the same words elsewhere are still found. Add a line only after reading the finding; a real secret
+# is revoked first, wherever it stands.
+bd0e7b6e0c882b17db21f50001d0ed07e150b98f:backend/test/config/env.test.ts:generic-api-key:59
+042f32759d4c5c2644bd31faf2e02a433f24e93f:backend/test/features/purchase-reports/repositories/purchase-reports.integration.test.ts:generic-api-key:72
+042f32759d4c5c2644bd31faf2e02a433f24e93f:backend/test/features/purchase-reports/repositories/purchase-reports.integration.test.ts:generic-api-key:79
+26ebfb319bb8a564156f67079e3caa9f9fdf86af:backend/test/features/dealers/repositories/dealers.integration.test.ts:generic-api-key:27
+9bdae36bfdbb9eabf9028c093e79c1a44c84e0f6:backend/src/features/enquiries/services/enquiry.service.test.ts:generic-api-key:14

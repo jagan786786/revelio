@@ -12,7 +12,14 @@ import type {
   Workspace,
 } from "../models/dealer.model.js";
 
-export type Decision<T> = { decision: T; reason: string | null; version: number; by: string };
+export type Decision<T> = {
+  decision: T;
+  reason: string | null;
+  /** Approving: how they checked it. It goes to the activity log. */
+  checked: string | null;
+  version: number;
+  by: string;
+};
 export type DecisionResult =
   | { outcome: "decided" }
   | { outcome: "not_found" }

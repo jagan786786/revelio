@@ -15,7 +15,7 @@ test("a dealer applies, is approved, links a showroom and invites an agent", asy
   await owner.goto("/dealer");
   const form = owner.getByRole("form", { name: "Apply as a dealer" });
   await form.getByLabel("Registered business name").fill("Deccan Auto Pvt Ltd");
-  await form.getByLabel("GSTIN").fill("36ABCDE1234F1Z5");
+  await form.getByLabel("GSTIN").fill("36ABCDE1234F1Z1");
   await form.getByLabel("Who should we talk to?").fill("Ravi Kumar");
   await form.getByLabel("Their number").fill("040 2345 6702");
   await form.getByLabel("Where can we see your papers?").fill("https://files.example/papers");
@@ -25,7 +25,12 @@ test("a dealer applies, is approved, links a showroom and invites an agent", asy
   const admin = await openAs("admin");
   await admin.goto("/admin/dealers");
   await expect(admin.getByText("https://files.example/papers")).toBeVisible();
-  await admin.getByRole("button", { name: "Approve Deccan Auto Pvt Ltd" }).click();
+  const approve = async (name: string) => {
+    await admin.getByRole("button", { name, exact: true }).click();
+    await admin.getByLabel("How did you check it?").fill("Agreement seen, rang them");
+    await admin.getByRole("button", { name: "Approve", exact: true }).click();
+  };
+  await approve("Approve Deccan Auto Pvt Ltd");
   await expect(admin.getByRole("button", { name: "Suspend Deccan Auto Pvt Ltd" })).toBeVisible();
 
   await owner.reload();
@@ -35,7 +40,7 @@ test("a dealer applies, is approved, links a showroom and invites an agent", asy
   await owner.getByRole("button", { name: "Ask for this showroom" }).click();
   await expect(owner.getByText("Mahindra, Gachibowli")).toBeVisible();
   await admin.reload();
-  await admin.getByRole("button", { name: "Approve Deccan Auto", exact: true }).click();
+  await approve("Approve Deccan Auto");
   await expect(admin.getByRole("button", { name: "End Deccan Auto", exact: true })).toBeVisible();
 
   await owner.goto("/dealer/team");

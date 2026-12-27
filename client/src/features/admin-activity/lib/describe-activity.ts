@@ -106,5 +106,12 @@ export function describeDetails({ entity, entityId, details }: ActivityEntry): s
     team_member: [text("from") && `${text("from")} to ${text("to")}`],
   }[entity];
   const reason = text("reason");
-  return [...about, reason && `reason: ${reason.replaceAll("_", " ")}`].filter(Boolean).join(" · ");
+  const checked = text("checked");
+  return [
+    ...about,
+    reason && `reason: ${reason.replaceAll("_", " ")}`,
+    checked && `checked: ${checked}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }

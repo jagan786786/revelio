@@ -4,7 +4,24 @@
  */
 import { isIP } from "node:net";
 import { z } from "zod";
+import { INCOMPLETE_ALLOWED, missingForProduction } from "./production.js";
 import type { Sender } from "../shared/email/brevo-email-sender.js";
+
+/**
+ * A site as browsers name it: they send "https://app.in", never "https://App.in:443/". It is compared
+ * letter by letter, so the slash of a copied address would have locked our own app out.
+ */
+const origin = z.string().transform((text, context) => {
+  const url = URL.canParse(text) ? new URL(text) : null;
+  const isSite =
+    url !== null &&
+    /^https?:$/.test(url.protocol) &&
+    !url.hostname.includes("*") &&
+    `${url.pathname}${url.search}${url.hash}${url.username}` === "/";
+  if (isSite) return url.origin;
+  context.addIssue(`must be a site like https://app.example.com, without a path: "${text}"`);
+  return z.NEVER;
+});
 
 const commaSeparated = z
   .string()
@@ -37,6 +54,13 @@ const sender = z.string().transform((value, context) => {
   context.addIssue({ code: "custom", message: 'must be "Name <address>" or an address' });
   return z.NEVER;
 });
+
+/** For a number whose absence means something: `X=` in a file is absent too, not 0. */
+const unsetIsUndefined = <T extends z.ZodType>(type: T) =>
+  z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    type.optional(),
+  );
 
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -71,13 +95,13 @@ const schema = z.object({
   // A price this many percent above or below the usual one goes to a reviewer.
   MARKET_UNUSUAL_PERCENT: z.coerce.number().min(1).max(100).default(15),
 
-  CORS_ALLOWED_ORIGINS: commaSeparated.pipe(z.array(z.url())),
-  TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+  CORS_ALLOWED_ORIGINS: commaSeparated.pipe(z.array(origin)),
+  TRUSTED_PROXY_HOPS: unsetIsUndefined(z.coerce.number().int().min(0).max(5)),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(60),
   RATE_LIMIT_PER_IP_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(600),
 
-  // Days a CLOSED enquiry keeps the buyer's name, number and message. Unset or 0 = for ever.
-  ENQUIRY_KEEP_DAYS: z.coerce.number().int().min(0).max(3_650).default(0),
+  // Days a CLOSED enquiry keeps the buyer's name, number and message. 0 = for ever.
+  ENQUIRY_KEEP_DAYS: unsetIsUndefined(z.coerce.number().int().min(0).max(3_650)),
 
   // "required": nobody approves a quote, or confirms a showroom's email address or WhatsApp number,
   // that they entered themselves. "off" only while one person does everything.
@@ -102,6 +126,10 @@ const schema = z.object({
   /** Where the app is, for links in emails. */
   APP_URL: z.url().default("http://localhost:3000"),
 
+  // "yes": a production server starts although settings are missing (config/production.ts). Only for
+  // trying the build.
+  ALLOW_INCOMPLETE_SETUP: z.enum([INCOMPLETE_ALLOWED, "no"]).default("no"),
+
   // Optional: GET /metrics answers only with this token. Unset = the endpoint is off.
   METRICS_TOKEN: optionalSecret.pipe(
     z.string().min(16, "use at least 16 random characters").optional(),
@@ -113,11 +141,13 @@ const schema = z.object({
     z.string().startsWith("sk_", "must be a Clerk secret key (sk_…)").optional(),
   ),
   CLERK_JWT_KEY: optionalSecret,
-  CLERK_AUTHORIZED_PARTIES: commaSeparated.pipe(z.array(z.url())),
+  CLERK_AUTHORIZED_PARTIES: commaSeparated.pipe(z.array(origin)),
 });
 
 export type Config = {
   env: "development" | "test" | "production";
+  /** Only with ALLOW_INCOMPLETE_SETUP: what a production server started without. */
+  missingForProduction: string[];
   host: string;
   port: number;
   logLevel: "fatal" | "error" | "warn" | "info" | "debug" | "trace";
@@ -200,8 +230,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     );
   }
 
+  const missing = value.NODE_ENV === "production" ? missingForProduction(value) : [];
+  if (missing.length > 0 && value.ALLOW_INCOMPLETE_SETUP !== INCOMPLETE_ALLOWED) {
+    throw new Error(
+      `Not ready for production (docs/release-checklist.md):\n  ${missing.join("\n  ")}`,
+    );
+  }
+
   return {
     env: value.NODE_ENV,
+    missingForProduction: missing,
     host: value.HOST,
     port: value.PORT,
     logLevel: value.LOG_LEVEL,
@@ -219,7 +257,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     },
     corsAllowedOrigins: value.CORS_ALLOWED_ORIGINS,
     adminAllowedCidrs: value.ADMIN_ALLOWED_CIDRS,
-    trustedProxyHops: value.TRUSTED_PROXY_HOPS,
+    trustedProxyHops: value.TRUSTED_PROXY_HOPS ?? 0,
     rateLimitPerMinute: value.RATE_LIMIT_PER_MINUTE,
     rateLimitPerIpPerMinute: value.RATE_LIMIT_PER_IP_PER_MINUTE,
     secondPerson: value.SECOND_PERSON === "required",
