@@ -11,7 +11,6 @@ import {
   adminKeys,
   adminShowroomsQuery,
   adminTools,
-  isLiveApi,
   publishShowroomOffer,
   variantsQuery,
   type QuoteRecord,
@@ -86,9 +85,8 @@ const quoteFields = (values: OfferValues) => ({
  * quote or, with `correcting`, the right version of a recorded one.
  */
 export function usePublishOfferForm(correcting: QuoteRecord | null, onDone: () => void) {
-  const live = isLiveApi();
-  const showrooms = useQuery({ ...adminShowroomsQuery(), enabled: live });
-  const variants = useQuery({ ...variantsQuery(), enabled: live });
+  const showrooms = useQuery({ ...adminShowroomsQuery() });
+  const variants = useQuery({ ...variantsQuery() });
 
   const form = useForm<OfferValues>({
     resolver: zodResolver(offerSchema),
@@ -140,7 +138,6 @@ export function usePublishOfferForm(correcting: QuoteRecord | null, onDone: () =
   const brand = showrooms.data?.find((showroom) => showroom.id === showroomId)?.brand;
 
   return {
-    live,
     form,
     charges,
     benefits,

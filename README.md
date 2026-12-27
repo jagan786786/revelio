@@ -91,7 +91,8 @@ Across the app:
 - Sign-in with [Clerk](https://clerk.com): every page needs an account; preferences are saved to it and follow you across devices. See [`docs/auth.md`](docs/auth.md) for the design, security controls and setup
 - Account menu on the avatar (Profile and settings, Sign out)
 - Your car, recent price checks and progress are kept in this browser (localStorage) until saved history moves to the server
-- A "Live prices" / "Demo data" badge says where the numbers come from
+- A buyer first chooses where they are: by town, area or pincode in ten states, or with "Use my current location"
+- No made-up prices anywhere: a state without checked prices says so
 - Loading skeletons, empty and error states with retry, and toast feedback
 - Accessible markup: semantic tables, radio groups, skip link, `aria-*` states, reduced-motion support
 - Per-page metadata and a static prerender of every route
@@ -204,21 +205,21 @@ package managers install the same versions.
 Copy [`client/.env.example`](client/.env.example) to `client/.env.local` and add your Clerk keys
 (free development keys from [dashboard.clerk.com](https://dashboard.clerk.com); setup steps in
 [`docs/auth.md`](docs/auth.md#set-up-clerk)). Open [http://localhost:3000](http://localhost:3000)
-and sign up. Without `NEXT_PUBLIC_FAIRQUOTE_API_URL`, `npm run dev` shows demo data and the badge in
-the top bar reads **Demo data**.
+and sign up. The app needs the API: without `NEXT_PUBLIC_FAIRQUOTE_API_URL`, `npm run dev` looks for it on
+`http://localhost:8080`.
 
 ### Running the web app and the API together
 
 The API is a separate package, so the two run side by side, one terminal each. The API needs
 Postgres; [`backend/README.md`](backend/README.md) covers it in full, including a
-`docker compose up` that brings up Postgres, migrations, demo data and the API in one go.
+`docker compose up` that brings up Postgres, migrations, places and the API in one go.
 
 ```sh
 # terminal 1 - the API on http://localhost:8080
 cd backend
 npm ci
 cp .env.example .env     # set DATABASE_URL
-npm run db:seed          # migrations + the Hyderabad demo catalogue
+npm run db:migrate       # migrations, and the pincodes of ten states
 npm run dev
 
 # terminal 2 - the web app on http://localhost:3000
@@ -257,7 +258,7 @@ badge reads **Live prices**.
 | `npm run test`         | Run the test suite once                               |
 | `npm run test:watch`   | Run tests in watch mode                               |
 
-Run these inside `client/`. The API has its own set (`db:migrate`, `db:seed`,
+Run these inside `client/`. The API has its own set (`db:migrate`,
 `test:integration`, …), listed in [`backend/README.md`](backend/README.md).
 
 ## Project structure

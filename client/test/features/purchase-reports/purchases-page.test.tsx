@@ -35,7 +35,6 @@ vi.mock("@/features/purchase-reports/hooks/use-starting-point", () => ({
 }));
 vi.mock("@/services/fairquote", async (original) => ({
   ...(await original<typeof import("@/services/fairquote")>()),
-  isLiveApi: () => true,
   purchaseReports: () => api,
 }));
 

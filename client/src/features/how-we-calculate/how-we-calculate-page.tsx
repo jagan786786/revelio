@@ -47,7 +47,7 @@ const labels: {
   {
     badge: "Calculated",
     variant: "info",
-    meaning: "Computed from the chosen car, your payment mode, and Telangana rules.",
+    meaning: "Computed from the chosen car, your payment mode, and your state’s rules.",
   },
 ];
 
@@ -56,7 +56,7 @@ const sources = [
   {
     title: "Road tax & registration",
     detail:
-      "Telangana road tax by price slab, the road safety cess, and registration, number plate and RC card fees. Today’s rates are listed below.",
+      "Your state’s road tax and cesses, and registration, number plate and RC card fees. Today’s rates are listed below.",
   },
   {
     title: "TCS",
@@ -65,7 +65,7 @@ const sources = [
   },
   {
     title: "Insurance",
-    detail: "Indicative Hyderabad market range; exact cover varies by insurer and add-ons.",
+    detail: "Indicative market range for your state; exact cover varies by insurer and add-ons.",
   },
   {
     title: "Handling & add-ons",

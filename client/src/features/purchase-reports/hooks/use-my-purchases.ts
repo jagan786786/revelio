@@ -4,18 +4,16 @@ import { useAuth } from "@clerk/nextjs";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import { fairquoteKeys, isLiveApi, myPurchasesQuery, purchaseReports } from "@/services/fairquote";
+import { fairquoteKeys, myPurchasesQuery, purchaseReports } from "@/services/fairquote";
 
 /** What this buyer told us, newest first, a page at a time. */
 export function useMyPurchases() {
   const { sessionId } = useAuth();
-  const live = isLiveApi();
   const query = useInfiniteQuery({
     ...myPurchasesQuery(sessionId),
-    enabled: live && Boolean(sessionId),
+    enabled: Boolean(sessionId),
   });
   return {
-    live,
     reports: query.data?.pages.flatMap((page) => page.reports) ?? null,
     failed: query.isError && !query.data,
     retry: () => void query.refetch(),

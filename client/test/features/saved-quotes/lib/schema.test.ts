@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { quoteDetailsSchema, startingValues, toDetails } from "@/features/saved-quotes/lib/schema";
 import { addDays, todayInIndia } from "@/lib/dates";
-import { getQuoteForVariant } from "@/services/fairquote";
+import { getQuoteForVariant } from "@/services/fairquote/testing/sample-pricing";
 
 const check = getQuoteForVariant();
 const values = { ...startingValues(check), name: "First offer" };

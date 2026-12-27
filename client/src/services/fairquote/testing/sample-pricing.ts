@@ -1,12 +1,12 @@
 import type { CarVariant } from "../catalogue/catalogue.types";
-import type { ChargeBucket, FairPrice, FairPriceInput, PriceLine } from "../pricing/pricing.types";
-import type { QuoteSummary } from "../quote-audit/quote-audit.types";
-import { cars, defaultVariantId, samplePincode, sampleQuoteLines } from "./demo-data";
+import type { QuoteCheck } from "../quote-audit/quote-audit.types";
+import type { FairPrice, FairPriceInput, PriceLine, Purchase } from "../pricing/pricing.types";
+import { cars, defaultVariantId, samplePincode, sampleQuoteLines } from "./sample-data";
 import { roadTaxRate, telanganaRules } from "./telangana-rules";
 
 /**
- * DEMO: the fair-price calculation run in the browser on demo data, with the same
- * Telangana rules as the API. Used when no API is configured.
+ * For tests only: a fair price and a quote worked out from the sample cars, without an API. The app
+ * can't reach this folder (eslint.config.js), so nobody ever sees a made-up price.
  */
 
 /** Dealer amounts on the sample proforma, scaled to other cars by ex-showroom price. */
@@ -82,34 +82,13 @@ export function calculateFairPrice(input: Partial<FairPriceInput> = {}): FairPri
   };
 }
 
-/** Tolerance below which a difference is treated as rounding, not an overcharge. */
-const OVERCHARGE_TOLERANCE = 500;
-
-/**
- * How much of a line is above fair, by the API's own rule: anywhere in a range is fair, and only
- * what is over its high end counts. After an audit, the server's figure is used as it is.
- */
-export function overchargeFor(line: PriceLine): number {
-  if (line.overcharge !== undefined) return line.overcharge;
-  const difference = line.dealerAmount - (line.fairHigh ?? line.fairAmount);
-  return difference > OVERCHARGE_TOLERANCE ? difference : 0;
+/** A sample quote for a car, with typical dealer amounts on it. */
+export function getQuoteForVariant(
+  variantId: string = defaultVariantId,
+  purchase: Partial<Purchase> = {},
+): QuoteCheck {
+  const fair = calculateFairPrice({ ...purchase, variantId });
+  return { lines: fair.lines, fair };
 }
-
-export function summarizeQuote(lines: PriceLine[]): QuoteSummary {
-  const flaggedLines = lines.filter((line) => overchargeFor(line) > 0);
-  return {
-    dealerTotal: lines.reduce((sum, line) => sum + line.dealerAmount, 0),
-    overcharge: flaggedLines.reduce((sum, line) => sum + overchargeFor(line), 0),
-    flaggedLines,
-  };
-}
-
-export const BUCKET_ORDER: ChargeBucket[] = ["fixed", "range", "optional"];
-
-/** Lines grouped by bucket in display order; empty buckets are dropped. */
-export function groupByBucket(lines: PriceLine[]) {
-  return BUCKET_ORDER.map((bucket) => ({
-    bucket,
-    lines: lines.filter((line) => line.bucket === bucket),
-  })).filter((group) => group.lines.length > 0);
-}
+export const getSampleQuote = (): QuoteCheck => getQuoteForVariant();
+export { cars, defaultVariantId, samplePincode } from "./sample-data";

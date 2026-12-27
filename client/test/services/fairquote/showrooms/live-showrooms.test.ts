@@ -12,7 +12,9 @@ it("asks for the cars and the showrooms at once, not one after the other", async
   api.listVariants.mockReturnValue(new Promise((resolve) => (carsArrive = resolve)));
   api.compareShowrooms.mockResolvedValue({ radiusKm: 20, showrooms: [], total: 0 });
 
-  const comparison = getShowroomComparison({ variantId: "thar" });
+  const comparison = getShowroomComparison({
+    ...{ variantId: "thar", pincode: "500084", ownerType: "individual", payment: "cash" },
+  });
   expect(api.compareShowrooms).toHaveBeenCalledTimes(1); // with the cars still on their way
 
   carsArrive([{ id: "thar", name: "Thar" }]);

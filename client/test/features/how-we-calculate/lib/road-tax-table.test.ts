@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { RuleInForce } from "@/services/fairquote";
-import { demoRoadTaxRows, roadTaxTable } from "@/features/how-we-calculate/lib/road-tax-table";
+import { roadTaxTable } from "@/features/how-we-calculate/lib/road-tax-table";
 
 let nextId = 1;
 const rule = (
@@ -59,12 +59,5 @@ describe("roadTaxTable", () => {
     const table = roadTaxTable([electric, ...rules, loanOnly, waiver]);
     expect(table.rows).toHaveLength(2);
     expect(table.others).toEqual([waiver, loanOnly, electric]);
-  });
-
-  it("has the order's top rates in the demo", () => {
-    expect(demoRoadTaxRows().at(-1)).toEqual({
-      price: "₹50 lakh and above",
-      rates: { individual: "21%", individual_additional: "23%", company: "25%" },
-    });
   });
 });

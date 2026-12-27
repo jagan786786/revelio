@@ -4,7 +4,7 @@ import { useAuth } from "@clerk/nextjs";
 import { useQuery } from "@tanstack/react-query";
 import { parseAsInteger, parseAsString, useQueryStates } from "nuqs";
 
-import { isLiveApi, quoteRequestQuery, savedQuoteQuery } from "@/services/fairquote";
+import { quoteRequestQuery, savedQuoteQuery } from "@/services/fairquote";
 import { fromQuoteRequest, fromSavedQuote, type StartingPoint } from "../lib/from-quote";
 
 export type Starting =
@@ -20,7 +20,7 @@ export function useStartingPoint(): { starting: Starting; close: () => void } {
     { quote: parseAsString, version: parseAsInteger, request: parseAsString },
     { history: "push" },
   );
-  const ready = isLiveApi() && Boolean(sessionId);
+  const ready = Boolean(sessionId);
   const saved = useQuery({
     ...savedQuoteQuery(sessionId, quote ?? "", version),
     enabled: ready && quote !== null,

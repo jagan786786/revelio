@@ -5,12 +5,11 @@ import { Heart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RequirePermission } from "@/features/account";
 import { cn } from "@/lib/utils";
-import { isLiveApi, type FairPriceInput } from "@/services/fairquote";
+import { type FairPriceInput } from "@/services/fairquote";
 import { useShortlisted } from "../hooks/use-wishlist";
 
 /** Puts this car, for this pincode, on the shortlist or takes it off. */
 export function ShortlistButton({ purchase }: { purchase: FairPriceInput }) {
-  if (!isLiveApi()) return null;
   return (
     <RequirePermission permission="wishlist:own">
       <Toggle purchase={purchase} />

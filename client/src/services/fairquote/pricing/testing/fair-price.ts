@@ -9,7 +9,7 @@ export const tharResponse: ApiFairPrice = {
     name: "LX 4WD AT",
     displayName: "Mahindra Thar LX 4WD AT",
   },
-  location: { pincode: "500084", locality: "Kondapur", rtoCode: "TG-07", rtoName: "Kondapur" },
+  location: { pincode: "500084", locality: "Kondapur", rtoCode: "TG-07", stateName: "Kondapur" },
   asOf: "2026-12-12",
   ownerType: "individual",
   paymentMode: "loan",

@@ -6,7 +6,7 @@ export type SplitPart = {
   amount: number;
 };
 
-/** Demo data names it `ex-showroom`; the API's component is `ex_showroom`. */
+/** Both spellings are in use: the API says `ex_showroom`. */
 const isExShowroom = (line: PriceLine) => line.id === "ex-showroom" || line.id === "ex_showroom";
 
 const sumOf = (lines: PriceLine[], pick: (line: PriceLine) => number) =>

@@ -1,5 +1,6 @@
-import type { ApiRequest } from "../http/request";
+import { FairQuoteApiError, type ApiRequest } from "../http/request";
 import type { Coverage } from "./coverage";
+import type { Place, PricedState } from "./places";
 import { toVariant, type ApiVariant } from "./catalogue.mapper";
 import type {
   AdminShowroom,
@@ -18,13 +19,24 @@ export function createCatalogueApi(request: ApiRequest) {
       const body = await request<{ data: ApiVariant[] }>("/v1/variants");
       return body.data.map((variant) => toVariant(variant));
     },
+    async listStates(): Promise<PricedState[]> {
+      return (await request<{ data: PricedState[] }>("/v1/states")).data;
+    },
+    async searchPlaces(typed: string, stateCode: string | null): Promise<Place[]> {
+      const query = new URLSearchParams({ q: typed, ...(stateCode && { state: stateCode }) });
+      return (await request<{ data: Place[] }>(`/v1/places?${query}`)).data;
+    },
+    async findPlace(pincode: string): Promise<Place | null> {
+      try {
+        return await request<Place>(`/v1/places/${encodeURIComponent(pincode)}`);
+      } catch (error) {
+        if (error instanceof FairQuoteApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
     /** In the body, not the address: where somebody is belongs in no log. */
-    async findNearestPincode(point: {
-      latitude: number;
-      longitude: number;
-    }): Promise<{ pincode: string; locality: string } | null> {
-      type Answer = { nearest: { pincode: string; locality: string } | null };
-      return (await request<Answer>("/v1/nearest-pincode", point)).nearest;
+    async findNearestPlace(point: { latitude: number; longitude: number }): Promise<Place | null> {
+      return (await request<{ nearest: Place | null }>("/v1/nearest-pincode", point)).nearest;
     },
 
     getCoverage: () => request<Coverage>("/v1/coverage"),

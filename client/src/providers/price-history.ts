@@ -7,7 +7,6 @@ import { useCallback } from "react";
 import {
   clearPriceChecks,
   fairquoteKeys,
-  isLiveApi,
   priceChecksQuery,
   savePriceCheck,
   type FairPrice,
@@ -15,34 +14,25 @@ import {
 } from "@/services/fairquote";
 import { useWorkspace, workspaceActions, workspaceSnapshot } from "./workspace-store";
 
-/**
- * The buyer's price-check history, from one place whatever the mode:
- * - live API: saved on the server, so it follows them to any device;
- * - demo: kept in this browser for the signed-in user (see workspace-store).
- * Screens read `history` and call `clear`; they never care which it is.
- */
+/** The buyer's price-check history: saved on the server, so it follows them to any device. */
 export function usePriceHistory(): {
   history: SavedPriceCheck[];
   loading: boolean;
   clear: () => Promise<void>;
 } {
-  const live = isLiveApi();
   const { sessionId } = useAuth();
-  const workspace = useWorkspace();
   const queryClient = useQueryClient();
-  const server = useQuery({ ...priceChecksQuery(sessionId), enabled: live && Boolean(sessionId) });
+  const server = useQuery({ ...priceChecksQuery(sessionId), enabled: Boolean(sessionId) });
 
   const clear = useCallback(async () => {
-    if (live) {
-      await clearPriceChecks();
-      await queryClient.invalidateQueries({ queryKey: fairquoteKeys.priceChecks(sessionId) });
-    }
+    await clearPriceChecks();
+    await queryClient.invalidateQueries({ queryKey: fairquoteKeys.priceChecks(sessionId) });
     workspaceActions.clear();
-  }, [live, queryClient, sessionId]);
+  }, [queryClient, sessionId]);
 
   return {
-    history: live ? (server.data ?? []) : workspace.history,
-    loading: live && server.isPending,
+    history: server.data ?? [],
+    loading: server.isPending,
     clear,
   };
 }
@@ -61,10 +51,9 @@ export function useLatestCheck(): SavedPriceCheck | undefined {
 
 /**
  * Records a check: on screen straight away (and as the current selection), and on the
- * server when live. Saving is idempotent, so the retries can't duplicate it.
+ * server. Saving is idempotent, so the retries can't duplicate it.
  */
 export function useRecordPriceCheck(): (price: FairPrice) => void {
-  const live = isLiveApi();
   const { sessionId } = useAuth();
   const queryClient = useQueryClient();
   const save = useMutation({
@@ -78,8 +67,8 @@ export function useRecordPriceCheck(): (price: FairPrice) => void {
     (price: FairPrice) => {
       workspaceActions.recordPriceCheck(price);
       const record = workspaceSnapshot().history[0];
-      if (live && sessionId && record) save.mutate(record);
+      if (sessionId && record) save.mutate(record);
     },
-    [live, sessionId, save],
+    [sessionId, save],
   );
 }

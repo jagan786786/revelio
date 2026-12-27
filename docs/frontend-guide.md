@@ -23,11 +23,15 @@ equivalent is [design-review.md](design-review.md); the folder map is in
 | **Error boundaries**                               | `app/error.tsx`, `app/(app)/error.tsx`                                    | A page error keeps the shell usable. Add a closer `error.tsx` for a section that can fail on its own.                              |
 | **Forms**                                          | react-hook-form + Zod (`lib/` schema)                                     | One schema validates the form and types the values.                                                                                |
 
-Live or demo:
+Where, and with what data:
 
-- A production build needs `NEXT_PUBLIC_FAIRQUOTE_API_URL` and stops without it
-  (`config/api-url.ts`). `NEXT_PUBLIC_FAIRQUOTE_DEMO=true` builds the demo on purpose.
-- **Never fall back to sample data when live.** While an answer is on its way show a skeleton
+- Every price comes from the API. A production build needs `NEXT_PUBLIC_FAIRQUOTE_API_URL` and stops
+  without it (`config/api-url.ts`); `npm run dev` uses `http://localhost:8080`.
+- **The place comes first.** `<PlaceGate>` (`features/place`, around every page) asks for it before a
+  page about buying, and says so where a state has no prices. A new page of that kind goes into its
+  `lib/pages.ts`. Read the place with `usePlace()`, and the whole purchase with `usePurchase()`: its car or
+  pincode is empty while there is none, so ask for a price only when `canBePriced()`.
+- **Never fall back to sample data.** While an answer is on its way show a skeleton
   (`CardSkeleton`); when it fails show `<PriceProblem>` (`features/purchase`), which tells "we don't
   cover this" (with what we do cover) from "it didn't load" (with a retry).
 - **Settings load after the page.** Track what the buyer changed field by field, and let saved values
@@ -70,7 +74,7 @@ The API decides; the UI only shows what the API will accept, so the two can't di
 
 - `usePermissions()` (`features/account`) reads the permissions from `GET /v1/me`, the same
   table the API enforces for this token. While it loads, or if the API can't answer, the list
-  is empty (fail closed). Demo mode (no API) uses the role in the session token's claims.
+  is empty (fail closed).
 - Hide or show with `<RequirePermission permission="…" fallback={…}>`, and give nav items a
   `permission`. Never check a role in a component, and never read `publicMetadata` for access.
 - Pages under `/admin` are also refused on the server (`proxy.ts`) unless the token's role is a

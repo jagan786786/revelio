@@ -1,28 +1,8 @@
 import { toVariant } from "../catalogue/catalogue.mapper";
-import { sampleQuoteLines } from "../demo/demo-data";
 import { toRupees } from "../http/money";
 import type { ApiFairPrice } from "./pricing.api";
+import { FIXED_CHARGE_TEXTS, INSURANCE_TEXT, OPTIONAL_CHARGES } from "./charge-texts";
 import type { FairPrice, PriceLine } from "./pricing.types";
-
-/** Buyer-facing explanations, keyed by API component; ids match the demo quote's lines. */
-const LINE_FOR_COMPONENT: Record<string, string> = {
-  ex_showroom: "ex-showroom",
-  road_tax: "road-tax",
-  registration: "registration",
-  hsrp: "registration",
-  smart_card: "registration",
-  tcs: "tcs",
-  hypothecation: "hypothecation",
-};
-
-function explanationFor(component: string, basis: string): string {
-  if (component === "road_safety_cess") {
-    return "A one-time state cess collected with registration. It is the same at every showroom.";
-  }
-  const lineId = LINE_FOR_COMPONENT[component];
-  const template = sampleQuoteLines.find((line) => line.id === lineId);
-  return template?.explanation ?? basis;
-}
 
 /** Maps the API's answer onto the app's `FairPrice`, keeping the dealer add-ons at ₹0 fair. */
 export function toFairPrice(api: ApiFairPrice, pincode: string): FairPrice {
@@ -40,28 +20,19 @@ export function toFairPrice(api: ApiFairPrice, pincode: string): FairPrice {
       fairAmount: amount,
       bucket: "fixed",
       source: `${line.source} · ${line.basis}`,
-      explanation: explanationFor(line.component, line.basis),
+      explanation: FIXED_CHARGE_TEXTS[line.component] ?? line.basis,
     };
   });
 
-  const insuranceTemplate = sampleQuoteLines.find((line) => line.id === "insurance");
   const insuranceLine: PriceLine = {
     id: "insurance",
-    label: insuranceTemplate?.label ?? "Insurance",
+    ...INSURANCE_TEXT,
     dealerAmount: insuranceHigh,
     fairAmount: insuranceLow,
     fairHigh: insuranceHigh,
     bucket: "range",
     source: api.insurance.source,
-    explanation:
-      insuranceTemplate?.explanation ?? "Comprehensive insurance is a market price: shop around.",
-    whatToSay: insuranceTemplate?.whatToSay,
   };
-
-  // The API prices what the law and the manufacturer fix; dealer add-ons are refusable.
-  const optionalLines = sampleQuoteLines
-    .filter((line) => line.bucket === "optional")
-    .map((line) => ({ ...line, dealerAmount: 0, fairAmount: 0 }));
 
   return {
     variantId: api.variant.id,
@@ -74,7 +45,8 @@ export function toFairPrice(api: ApiFairPrice, pincode: string): FairPrice {
     fairHigh: toRupees(api.onRoad.highPaise),
     insuranceLow,
     insuranceHigh,
-    lines: [...fixedLines, insuranceLine, ...optionalLines],
-    sourceNote: `FairQuote API · ${api.location.locality}, ${api.location.rtoCode} · as of ${api.asOf}`,
+    lines: [...fixedLines, insuranceLine, ...OPTIONAL_CHARGES],
+    place: `${api.location.locality}, ${api.location.stateName}`,
+    sourceNote: `Prices for ${api.location.locality}, ${api.location.rtoCode ?? api.location.stateName} · as of ${api.asOf}`,
   };
 }

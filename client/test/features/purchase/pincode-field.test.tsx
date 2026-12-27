@@ -2,9 +2,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const nearest = vi.hoisted(() => vi.fn());
+vi.mock("@/features/account", () => ({ useAccount: () => ({ account: null }) }));
 vi.mock("@/services/fairquote", () => ({
   PINCODE_PATTERN: /^\d{6}$/,
-  findNearestPincode: nearest,
+  findNearestPlace: nearest,
 }));
 
 import { PincodeField } from "@/features/purchase/components/pincode-field";
@@ -51,7 +52,7 @@ describe("the pincode", () => {
     );
     nearest.mockResolvedValue(null);
     press();
-    expect(await screen.findByText(/don’t cover a pincode near you/)).toBeInTheDocument();
+    expect(await screen.findByText(/don’t know a pincode near you/)).toBeInTheDocument();
     expect(onChange).not.toHaveBeenCalled();
   });
 });

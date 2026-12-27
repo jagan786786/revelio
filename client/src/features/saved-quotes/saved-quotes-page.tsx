@@ -2,9 +2,6 @@
 
 import { parseAsInteger, parseAsString, useQueryStates } from "nuqs";
 
-import { NeedsLiveApi } from "@/components/shared/needs-live-api";
-import { PageHeader } from "@/components/shared/page-header";
-import { isLiveApi } from "@/services/fairquote";
 import { QuoteDetail } from "./components/quote-detail";
 import { QuoteList } from "./components/quote-list";
 
@@ -14,14 +11,6 @@ export function SavedQuotesPage() {
     { quote: parseAsString, version: parseAsInteger },
     { history: "push" },
   );
-  if (!isLiveApi()) {
-    return (
-      <>
-        <PageHeader title="Saved quotes" />
-        <NeedsLiveApi what="Saving quotes" />
-      </>
-    );
-  }
   return quote ? (
     <QuoteDetail
       key={quote}

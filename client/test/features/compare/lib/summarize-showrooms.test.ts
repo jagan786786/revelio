@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { cars, priceRangeOf, type Showroom, type ShowroomComparison } from "@/services/fairquote";
+import type { Showroom, ShowroomComparison } from "@/services/fairquote";
+import { priceRangeOf } from "@/services/fairquote/testing/sample-showrooms";
+import { cars } from "@/services/fairquote/testing/sample-pricing";
 import { summarizeShowrooms } from "@/features/compare/lib/summarize-showrooms";
 
 const showroom = (name: string, price: number, more: Partial<Showroom> = {}): Showroom => ({

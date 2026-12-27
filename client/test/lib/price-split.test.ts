@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { calculateFairPrice, getQuoteForVariant } from "@/services/fairquote";
+import {
+  calculateFairPrice,
+  getQuoteForVariant,
+} from "@/services/fairquote/testing/sample-pricing";
 import { splitFairPrice, splitQuote } from "@/lib/price-split";
 
 const amounts = (parts: ReturnType<typeof splitQuote>) =>

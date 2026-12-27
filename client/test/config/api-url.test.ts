@@ -3,8 +3,8 @@ import { PHASE_PRODUCTION_BUILD, PHASE_PRODUCTION_SERVER } from "next/constants"
 
 import { resolveApiUrl } from "@/config/api-url";
 
-const resolve = (url: string | undefined, more: { demo?: string; production?: boolean } = {}) =>
-  resolveApiUrl({ url, demo: more.demo, production: more.production ?? true });
+const resolve = (url: string | undefined, more: { production?: boolean } = {}) =>
+  resolveApiUrl({ url, production: more.production ?? true });
 
 describe("resolveApiUrl", () => {
   it("refuses a production build without the API's address", () => {
@@ -13,14 +13,12 @@ describe("resolveApiUrl", () => {
     }
   });
 
-  it("allows the demo in development, and in production only when asked for by name", () => {
-    expect(resolve(undefined, { production: false })).toBeNull();
-    expect(resolve(undefined, { demo: "true" })).toBeNull();
-    expect(() => resolve(undefined, { demo: "yes" })).toThrow(/is not set/);
+  it("uses the API on this computer in development", () => {
+    expect(resolve(undefined, { production: false })).toBe("http://localhost:8080");
   });
 
-  it("never mistakes a real address for the demo", () => {
-    expect(resolve("https://api.example.com/", { demo: "true" })).toBe("https://api.example.com");
+  it("takes the address without its trailing slash", () => {
+    expect(resolve("https://api.example.com/")).toBe("https://api.example.com");
   });
 
   it("refuses an address that can't work", () => {

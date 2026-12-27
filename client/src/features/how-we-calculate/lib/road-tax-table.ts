@@ -1,11 +1,6 @@
 /** Road tax by price slab, one column for each kind of buyer. */
 import { formatLakhs } from "@/lib/format";
-import {
-  OWNER_TYPES,
-  telanganaRules,
-  type OwnerType,
-  type RuleInForce,
-} from "@/services/fairquote";
+import { OWNER_TYPES, type OwnerType, type RuleInForce } from "@/services/fairquote";
 
 export type RoadTaxRow = { price: string; rates: Record<OwnerType, string> };
 
@@ -27,7 +22,7 @@ function isSlab({ component, conditions, charge, isException }: RuleInForce): bo
 }
 
 /**
- * The live rules as a table, plus every rule that doesn't fit one (waivers, fixed amounts, loan
+ * The rules as a table, plus every rule that doesn't fit one (waivers, fixed amounts, loan
  * only), to be listed in words. Nothing is dropped, and the order they arrive in doesn't matter.
  */
 export function roadTaxTable(rules: readonly RuleInForce[]) {
@@ -59,16 +54,3 @@ export function roadTaxTable(rules: readonly RuleInForce[]) {
     .map(({ price, rates }) => ({ price, rates }));
   return { rows, others: others.sort((a, b) => a.id - b.id) };
 }
-
-const percent = (rate: number) => `${String(Number((rate * 100).toFixed(2)))}%`;
-
-/** The demo's rules, when there is no API to ask. */
-export const demoRoadTaxRows = (): RoadTaxRow[] =>
-  telanganaRules.roadTaxSlabs.map(({ label, rates }) => ({
-    price: label,
-    rates: {
-      individual: percent(rates.individual),
-      individual_additional: percent(rates.individual_additional),
-      company: percent(rates.company),
-    },
-  }));

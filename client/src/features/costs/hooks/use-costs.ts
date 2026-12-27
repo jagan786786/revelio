@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { usePurchase, usePurchaseParams } from "@/features/purchase";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { costsQuery, isLiveApi, quoteTemplateQuery } from "@/services/fairquote";
+import { costsQuery, quoteTemplateQuery } from "@/services/fairquote";
 import { fuelOf, FUELS, type FuelKind } from "../lib/fuels";
 import { findProblems, startingInputs, toQuestion, type CostInputs } from "../lib/inputs";
 
@@ -17,12 +17,10 @@ const sameQuestion = (a: CostInputs, b: CostInputs) =>
  * range. Their own figures stay when that price arrives later.
  */
 export function useCosts() {
-  const live = isLiveApi();
   const current = usePurchase();
   const { fromAddress } = usePurchaseParams();
   const template = useQuery({
     ...quoteTemplateQuery({ ...current, ...fromAddress }),
-    enabled: live,
   });
   const fair = template.data?.fair;
   const [changes, setChanges] = useState<Partial<CostInputs>>({});
@@ -32,11 +30,10 @@ export function useCosts() {
   const asked = useDebouncedValue(inputs);
   // Neither what is on screen nor what is still to be asked may have a problem.
   const usable = (these: CostInputs) => Object.keys(findProblems(these)).length === 0;
-  const ready = live && usable(inputs) && usable(asked);
+  const ready = usable(inputs) && usable(asked);
   const answer = useQuery({ ...costsQuery(toQuestion(asked)), enabled: ready });
 
   return {
-    live,
     car: fair?.variant.name ?? null,
     inputs,
     problems,

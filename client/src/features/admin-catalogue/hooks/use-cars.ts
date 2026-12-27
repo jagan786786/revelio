@@ -12,7 +12,6 @@ import {
   adminTools,
   fairquoteKeys,
   forgetCachedVariants,
-  isLiveApi,
   type AdminCar,
   type CarChanges,
 } from "@/services/fairquote";
@@ -21,7 +20,7 @@ import { carChangesSchema, type CarChangesValues } from "../lib/schema";
 
 /** Every car, with search, hiding, and editing one. */
 export function useCars() {
-  const cars = useQuery({ ...adminCarsQuery(), enabled: isLiveApi() });
+  const cars = useQuery({ ...adminCarsQuery() });
   const [search, setSearch] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
 

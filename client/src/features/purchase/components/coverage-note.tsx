@@ -10,17 +10,9 @@ const SHOWN_CARS = 4;
 export function CoverageNote() {
   const { data } = useQuery(coverageQuery());
   if (!data) return null;
-  const { places } = data;
   const quoted = data.cars.filter((car) => car.quotes > 0);
-  if (places.total === 0) return null;
   return (
     <div className="mt-6 max-w-md space-y-1 text-center text-xs text-muted-foreground">
-      <p>
-        We cover {places.total} {places.total === 1 ? "pincode" : "pincodes"} so far
-        {places.examples.length > 0 &&
-          `, such as ${places.examples.map((p) => `${p.pincode} (${p.locality})`).join(", ")}`}
-        .
-      </p>
       {quoted.length > 0 ? (
         <p>
           Showroom quotes today:{" "}

@@ -2,7 +2,9 @@
 
 import { useQuery } from "@tanstack/react-query";
 
+import { canBePriced } from "./use-purchase";
 import {
+  isNotCovered,
   lowestPriced,
   showroomComparisonQuery,
   type FairPriceInput,
@@ -28,7 +30,7 @@ export type NearbyShowrooms = {
 export function useNearbyShowrooms(purchase: FairPriceInput | null): NearbyShowrooms {
   const query = useQuery({
     ...showroomComparisonQuery({ ...(purchase ?? NOTHING), radiusKm: RADIUS_KM }),
-    enabled: purchase !== null,
+    enabled: purchase !== null && canBePriced(purchase),
   });
   const retry = () => void query.refetch();
   if (!purchase) {
@@ -43,6 +45,9 @@ export function useNearbyShowrooms(purchase: FairPriceInput | null): NearbyShowr
       (lowest && `${lowest.name}${adjusted ? " (road tax adjusted for you)" : ""}`) ??
       (showrooms.length > 0 ? "No complete quote yet" : `No quotes within ${RADIUS_KM} km`);
     return { status: "ready", showrooms, lowest, note, retry };
+  }
+  if (isNotCovered(query.error)) {
+    return { status: "ready", showrooms: [], lowest: null, note: "No prices here yet", retry };
   }
   // A retry shows as loading, not as the old failure.
   return query.isError && !query.isFetching

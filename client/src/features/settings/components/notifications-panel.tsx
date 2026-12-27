@@ -29,12 +29,9 @@ const options: { key: keyof NotificationSettings; title: string; detail: string 
 export function NotificationsPanel({
   notifications,
   onSave,
-  live,
 }: {
   notifications: NotificationSettings;
   onSave: (notifications: NotificationSettings) => Promise<void>;
-  /** False on demo data, where nothing is sent. */
-  live: boolean;
 }) {
   const toggle = async (key: keyof NotificationSettings, value: boolean) => {
     try {
@@ -51,7 +48,6 @@ export function NotificationsPanel({
       icon={Bell}
       title="Notifications"
       description="Choose what we tell you about. Changes save straight away."
-      aside={live ? undefined : <Badge variant="muted">Demo</Badge>}
       bodyClassName="p-0 sm:p-0"
     >
       <ul className="divide-y">
@@ -81,9 +77,7 @@ export function NotificationsPanel({
         ))}
       </ul>
       <p className="border-t bg-muted/30 px-5 py-3 text-xs text-muted-foreground sm:px-6">
-        {live
-          ? "New quotes and enquiry updates appear under the bell at the top."
-          : "Your choices are saved now. Alerts start once live prices are available for your area."}
+        New quotes and enquiry updates appear under the bell at the top.
       </p>
     </SectionCard>
   );

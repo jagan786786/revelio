@@ -45,9 +45,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
             ))}
           </ul>
         </div>
-        <p className="relative text-xs text-white/55">
-          Prices for {siteConfig.region}, {siteConfig.state}.
-        </p>
+        <p className="relative text-xs text-white/55">Real prices for the place where you buy.</p>
       </aside>
       <main id="main" className="flex flex-col items-center justify-center px-4 py-10 sm:px-8">
         <div className="mb-8 flex items-center gap-2.5 lg:hidden">

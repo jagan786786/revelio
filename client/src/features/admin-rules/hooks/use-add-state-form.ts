@@ -20,7 +20,7 @@ export function useAddStateForm() {
         highPercent: Number(highPercent),
       }),
     {
-      success: (_, { name }) => `${name} added. Next: its road tax and registration rules.`,
+      success: (_, { name }) => `${name} is started. Next: its road tax and registration rules.`,
       changes: [adminKeys.rules, adminKeys.areas],
       onSuccess: () => form.reset(blank),
     },
@@ -28,6 +28,11 @@ export function useAddStateForm() {
   return {
     form,
     saving: save.isPending,
+    pick: ({ code, name }: { code: string; name: string }) => {
+      form.setValue("code", code, { shouldValidate: true });
+      form.setValue("name", name, { shouldValidate: true });
+      form.setFocus("lowPercent");
+    },
     onSubmit: form.handleSubmit((values) => save.mutate(values)),
   };
 }

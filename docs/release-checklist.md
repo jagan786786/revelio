@@ -8,7 +8,8 @@ else stays searchable and says that we don't cover it, without an amount.
 
 1. **Back up**, and restore that backup: `npm run db:backup`, `npm run db:verify-restore`
    ([operations.md](operations.md#backups)).
-2. **Migrate**: `npm run db:migrate`.
+2. **Migrate**: `npm run db:migrate`. It also loads the pincodes of ten states. A database that ever had the
+   old demo cars also needs `npm run db:retire-demo`, once.
 3. **API** (every process), then **app** ([operations.md](operations.md#releasing-with-more-than-one-api-process)). The app's build needs `NEXT_PUBLIC_FAIRQUOTE_API_URL`; without it the
    build stops. Between the two, buyers' pages keep working; admins can't add tax rules or confirm
    price files until they reload the new app.

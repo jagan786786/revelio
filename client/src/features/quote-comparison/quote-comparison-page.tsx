@@ -8,11 +8,10 @@ import { parseAsString, useQueryState } from "nuqs";
 
 import { CardSkeleton } from "@/components/shared/card-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
-import { NeedsLiveApi } from "@/components/shared/needs-live-api";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
-import { isLiveApi, quoteComparisonQuery } from "@/services/fairquote";
+import { quoteComparisonQuery } from "@/services/fairquote";
 import { ComparisonBoard } from "./components/comparison-board";
 import { parsePicks } from "./lib/picks";
 
@@ -22,10 +21,9 @@ export function QuoteComparisonPage() {
   const [address] = useQueryState("quotes", parseAsString);
   const picks = parsePicks(address);
   const enough = picks.length >= 2 && picks.length <= 4;
-  const live = isLiveApi();
   const { data, error, isPending } = useQuery({
     ...quoteComparisonQuery(sessionId, picks),
-    enabled: live && enough && Boolean(sessionId),
+    enabled: enough && Boolean(sessionId),
   });
   const back = (
     <Button asChild variant="outline">
@@ -44,11 +42,10 @@ export function QuoteComparisonPage() {
         description="Every charge side by side. Only complete, valid quotes for the same purchase are ranked."
         actions={back}
       />
-      {!live && <NeedsLiveApi what="Comparing quotes" />}
-      {live && (!enough || error) && (
+      {(!enough || error) && (
         <EmptyState icon={Scale} title="Nothing to compare" description={problem} action={back} />
       )}
-      {live && enough && isPending && <CardSkeleton label="Comparing your quotes…" rows={8} />}
+      {enough && isPending && <CardSkeleton label="Comparing your quotes…" rows={8} />}
       {data && <ComparisonBoard comparison={data} />}
     </>
   );

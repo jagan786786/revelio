@@ -6,7 +6,7 @@ import { NotificationsPanel } from "@/features/settings/components/notifications
 const all = { priceDrops: true, enquiryUpdates: true, weeklyDigest: true, whatsappTips: true };
 
 it("offers only the notifications that are really sent", () => {
-  render(<NotificationsPanel notifications={all} onSave={() => Promise.resolve()} live />);
+  render(<NotificationsPanel notifications={all} onSave={() => Promise.resolve()} />);
   const names = screen.getAllByRole("switch").map((item) => item.getAttribute("aria-labelledby"));
   expect(names).toEqual(["notify-priceDrops", "notify-enquiryUpdates"]);
 });

@@ -3,7 +3,7 @@ import { fairquoteKeys } from "../query-keys";
 import { getQuoteTemplate } from "./quote-audit.service";
 import { queryOptions } from "@tanstack/react-query";
 
-/** The starting quote for a car (live fair prices when the API is configured). */
+/** The starting quote for a car. */
 export const quoteTemplateQuery = (input: FairPriceInput) =>
   queryOptions({
     queryKey: fairquoteKeys.quoteTemplate(input),

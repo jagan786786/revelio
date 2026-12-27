@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { isLiveApi, variantsQuery, type FairPriceInput } from "@/services/fairquote";
+import { variantsQuery, type FairPriceInput } from "@/services/fairquote";
 import { useId } from "react";
 import { PincodeField } from "./pincode-field";
 
@@ -23,7 +23,7 @@ export function CarAndPlace({
   onChange: (change: Partial<FairPriceInput>) => void;
 }) {
   const id = useId();
-  const { data: variants = [] } = useQuery({ ...variantsQuery(), enabled: isLiveApi() });
+  const { data: variants = [] } = useQuery({ ...variantsQuery() });
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
       <div className="flex-1 space-y-1.5">

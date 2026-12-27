@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PINCODE_PATTERN } from "@/services/fairquote";
-import { useMyPincode } from "../hooks/use-my-pincode";
+import { useMyPlace } from "@/features/place";
 
 /**
  * A pincode, typed or found from where the buyer is. Applied once all six digits are there, so half
@@ -22,7 +22,7 @@ export function PincodeField({
 }) {
   const id = useId();
   const [draft, setDraft] = useState(pincode);
-  const { find, looking, problem } = useMyPincode((found) => {
+  const { find, looking, problem } = useMyPlace(({ pincode: found }) => {
     setDraft(found);
     if (found !== pincode) onChange(found);
   });

@@ -31,7 +31,7 @@ describe("readPreferences", () => {
       },
     };
     expect(readPreferences(tampered)).toEqual({
-      buying: { pincode: "500084", ownerType: "individual", payment: "loan", budgetLakh: null },
+      buying: { pincode: null, ownerType: "individual", payment: "loan", budgetLakh: null },
       notifications: { priceDrops: true, weeklyDigest: false, whatsappTips: false },
     });
   });

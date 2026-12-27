@@ -5,7 +5,6 @@ export type CarVariant = {
   variant: string;
   name: string;
   exShowroom: number;
-  /** From the API; the demo's cars don't say. */
   fuel?: (typeof FUELS)[number];
 };
 

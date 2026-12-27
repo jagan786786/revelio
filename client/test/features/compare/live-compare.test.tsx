@@ -1,4 +1,4 @@
-/** The Showrooms page with the live API: alert links, empty places and outages. */
+/** The Showrooms page: alert links, empty places and outages. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
@@ -9,8 +9,8 @@ import type { ComparisonParams, OfferStatus, Showroom } from "@/services/fairquo
 const api = vi.hoisted(() => ({ compare: vi.fn(), status: vi.fn() }));
 vi.mock("@/services/fairquote", async (original) => ({
   ...(await original<object>()),
-  isLiveApi: () => true,
   variantsQuery: () => ({ queryKey: ["variants"], queryFn: () => [thar] }),
+  statesQuery: () => ({ queryKey: ["states"], queryFn: () => states }),
   coverageQuery: () => ({ queryKey: ["coverage"], queryFn: () => coverage }),
   offerStatusQuery: (id: number) => ({ queryKey: ["status", id], queryFn: () => api.status(id) }),
   showroomComparisonQuery: (params: ComparisonParams) => ({
@@ -27,9 +27,14 @@ vi.mock("@/features/account", () => ({
 vi.mock("@/features/enquiries", () => ({ ContactShowroom: () => null }));
 
 import { ComparePage } from "@/features/compare/compare-page";
-import { FairQuoteApiError, priceRangeOf } from "@/services/fairquote";
+import { FairQuoteApiError } from "@/services/fairquote";
+import { priceRangeOf } from "@/services/fairquote/testing/sample-showrooms";
 
 const thar = { id: "thar-lx-4wd-at", name: "Mahindra Thar LX 4WD AT" };
+const states = [
+  { code: "TG", name: "Telangana", carsPriced: 13 },
+  { code: "OD", name: "Odisha", carsPriced: 0 },
+];
 const coverage = {
   places: { total: 4, examples: [{ pincode: "500084", locality: "Kondapur" }] },
   cars: [{ variantId: thar.id, name: thar.name, quotes: 3 }],
@@ -63,7 +68,7 @@ const open = (searchParams: string, onUrlUpdate = vi.fn()) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <NuqsTestingAdapter searchParams={searchParams} hasMemory onUrlUpdate={onUrlUpdate}>
-        <ComparePage initialData={null} />
+        <ComparePage />
       </NuqsTestingAdapter>
     </QueryClientProvider>,
   );
@@ -129,10 +134,7 @@ describe("nothing to compare", () => {
     api.compare.mockResolvedValue(board([]));
     open("?pincode=500201");
     expect(await screen.findByText("No checked quotes near you yet")).toBeInTheDocument();
-    expect(await screen.findByText(/We cover 4 pincodes so far/)).toHaveTextContent(
-      "500084 (Kondapur)",
-    );
-    expect(screen.getByText(/Showroom quotes today/)).toHaveTextContent("LX 4WD AT (3)");
+    expect(await screen.findByText(/Showroom quotes today/)).toHaveTextContent("LX 4WD AT (3)");
   });
 
   it("a place we don't cover: coverage, no amount and nothing to retry", async () => {
@@ -141,7 +143,9 @@ describe("nothing to compare", () => {
     );
     open("?pincode=110001");
     expect(await screen.findByText("We don’t cover this yet")).toBeInTheDocument();
-    expect(await screen.findByText(/We cover 4 pincodes/)).toBeInTheDocument();
+    expect(await screen.findByText(/Checked prices so far/)).toHaveTextContent(
+      "Checked prices so far: Telangana (13 cars).",
+    );
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/₹/);
   });
@@ -151,7 +155,7 @@ describe("nothing to compare", () => {
       new FairQuoteApiError("Something went wrong.", 503, undefined),
     );
     api.compare.mockResolvedValue(board([deccan]));
-    open("");
+    open("?pincode=500084");
     fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("heading", { name: "Deccan Auto" })).toBeInTheDocument();
   });

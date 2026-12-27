@@ -10,9 +10,8 @@ const settings = vi.hoisted(() => ({ account: null as object | null }));
 const checks = vi.hoisted(() => ({ latest: undefined as object | undefined }));
 vi.mock("@/services/fairquote", async (original) => ({
   ...(await original<object>()),
-  isLiveApi: () => true,
   auditQuote: api.audit,
-  variantsQuery: () => ({ queryKey: ["variants"], queryFn: () => [] }),
+  variantsQuery: () => ({ queryKey: ["variants"], queryFn: () => [{ id: "thar-lx-4wd-at" }] }),
   quoteTemplateQuery: (input: FairPriceInput) => ({
     queryKey: ["template", input],
     queryFn: () => api.template(input),
@@ -25,7 +24,7 @@ vi.mock("@/providers/quote-check-provider", () => ({
   useQuoteCheck: () => ({ saveQuoteCheck: api.save }),
 }));
 
-import { getQuoteForVariant } from "@/services/fairquote";
+import { getQuoteForVariant } from "@/services/fairquote/testing/sample-pricing";
 import { useQuoteChecker } from "@/features/quote-checker/hooks/use-quote-checker";
 
 const wrapper = ({ children }: { children: ReactNode }) => (
@@ -64,7 +63,10 @@ describe("useQuoteChecker", () => {
     checks.latest = { ...purchase, variantId: "creta-sx-o", variantName: "Creta" };
     rerender();
     await waitFor(() => expect(result.current.confirming).toBe(false));
-    expect(result.current.state.quote.fair).toMatchObject({ ...purchase, variantId: "creta-sx-o" });
+    expect(result.current.state.quote.fair).toMatchObject({
+      ...{ ...purchase, variantId: "creta-sx-o" },
+      pincode: "560034", // where they said they are, not where the check was
+    });
   });
 
   it("doesn't let settings that load late undo a choice", async () => {
@@ -100,6 +102,7 @@ describe("useQuoteChecker", () => {
     api.template.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     const { result } = renderHook(useQuoteChecker, { wrapper });
     expect(result.current.loading).toBe(true);
+    await waitFor(() => expect(api.template).toHaveBeenCalled());
     const { variantId, pincode, ownerType, payment } = result.current.state.quote.fair;
     await act(async () => answer(getQuoteForVariant(variantId, { pincode, ownerType, payment })));
     await waitFor(() => expect(result.current.loading).toBe(false));

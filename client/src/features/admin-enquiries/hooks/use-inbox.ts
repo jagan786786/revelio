@@ -6,7 +6,6 @@ import { useAdminMutation, usePagedList } from "@/features/admin-shell";
 import {
   adminInboxQuery,
   adminKeys,
-  isLiveApi,
   setEnquiryStatus,
   type AdminEnquiry,
   type CloseReason,
@@ -37,7 +36,6 @@ export function useInbox() {
   const status = search !== "" || filter === "all" ? null : filter;
   const inbox = usePagedList({
     ...adminInboxQuery({ status, search: search || null, showroomId: null }),
-    enabled: isLiveApi(),
   });
 
   // 409: another admin moved it first. The API's message says so, and the list reloads.

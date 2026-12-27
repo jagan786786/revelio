@@ -7,7 +7,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const listInbox = vi.hoisted(() => vi.fn());
 vi.mock("@/services/fairquote", async (original) => ({
   ...(await original<object>()),
-  isLiveApi: () => true,
   adminInboxQuery: (query: object) => ({
     queryKey: ["fairquote", "admin", "enquiries", query],
     queryFn: ({ pageParam }: { pageParam: string | null }) => listInbox(query, pageParam),

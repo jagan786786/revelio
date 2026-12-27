@@ -9,13 +9,14 @@
 
 import { useSyncExternalStore, type ReactNode } from "react";
 
-import { SESSION_COOKIE } from "./session";
+import { PLACE_COOKIE, SESSION_COOKIE } from "./session";
 
-const readRole = () =>
+const readCookie = (name: string) =>
   document.cookie
     .split("; ")
-    .find((entry) => entry.startsWith(`${SESSION_COOKIE}=`))
+    .find((entry) => entry.startsWith(`${name}=`))
     ?.split("=")[1] ?? null;
+const readRole = () => readCookie(SESSION_COOKIE);
 
 const never = () => () => undefined;
 /** undefined while the server's HTML is being taken over, as Clerk does before it has loaded. */
@@ -53,12 +54,39 @@ const PERSON = {
   externalAccounts: [],
   passwordEnabled: true,
   twoFactorEnabled: false,
-  unsafeMetadata: {},
-  update: () => Promise.resolve(),
+};
+
+/** Saved preferences last until the page is loaded again; the place also after that, in its cookie. */
+type Metadata = { preferences?: { buying?: { pincode?: string | null } } };
+type Person = typeof PERSON & {
+  unsafeMetadata: Metadata;
+  update: (change: { unsafeMetadata?: Metadata }) => Promise<void>;
+};
+let person: Person | null = null;
+const listeners = new Set<() => void>();
+const update: Person["update"] = ({ unsafeMetadata }) => {
+  if (unsafeMetadata) {
+    const pincode = unsafeMetadata.preferences?.buying?.pincode;
+    if (pincode) document.cookie = `${PLACE_COOKIE}=${pincode}; path=/`;
+    person = { ...PERSON, unsafeMetadata, update };
+    for (const tell of listeners) tell();
+  }
+  return Promise.resolve();
+};
+const readPerson = (): Person => {
+  const pincode = readCookie(PLACE_COOKIE);
+  const unsafeMetadata = pincode ? { preferences: { buying: { pincode } } } : {};
+  person ??= { ...PERSON, unsafeMetadata, update };
+  return person;
+};
+const listen = (tell: () => void) => {
+  listeners.add(tell);
+  return () => listeners.delete(tell);
 };
 export function useUser() {
   const role = useRole();
-  return { isLoaded: role !== undefined, user: role ? PERSON : null };
+  const user = useSyncExternalStore<Person | null>(listen, readPerson, () => null);
+  return { isLoaded: role !== undefined, user: role ? user : null };
 }
 
 const nothing = () => ({});

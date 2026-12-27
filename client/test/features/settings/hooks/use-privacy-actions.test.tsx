@@ -25,13 +25,11 @@ vi.mock("@/lib/user-storage", async (original) => ({
 vi.mock("@/services/fairquote", () => ({
   closeMyAccount: () => (order.push("close-at-api"), Promise.resolve()),
   exportMyData: () => Promise.resolve(null),
-  isLiveApi: () => true,
 }));
 
 describe("usePrivacyActions", () => {
   it("closes the account at the API (soft delete + lock), never deleting the Clerk user", async () => {
     const { result } = renderHook(() => usePrivacyActions({} as Account));
-    expect(result.current.canClose).toBe(true);
     await act(() => result.current.deleteAccount());
     expect(order).toEqual(["close-at-api", "wipe-browser", "sign-out"]);
     expect(deleted.clerkUser).toBe(false);

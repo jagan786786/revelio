@@ -402,6 +402,20 @@ worked in, the showroom as it is now stays the best we can say.
 | A shutdown tells the jobs to end, and waits for them before it closes the database              | They were cut off, and the market comparison then stood still for an hour                                                                         |
 | Large repositories stay as they are (FQ-G08)                                                    | Size alone isn't a fault. Splitting them changes much and fixes nothing that anybody noticed. Split one when a change to it is hard               |
 
+### 20. Anywhere in ten states, and nothing made up (December 2026)
+
+| Decision                                                                                | Why                                                                                                               |
+| --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| A buyer says where they are before a page about buying opens                            | Tax, fees and showrooms depend on it. A default place answered for Hyderabad whoever asked                        |
+| The app has no sample prices: the demo mode is gone, and made-up data is for tests only | A made-up price looks like a real one. An empty page is honest                                                    |
+| Pincodes come with the code (`data/places`), loaded by `db:migrate`                     | Every database needs them, nobody can type 12,000, and a service that finds them would learn where our buyers are |
+| Loading adds what is missing and changes nothing                                        | Staff correct names and positions, and give pincodes their RTO; a release must not undo that                      |
+| A pincode may have no RTO: then the state's own rules apply                             | Road tax is the same all over most states. Where a rule is for one RTO only, we say that we can't price it        |
+| A wrong position is left out, not guessed                                               | "Use my current location" would lead somebody to the wrong state's taxes                                          |
+| Showrooms, private offers and alerts stay inside the buyer's state                      | Across a border another state's tax applies, and the prices can't be compared                                     |
+| The chosen place wins over the place of the last price check                            | Somebody who moves changes it once                                                                                |
+| Old demo rows are withdrawn (`db:retire-demo`), not deleted                             | We never delete                                                                                                   |
+
 ## Checklist for new backend code
 
 Ask these before opening a PR:

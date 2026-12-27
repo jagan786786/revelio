@@ -65,6 +65,8 @@ export const routes = {
   testDrives: "/test-drives",
   notifications: "/notifications",
   home: "/",
+  /** Where the buyer is; leads here from the top bar. */
+  location: "/location",
   quoteChecker: "/quote-checker",
   calculator: "/calculator",
   compare: "/compare",

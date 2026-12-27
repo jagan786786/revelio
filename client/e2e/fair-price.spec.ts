@@ -1,6 +1,10 @@
 import { expect, test } from "./fixtures";
 
-test.beforeEach(({ page }) => page.goto("/calculator"));
+test.beforeEach(async ({ page }) => {
+  await page.goto("/calculator");
+  await page.getByRole("combobox", { name: "Car and variant" }).click();
+  await page.getByRole("option", { name: /Thar/ }).click();
+});
 
 test("prices a car, to the rupee worked out by hand", async ({ page }) => {
   // No price of our own before the buyer asks.
@@ -15,11 +19,11 @@ test("prices a car, to the rupee worked out by hand", async ({ page }) => {
   await expect(page.getByText("₹18,52,150").first()).toBeVisible();
 });
 
-test("says where we have prices when a pincode isn't covered", async ({ page }) => {
+test("says where we have prices when a pincode has none", async ({ page }) => {
   await page.getByLabel("Showroom pincode").fill("110001");
   await page.getByRole("button", { name: "Calculate fair price" }).click();
   await expect(page.getByText("We don’t cover this yet")).toBeVisible();
-  await expect(page.getByText(/We cover \d+ pincodes so far/)).toBeVisible();
+  await expect(page.getByText(/Checked prices so far: Telangana/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
 

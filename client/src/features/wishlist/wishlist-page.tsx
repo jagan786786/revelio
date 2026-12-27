@@ -6,7 +6,6 @@ import Link from "next/link";
 import { CardSkeleton } from "@/components/shared/card-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LoadMore } from "@/components/shared/load-more";
-import { NeedsLiveApi } from "@/components/shared/needs-live-api";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
@@ -15,20 +14,18 @@ import { routes } from "@/config/navigation";
 import { formatRupees } from "@/lib/format";
 import { boughtAs } from "@/lib/owner-type";
 import { purchaseHref } from "@/lib/purchase-link";
-import { isLiveApi, type WishlistItem } from "@/services/fairquote";
+import { type WishlistItem } from "@/services/fairquote";
 import { useWishlist } from "./hooks/use-wishlist";
 
 export function WishlistPage() {
   const { items, loaded, failed, retry, more, save, remove, busy } = useWishlist();
-  const live = isLiveApi();
   return (
     <>
       <PageHeader
         title="Shortlist"
         description="Cars you’re thinking about. Turn alerts on to hear when a showroom near you quotes less."
       />
-      {!live && <NeedsLiveApi what="The shortlist" />}
-      {live && !loaded && !failed && <CardSkeleton label="Loading your shortlist…" rows={3} />}
+      {!loaded && !failed && <CardSkeleton label="Loading your shortlist…" rows={3} />}
       {failed && !loaded && (
         <EmptyState
           icon={RefreshCw}

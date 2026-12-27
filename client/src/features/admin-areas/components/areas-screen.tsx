@@ -152,13 +152,13 @@ function PincodeList({ state }: { state: AreasState }) {
 }
 
 function RtoForm({ state }: { state: AreasState }) {
-  const { rtoForm: form, editingRto, savingRto, onSaveRto, stopEditingRto, states, rtos } = state;
+  const { rtoForm: form, editingRto, savingRto, onSaveRto, stopEditingRto, rtos } = state;
   const { control } = form;
   return (
     <SectionCard
       icon={Landmark}
       title={editingRto ? `Edit ${editingRto}` : "RTOs"}
-      description={`For ${states.map((s) => `${s.name} (${s.code})`).join(", ") || "the states we have tax rules for"}. Open another state on Tax and insurance first.`}
+      description="The office that registers a car. A showroom needs the RTO of its pincode, and so does a rule for one RTO only."
     >
       <Form {...form}>
         <form

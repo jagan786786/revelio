@@ -9,6 +9,12 @@ const fairquoteBoundary = {
   message: "Import FairQuote data through @/services/fairquote.",
 };
 
+/** Made-up cars and prices are for tests: nothing a buyer sees may come from there. */
+const testDataBoundary = {
+  group: ["**/testing/*"],
+  message: "Test data stays out of the app.",
+};
+
 export default tseslint.config(
   // backend/ is a separate Node package with its own ESLint config.
   { ignores: [".next", "out", "next-env.d.ts", "backend"] },
@@ -38,6 +44,7 @@ export default tseslint.config(
         {
           patterns: [
             fairquoteBoundary,
+            testDataBoundary,
             {
               group: ["@/features/*/*"],
               message:
@@ -64,6 +71,7 @@ export default tseslint.config(
         {
           patterns: [
             fairquoteBoundary,
+            testDataBoundary,
             {
               group: ["@/features", "@/features/*", "@/app/*"],
               message:
@@ -74,5 +82,6 @@ export default tseslint.config(
       ],
     },
   },
+  { files: ["src/**/testing/**"], rules: { "no-restricted-imports": "off" } },
   eslintPluginPrettier,
 );

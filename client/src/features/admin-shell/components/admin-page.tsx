@@ -7,7 +7,6 @@ import { CardSkeleton } from "@/components/shared/card-skeleton";
 import { PageHeader } from "@/components/shared/page-header";
 import { RequirePermission } from "@/features/account";
 import type { Permission } from "@/lib/permissions";
-import { isLiveApi } from "@/services/fairquote";
 
 /** An admin screen: title, permission check, and the live API it needs. */
 export function AdminPage({
@@ -33,13 +32,7 @@ export function AdminPage({
           </AccessDeniedCard>
         }
       >
-        {isLiveApi() ? (
-          <div className="space-y-6">{children}</div>
-        ) : (
-          <AccessDeniedCard title="Needs the FairQuote API">
-            Connect the API (NEXT_PUBLIC_FAIRQUOTE_API_URL) to use this page.
-          </AccessDeniedCard>
-        )}
+        <div className="space-y-6">{children}</div>
       </RequirePermission>
     </>
   );

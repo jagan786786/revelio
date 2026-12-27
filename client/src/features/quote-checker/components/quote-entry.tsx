@@ -44,7 +44,7 @@ type QuoteEntryProps = {
   loading?: boolean;
   onAmountChange: (lineId: string, amount: number) => void;
   onConfirm: () => void;
-  /** The cars to choose from (the API's catalogue when live). */
+  /** The cars to choose from. */
   variants: CarVariant[];
   /** True while the audit is running. */
   confirming?: boolean;
@@ -78,7 +78,7 @@ export function QuoteEntry({
           id="quote-car"
           icon={CarFront}
           title="Which car is on the quote?"
-          description="We’ve filled in a typical Hyderabad quote. Replace each amount with your dealer’s."
+          description="We’ve filled in the fair amounts. Replace each one with your dealer’s."
         >
           <Select value={quote.fair.variantId} onValueChange={onVariantChange}>
             <SelectTrigger aria-label="Car and variant" className="h-11">
@@ -108,12 +108,12 @@ export function QuoteEntry({
             />
           </div>
           <p className="mt-3 text-xs text-muted-foreground">
-            For pincode {quote.fair.pincode}.{" "}
+            For pincode {quote.fair.pincode || "—"}.{" "}
             <Link
-              href={`${routes.settings}?tab=buying`}
+              href={routes.location}
               className="text-primary underline-offset-2 hover:underline"
             >
-              Change it in Settings
+              Change your location
             </Link>
           </p>
         </SectionCard>

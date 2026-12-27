@@ -11,7 +11,7 @@ import { setStorageOwner } from "@/lib/user-storage";
 import { usePriceHistory } from "@/providers/price-history";
 import { useQuoteCheck } from "@/providers/quote-check-provider";
 import { useWorkspace } from "@/providers/workspace-store";
-import { closeMyAccount, exportMyData, isLiveApi } from "@/services/fairquote";
+import { closeMyAccount, exportMyData } from "@/services/fairquote";
 
 function downloadJson(data: unknown, filename: string) {
   const url = URL.createObjectURL(
@@ -81,8 +81,6 @@ export function usePrivacyActions(account: Account) {
   return {
     historyCount: history.length,
     busy,
-    /** Accounts are closed (soft delete + lock) by the API; the demo has none. */
-    canClose: isLiveApi(),
     download,
     clearHistory,
     deleteAccount,

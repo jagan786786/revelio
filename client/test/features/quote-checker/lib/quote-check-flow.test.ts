@@ -1,9 +1,22 @@
 import { describe, expect, it } from "vitest";
 
-import { getQuoteForVariant } from "@/services/fairquote";
-import { initialState, reducer, type Action } from "@/features/quote-checker/lib/quote-check-flow";
+import { getQuoteForVariant } from "@/services/fairquote/testing/sample-pricing";
+import {
+  initialState as blank,
+  reducer,
+  type Action,
+  type State,
+} from "@/features/quote-checker/lib/quote-check-flow";
+
+/** The page once the first car's fair amounts are here. */
+const initialState: State = { stage: "entry", quote: getQuoteForVariant(), typed: {} };
 
 describe("quote check flow", () => {
+  it("starts with nothing: no car, no place and no amount", () => {
+    expect(blank.quote.lines).toEqual([]);
+    expect(blank.quote.fair).toMatchObject({ variantId: "", pincode: "", fairLow: 0 });
+  });
+
   it("edits an amount, confirms with the audited quote, and goes back to editing", () => {
     const line = initialState.quote.lines[0]!;
     const edited = reducer(initialState, { type: "amountChanged", lineId: line.id, amount: 123 });
@@ -62,7 +75,9 @@ describe("quote check flow", () => {
       purchase: { ownerType: "individual_additional" },
     });
     expect(second.quote.fair.ownerType).toBe("individual_additional");
-    expect(second.quote.lines.find((line) => line.id === "road-tax")).toMatchObject({
+    const template = getQuoteForVariant(undefined, { ownerType: "individual_additional" });
+    const priced = reducer(second, { type: "templateLoaded", quote: template });
+    expect(priced.quote.lines.find((line) => line.id === "road-tax")).toMatchObject({
       dealerAmount: 305_000,
       fairAmount: 305_000,
     });
@@ -84,11 +99,11 @@ describe("quote check flow", () => {
     }
   });
 
-  it("prices a cash purchase in another pincode, without the loan's fee", () => {
+  it("asks about a cash purchase in another pincode, with no amount left from the last one", () => {
     const purchase = { pincode: "560034", payment: "cash" as const };
     const { quote } = reducer(initialState, { type: "purchaseChanged", purchase });
     expect(quote.fair).toMatchObject({ ...purchase, ownerType: "individual" });
-    expect(quote.lines.find((line) => line.id === "hypothecation")?.fairAmount).toBe(0);
+    expect(quote.lines).toEqual([]);
     // Another car keeps the purchase.
     const other = reducer(
       { stage: "entry", quote, typed: {} },
@@ -103,7 +118,14 @@ describe("quote check flow", () => {
     const purchase = { ...fair, payment: "cash" as const };
     const { quote } = reducer(typed, { type: "purchaseCarried", purchase });
     expect(quote.fair).toMatchObject({ variantId: "thar-lx-4wd-at", ownerType: "company" });
-    expect(quote.lines.find((line) => line.id === "handling")?.dealerAmount).toBe(9);
+    const template = getQuoteForVariant("thar-lx-4wd-at", {
+      ...{ ownerType: "company", payment: "cash" },
+    });
+    const priced = reducer(
+      { stage: "entry", quote, typed: { handling: 9 } },
+      { type: "templateLoaded", quote: template },
+    );
+    expect(priced.quote.lines.find((line) => line.id === "handling")?.dealerAmount).toBe(9);
     const untouched = reducer(initialState, { type: "purchaseCarried", purchase });
     expect(untouched.quote.fair).toMatchObject({ variantId: "creta-sx-o", payment: "cash" });
   });

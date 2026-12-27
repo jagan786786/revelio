@@ -59,7 +59,6 @@ export default function config(phase: string): NextConfig {
   if (phase === PHASE_PRODUCTION_BUILD && !process.argv.includes("typegen")) {
     resolveApiUrl({
       url: process.env.NEXT_PUBLIC_FAIRQUOTE_API_URL,
-      demo: process.env.NEXT_PUBLIC_FAIRQUOTE_DEMO,
       production: true,
     });
   }

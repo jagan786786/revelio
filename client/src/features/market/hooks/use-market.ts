@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 import {
   dealerAccuracyQuery,
   insuranceComparisonQuery,
-  isLiveApi,
   marketCitiesQuery,
   marketTrendQuery,
   variantsQuery,
@@ -18,10 +17,9 @@ import { useMarketFilters } from "./use-market-filters";
 
 /** Reads what the market page shows. */
 export function useMarket() {
-  const live = isLiveApi();
   const filters = useMarketFilters();
-  const cities = useQuery({ ...marketCitiesQuery(), enabled: live });
-  const variants = useQuery({ ...variantsQuery(), enabled: live });
+  const cities = useQuery({ ...marketCitiesQuery() });
+  const variants = useQuery({ ...variantsQuery() });
 
   // A city we don't cover (an old link) counts as none chosen.
   const city = cities.data?.find((one) => one.id === filters.city) ?? cities.data?.[0] ?? null;
@@ -34,7 +32,7 @@ export function useMarket() {
     metric: filters.metric,
   };
   const params: TrendParams = { ...about, ...lastMonths(Number(filters.months)) };
-  const enabled = live && city !== null;
+  const enabled = city !== null;
   const trend = useQuery({ ...marketTrendQuery(params), enabled });
   const years = useQuery({ ...marketTrendQuery({ ...about, ...lastMonths(36) }), enabled });
   const insurance = useQuery({
@@ -44,7 +42,6 @@ export function useMarket() {
   const accuracy = useQuery({ ...dealerAccuracyQuery(about.city), enabled });
 
   return {
-    live,
     filters,
     cities: cities.data ?? [],
     citiesFailed: cities.isError,

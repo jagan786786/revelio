@@ -57,7 +57,7 @@ export function RuleChangeForm({ rule, onDone }: { rule: TaxRule; onDone: () => 
           control={control}
           name="issuingAuthority"
           label="Issued by"
-          placeholder="Transport Department, Government of Telangana"
+          placeholder="Transport Department, Government of Odisha"
           className="sm:col-span-2"
         />
         <TextField

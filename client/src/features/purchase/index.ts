@@ -3,7 +3,7 @@
  * and the showrooms near them for it. Every screen reads it from here, so they answer for the
  * same purchase. Links carry it with `purchaseHref` (lib/purchase-link).
  */
-export { usePurchase } from "./hooks/use-purchase";
+export { canBePriced, usePurchase } from "./hooks/use-purchase";
 export { usePurchaseParams } from "./hooks/use-purchase-params";
 export { useNearbyShowrooms, type NearbyShowrooms } from "./hooks/use-nearby-showrooms";
 export { PincodeField } from "./components/pincode-field";
