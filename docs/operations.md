@@ -167,9 +167,13 @@ checks the address and number, and saves; then another confirms.
 - They fill themselves: from approved quotes, and from purchases that an admin approved. After migration 0025 the first
   start of the API brings in all earlier quotes; that can take a few minutes. Until five dealers have a quote for the
   same car, city, buyer and payment in a month, the page says "Not enough data yet". That is right, not broken.
-- **Paid prices** (admin): compare the invoice with the amounts, type the invoice number, and tick "The quote is this
+- **Paid prices** (admin): compare the invoice with the amounts, type the number and the date that are on the
+  invoice (not what the buyer said), and tick "The quote is this
   showroom's too" only if you saw that. "It matches the invoice" makes it count; "Reject" is
   final for that one, the buyer reads your reason and may send another.
+- After migration 0026, purchases that were approved before wait under "To be checked" again: read the date on their invoice.
+- A month can be gone for a few seconds after you review or withdraw something in it: it is being worked out again. If it
+  stays away, look at the outbox (`fairquote_outbox_*` in the metrics).
 - **Unusual prices** (admin): look at the proforma. "Leave it out" only takes it out of the figures; buyers still see the
   quote. If the quote is wrong, correct it on Showroom quotes.
 - The insurance range needs the cover, years and add-ons on each quote (Showroom quotes → What the insurance covers).

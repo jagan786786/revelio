@@ -7,18 +7,12 @@
  * second reads what the first one left.
  */
 import type { PoolClient } from "pg";
-import {
-  CITY_SQL,
-  type MarketRecord,
-  type MarketSourceRef,
-} from "../../../shared/domain/market-source.js";
+import { CITY_SQL, type MarketRecord } from "../../../shared/domain/market-source.js";
 import { observe, type Completeness } from "../engine/eligibility.js";
 import { monthOf } from "../engine/months.js";
 import type { MonthKey, Observation, Origin } from "../models/market.model.js";
 import { rebuildMonths } from "./aggregate.pg-repository.js";
 
-const SQL_LOCK_SOURCE = `
-  SELECT pg_advisory_xact_lock(hashtextextended('market-source:' || $1 || ':' || $2, 0))`;
 /** Shared: many observations of one showroom or RTO at once, but none while it is relabelled. */
 const SQL_SHARE = `SELECT pg_advisory_xact_lock_shared(hashtextextended($1, 0))`;
 const SQL_ALONE = `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`;
@@ -34,6 +28,9 @@ const SQL_KNOWN = `
     FROM market_observations
    WHERE source_type = $1 AND source_id = ANY ($2::text[])
    ORDER BY source_id <> $3, dealer_id IS NULL, source_version LIMIT 1`;
+const SQL_ORIGIN = `
+  SELECT rto_code AS "rtoCode", dealer_id AS "dealerId", dealer_certain AS "dealerCertain"
+    FROM market_origins WHERE source_type = $1 AND source_id = $2`;
 const SQL_CITY = `SELECT ${CITY_SQL} AS city FROM rtos r WHERE r.code = $1`;
 /** Asked for before that day: they had it then. */
 const HAD_IT = (day: string) => `(b.created_at AT TIME ZONE 'Asia/Kolkata')::date <= ${day}`;
@@ -67,9 +64,9 @@ const SQL_STORE = `
   INSERT INTO market_observations AS o (source_type, source_id, source_version, ${DETAILS.join(", ")})
   VALUES ($1, $2, $3, ${DETAILS.map((_, n) => `$${String(n + 4)}`).join(", ")})
   ON CONFLICT (source_type, source_id, source_version) DO UPDATE
-     SET is_current = true, recorded_at = now(),
+     SET is_current = true, is_stale = false, recorded_at = now(),
          (${DETAILS.join(", ")}) = ROW(${of("EXCLUDED")})
-   WHERE NOT o.is_current OR (${of("o")}) IS DISTINCT FROM (${of("EXCLUDED")})`;
+   WHERE NOT o.is_current OR o.is_stale OR (${of("o")}) IS DISTINCT FROM (${of("EXCLUDED")})`;
 // A buyer took it back: the amounts of its earlier versions go as well, and what a flag said of them.
 const SQL_BLANK = `
   UPDATE market_observations
@@ -90,9 +87,6 @@ const SQL_LINK = `
 const SQL_MISPLACED = `
   SELECT DISTINCT ${KEY} FROM market_observations WHERE rto_code = $1 AND city <> $2`;
 const SQL_RELOCATE = `UPDATE market_observations SET city = $2 WHERE rto_code = $1 AND city <> $2`;
-
-export const lockSource = ({ sourceType, sourceId }: MarketSourceRef, client: PoolClient) =>
-  client.query(SQL_LOCK_SOURCE, [sourceType, sourceId]);
 
 const inOrder = (names: string[]) => [...new Set(names)].sort();
 async function lockAll(client: PoolClient, sql: string, names: string[]): Promise<void> {
@@ -138,7 +132,7 @@ export async function project(client: PoolClient, seen: readonly Read[]): Promis
   return months.length > 0;
 }
 
-/** Whose showroom it was and where: as first recorded, so that no later owner or address takes it over. */
+/** Whose showroom it was and where: as first recorded, else as it was when it was reviewed, so that no later owner or address takes it over. */
 async function originOf(
   client: PoolClient,
   { sourceType, sourceId, replacesId, rtoCode, dealerId, showroomId, observedOn }: MarketRecord,
@@ -146,7 +140,9 @@ async function originOf(
   const ids = [sourceId, ...(replacesId === null ? [] : [replacesId])];
   type Known = Omit<Origin, "city">;
   const values = [sourceType, ids, sourceId];
-  const known = (await client.query<Known>(SQL_KNOWN, values)).rows[0];
+  const known =
+    (await client.query<Known>(SQL_KNOWN, values)).rows[0] ??
+    (await client.query<Known>(SQL_ORIGIN, [sourceType, sourceId])).rows[0];
   if (known?.dealerId) return known;
   const place = known?.rtoCode ?? rtoCode;
   if (dealerId !== null) return { rtoCode: place, dealerId, dealerCertain: true };

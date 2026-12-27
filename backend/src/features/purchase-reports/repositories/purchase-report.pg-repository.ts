@@ -99,13 +99,29 @@ const SQL_WITHDRAW_ALL = `
    WHERE user_id = $1 AND withdrawn_at IS NULL RETURNING id, version`;
 
 const SQL_LOCK = `
-  SELECT user_id AS owner, status, version, withdrawn_at IS NOT NULL AS withdrawn
+  SELECT user_id AS owner, showroom_id AS "showroomId", status, version, withdrawn_at IS NOT NULL AS withdrawn
     FROM purchase_reports WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`;
 const SQL_DECIDE = `
   UPDATE purchase_reports
      SET status = $2, reason = $3, reviewed_by = $4, reviewed_at = now(), version = version + 1,
-         invoice_key = $5, quote_confirmed = $6
+         invoice_key = $5, quote_confirmed = $6, invoice_date = $7
    WHERE id = $1 RETURNING version`;
+
+// Whoever approves the same number at the same time waits, and then finds the first one.
+const SQL_LOCK_INVOICE = `SELECT pg_advisory_xact_lock(hashtextextended('invoice:' || $1, 0))`;
+/** Invoice numbers start again each April. */
+const YEAR = (day: string) => `extract(year FROM ${day} - interval '3 months')`;
+// All showrooms of a dealer number their invoices together.
+const SQL_COUNTED_BEFORE = `
+  SELECT 1 FROM purchase_reports r
+   WHERE r.invoice_key = $1 AND ${YEAR("r.invoice_date")} = ${YEAR("$2::date")} AND r.id <> $4
+     AND r.status = 'approved' AND r.withdrawn_at IS NULL AND r.deleted_at IS NULL
+     AND (r.showroom_id = $3 OR r.showroom_id IN (
+           SELECT other.showroom_id FROM dealer_branches mine
+             JOIN dealer_branches other
+               ON other.dealer_id = mine.dealer_id AND other.status = 'approved'
+            WHERE mine.showroom_id = $3 AND mine.status = 'approved'))
+   LIMIT 1`;
 
 const UNIQUE_VIOLATION = "23505";
 const INVOICE_ONCE = "purchase_reports_invoice_once_idx";
@@ -163,8 +179,9 @@ export class PostgresPurchaseReportRepository implements PurchaseReportRepositor
       ]);
       if (!rows[0]) return false;
       if (rows[0].withdrawn) return true;
-      await announce(client, reportId, await versionAfter(client, SQL_WITHDRAW, [reportId]));
+      const version = await versionAfter(client, SQL_WITHDRAW, [reportId]);
       await this.forget(client, [reportId]);
+      await announce(client, reportId, version);
       return true;
     });
   }
@@ -191,6 +208,7 @@ export class PostgresPurchaseReportRepository implements PurchaseReportRepositor
     return withOpenAccount(this.pool, by, async (client) => {
       type Locked = {
         owner: string;
+        showroomId: string;
         status: PurchaseReportStatus;
         version: number;
         withdrawn: boolean;
@@ -202,11 +220,23 @@ export class PostgresPurchaseReportRepository implements PurchaseReportRepositor
         return "moved";
       }
       if (this.secondPerson && decision === "approved" && found.owner === by) return "own_entry";
+      const invoice =
+        input.decision === "approved"
+          ? { key: invoiceKey(input.invoiceNo), date: input.invoiceDate }
+          : { key: null, date: null };
+      if (invoice.key !== null) {
+        await client.query(SQL_LOCK_INVOICE, [invoice.key]);
+        const values = [invoice.key, invoice.date, found.showroomId, reportId];
+        if (((await client.query(SQL_COUNTED_BEFORE, values)).rowCount ?? 0) > 0) {
+          return "invoice_counted";
+        }
+      }
       const version = await versionAfter(client, SQL_DECIDE, [
-        ...[reportId, decision, reason, by],
-        input.decision === "approved" ? invoiceKey(input.invoiceNo) : null,
-        input.decision === "approved" && input.quoteConfirmed,
+        ...[reportId, decision, reason, by, invoice.key],
+        ...[input.decision === "approved" && input.quoteConfirmed, invoice.date],
       ]);
+      // Before its invoice is free for another: the two may never count together.
+      if (decision === "rejected") await this.forget(client, [reportId]);
       await recordActivity(client, {
         by,
         action: `purchase_report.${decision}`,
@@ -262,9 +292,9 @@ export async function withdrawPurchasesOfClosedAccount(
   forget: ForgetPurchases,
 ): Promise<void> {
   const { rows } = await client.query<{ id: string; version: number }>(SQL_WITHDRAW_ALL, [userId]);
-  for (const { id, version } of rows) await announce(client, id, version);
   await forget(
     client,
     rows.map((row) => row.id),
   );
+  for (const { id, version } of rows) await announce(client, id, version);
 }

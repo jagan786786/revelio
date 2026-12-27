@@ -33,7 +33,7 @@ export class InvoiceCountedError extends DomainError {
   readonly code = "invoice_counted";
   readonly status = 409;
   constructor() {
-    super("This invoice of this showroom counts already, on another purchase. Reject this one.");
+    super("This invoice of this dealer counts already, on another purchase. Reject this one.");
   }
 }
 export class OwnPurchaseError extends DomainError {

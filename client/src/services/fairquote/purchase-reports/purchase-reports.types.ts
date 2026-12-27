@@ -49,6 +49,8 @@ export type PurchaseDecision =
       expectedVersion: number;
       /** As on the invoice: one invoice counts once. */
       invoiceNo: string;
+      /** Read on the invoice, not taken from what the buyer said. */
+      invoiceDate: string;
       /** The quote is from the showroom on the invoice. Without it, it says nothing about them. */
       quoteConfirmed: boolean;
     }

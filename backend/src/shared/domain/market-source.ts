@@ -24,15 +24,54 @@ export const marketSourceChangedEvent = z.object({
   version: z.number().int().positive(),
 });
 
-/** On the transaction of the change: it was reviewed, corrected or withdrawn. */
-export const announceMarketSource = (
+const SQL_LOCK_SOURCE = `
+  SELECT pg_advisory_xact_lock(hashtextextended('market-source:' || $1 || ':' || $2, 0))`;
+/** Whoever changes a source, and whoever works it into the figures, take turns. */
+export const lockMarketSource = ({ sourceType, sourceId }: MarketSourceRef, client: PoolClient) =>
+  client.query(SQL_LOCK_SOURCE, [sourceType, sourceId]);
+
+// Not one that has caught up already: a purchase that is taken back does so on this transaction.
+const SQL_STALE = `
+  UPDATE market_observations SET is_stale = true
+   WHERE source_type = $1 AND source_id = $2 AND is_current AND (source_version < $3 OR $4)`;
+/** `day`: when it was quoted or bought. The dealer had asked for the showroom by then: certain. */
+const originSql = (type: MarketSourceType, table: string, day: string) => `
+  INSERT INTO market_origins (source_type, source_id, rto_code, dealer_id, dealer_certain)
+  SELECT '${type}', x.id::text, p.rto_code, b.dealer_id,
+         coalesce((b.created_at AT TIME ZONE 'Asia/Kolkata')::date <= ${day}, false)
+    FROM ${table} x
+    JOIN showrooms s ON s.id = x.showroom_id
+    JOIN pincodes p ON p.pincode = s.pincode
+    LEFT JOIN (dealer_branches b JOIN dealers d ON d.id = b.dealer_id AND d.deleted_at IS NULL)
+      ON b.showroom_id = x.showroom_id AND b.status = 'approved'
+   WHERE x.id::text = $1
+  ON CONFLICT (source_type, source_id) DO NOTHING`;
+const SQL_ORIGIN: Readonly<Record<MarketSourceType, string>> = {
+  showroom_offer: originSql("showroom_offer", "showroom_offers", "x.collected_on"),
+  purchase_report: originSql(
+    ...(["purchase_report", "purchase_reports", "coalesce(x.invoice_date, x.bought_on)"] as const),
+  ),
+};
+
+/**
+ * On the transaction of the change: it was reviewed, corrected or withdrawn. From its commit on, no
+ * figure that rests on the old state is shown; the event has it worked out again.
+ *
+ * `sameVersion`: the source is as it was, but whether it counts has changed.
+ */
+export async function announceMarketSource(
   client: PoolClient,
   { sourceType, sourceId, version }: MarketSourceRef & { version: number },
-): Promise<void> =>
-  addToOutbox(client, {
+  { sameVersion = false } = {},
+): Promise<void> {
+  await lockMarketSource({ sourceType, sourceId }, client);
+  await client.query(SQL_STALE, [sourceType, sourceId, version, sameVersion]);
+  await client.query(SQL_ORIGIN[sourceType], [sourceId]);
+  await addToOutbox(client, {
     kind: MARKET_SOURCE_CHANGED,
     payload: { eventId: randomUUID(), sourceType, sourceId, version },
   });
+}
 
 /** A dealer's claim on a showroom was approved: which showrooms are independent may have changed. */
 export const SHOWROOM_LINKED = "market.showroom_linked";

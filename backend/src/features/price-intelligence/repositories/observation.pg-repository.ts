@@ -7,6 +7,7 @@ import type { Pool, PoolClient } from "pg";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import {
   CITY_SQL,
+  lockMarketSource,
   type MarketRecord,
   type MarketSource,
   type MarketSourceRef,
@@ -18,7 +19,7 @@ import { BASELINE_MONTHS, unusual, unusualIn } from "../engine/unusual.js";
 import type { Counted, MonthKey } from "../models/market.model.js";
 import { rebuildMonths, SQL_COUNTED } from "./aggregate.pg-repository.js";
 import type { ObservationRepository, RecordOutcome } from "./market.repository.js";
-import { linkShowroom, lockSource, project, relocate } from "./projection.js";
+import { linkShowroom, project, relocate } from "./projection.js";
 
 export type MarketSources = Readonly<Record<MarketSourceType, MarketSource>>;
 
@@ -97,8 +98,8 @@ export class PostgresObservationRepository implements ObservationRepository {
   }
 
   /**
-   * On the transaction in which a buyer takes purchases back: when it commits, no figure has them any
-   * more. All locks before the first month, or two of these could wait for each other.
+   * On the transaction in which a buyer takes purchases back, or a reviewer turns one down: when it
+   * commits, no figure has them any more, and its invoice is free for another. All locks before the first month, or two of these could wait for each other.
    */
   async forgetPurchases(client: PoolClient, reportIds: readonly string[]): Promise<void> {
     const records: MarketRecord[] = [];
@@ -172,7 +173,7 @@ export class PostgresObservationRepository implements ObservationRepository {
   }
 
   private async lockAndRead(client: PoolClient, source: MarketSourceRef) {
-    await lockSource(source, client);
+    await lockMarketSource(source, client);
     return this.sources[source.sourceType].read(client, source.sourceId);
   }
 

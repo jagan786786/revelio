@@ -5,7 +5,11 @@
 import type { Pool } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { withOpenAccount } from "../../../shared/database/open-account.js";
-import { announceMarketSource } from "../../../shared/domain/market-source.js";
+import {
+  announceMarketSource,
+  lockMarketSource,
+  type MarketSourceRef,
+} from "../../../shared/domain/market-source.js";
 import type { MarketReview, ReviewDecision, ReviewStatus } from "../models/market.model.js";
 import type { MarketReviewRepository } from "./market.repository.js";
 import type { MarketSources } from "./observation.pg-repository.js";
@@ -30,6 +34,8 @@ const SQL_LIST = `
      AND ($2::uuid IS NULL OR (r.created_at, r.id) <
           (SELECT a.created_at, a.id FROM market_reviews a WHERE a.id = $2))
    ORDER BY r.created_at DESC, r.id DESC LIMIT $3`;
+const SQL_SOURCE = `
+  SELECT source_type AS "sourceType", source_id AS "sourceId" FROM market_reviews WHERE id = $1`;
 const SQL_LOCK = `
   SELECT source_type AS "sourceType", source_id AS "sourceId", version
     FROM market_reviews WHERE id = $1 FOR UPDATE`;
@@ -51,6 +57,10 @@ export class PostgresMarketReviewRepository implements MarketReviewRepository {
 
   decide({ id, expectedVersion, decision, reason, by }: ReviewDecision) {
     return withOpenAccount(this.pool, by, async (client) => {
+      // The source before its flag, as whoever works it into the figures does.
+      const about = (await client.query<MarketSourceRef>(SQL_SOURCE, [id])).rows[0];
+      if (!about) return "not_found";
+      await lockMarketSource(about, client);
       const { rows } = await client.query<
         Pick<MarketReview, "sourceType" | "sourceId" | "version">
       >(SQL_LOCK, [id]);
@@ -69,7 +79,8 @@ export class PostgresMarketReviewRepository implements MarketReviewRepository {
         entityId: id,
         details: { sourceType, sourceId, reason },
       });
-      await announceMarketSource(client, { sourceType, sourceId, version: source.version });
+      const changed = { sourceType, sourceId, version: source.version };
+      await announceMarketSource(client, changed, { sameVersion: true });
       return "decided";
     });
   }

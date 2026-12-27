@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ListState, useAdminMutation, usePagedList } from "@/features/admin-shell";
 import { PurchaseLines, purchaseStatusBadge } from "@/features/purchase-reports";
-import { formatDay } from "@/lib/dates";
+import { formatDay, todayInIndia } from "@/lib/dates";
 import { formatRupees } from "@/lib/format";
 import { boughtAs } from "@/lib/owner-type";
 import {
@@ -96,6 +96,9 @@ function PurchaseItem({ report }: { report: ReviewedPurchase }) {
 function Decide({ report }: { report: ReviewedPurchase }) {
   const [rejecting, setRejecting] = useState(false);
   const [invoiceNo, setInvoiceNo] = useState("");
+  // Empty, although the buyer gave one: it has to be read on the invoice.
+  const [invoiceDate, setInvoiceDate] = useState("");
+  const today = todayInIndia();
   const typed = report.quote.type === "saved_quote";
   const [quoteConfirmed, setQuoteConfirmed] = useState(!typed);
   const decide = useAdminMutation(
@@ -130,6 +133,16 @@ function Decide({ report }: { report: ReviewedPurchase }) {
             onChange={(event) => setInvoiceNo(event.target.value)}
             className="w-full sm:w-56"
           />
+          <label className="flex w-full items-center gap-2 sm:w-auto">
+            Date on it
+            <Input
+              type="date"
+              max={today}
+              value={invoiceDate}
+              onChange={(event) => setInvoiceDate(event.target.value)}
+              className="w-auto"
+            />
+          </label>
           {typed && (
             <label className="flex items-center gap-2">
               <input
@@ -143,9 +156,17 @@ function Decide({ report }: { report: ReviewedPurchase }) {
           )}
           <Button
             size="sm"
-            disabled={decide.isPending || !/[a-z0-9]/i.test(invoiceNo)}
+            disabled={
+              decide.isPending ||
+              !/[a-z0-9]/i.test(invoiceNo) ||
+              !invoiceDate ||
+              invoiceDate > today
+            }
             onClick={() =>
-              decide.mutate({ decision: "approved", expectedVersion, invoiceNo, quoteConfirmed })
+              decide.mutate({
+                ...{ decision: "approved", expectedVersion },
+                ...{ invoiceNo, invoiceDate, quoteConfirmed },
+              })
             }
           >
             It matches the invoice

@@ -64,6 +64,7 @@ const ACTION: Record<string, string> = {
   "market_review.kept": "Kept an unusual price",
   "market_review.excluded": "Left an unusual price out of the figures",
   "purchase_report.approved": "Approved a paid price",
+  "purchase_report.check_again": "Put a paid price back for checking",
   "purchase_report.rejected": "Rejected a paid price",
   "area.rto_updated": "Changed an RTO",
   "team_member.role_requested": "Asked to change someone’s role (not finished)",

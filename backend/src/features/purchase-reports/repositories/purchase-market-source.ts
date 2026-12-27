@@ -13,7 +13,7 @@ const SQL_READ = `
   SELECT x.version, x.status, x.withdrawn_at IS NOT NULL OR x.deleted_at IS NOT NULL AS withdrawn,
          x.user_id AS "enteredBy", p.rto_code AS "rtoCode", x.showroom_id AS "showroomId",
          x.variant_id AS "variantId", x.owner_type AS "ownerType", x.payment_mode AS "paymentMode",
-         x.pincode, x.bought_on AS "observedOn", x.lines, x.discounts,
+         x.pincode, coalesce(x.invoice_date, x.bought_on) AS "observedOn", x.lines, x.discounts,
          x.delivered_on - x.booked_on AS "deliveryDays",
          coalesce(v.lines, a.charges) AS "quoteLines", v.discounts AS "quoteDiscounts",
          a.benefits AS "quoteBenefits",

@@ -21,7 +21,7 @@ import {
 import type { MarketReviewService } from "../services/market-review.service.js";
 import type { MarketTrendsService } from "../services/market-trends.service.js";
 
-/** Figures with purchases in them are kept nowhere: one that is taken back is gone at once. */
+/** Figures are kept nowhere: one that may not be shown any more is gone at once. */
 const FRESH = cacheControl.noStore;
 const CACHE = cacheControl.publicFor(60);
 
@@ -44,7 +44,7 @@ export class MarketController {
   /** GET /v1/market/insurance?city=&variantId= */
   insurance = async (request: FastifyRequest, reply: FastifyReply) => {
     const { city, variantId } = parseOrThrow(insuranceQuery, request.query);
-    return ok(reply, toInsuranceJson(await this.trends.insurance(city, variantId)), CACHE);
+    return ok(reply, toInsuranceJson(await this.trends.insurance(city, variantId)), FRESH);
   };
 
   /** GET /v1/market/dealer-accuracy?city= */

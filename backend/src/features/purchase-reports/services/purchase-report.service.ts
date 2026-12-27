@@ -92,6 +92,9 @@ export class PurchaseReportService {
   }
 
   async decide(decision: Decision): Promise<void> {
+    if (decision.decision === "approved" && decision.invoiceDate > todayInIndia(this.clock())) {
+      throw new FutureDateError();
+    }
     const outcome = await this.reports.decide(decision);
     if (outcome === "not_found") throw new PurchaseReportNotFoundError();
     if (outcome === "moved") throw new PurchaseReportMovedError();
