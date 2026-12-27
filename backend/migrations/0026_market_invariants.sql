@@ -27,6 +27,9 @@ SELECT DISTINCT ON (source_type, source_id)
 -- 3. The date the reviewer read on the invoice. The buyer's own date decided until now in which
 -- financial year an invoice number belongs, so a wrong one let the same invoice count twice.
 ALTER TABLE purchase_reports ADD COLUMN invoice_date date;
+-- Who wrote that invoice, decided once: on the approval. The showroom may go to another dealer later.
+-- Null: nobody we knew had the showroom.
+ALTER TABLE purchase_reports ADD COLUMN seller_dealer_id uuid REFERENCES dealers (id);
 
 -- Approved without that date: to be checked again. Nothing is deleted, and until then they don't
 -- count: their observations are stale, and an event has them read again.
@@ -54,8 +57,12 @@ ALTER TABLE purchase_reports ADD CONSTRAINT purchase_reports_invoice_date_check
   CHECK (status <> 'approved' OR invoice_date IS NOT NULL OR withdrawn_at IS NOT NULL
          OR deleted_at IS NOT NULL);
 DROP INDEX purchase_reports_invoice_once_idx;
--- A last line of defence for one showroom. Other showrooms of the same dealer share its numbers:
--- those are compared when a purchase is approved (purchase-report.pg-repository.ts).
+-- Once for each showroom, and once for each dealer, whose showrooms share their numbers. A dealer we
+-- heard of later is compared when a purchase is approved (purchase-report.pg-repository.ts).
 CREATE UNIQUE INDEX purchase_reports_invoice_once_idx ON purchase_reports
   (invoice_key, showroom_id, (extract(year FROM invoice_date - interval '3 months')))
   WHERE status = 'approved' AND withdrawn_at IS NULL AND deleted_at IS NULL;
+CREATE UNIQUE INDEX purchase_reports_invoice_once_a_dealer_idx ON purchase_reports
+  (invoice_key, seller_dealer_id, (extract(year FROM invoice_date - interval '3 months')))
+  WHERE status = 'approved' AND withdrawn_at IS NULL AND deleted_at IS NULL
+        AND seller_dealer_id IS NOT NULL;

@@ -505,6 +505,58 @@ describe("whose showroom it was", () => {
   });
 });
 
+describe("a correction of a quote nobody has worked in yet", () => {
+  it("is still the dealer's and the place's of the quote it corrects", async () => {
+    const { rows } = await api.pool.query<{ id: number }>(
+      `SELECT id FROM showroom_offers WHERE showroom_id = 'deccan-auto' AND upper_inf(valid_during)
+        ORDER BY id LIMIT 1`,
+    );
+    const wrong = rows[0]?.id ?? 0;
+    const first = await approvedDealer(api, "editor-token", ["deccan-auto"]);
+    await api.outbox.idle();
+    await api.outbox.stop();
+    const announce = async (id: number, version: number) => {
+      const client = await api.pool.connect();
+      const source = { sourceType: "showroom_offer", sourceId: String(id), version } as const;
+      await announceMarketSource(client, source).finally(() => {
+        client.release();
+      });
+    };
+    await announce(wrong, 1);
+    // It goes to another dealer and moves; only then somebody corrects the quote.
+    const path = `/v1/admin/dealer-branches/${first.branches[0] ?? ""}/decision`;
+    const decision = { decision: "rejected", version: 2, reason: "They sold the showroom" };
+    expect((await api.call("admin-token", "POST", path, decision)).status).toBe(204);
+    await approvedDealer(api, "support-token", ["deccan-auto"]);
+    const corrections: number[] = [wrong];
+    for (let n = 0; n < 2; n += 1) {
+      await api.pool.query(
+        `UPDATE showroom_offers SET withdrawn_at = now(), withdrawn_reason = 'a typo' WHERE id = $1`,
+        [corrections.at(-1)],
+      );
+      const made = await api.pool.query<{ id: number }>(
+        `INSERT INTO showroom_offers (showroom_id, variant_id, owner_type, valid_during, source,
+                                      collected_on, created_by, replaces_id)
+         SELECT showroom_id, variant_id, owner_type, valid_during, source, collected_on, 'x', id
+           FROM showroom_offers WHERE id = $1 RETURNING id`,
+        [corrections.at(-1)],
+      );
+      corrections.push(made.rows[0]?.id ?? 0);
+    }
+    await moveAway("deccan-auto");
+    await announce(corrections[2] ?? 0, 1); // the one in between was never announced
+    const origins = await api.pool.query(
+      `SELECT dealer_id, rto_code <> 'TG-99' AS there FROM market_origins
+        WHERE source_type = 'showroom_offer' AND source_id = ANY ($1) ORDER BY source_id::int`,
+      [corrections.map(String)],
+    );
+    expect(origins.rows).toEqual([
+      { dealer_id: first.dealerId, there: true },
+      { dealer_id: first.dealerId, there: true },
+    ]);
+  });
+});
+
 describe("where it was", () => {
   it("an RTO that gets another city takes its figures along", async () => {
     await boughtAtAll();
@@ -540,4 +592,18 @@ it("one that is still busy isn't taken over, one that went silent is", async () 
   expect(await repository.startReconciliation()).toBeNull();
   await api.pool.query("UPDATE market_reconciliations SET seen_at = now() - interval '2 hours'");
   expect(await repository.startReconciliation()).not.toBeNull();
+});
+
+it("a price whose source has changed since says nothing about what is usual", async () => {
+  const ids = await boughtAtAll([10, 10, 10, 10, 10]);
+  await api.pool.query(
+    "UPDATE market_observations SET payable_paise = payable_paise * 2, is_stale = true WHERE source_id = ANY ($1)",
+    [ids.slice(1)],
+  );
+  await market(api.pool).flagUnusual(MONTH);
+  expect(await flags()).toEqual([]);
+  // The same prices, up to date: now the first one stands out.
+  await api.pool.query("UPDATE market_observations SET is_stale = false");
+  await market(api.pool).flagUnusual(MONTH);
+  expect((await flags()).map((flag) => flag.source_id)).toEqual([ids[0]]);
 });

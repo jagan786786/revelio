@@ -57,6 +57,8 @@ export interface ObservationRepository {
   flagUnusual(month: MonthKey): Promise<number>;
   /** Starts the daily comparison, unless one ran or is running. Its id. */
   startReconciliation(): Promise<number | null>;
+  /** Every source that has changed since it was worked in. */
+  listStale(): Promise<MarketSourceRef[]>;
   /** So that no other process takes it for dead. */
   stillReconciling(id: number): Promise<void>;
   finishReconciliation(id: number, found: { missed: number; drifted: number }): Promise<void>;

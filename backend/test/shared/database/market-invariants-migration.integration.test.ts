@@ -3,6 +3,12 @@ import { cp, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
+import {
+  MarketIngestionService,
+  PostgresObservationRepository,
+} from "../../../src/features/price-intelligence/index.js";
+import { purchaseMarketSource } from "../../../src/features/purchase-reports/index.js";
+import { offerMarketSource } from "../../../src/features/showrooms/index.js";
 import { migrate, MIGRATIONS_DIR } from "../../../src/shared/database/migrator.js";
 import { createEmptyDatabase } from "../../../src/shared/testing/database.js";
 
@@ -92,6 +98,26 @@ it("an approved purchase waits for a reviewer again, counts for nothing meanwhil
   );
   expect(told.rows.map((row) => row.id).sort()).toEqual([...twice].sort());
   expect(told.rows.every((row) => row.version === 2)).toBe(true);
+  // Even if that event is lost, the daily comparison brings the figures up to date.
+  await pool.query("UPDATE outbox_events SET delivered_at = now()");
+  const ingestion = new MarketIngestionService(
+    new PostgresObservationRepository(
+      pool,
+      { showroom_offer: offerMarketSource, purchase_report: purchaseMarketSource },
+      1_500,
+    ),
+    () => Promise.resolve(true),
+  );
+  expect(await ingestion.reconcile()).toMatchObject({ missed: expect.any(Number) as number });
+  const left = await pool.query<{ quality: string }>(
+    `SELECT is_stale, quality, source_version AS version FROM market_observations
+      WHERE is_current AND source_id = ANY ($1)`,
+    [twice],
+  );
+  expect(left.rows).toEqual([
+    { is_stale: false, quality: "unreviewed", version: 2 },
+    { is_stale: false, quality: "unreviewed", version: 2 },
+  ]);
   const log = await pool.query("SELECT 1 FROM admin_activity WHERE action LIKE '%check_again'");
   expect(log.rowCount).toBe(2);
 });
