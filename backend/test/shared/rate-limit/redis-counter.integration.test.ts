@@ -1,51 +1,11 @@
 /** FQ-G05 against a real Redis (TEST_REDIS_URL; CI always has one). */
-import { createServer, connect, type Socket } from "node:net";
-import type { AddressInfo } from "node:net";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { breakableLine } from "../../../src/shared/testing/breakable-line.js";
 import { RedisCounter } from "../../../src/shared/rate-limit/redis-counter.js";
 
 const url = process.env.TEST_REDIS_URL ?? "";
 
-/** Between the API and Redis, so that a test can cut the line or have it go silent. */
-async function line(target: string) {
-  const { hostname, port } = new URL(target);
-  const open = new Set<Socket>();
-  const state = { cut: false, silent: false };
-  const server = createServer((near) => {
-    if (state.cut) {
-      near.destroy();
-      return;
-    }
-    const far = connect(Number(port), hostname);
-    for (const [from, to] of [[near, far] as const, [far, near] as const]) {
-      open.add(from);
-      from.on("data", (data) => {
-        if (!state.silent) to.write(data);
-      });
-      from.on("error", () => undefined);
-      from.on("close", () => {
-        open.delete(from);
-        to.destroy();
-      });
-    }
-  });
-  await new Promise<void>((resolve) => {
-    server.listen(0, "127.0.0.1", resolve);
-  });
-  const hangUp = () => {
-    open.forEach((socket) => socket.destroy());
-  };
-  onTestFinished(() => {
-    hangUp();
-    server.close();
-  });
-  return {
-    url: `redis://127.0.0.1:${String((server.address() as AddressInfo).port)}`,
-    state,
-    hangUp,
-  };
-}
 async function counterAt(address: string) {
   const counter = new RedisCounter(address, () => undefined);
   onTestFinished(() => {
@@ -87,7 +47,8 @@ describe.skipIf(url === "" && !process.env.CI)("the count in Redis", () => {
   });
 
   it("says quickly that it can't tell, silent or gone, and works again by itself", async () => {
-    const between = await line(url);
+    const between = await breakableLine(url);
+    onTestFinished(between.close);
     const counter = await counterAt(between.url);
     const key = randomUUID();
     await counter.hit(key, 60_000);

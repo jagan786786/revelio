@@ -8,8 +8,12 @@ import type { FastifyRateLimitStoreCtor } from "@fastify/rate-limit";
 import { LOG_OPTIONS } from "./shared/logging/logger.js";
 import type { Config } from "./config/env.js";
 import { watchRequests } from "./shared/monitoring/watch-requests.js";
-import { healthFeature, type HealthDependencies } from "./features/health/index.js";
-import { registerRoutes, type RouteDependencies } from "./routes.js";
+import {
+  registerRoutes,
+  registerWorkerRoutes,
+  type RouteDependencies,
+  type WorkerRouteDependencies,
+} from "./routes.js";
 import { registerErrorHandling } from "./shared/plugins/error-handler.js";
 import { registerSecurity, requestId } from "./shared/plugins/security.js";
 import { registerAccessControl, type ClosedAccounts } from "./shared/security/access-control.js";
@@ -86,12 +90,12 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
 
 /** For a worker: is it alive, and its numbers. Nobody signs in here. */
 export async function buildWorkerApp(
-  deps: ServerSettings & HealthDependencies,
+  deps: ServerSettings & WorkerRouteDependencies,
 ): Promise<FastifyInstance> {
   const app = createServer(deps);
   await registerSecurity(app, deps.config);
   registerErrorHandling(app);
   registerAccessControl(app, { verifier: null, adminNetworks: [], closedAccounts: null });
-  healthFeature.register(app, deps);
+  registerWorkerRoutes(app, deps);
   return app;
 }

@@ -1,24 +1,9 @@
 /** What happens around the shared count: which callers share one, and what a failure does. */
 import { describe, expect, it, vi } from "vitest";
-import {
-  RETRY_AFTER_MS,
-  sharedLimits,
-  type Count,
-} from "../../../src/shared/rate-limit/shared-limits.js";
+import { RETRY_AFTER_MS, sharedLimits } from "../../../src/shared/rate-limit/shared-limits.js";
+import { fakeRedis } from "../../../src/shared/testing/fake-redis.js";
 import { createTestApp, bearer } from "../../../src/testing/test-app.js";
 
-/** One count for every process that is given it, as Redis is. */
-function fakeRedis() {
-  const counts = new Map<string, number>();
-  const state = { down: false, asked: 0 };
-  const hit = (key: string, windowMs: number): Promise<Count> => {
-    state.asked += 1;
-    if (state.down) return Promise.reject(new Error("no answer"));
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-    return Promise.resolve({ current: counts.get(key) ?? 0, ttl: windowMs });
-  };
-  return { counts, state, counter: { hit } };
-}
 const process = (counter: ReturnType<typeof fakeRedis>["counter"], now = () => 0) => {
   const onFallback = vi.fn();
   return { limitStore: sharedLimits({ counter, onFallback, now }), onFallback };
