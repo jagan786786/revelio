@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, ChevronsLeft, MapPin, X } from "lucide-react";
+import { ArrowUpRight, ChevronsLeft, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 import { useRef, type MouseEvent } from "react";
@@ -16,14 +16,13 @@ import {
 import { usePermissions } from "@/features/account";
 import { siteConfig } from "@/config/site";
 import { cn } from "@/lib/utils";
-import { isLiveApi, overviewQuery } from "@/services/fairquote";
+import { overviewQuery } from "@/services/fairquote";
 import {
   closeMenu,
   openMenu,
   setSidebarCollapsed,
   useSidebarCollapsed,
 } from "@/providers/ui-store";
-import { DataSourceBadge } from "./data-source-badge";
 import { IntentLink } from "./intent-link";
 import { useMenu } from "./use-menu";
 
@@ -133,7 +132,7 @@ export function AppSidebar() {
   const menuOpen = useMenu(ref, pathname);
   const hidden = textClass(menuOpen, collapsed);
   const { can } = usePermissions();
-  const overview = useQuery({ ...overviewQuery(), enabled: isLiveApi() && can("overview:read") });
+  const overview = useQuery({ ...overviewQuery(), enabled: can("overview:read") });
   const allowedAdminNav = adminNav.filter((item) => !item.permission || can(item.permission));
 
   return (
@@ -206,19 +205,14 @@ export function AppSidebar() {
         </nav>
 
         <div className="shrink-0 border-t border-white/10 p-3">
-          <div
-            className={cn(
-              "mb-3 max-h-48 space-y-2.5 overflow-hidden rounded-lg bg-white/[0.06] p-3 text-sm transition-[opacity,max-height,margin,padding] duration-300 [@media(max-height:600px)]:hidden",
-              !menuOpen && "max-xl:mb-0 max-xl:max-h-0 max-xl:p-0 max-xl:opacity-0",
-              collapsed && "xl:mb-0 xl:max-h-0 xl:p-0 xl:opacity-0",
-            )}
-          >
-            <p className="flex items-center gap-2 whitespace-nowrap font-medium">
-              <MapPin className="size-4 text-[oklch(0.8_0.11_255)]" aria-hidden />
-              {siteConfig.region}, {siteConfig.stateCode}
-            </p>
-            <DataSourceBadge />
-            {siteConfig.websiteUrl && (
+          {siteConfig.websiteUrl && (
+            <div
+              className={cn(
+                "mb-3 max-h-48 space-y-2.5 overflow-hidden rounded-lg bg-white/[0.06] p-3 text-sm transition-[opacity,max-height,margin,padding] duration-300 [@media(max-height:600px)]:hidden",
+                !menuOpen && "max-xl:mb-0 max-xl:max-h-0 max-xl:p-0 max-xl:opacity-0",
+                collapsed && "xl:mb-0 xl:max-h-0 xl:p-0 xl:opacity-0",
+              )}
+            >
               <a
                 href={siteConfig.websiteUrl}
                 className="flex items-center gap-1 whitespace-nowrap text-white/60 transition-colors hover:text-white"
@@ -226,8 +220,8 @@ export function AppSidebar() {
                 About {siteConfig.name}
                 <ArrowUpRight className="size-3.5" aria-hidden />
               </a>
-            )}
-          </div>
+            </div>
+          )}
           <RailToggle
             className="xl:hidden"
             folded={!menuOpen}

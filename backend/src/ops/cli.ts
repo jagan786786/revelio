@@ -1,10 +1,12 @@
 /**
  * npm run db:backup -- <file> · npm run db:verify-restore -- <file> (see backup.ts)
  * npm run db:coverage (see coverage.ts)
+ * npm run db:retire-demo (see retire-demo.ts)
  */
 import { createPool } from "../shared/database/pool.js";
 import { todayInIndia } from "../shared/utils/time.js";
 import { backup, verifyRestore } from "./backup.js";
+import { retireDemo } from "./retire-demo.js";
 import { coverage, inWords, isReady } from "./coverage.js";
 
 const [command, file] = process.argv.slice(2);
@@ -31,9 +33,20 @@ async function main(): Promise<void> {
     } finally {
       await pool.end();
     }
+  } else if (command === "retire-demo" && live) {
+    const pool = createPool({ connectionString: live, max: 1 });
+    try {
+      const { quotes, prices, showrooms, cars } = await retireDemo(pool);
+      console.log(
+        `Took down ${String(quotes)} quotes, ${String(prices)} prices, ${String(showrooms)} showrooms ` +
+          `and ${String(cars)} cars of the old demo.`,
+      );
+    } finally {
+      await pool.end();
+    }
   } else {
     throw new Error(
-      "Usage: cli.ts backup <file> (needs DATABASE_URL) | verify <file> (needs RESTORE_DATABASE_URL) | coverage (needs DATABASE_URL)",
+      "Usage: cli.ts backup <file> (needs DATABASE_URL) | verify <file> (needs RESTORE_DATABASE_URL) | coverage | retire-demo (need DATABASE_URL)",
     );
   }
 }

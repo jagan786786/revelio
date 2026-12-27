@@ -6,24 +6,17 @@ import { useState } from "react";
 
 import { usePermissions } from "@/features/account";
 import { useAdminMutation, usePagedList } from "@/features/admin-shell";
-import {
-  adminKeys,
-  adminQuotesQuery,
-  adminShowroomsQuery,
-  adminTools,
-  isLiveApi,
-} from "@/services/fairquote";
+import { adminKeys, adminQuotesQuery, adminShowroomsQuery, adminTools } from "@/services/fairquote";
 
 /** The quote list (its showroom filter lives in the URL) and withdrawing one. */
 export function useQuoteHistory() {
-  const live = isLiveApi();
   const { can } = usePermissions();
   const [showroomId, setShowroomId] = useQueryState("showroom");
   const [toReview, setToReview] = useQueryState("review", parseAsBoolean.withDefault(false));
   const [reviewingId, setReviewingId] = useState<number | null>(null);
   const [withdrawingId, setWithdrawingId] = useState<number | null>(null);
-  const showrooms = useQuery({ ...adminShowroomsQuery(), enabled: live });
-  const list = usePagedList({ ...adminQuotesQuery({ showroomId, toReview }), enabled: live });
+  const showrooms = useQuery({ ...adminShowroomsQuery() });
+  const list = usePagedList({ ...adminQuotesQuery({ showroomId, toReview }) });
 
   const withdraw = useAdminMutation(
     ({ id, reason }: { id: number; reason: string }) => adminTools().withdrawQuote(id, reason),

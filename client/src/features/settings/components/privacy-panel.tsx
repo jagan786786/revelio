@@ -36,8 +36,7 @@ function Row({
 }
 
 export function PrivacyPanel({ account }: { account: Account }) {
-  const { historyCount, busy, canClose, download, clearHistory, deleteAccount } =
-    usePrivacyActions(account);
+  const { historyCount, busy, download, clearHistory, deleteAccount } = usePrivacyActions(account);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   return (
@@ -89,11 +88,7 @@ export function PrivacyPanel({ account }: { account: Account }) {
         />
       </ul>
       <div className="border-t border-danger/20 bg-danger-soft/50 px-5 py-4 sm:px-6">
-        {!canClose ? (
-          <p className="text-sm text-muted-foreground">
-            Closing your account needs the FairQuote API; this app is running on demo data.
-          </p>
-        ) : confirmingDelete ? (
+        {confirmingDelete ? (
           <div role="alert" className="space-y-3">
             <p className="flex items-center gap-2 text-sm font-semibold text-danger">
               <TriangleAlert className="size-4" aria-hidden />

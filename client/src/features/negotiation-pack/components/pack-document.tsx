@@ -18,7 +18,7 @@ export function PackDocument({ pack, sourceNote }: { pack: NegotiationPack; sour
     <article className="paper p-6 sm:p-8 print:shadow-none">
       <div className="border-b-2 border-ink pb-6">
         <p className="text-sm font-medium text-muted-foreground">
-          {siteConfig.name} negotiation notes, {siteConfig.region}
+          {siteConfig.name} negotiation notes{fair.place && `, ${fair.place}`}
         </p>
         <h2 className="font-display mt-2 text-2xl leading-tight">{fair.variant.name}</h2>
         <p className="mt-1 text-sm text-muted-foreground">

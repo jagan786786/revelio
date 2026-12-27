@@ -1,38 +1,23 @@
-import { defaultVariantId } from "../demo/demo-data";
-import { calculateFairPrice } from "../demo/demo-pricing";
-import type { FairPriceInput, Purchase } from "../pricing/pricing.types";
+import type { FairPriceInput } from "../pricing/pricing.types";
 import { liveApi } from "../session";
 import type { QuoteCheck } from "./quote-audit.types";
 
-/**
- * A quote for the chosen car, pre-filled with typical Hyderabad dealer amounts. The buyer
- * replaces them with the numbers on their own dealer's paper before comparing.
- */
-export function getQuoteForVariant(
-  variantId: string = defaultVariantId,
-  purchase: Partial<Purchase> = {},
-): QuoteCheck {
-  const fair = calculateFairPrice({ ...purchase, variantId });
-  return { lines: fair.lines, fair };
+/** A quote before the API has said what is fair for it: which purchase it is for, and no amounts. */
+export function blankQuote(purchase: FairPriceInput): QuoteCheck {
+  const nothing = { fixedTotal: 0, fairLow: 0, fairHigh: 0, insuranceLow: 0, insuranceHigh: 0 };
+  const variant = {
+    ...{ id: purchase.variantId, brand: "", model: "", variant: "", name: "", exShowroom: 0 },
+  };
+  return { lines: [], fair: { ...purchase, ...nothing, variant, lines: [], sourceNote: "" } };
 }
 
-/**
- * The starting quote for a car and purchase: the API's fair price when live, so the
- * red-as-you-type check matches the audit; otherwise the demo quote.
- */
+/** The starting quote for a car and purchase: every charge at its fair amount. */
 export async function getQuoteTemplate(input: FairPriceInput): Promise<QuoteCheck> {
-  if (!liveApi) return getQuoteForVariant(input.variantId, input);
   const fair = await liveApi.getFairPrice(input);
   return { lines: fair.lines, fair };
 }
 
-/**
- * The line-by-line audit: the server's fair price and verdicts when the API is live. The demo quote
- * already carries fair amounts from the same rules, so it is returned as it is.
- */
+/** The line-by-line audit, with the server's fair price and verdicts. */
 export async function auditQuote(quote: QuoteCheck): Promise<QuoteCheck> {
-  return liveApi ? liveApi.auditQuote(quote) : quote;
+  return liveApi.auditQuote(quote);
 }
-
-/** The sample quote used on the home page and in the demo negotiation pack. */
-export const getSampleQuote = (): QuoteCheck => getQuoteForVariant(defaultVariantId);

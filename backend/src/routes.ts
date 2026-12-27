@@ -76,7 +76,10 @@
  *   GET  /v1/me/notification-preferences notifications my settings
  *   PUT  /v1/me/notification-preferences notifications change them
  *   GET  /v1/budget-matches              fair-price  cars within an on-road budget
- *   POST /v1/nearest-pincode             catalogue   the pincode we cover closest to a point
+ *   GET  /v1/states                      catalogue   the states a buyer can choose
+ *   GET  /v1/places                      catalogue   places by name, district or pincode
+ *   GET  /v1/places/:pincode             catalogue   one place
+ *   POST /v1/nearest-pincode             catalogue   the pincode closest to a point
  *   POST /v1/loan-estimates              finance     what a loan costs
  *   POST /v1/ownership-estimates         ownership-cost  what a car costs over five years
  *   POST /v1/saved-quotes                saved-quotes  save a dealer's quote

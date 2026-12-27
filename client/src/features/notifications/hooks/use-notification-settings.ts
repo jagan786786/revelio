@@ -5,26 +5,18 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   fairquoteKeys,
-  isLiveApi,
   notificationSettingsQuery,
   saveNotificationSettings,
   type NotificationSettings,
 } from "@/services/fairquote";
 
-/**
- * Notification settings. With the live API they're kept on the server (which decides what to
- * send); in the demo, the caller's own store (Clerk preferences) is used.
- */
-export function useNotificationSettings(demo: {
-  settings: NotificationSettings;
-  save: (settings: NotificationSettings) => Promise<void>;
-}) {
-  const live = isLiveApi();
+/** What the buyer wants to hear about, kept on the server, which decides what to send. */
+export function useNotificationSettings() {
   const { sessionId } = useAuth();
   const queryClient = useQueryClient();
   const query = useQuery({
     ...notificationSettingsQuery(sessionId),
-    enabled: live && Boolean(sessionId),
+    enabled: Boolean(sessionId),
   });
   const save = useMutation({
     mutationFn: saveNotificationSettings,
@@ -32,18 +24,7 @@ export function useNotificationSettings(demo: {
       queryClient.setQueryData(fairquoteKeys.notificationSettings(sessionId), saved),
   });
 
-  if (!live) {
-    return {
-      live,
-      settings: demo.settings,
-      loading: false,
-      failed: false,
-      retry: () => undefined,
-      save: demo.save,
-    };
-  }
   return {
-    live,
     settings: query.data ?? null,
     loading: query.isPending,
     failed: query.isError,

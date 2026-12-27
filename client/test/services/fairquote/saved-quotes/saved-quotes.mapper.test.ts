@@ -38,7 +38,7 @@ const api: ApiSavedQuote = {
       missing: [{ code: "road_tax", label: "Road tax" }],
       fairPrice: {
         variant: { id: "thar", brand: "M", model: "Thar", name: "LX", displayName: "M Thar LX" },
-        location: { pincode: "500084", locality: "Kondapur", rtoCode: "TG-07", rtoName: "RR" },
+        location: { pincode: "500084", locality: "Kondapur", rtoCode: "TG-07", stateName: "RR" },
         asOf: "2026-12-20",
         ownerType: "individual",
         paymentMode: "loan",

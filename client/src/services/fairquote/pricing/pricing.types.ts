@@ -47,6 +47,8 @@ export type FairPrice = FairPriceInput & {
   insuranceLow: number;
   insuranceHigh: number;
   lines: PriceLine[];
+  /** "Kondapur, Telangana"; missing until the API has answered. */
+  place?: string;
   sourceNote: string;
 };
 

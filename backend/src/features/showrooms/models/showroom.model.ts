@@ -9,6 +9,8 @@ import type { Paise } from "../../../shared/utils/money.js";
 import type { IsoDate } from "../../../shared/utils/types.js";
 
 export type GeoPoint = { latitude: number; longitude: number };
+/** Where a buyer is, and the state that taxes them. */
+export type Origin = GeoPoint & { stateCode: string };
 
 export type Showroom = {
   id: string;

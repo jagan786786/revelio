@@ -5,23 +5,16 @@ import { useQueryState } from "nuqs";
 import { useState } from "react";
 
 import { useAdminMutation, usePagedList } from "@/features/admin-shell";
-import {
-  adminKeys,
-  adminPricesQuery,
-  adminTools,
-  isLiveApi,
-  variantsQuery,
-} from "@/services/fairquote";
+import { adminKeys, adminPricesQuery, adminTools, variantsQuery } from "@/services/fairquote";
 
 type Acting = { id: number; action: "correct" | "withdraw" };
 
 /** The price list (its car filter lives in the URL) and which row is being fixed. */
 export function usePriceHistory() {
-  const live = isLiveApi();
   const [carId, setCarId] = useQueryState("car");
   const [acting, setActing] = useState<Acting | null>(null);
-  const cars = useQuery({ ...variantsQuery(), enabled: live });
-  const list = usePagedList({ ...adminPricesQuery(carId), enabled: live });
+  const cars = useQuery({ ...variantsQuery() });
+  const list = usePagedList({ ...adminPricesQuery(carId) });
 
   const withdraw = useAdminMutation(
     ({ id, reason }: { id: number; reason: string }) => adminTools().withdrawPrice(id, reason),

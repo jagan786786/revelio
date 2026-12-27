@@ -2,6 +2,7 @@
 
 import { UnusualAmountNotice } from "@/components/shared/unusual-amount-notice";
 import { SectionCard } from "@/components/shared/section-card";
+import { SelectField } from "@/components/shared/form-fields";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -24,7 +25,7 @@ import { usePublishPriceForm } from "../hooks/use-publish-price-form";
 
 /** The publish form (view). Logic lives in usePublishPriceForm. */
 export function PublishPriceForm() {
-  const { form, variants, live, publishing, onSubmit, unusual, publishAnyway } =
+  const { form, variants, states, publishing, onSubmit, unusual, publishAnyway } =
     usePublishPriceForm();
 
   return (
@@ -62,18 +63,11 @@ export function PublishPriceForm() {
               </FormItem>
             )}
           />
-          <FormField
+          <SelectField
             control={form.control}
             name="stateCode"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>State code</FormLabel>
-                <FormControl>
-                  <Input {...field} maxLength={2} autoCapitalize="characters" />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
+            label="State"
+            options={states.map(({ code, name }) => ({ value: code, label: name }))}
           />
           <FormField
             control={form.control}
@@ -130,14 +124,9 @@ export function PublishPriceForm() {
           />
           <div className="space-y-4 sm:col-span-2">
             <UnusualAmountNotice message={unusual} pending={publishing} onConfirm={publishAnyway} />
-            <Button type="submit" size="lg" disabled={publishing || !live}>
+            <Button type="submit" size="lg" disabled={publishing}>
               {publishing ? "Publishing…" : "Publish price"}
             </Button>
-            {!live && (
-              <p className="mt-2 text-sm text-muted-foreground">
-                Connect the FairQuote API (NEXT_PUBLIC_FAIRQUOTE_API_URL) to publish prices.
-              </p>
-            )}
           </div>
         </form>
       </Form>

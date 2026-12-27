@@ -34,7 +34,6 @@ import { CoverageNote, PriceProblem } from "@/features/purchase";
 import { formatLakhs, formatRupees } from "@/lib/format";
 import { purchaseHref } from "@/lib/purchase-link";
 import { cn } from "@/lib/utils";
-import { isLiveApi } from "@/services/fairquote";
 import { AlertNotice } from "./alert-notice";
 import { BoardSkeleton } from "./board-skeleton";
 import { CompareFilters } from "./compare-filters";
@@ -54,7 +53,7 @@ const ShowroomMap = dynamic(() => import("./showroom-map"), {
  * reports clicks back. No fetching, no URL, no storage, so it is tested with plain props.
  */
 export function CompareView({ state }: { state: ComparePageState }) {
-  const { filters, data, origin, summary, problem, refreshing, retry, expanded, toggle } = state;
+  const { filters, data, summary, problem, refreshing, retry, expanded, toggle } = state;
   const showrooms = data?.showrooms ?? [];
   const { range, verifiedCount, nearest, notListed } = summary;
   const { purchase } = filters;
@@ -65,23 +64,19 @@ export function CompareView({ state }: { state: ComparePageState }) {
     <>
       <PageHeader
         title="Showrooms"
-        description={`On-road prices for the same car at dealers near ${origin.label}. Verified quotes and estimates are always labelled.`}
+        description={`On-road prices for the same car at dealers near ${purchase.pincode}. Verified quotes and estimates are always labelled.`}
         actions={
           <div className="flex flex-wrap gap-2">
-            {isLiveApi() && (
-              <>
-                <Button asChild variant="outline">
-                  <Link href={purchaseHref(routes.quoteRequests, purchase)}>
-                    <MessagesSquare /> Ask for private offers
-                  </Link>
-                </Button>
-                <Button asChild variant="outline">
-                  <Link href={purchaseHref(routes.testDrives, purchase)}>
-                    <CalendarClock /> Test drive
-                  </Link>
-                </Button>
-              </>
-            )}
+            <Button asChild variant="outline">
+              <Link href={purchaseHref(routes.quoteRequests, purchase)}>
+                <MessagesSquare /> Ask for private offers
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={purchaseHref(routes.testDrives, purchase)}>
+                <CalendarClock /> Test drive
+              </Link>
+            </Button>
             <ShortlistButton purchase={purchase} />
           </div>
         }
@@ -120,7 +115,6 @@ export function CompareView({ state }: { state: ComparePageState }) {
       <CompareFilters
         variants={state.variants}
         purchase={purchase}
-        fixedPlace={!state.live}
         radiusKm={filters.radiusKm}
         onPurchaseChange={filters.setPurchase}
         onRadiusChange={filters.setRadiusKm}
@@ -144,7 +138,7 @@ export function CompareView({ state }: { state: ComparePageState }) {
             description={
               filters.radiusKm < DEFAULT_RADIUS_KM
                 ? "Try widening the distance to see more dealers."
-                : `We have no current showroom quote for ${data.variant.name} within ${String(filters.radiusKm)} km of ${origin.pincode}.`
+                : `We have no current showroom quote for ${data.variant.name} within ${String(filters.radiusKm)} km of ${purchase.pincode}.`
             }
             action={
               filters.radiusKm < DEFAULT_RADIUS_KM && (
@@ -226,7 +220,7 @@ export function CompareView({ state }: { state: ComparePageState }) {
               icon={Info}
               tone="neutral"
               title="About these prices"
-              description={`Within ${String(filters.radiusKm)} km of ${origin.pincode}`}
+              description={`Within ${String(filters.radiusKm)} km of ${purchase.pincode}`}
             >
               <InfoNote icon={ShieldCheck} tone="success">
                 Verified quotes are real proformas and show their date. Estimates come from recent
@@ -245,9 +239,9 @@ export function CompareView({ state }: { state: ComparePageState }) {
       )}
 
       <InfoNote icon={CircleHelp} className="mt-8">
-        {state.live
-          ? "Prices come from showroom quotes we collected and date-stamp. One made for another kind of buyer has its road tax changed to yours, and says so. Always confirm the final itemised proforma with each showroom."
-          : "Prices are demo estimates and sample proformas. Always confirm the final itemised proforma with each showroom."}
+        Prices come from showroom quotes we collected and date-stamp. One made for another kind of
+        buyer has its road tax changed to yours, and says so. Always confirm the final itemised
+        proforma with each showroom.
       </InfoNote>
     </>
   );

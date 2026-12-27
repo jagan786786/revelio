@@ -13,8 +13,7 @@ first" before buyers see it.
 | `quotes-template.csv` | Showroom quotes                                        | Only the header: fill it from real proformas      |
 
 Upload them in that order. The price page asks you to confirm each one, because a first price has
-nothing to be compared with: that is the moment to look at the manufacturer's own list. Don't run
-`npm run db:seed` on the real database; it adds the demo cars and made-up showrooms.
+nothing to be compared with: that is the moment to look at the manufacturer's own list.
 
 ## Check first
 

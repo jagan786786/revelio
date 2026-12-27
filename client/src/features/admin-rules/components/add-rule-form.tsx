@@ -118,7 +118,7 @@ export function AddRuleForm({ states, onDone }: { states: State[]; onDone: () =>
           control={control}
           name="issuingAuthority"
           label="Issued by"
-          placeholder="Transport Department, Government of Telangana"
+          placeholder="Transport Department, Government of Odisha"
         />
         <TextField
           control={control}

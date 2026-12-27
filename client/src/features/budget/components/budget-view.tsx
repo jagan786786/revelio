@@ -6,7 +6,6 @@ import { useState, type FormEvent } from "react";
 
 import { CardSkeleton } from "@/components/shared/card-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
-import { NeedsLiveApi } from "@/components/shared/needs-live-api";
 import { NumberField } from "@/components/shared/number-field";
 import { OwnerTypeField } from "@/components/shared/owner-type-field";
 import { PageHeader } from "@/components/shared/page-header";
@@ -26,7 +25,6 @@ export type BudgetViewProps = ReturnType<typeof useBudgetPage>;
 
 /** The budget screen, from plain props. */
 export function BudgetView({
-  live,
   budget,
   purchase,
   onBudget,
@@ -44,56 +42,52 @@ export function BudgetView({
         title="Cars in my budget"
         description="On-road prices with tax, registration and insurance, not the price in the advertisement."
       />
-      {!live ? (
-        <NeedsLiveApi what="Finding cars by budget" />
-      ) : (
-        <>
-          <div className="mb-6 grid gap-4 rounded-xl border bg-card p-4">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-              <BudgetForm budget={budget} onBudget={onBudget} />
-              <PincodeField
-                key={pincode}
-                pincode={pincode}
-                onChange={(next) => onPurchase({ pincode: next })}
-              />
-            </div>
-            <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
-              <OwnerTypeField
-                value={ownerType}
-                onChange={(next) => onPurchase({ ownerType: next })}
-              />
-              <SegmentedControl
-                label="Payment"
-                value={payment}
-                onValueChange={(next) => onPurchase({ payment: next })}
-                options={[
-                  { value: "cash", label: "Cash" },
-                  { value: "loan", label: "Loan" },
-                ]}
-              />
-            </div>
-          </div>
-          {!usable && (
-            <EmptyState
-              icon={Wallet}
-              title="What can you spend?"
-              description="Enter the most you want to pay in total, up to ₹10 crore."
+      <>
+        <div className="mb-6 grid gap-4 rounded-xl border bg-card p-4">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+            <BudgetForm budget={budget} onBudget={onBudget} />
+            <PincodeField
+              key={pincode}
+              pincode={pincode}
+              onChange={(next) => onPurchase({ pincode: next })}
             />
-          )}
-          {usable && !found && !error && <CardSkeleton label="Looking for cars…" rows={4} />}
-          {error && <PriceProblem error={error} onRetry={onRetry} />}
-          {found && budget !== null && (
-            <div aria-busy={updating} className={updating ? "opacity-60" : ""}>
-              <Matches
-                matches={found.matches}
-                asOf={found.asOf}
-                budget={budget}
-                purchase={purchase}
-              />
-            </div>
-          )}
-        </>
-      )}
+          </div>
+          <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
+            <OwnerTypeField
+              value={ownerType}
+              onChange={(next) => onPurchase({ ownerType: next })}
+            />
+            <SegmentedControl
+              label="Payment"
+              value={payment}
+              onValueChange={(next) => onPurchase({ payment: next })}
+              options={[
+                { value: "cash", label: "Cash" },
+                { value: "loan", label: "Loan" },
+              ]}
+            />
+          </div>
+        </div>
+        {!usable && (
+          <EmptyState
+            icon={Wallet}
+            title="What can you spend?"
+            description="Enter the most you want to pay in total, up to ₹10 crore."
+          />
+        )}
+        {usable && !found && !error && <CardSkeleton label="Looking for cars…" rows={4} />}
+        {error && <PriceProblem error={error} onRetry={onRetry} />}
+        {found && budget !== null && (
+          <div aria-busy={updating} className={updating ? "opacity-60" : ""}>
+            <Matches
+              matches={found.matches}
+              asOf={found.asOf}
+              budget={budget}
+              purchase={purchase}
+            />
+          </div>
+        )}
+      </>
     </>
   );
 }

@@ -17,6 +17,7 @@ import type {
   ChargeDifference,
   Extremes,
   GeoPoint,
+  Origin,
   NearbyOffer,
   NewShowroomOffer,
   OfferCharge,
@@ -179,13 +180,14 @@ export class InMemoryShowroomRepository implements ShowroomRepository {
     this.offers = data.offers;
   }
 
-  findPincodeLocation(pincode: string): Promise<GeoPoint | null> {
-    return Promise.resolve(this.pincodes[pincode] ?? null);
+  findPincodeLocation(pincode: string): Promise<Origin | null> {
+    const point = this.pincodes[pincode];
+    return Promise.resolve(point ? { ...point, stateCode: "TG" } : null);
   }
 
   findOffersNear(query: {
     variantId: string;
-    origin: GeoPoint;
+    origin: Origin;
     radiusKm: number;
     asOf: IsoDate;
     required: string[];

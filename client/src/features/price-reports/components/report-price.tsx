@@ -7,7 +7,7 @@ import { useState } from "react";
 import { CardSkeleton } from "@/components/shared/card-skeleton";
 import { Button } from "@/components/ui/button";
 import { RequirePermission } from "@/features/account";
-import { isLiveApi, type ReportSubject } from "@/services/fairquote";
+import { type ReportSubject } from "@/services/fairquote";
 
 /** With the form libraries, only for those who open it. */
 const ReportForm = dynamic(() => import("./report-form"), {
@@ -23,7 +23,7 @@ const reportButton = (open: () => void) => (
 /** "Is an amount wrong?": reports one of the amounts on the page it is on. */
 export function ReportPrice({ subject }: { subject: ReportSubject }) {
   const [started, setStarted] = useState(false);
-  if (!isLiveApi() || subject.amounts.length === 0) return null;
+  if (subject.amounts.length === 0) return null;
   return (
     <RequirePermission permission="price-reports:own">
       {started ? (

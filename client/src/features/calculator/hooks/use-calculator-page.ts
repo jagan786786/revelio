@@ -2,15 +2,12 @@
 
 import { useState } from "react";
 import { useRecordPriceCheck } from "@/providers/price-history";
-import { calculateFairPrice, getFairPrice, isLiveApi, type FairPrice } from "@/services/fairquote";
+import { getFairPrice, type FairPrice } from "@/services/fairquote";
 import type { CalculatorValues } from "../lib/schema";
 
 /** State and handlers for <CalculatorPage>. The component only renders what this returns. */
 export function useCalculatorPage() {
-  // The demo shows its sample at once. Live, there is no price until the buyer asks for one.
-  const [price, setPrice] = useState<FairPrice | null>(() =>
-    isLiveApi() ? null : calculateFairPrice(),
-  );
+  const [price, setPrice] = useState<FairPrice | null>(null);
   /** What was asked for and not answered, to say why and to try again. */
   const [failed, setFailed] = useState<{ values: CalculatorValues; error: Error } | null>(null);
   const [updating, setUpdating] = useState(false);

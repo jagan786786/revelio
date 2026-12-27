@@ -6,7 +6,6 @@ import { toast } from "sonner";
 
 import {
   fairquoteKeys,
-  isLiveApi,
   savedQuoteQuery,
   savedQuotes,
   savedQuotesQuery,
@@ -80,7 +79,7 @@ export function useRemoveQuote(onRemoved: () => void) {
   });
 }
 
-const ready = (sessionId: string | null | undefined) => isLiveApi() && Boolean(sessionId);
+const ready = (sessionId: string | null | undefined) => Boolean(sessionId);
 
 function useQuotesChanged() {
   const { sessionId } = useAuth();

@@ -1,15 +1,15 @@
 "use client";
 
-import { FileCheck2, MapPin } from "lucide-react";
+import { FileCheck2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { navItemFor, routes } from "@/config/navigation";
 import { siteConfig } from "@/config/site";
-import { DataSourceBadge } from "./data-source-badge";
 import { Logo } from "./logo";
 import { UserMenu } from "./user-menu";
+import { PlaceLink } from "@/features/place";
 import { NotificationBell } from "@/features/notifications";
 
 /** The white bar above every page: where you are on the left, context and actions on the right. */
@@ -22,7 +22,7 @@ export function AppTopbar() {
   return (
     <header className="sticky top-0 z-20 border-b bg-card/90 shadow-[0_1px_12px_-6px_rgb(16_34_61/0.18)] backdrop-blur-md supports-[backdrop-filter]:bg-card/80 print:hidden">
       <div className="flex h-16 items-center justify-between gap-3 px-4 sm:gap-4 sm:px-6 lg:px-8">
-        <div className="md:hidden">
+        <div className="shrink-0 md:hidden">
           <Logo />
         </div>
 
@@ -45,12 +45,8 @@ export function AppTopbar() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3">
-          <span className="hidden items-center gap-1.5 rounded-full border bg-background px-3 py-1 text-xs font-medium lg:inline-flex">
-            <MapPin className="size-3.5 text-primary" aria-hidden />
-            {siteConfig.region}
-          </span>
-          <DataSourceBadge short className="md:hidden lg:inline-flex" />
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <PlaceLink className="max-w-[8.5rem] shrink max-[359px]:px-2 sm:max-w-48" />
           {!onAudit && (
             <Button asChild size="sm" className="hidden shadow-sm sm:inline-flex">
               <Link href={routes.quoteChecker}>

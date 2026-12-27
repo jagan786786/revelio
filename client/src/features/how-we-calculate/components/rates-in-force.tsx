@@ -2,32 +2,65 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Landmark } from "lucide-react";
+import { useState } from "react";
 
 import { SectionCard } from "@/components/shared/section-card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { usePlace } from "@/features/place";
 import { componentLabel, describeCharge, describeConditions } from "@/lib/describe-tax-rule";
 import { formatDay } from "@/lib/dates";
-import { isLiveApi, OWNER_TYPES, rulesInForceQuery } from "@/services/fairquote";
+import { OWNER_TYPES, rulesInForceQuery, statesQuery } from "@/services/fairquote";
 import { ownerTypeLabel } from "@/lib/owner-type";
-import { demoRoadTaxRows, roadTaxTable } from "../lib/road-tax-table";
-
-/** We price Telangana today; a second state adds a choice here. */
-const STATE = "TG";
+import { roadTaxTable } from "../lib/road-tax-table";
 
 /** The very rules today's prices use, read from the API, so this page can't fall behind them. */
 export function RatesInForce() {
-  const live = isLiveApi();
-  const { data, isPending, isError } = useQuery({ ...rulesInForceQuery(STATE), enabled: live });
+  const { place } = usePlace();
+  const { data: states } = useQuery(statesQuery());
+  const [picked, setPicked] = useState<string | null>(null);
+  const stateCode = picked ?? place?.stateCode ?? states?.[0]?.code ?? "";
+  const state = states?.find(({ code }) => code === stateCode)?.name;
+  const { data, isPending, isError } = useQuery({
+    ...rulesInForceQuery(stateCode),
+    enabled: stateCode !== "",
+  });
   const table = roadTaxTable(data?.rules ?? []);
-  const rows = live ? table.rows : demoRoadTaxRows();
-  const { others } = table; // waivers, fixed amounts and fees: said in words below
+  const { rows, others } = table; // others: waivers, fixed amounts and fees, said in words below
   return (
     <SectionCard
       icon={Landmark}
-      title="Telangana rates used today"
+      title={state ? `${state} rates used today` : "Rates used today"}
       description="Road tax is a share of the whole ex-showroom price, paid once."
       bodyClassName="p-0 sm:p-0"
+      aside={
+        states && (
+          <Select value={stateCode} onValueChange={setPicked}>
+            <SelectTrigger aria-label="State" className="h-9 w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {states.map(({ code, name }) => (
+                <SelectItem key={code} value={code}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )
+      }
     >
-      {live && isPending && <p className="p-6 text-sm text-muted-foreground">Loading…</p>}
+      {data && rows.length === 0 && (
+        <p className="p-6 text-sm text-muted-foreground">
+          We have no checked road tax for this state yet, so we show no prices there.
+        </p>
+      )}
+      {isPending && <p className="p-6 text-sm text-muted-foreground">Loading…</p>}
       {isError && <p className="p-6 text-sm text-destructive">The rates didn’t load.</p>}
       {rows.length > 0 && (
         <table className="w-full text-sm">

@@ -21,15 +21,20 @@ import {
   newVariantBody,
   pincodeBody,
   pincodeParams,
+  placesQuery,
   showroomBody,
   showroomIdParams,
   variantIdParams,
   whatsAppStatementBody,
 } from "../dto/catalogue.request.js";
+import { placeNames } from "../engine/place-names.js";
+import { PlaceNotFoundError } from "../errors/catalogue.errors.js";
 import type { CatalogueImporter, ImportKind } from "../repositories/catalogue-import.repository.js";
 import type { AreaRepository } from "../repositories/area.repository.js";
 import type { ContactCheckService } from "../services/contact-check.service.js";
 import type { CatalogueService } from "../services/catalogue.service.js";
+
+const PLACES_AT_ONCE = 20;
 
 export class CatalogueController {
   constructor(
@@ -46,8 +51,28 @@ export class CatalogueController {
     return ok(reply, coverage, cacheControl.publicFor(60));
   };
 
+  /** GET /v1/states (public) */
+  listStates = async (_request: FastifyRequest, reply: FastifyReply) => {
+    return ok(reply, { data: await this.areas.listStates() }, cacheControl.publicFor(60));
+  };
+
+  /** GET /v1/places?q=&state= (public): the best matches first */
+  searchPlaces = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { q, state } = parseOrThrow(placesQuery, request.query);
+    const data = await this.areas.searchPlaces(placeNames(q), state ?? null, PLACES_AT_ONCE);
+    return ok(reply, { data }, cacheControl.publicFor(60));
+  };
+
+  /** GET /v1/places/:pincode (public) */
+  findPlace = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { pincode } = parseOrThrow(pincodeParams, request.params);
+    const place = await this.areas.findPlace(pincode);
+    if (!place) throw new PlaceNotFoundError(pincode);
+    return ok(reply, place, cacheControl.publicFor(60));
+  };
+
   /**
-   * POST /v1/nearest-pincode { latitude, longitude }: null when we cover nothing near. A POST, so
+   * POST /v1/nearest-pincode { latitude, longitude }: null when we know no place near. A POST, so
    * that where somebody is doesn't end up in an address, a log or a cache.
    */
   nearestPincode = async (request: FastifyRequest, reply: FastifyReply) => {

@@ -7,7 +7,7 @@ vi.mock("@/features/purchase", () => ({
 }));
 
 import { BudgetView, type BudgetViewProps } from "@/features/budget/components/budget-view";
-import { cars } from "@/services/fairquote";
+import { cars } from "@/services/fairquote/testing/sample-pricing";
 
 const props: BudgetViewProps = {
   ...{ live: true, budget: 19_00_000, usable: true, error: null, updating: false },

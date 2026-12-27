@@ -1,5 +1,5 @@
 import {
-  getQuoteForVariant,
+  blankQuote,
   type FairPriceInput,
   type PriceLine,
   type Purchase,
@@ -11,7 +11,7 @@ import {
  * Pure: no React, so every transition is unit-tested.
  */
 
-/** Amounts the buyer typed, by line. Kept so live fair data can arrive without losing them. */
+/** Amounts the buyer typed, by line. Kept so the fair amounts can arrive without losing them. */
 type Typed = Readonly<Record<string, number>>;
 
 export type State =
@@ -27,10 +27,10 @@ export type Action =
   /** Who buys, where or how changed: so do the fair amounts, but not the typed ones. */
   | { type: "purchaseChanged"; purchase: Partial<Purchase> }
   | { type: "amountChanged"; lineId: string; amount: number }
-  /** Live fair data for the car on screen (the API's template). */
+  /** The fair amounts for the car on screen (the API's template). */
   | { type: "templateLoaded"; quote: QuoteCheck }
   /**
-   * The audited quote (the server's fair amounts when the API is live) and the quote it was
+   * The audited quote (the server's fair amounts) and the quote it was
    * asked for. If the buyer has changed anything since, it answers an old question.
    */
   | { type: "confirmed"; quote: QuoteCheck; submitted: QuoteCheck }
@@ -38,11 +38,15 @@ export type Action =
   /** A saved quote, opened again to change it. */
   | { type: "restored"; quote: QuoteCheck };
 
-export const initialState: State = { stage: "entry", quote: getQuoteForVariant(), typed: {} };
+export const initialState: State = {
+  stage: "entry",
+  quote: blankQuote({ variantId: "", pincode: "", ownerType: "individual", payment: "cash" }),
+  typed: {},
+};
 
 /**
- * One key per charge, whatever its source: demo line ids are kebab-case ("road-tax") and
- * the API's are snake_case ("road_tax").
+ * One key per charge: the add-ons' ids are kebab-case ("extended-warranty"), the API's are
+ * snake_case ("road_tax").
  */
 export const lineKey = (lineId: string) => lineId.replace(/-/g, "_");
 
@@ -83,17 +87,20 @@ const toEntry = (quote: QuoteCheck): State => ({
 export function reducer(state: State, action: Action): State {
   switch (action.type) {
     case "variantChanged":
-      // A different car has different charges, so start from that car's typical quote.
+      // A different car has different charges, so nothing typed for the last one counts.
       return {
         stage: "entry",
-        quote: getQuoteForVariant(action.variantId, purchaseOf(state.quote)),
+        quote: blankQuote({ ...purchaseOf(state.quote), variantId: action.variantId }),
         typed: {},
       };
     case "purchaseCarried": {
       if (state.stage !== "entry") return state;
       const { variantId, ...purchase } = action.purchase;
       const typing = Object.keys(state.typed).length > 0;
-      const quote = getQuoteForVariant(typing ? state.quote.fair.variantId : variantId, purchase);
+      const quote = blankQuote({
+        ...purchase,
+        variantId: typing ? state.quote.fair.variantId : variantId,
+      });
       return sameQuestion(quote, state.quote)
         ? state
         : { ...state, quote: mergeTyped(quote, state.typed) };
@@ -101,17 +108,13 @@ export function reducer(state: State, action: Action): State {
     case "purchaseChanged": {
       if (state.stage !== "entry") return state;
       const { variantId } = state.quote.fair;
-      const quote = getQuoteForVariant(variantId, {
-        ...purchaseOf(state.quote),
-        ...action.purchase,
-      });
+      const quote = blankQuote({ ...purchaseOf(state.quote), ...action.purchase, variantId });
       return sameQuestion(quote, state.quote)
         ? state
         : { ...state, quote: mergeTyped(quote, state.typed) };
     }
     case "templateLoaded":
-      // Only for the car on screen. Live fair data replaces the demo's; amounts the buyer
-      // already typed stay as typed.
+      // Only for the car on screen. Amounts the buyer already typed stay as typed.
       if (state.stage !== "entry") return state;
       if (!sameQuestion(action.quote, state.quote)) return state;
       return { ...state, quote: mergeTyped(action.quote, state.typed) };

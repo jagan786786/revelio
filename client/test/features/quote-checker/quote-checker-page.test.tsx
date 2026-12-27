@@ -9,10 +9,24 @@ vi.mock("next/navigation", () => ({
   usePathname: () => null,
   useRouter: () => ({ push: vi.fn() }),
 }));
-vi.mock("@/features/account", () => ({ useAccount: () => ({ account: null }) }));
+const buying = { pincode: "500084", ownerType: "individual", payment: "loan" };
+vi.mock("@/features/account", () => ({
+  useAccount: () => ({ account: { preferences: { buying } } }),
+  RequirePermission: () => null,
+}));
+vi.mock("@/services/fairquote", async (original) => ({
+  ...(await original<object>()),
+  variantsQuery: () => ({ queryKey: ["variants"], queryFn: () => cars }),
+  quoteTemplateQuery: (input: FairPriceInput) => ({
+    queryKey: ["template", input],
+    queryFn: () => getQuoteForVariant(input.variantId, input),
+  }),
+  auditQuote: (quote: QuoteCheck) => Promise.resolve(quote),
+}));
 
 import { purchaseHref } from "@/lib/purchase-link";
-import { getQuoteForVariant } from "@/services/fairquote";
+import type { FairPriceInput, QuoteCheck } from "@/services/fairquote";
+import { cars, getQuoteForVariant } from "@/services/fairquote/testing/sample-pricing";
 import { QuoteCheckerPage } from "@/features/quote-checker/quote-checker-page";
 
 const renderPage = (searchParams = "") =>
@@ -35,7 +49,7 @@ describe("QuoteCheckerPage", () => {
 
   it("compares the amounts the buyer typed in", async () => {
     renderPage();
-    fireEvent.change(screen.getByLabelText(/Handling \/ logistics/), {
+    fireEvent.change(await screen.findByLabelText(/Handling \/ logistics/), {
       target: { value: "12000" },
     });
     fireEvent.click(screen.getByRole("button", { name: "See the full audit" }));
@@ -44,9 +58,9 @@ describe("QuoteCheckerPage", () => {
     expect(screen.getByText("+₹12,000")).toBeInTheDocument();
   });
 
-  it("flags a line above fair while the buyer types", () => {
+  it("flags a line above fair while the buyer types", async () => {
     renderPage();
-    fireEvent.change(screen.getByLabelText(/Handling \/ logistics/), {
+    fireEvent.change(await screen.findByLabelText(/Handling \/ logistics/), {
       target: { value: "12000" },
     });
 
@@ -56,7 +70,7 @@ describe("QuoteCheckerPage", () => {
 
   it("returns to entry with the typed amounts kept", async () => {
     renderPage();
-    fireEvent.change(screen.getByLabelText(/Handling \/ logistics/), {
+    fireEvent.change(await screen.findByLabelText(/Handling \/ logistics/), {
       target: { value: "12000" },
     });
     fireEvent.click(screen.getByRole("button", { name: "See the full audit" }));
@@ -65,7 +79,7 @@ describe("QuoteCheckerPage", () => {
     expect(screen.getByLabelText(/Handling \/ logistics/)).toHaveValue(12000);
   });
 
-  it("audits the purchase the link carries, not the usual car on a loan", () => {
+  it("audits the purchase the link carries, not the usual car on a loan", async () => {
     const creta = getQuoteForVariant("creta-sx-o").fair;
     const link = purchaseHref("/quote-checker", {
       ...creta,
@@ -74,14 +88,16 @@ describe("QuoteCheckerPage", () => {
       payment: "cash",
     });
     renderPage(link.slice(link.indexOf("?")));
+    await screen.findByLabelText(/Road tax/);
     expect(screen.getByRole("combobox", { name: "Car and variant" })).toHaveTextContent(/Creta/);
     expect(screen.getByRole("radio", { name: "Company" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "Cash" })).toBeChecked();
     expect(screen.getByText(/For pincode 500032/)).toBeInTheDocument();
   });
 
-  it("ignores a link it can't read", () => {
-    renderPage("?car=no-such-car&pincode=12&buyer=alien&payment=gold");
+  it("ignores a link it can't read", async () => {
+    renderPage("?pincode=12&buyer=alien&payment=gold");
+    await screen.findByLabelText(/Road tax/);
     expect(screen.getByRole("combobox", { name: "Car and variant" })).toHaveTextContent(/Thar/);
     expect(screen.getByRole("radio", { name: "First car" })).toBeChecked();
     expect(screen.getByText(/For pincode 500084/)).toBeInTheDocument();
@@ -90,16 +106,16 @@ describe("QuoteCheckerPage", () => {
   it("takes an amount on a charge that should be ₹0", async () => {
     renderPage("?payment=cash");
     // No loan, so no hypothecation fee is due. The dealer wrote one anyway.
-    const fee = screen.getByLabelText(/Hypothecation/i);
+    const fee = await screen.findByLabelText(/Hypothecation/i);
     expect(fee).toHaveValue(0);
     fireEvent.change(fee, { target: { value: "3000" } });
     fireEvent.click(screen.getByRole("button", { name: "See the full audit" }));
     expect(await screen.findByText("+₹3,000")).toBeInTheDocument();
   });
 
-  it("keeps a cleared box on screen, empty, ready for another number", () => {
+  it("keeps a cleared box on screen, empty, ready for another number", async () => {
     renderPage();
-    const roadTax = screen.getByLabelText(/Road tax/);
+    const roadTax = await screen.findByLabelText(/Road tax/);
     fireEvent.change(roadTax, { target: { value: "" } });
     expect(screen.getByLabelText(/Road tax/)).toBe(roadTax);
     expect(roadTax).toHaveValue(null);

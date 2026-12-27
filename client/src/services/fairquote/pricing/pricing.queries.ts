@@ -1,4 +1,3 @@
-import { needsApi } from "../http/request";
 import { fairquoteKeys } from "../query-keys";
 import { getRulesInForce } from "./pricing.service";
 import { liveApi } from "../session";
@@ -12,12 +11,11 @@ export const rulesInForceQuery = (stateCode: string) =>
     queryFn: () => getRulesInForce(stateCode),
   });
 
-/** Cars within a budget (rupees). Only the live API knows every car's price. */
+/** Cars within a budget (rupees). */
 export const budgetQuery = (budget: number, purchase: Purchase) =>
   queryOptions({
     queryKey: [...fairquoteKeys.all, "budget", budget, purchase] as const,
     queryFn: () => {
-      if (!liveApi) throw needsApi("look up cars by budget");
       return liveApi.matchBudget(budget, purchase);
     },
     placeholderData: keepPreviousData,

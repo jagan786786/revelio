@@ -22,7 +22,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { siteConfig } from "@/config/site";
 import { type CalculatorValues } from "../lib/schema";
 import { useCalculatorForm } from "../hooks/use-calculator-form";
 
@@ -79,12 +78,12 @@ export function CalculatorForm({ onCalculate }: CalculatorFormProps) {
                     inputMode="numeric"
                     autoComplete="postal-code"
                     maxLength={6}
-                    placeholder="e.g. 500084"
+                    placeholder="e.g. 751001"
                     onChange={(event) => field.onChange(event.target.value.replace(/\D/g, ""))}
                   />
                 </FormControl>
                 <FormDescription>
-                  {siteConfig.region} · {siteConfig.state}
+                  Starts from your location. Road tax and fees depend on it.
                 </FormDescription>
                 <FormMessage />
               </FormItem>

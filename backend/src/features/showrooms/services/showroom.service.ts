@@ -111,7 +111,10 @@ export class ShowroomService<
     return {
       variantId: request.variantId,
       asOf: fair.asOf,
-      origin: { pincode: request.pincode, location: origin },
+      origin: {
+        pincode: request.pincode,
+        location: { latitude: origin.latitude, longitude: origin.longitude },
+      },
       radiusKm: request.radiusKm,
       ranking: request.ranking,
       fair: {

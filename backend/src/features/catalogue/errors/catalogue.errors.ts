@@ -119,3 +119,19 @@ export class ContactCheckError extends DomainError {
     super(message);
   }
 }
+
+export class RtoInOtherStateError extends DomainError {
+  readonly code = "rto_in_other_state";
+  readonly status = 422;
+  constructor(pincode: string, rtoCode: string) {
+    super(`Pincode ${pincode} isn't in the state of RTO ${rtoCode}.`);
+  }
+}
+
+export class PlaceNotFoundError extends DomainError {
+  readonly code = "pincode_not_served";
+  readonly status = 404;
+  constructor(pincode: string) {
+    super(`We don't know pincode ${pincode} yet.`);
+  }
+}

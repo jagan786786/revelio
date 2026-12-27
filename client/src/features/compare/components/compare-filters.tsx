@@ -19,8 +19,6 @@ type CompareFiltersProps = {
   /** The cars to choose from; empty while the catalogue loads. */
   variants: CarVariant[];
   purchase: FairPriceInput;
-  /** The demo's showrooms are all in one place, so the pincode can't change. */
-  fixedPlace: boolean;
   radiusKm: number;
   onPurchaseChange: (change: Partial<FairPriceInput>) => void;
   onRadiusChange: (radiusKm: number) => void;
@@ -49,13 +47,11 @@ export function CompareFilters(props: CompareFiltersProps) {
             </SelectContent>
           </Select>
         </div>
-        {!props.fixedPlace && (
-          <PincodeField
-            key={purchase.pincode}
-            pincode={purchase.pincode}
-            onChange={(pincode) => onPurchaseChange({ pincode })}
-          />
-        )}
+        <PincodeField
+          key={purchase.pincode}
+          pincode={purchase.pincode}
+          onChange={(pincode) => onPurchaseChange({ pincode })}
+        />
         <div className="space-y-1.5 sm:w-36">
           <Label htmlFor="compare-radius">Distance</Label>
           <Select

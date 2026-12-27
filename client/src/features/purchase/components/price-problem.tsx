@@ -4,6 +4,7 @@ import { MapPinOff, RefreshCw } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
+import { PricedStates } from "@/features/place";
 import { isNotCovered } from "@/services/fairquote";
 import { CoverageNote } from "./coverage-note";
 
@@ -22,6 +23,7 @@ export function PriceProblem({ error, onRetry }: { error: Error; onRetry: () => 
             description={`${error.message} We’d rather say so than guess a price.`}
           />
         </div>
+        <PricedStates />
         <CoverageNote />
       </div>
     );

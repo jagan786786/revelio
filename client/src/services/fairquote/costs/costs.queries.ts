@@ -1,11 +1,9 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
-import { needsApi } from "../http/request";
 import { fairquoteKeys } from "../query-keys";
 import { liveApi } from "../session";
 import type { CostsQuestion, LoanInput } from "./costs.types";
 
 const api = () => {
-  if (!liveApi) throw needsApi("work out costs");
   return liveApi;
 };
 // The same question always has the same answer.

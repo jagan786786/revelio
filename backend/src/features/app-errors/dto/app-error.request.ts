@@ -57,6 +57,7 @@ const PAGES = [
   "/dealer/requests",
   "/dealer/team",
   "/how-we-calculate",
+  "/location",
   "/market",
   "/negotiation-pack",
   "/notifications",

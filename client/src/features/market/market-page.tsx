@@ -4,7 +4,6 @@ import { MapPinOff, RefreshCw } from "lucide-react";
 
 import { CardSkeleton } from "@/components/shared/card-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
-import { NeedsLiveApi } from "@/components/shared/needs-live-api";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { AccuracyCard } from "./components/accuracy-card";
@@ -17,15 +16,14 @@ import { useMarket } from "./hooks/use-market";
 /** What showrooms quoted and buyers paid, month by month. */
 export function MarketPage() {
   const state = useMarket();
-  const { live, city, filters } = state;
+  const { city, filters } = state;
   return (
     <>
       <PageHeader
         title="Price trends"
         description="What showrooms quoted and what buyers paid, month by month. A figure shows only when enough different dealers are behind it."
       />
-      {!live && <NeedsLiveApi what="Price trends" />}
-      {live && !city && !state.citiesFailed && !state.noCity && (
+      {!city && !state.citiesFailed && !state.noCity && (
         <CardSkeleton label="Loading price trends…" rows={6} />
       )}
       {state.citiesFailed && !city && (
@@ -43,7 +41,7 @@ export function MarketPage() {
           description="Price trends start once we cover a city."
         />
       )}
-      {live && city && (
+      {city && (
         <div className="space-y-6">
           <MarketFilters state={state} />
           <TrendCard query={state.trend} metric={filters.metric} onDownload={state.download} />

@@ -85,4 +85,3 @@ export function createRequest(
     requestJson(fetchImpl, `${baseUrl}${path}`, getToken, body, options);
   return request;
 }
-export const needsApi = (what: string) => new Error(`Connect the FairQuote API to ${what}.`);

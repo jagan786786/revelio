@@ -179,7 +179,7 @@ covers: `test/features/fair-price/engine/pricing-engine.test.ts` tests
 `src/features/fair-price/engine/pricing-engine.ts`. HTTP scenarios go in the feature's
 `routes/` folder of the mirror and SQL tests beside the mirrored repository; cross-cutting HTTP
 policies go in `test/http/`. Use `*.integration.test.ts` for real PostgreSQL. Each integration
-file starts with a fresh database, so seed its own prerequisites.
+file starts with a fresh database, so set up its own prerequisites.
 
 Fixtures, fakes and helpers stay **inside `src/`**, next to the code they stand in for, because
 the app's own types and layering rules apply to them: feature fakes in
@@ -266,7 +266,6 @@ flowchart LR
   hooks --> lib["features/&lt;f&gt;/lib<br/>pure logic, schemas"]
   fpage --> svc["services/fairquote<br/>pricing/pricing.service.ts"]
   svc --> client["pricing/pricing.api.ts"] --> api[(FairQuote API)]
-  svc --> demo["demo/<br/>demo data + pricing"]
   fpage --> stores["providers/<br/>workspace store, quote check"]
   comps --> ui["components/ui · shared · layout"]
 ```
@@ -279,11 +278,11 @@ flowchart LR
 | **Components**  | `features/<f>/components/`                                                                 | UI used only by that feature                                                                |
 | **Hooks**       | `features/<f>/hooks/`                                                                      | State and effects for that feature (`useAccount`, `useFinishAuth`, `useSignOut`)            |
 | **Logic**       | `features/<f>/lib/`                                                                        | Pure functions and Zod schemas, unit-tested                                                 |
-| **Service**     | `services/fairquote/<domain>/<domain>.service.ts`                                          | Selects the live API or demo data for each operation                                        |
+| **Service**     | `services/fairquote/<domain>/<domain>.service.ts`                                          | What the pages call; more than one request where needed                                     |
 | **API client**  | `services/fairquote/<domain>/<domain>.api.ts`                                              | Sends requests through `http/request.ts`, which handles session tokens and errors           |
 | **Models**      | `services/fairquote/<domain>/<domain>.types.ts`                                            | Types every page works with (`FairPrice`, `Showroom`, …)                                    |
 | **Mappers**     | `services/fairquote/<domain>/<domain>.mapper.ts`                                           | API JSON (paise) → models (rupees); contact links allow-listed                              |
-| **Demo**        | `services/fairquote/demo/`                                                                 | Demo data and the same Telangana rules as the API                                           |
+| **Test data**   | `services/fairquote/testing/`                                                              | Made-up cars and quotes for unit tests. The app can't import it (`eslint.config.js`)        |
 | **State**       | `providers/`                                                                               | Workspace store and quote check (per-user browser storage, `lib/user-storage.ts`), UI store |
 | **Shared UI**   | `components/ui` (primitives), `components/shared` (app parts), `components/layout` (shell) | Reused across features                                                                      |
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultFairPriceInput } from "@/services/fairquote";
+import { defaultFairPriceInput } from "@/services/fairquote/testing/sample-pricing";
 import { calculatorSchema } from "@/features/calculator/lib/schema";
 
 describe("calculatorSchema", () => {

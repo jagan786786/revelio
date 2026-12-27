@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { useState, type ReactNode } from "react";
 
+import { isNotCovered } from "@/services/fairquote";
 import { QuoteCheckProvider } from "./quote-check-provider";
 import { StorageOwnerSync } from "./storage-owner-sync";
 
@@ -24,7 +25,14 @@ export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
-        defaultOptions: { queries: { staleTime: 60_000, refetchOnWindowFocus: false } },
+        defaultOptions: {
+          queries: {
+            staleTime: 60_000,
+            refetchOnWindowFocus: false,
+            // "We have no price there" is an answer: asking again only delays it.
+            retry: (failures, error) => failures < 3 && !isNotCovered(error),
+          },
+        },
       }),
   );
   return (

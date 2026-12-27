@@ -6,7 +6,6 @@ import { expect, it, vi } from "vitest";
 const settings = vi.hoisted(() => ({ account: null as object | null }));
 vi.mock("@/services/fairquote", async (original) => ({
   ...(await original<object>()),
-  isLiveApi: () => true,
   variantsQuery: () => ({ queryKey: ["variants"], queryFn: () => [] }),
 }));
 vi.mock("@/features/account", () => ({ useAccount: () => settings }));

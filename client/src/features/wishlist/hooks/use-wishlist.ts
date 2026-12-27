@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import { uniqueById } from "@/lib/unique-by-id";
 import {
   fairquoteKeys,
-  isLiveApi,
   shortlistedQuery,
   wishlist,
   wishlistQuery,
@@ -43,7 +42,7 @@ export function useShortlisted({ variantId, pincode }: FairPriceInput) {
   return { listed: Boolean(data), loaded: data !== undefined, ...useWishlistChanges() };
 }
 
-const ready = (sessionId: string | null | undefined) => isLiveApi() && Boolean(sessionId);
+const ready = (sessionId: string | null | undefined) => Boolean(sessionId);
 
 /** Every change is idempotent, so a retry is safe. */
 function useWishlistChanges() {

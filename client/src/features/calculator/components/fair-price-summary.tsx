@@ -4,7 +4,6 @@ import { FairMark } from "@/components/shared/pen-marks";
 import { PriceSplitBar } from "@/components/shared/price-split-bar";
 import { SectionCard } from "@/components/shared/section-card";
 import { SourceNote } from "@/components/shared/source-note";
-import { siteConfig } from "@/config/site";
 import { formatLakhRange, formatRupees } from "@/lib/format";
 import { splitFairPrice } from "@/lib/price-split";
 import { cn } from "@/lib/utils";
@@ -22,7 +21,7 @@ export function FairPriceSummary({ price, updating }: { price: FairPrice; updati
         id="fair-summary"
         icon={PieChart}
         title="Where your money goes"
-        description={`${price.variant.name} · ${siteConfig.region}`}
+        description={`${price.variant.name} · ${price.place ?? price.pincode}`}
       >
         <div className="@container flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div>

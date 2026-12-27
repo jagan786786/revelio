@@ -8,7 +8,6 @@ import type { ReactNode } from "react";
 import { AccessDeniedCard } from "@/components/shared/access-denied-card";
 import { CardSkeleton } from "@/components/shared/card-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
-import { NeedsLiveApi } from "@/components/shared/needs-live-api";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,7 +20,7 @@ import {
 import { routes } from "@/config/navigation";
 import { RequirePermission } from "@/features/account";
 import { cn } from "@/lib/utils";
-import { isLiveApi, type DealerRole, type Workplace } from "@/services/fairquote";
+import { type DealerRole, type Workplace } from "@/services/fairquote";
 import { useWorkplace } from "../hooks/use-workplace";
 import { roleLabel } from "../lib/labels";
 
@@ -49,13 +48,9 @@ export function DealerPage(props: DealerPageProps) {
   return (
     <>
       <PageHeader title={props.title} description={props.description} />
-      {isLiveApi() ? (
-        <RequirePermission permission="dealer:work" loading={<CardSkeleton label="Loading…" />}>
-          <AtWork {...props} />
-        </RequirePermission>
-      ) : (
-        <NeedsLiveApi what="The dealer pages" />
-      )}
+      <RequirePermission permission="dealer:work" loading={<CardSkeleton label="Loading…" />}>
+        <AtWork {...props} />
+      </RequirePermission>
     </>
   );
 }

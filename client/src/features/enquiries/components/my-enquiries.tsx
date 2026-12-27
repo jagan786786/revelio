@@ -24,15 +24,8 @@ const sentOn = new Intl.DateTimeFormat("en-IN", {
 });
 
 function EnquiryList() {
-  const { live, enquiries, loading, failed, retry } = useMyEnquiries();
+  const { enquiries, loading, failed, retry } = useMyEnquiries();
 
-  if (!live) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        This app is running on demo data, so enquiries can’t be sent yet.
-      </p>
-    );
-  }
   if (loading) {
     return (
       <p className="flex items-center gap-2 text-sm text-muted-foreground">

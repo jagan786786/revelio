@@ -14,7 +14,6 @@ const granted = vi.hoisted(() => ({ permissions: ["offers:publish", "offers:revi
 vi.mock("@/services/fairquote/session", () => ({ liveApi: api }));
 vi.mock("@/services/fairquote", async (original) => ({
   ...(await original<object>()),
-  isLiveApi: () => true,
   adminShowroomsQuery: () => ({ queryKey: ["showrooms"], queryFn: () => [] }),
 }));
 vi.mock("@/features/account", () => ({

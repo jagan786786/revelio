@@ -9,8 +9,7 @@ import { RequirePermission } from "@/features/account";
 import { useNotifications } from "../hooks/use-notifications";
 
 function BellLink() {
-  const { live, unread } = useNotifications();
-  if (!live) return null;
+  const { unread } = useNotifications();
   const label = unread > 0 ? `Notifications, ${String(unread)} unread` : "Notifications";
   return (
     <Button asChild variant="ghost" size="icon" className="relative">

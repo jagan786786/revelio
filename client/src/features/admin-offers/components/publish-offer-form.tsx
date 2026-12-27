@@ -36,8 +36,7 @@ export function PublishOfferForm({
   onDone?: () => void;
 }) {
   const state = usePublishOfferForm(correcting, onDone);
-  const { live, form, charges, benefits, showrooms, variants, listsFailed, publishing, onSubmit } =
-    state;
+  const { form, charges, benefits, showrooms, variants, listsFailed, publishing, onSubmit } = state;
   const { control } = form;
   const chargesError =
     form.formState.errors.charges?.root?.message ?? form.formState.errors.charges?.message;
@@ -207,7 +206,7 @@ export function PublishOfferForm({
               onConfirm={state.saveAnyway}
             />
             <div className="flex gap-3">
-              <Button type="submit" size="lg" disabled={publishing || !live}>
+              <Button type="submit" size="lg" disabled={publishing}>
                 {publishing ? "Saving…" : correcting ? "Save correction" : "Record quote"}
               </Button>
               {correcting && (
@@ -216,11 +215,6 @@ export function PublishOfferForm({
                 </Button>
               )}
             </div>
-            {!live && (
-              <p className="mt-2 text-sm text-muted-foreground">
-                Connect the FairQuote API (NEXT_PUBLIC_FAIRQUOTE_API_URL) to record quotes.
-              </p>
-            )}
             {listsFailed && (
               <p className="mt-2 text-sm text-destructive">
                 Showrooms or cars didn’t load. Check you’re on the admin network, then reload.

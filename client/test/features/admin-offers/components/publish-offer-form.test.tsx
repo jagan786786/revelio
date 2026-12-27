@@ -9,7 +9,6 @@ const published = vi.hoisted(() => ({ calls: 0 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/services/fairquote", async (original) => ({
   ...(await original<typeof import("@/services/fairquote")>()),
-  isLiveApi: () => true,
   listAdminShowrooms: () => Promise.resolve([]),
   listVariants: () => Promise.resolve([]),
   publishShowroomOffer: () => {

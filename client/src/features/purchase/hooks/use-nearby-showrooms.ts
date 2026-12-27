@@ -2,9 +2,12 @@
 
 import { useQuery } from "@tanstack/react-query";
 
+import { canBePriced } from "./use-purchase";
 import {
+  isNotCovered,
   lowestPriced,
   showroomComparisonQuery,
+  variantsQuery,
   type FairPriceInput,
   type Showroom,
 } from "@/services/fairquote";
@@ -28,9 +31,13 @@ export type NearbyShowrooms = {
 export function useNearbyShowrooms(purchase: FairPriceInput | null): NearbyShowrooms {
   const query = useQuery({
     ...showroomComparisonQuery({ ...(purchase ?? NOTHING), radiusKm: RADIUS_KM }),
-    enabled: purchase !== null,
+    enabled: purchase !== null && canBePriced(purchase),
   });
-  const retry = () => void query.refetch();
+  // Without the cars there is no purchase to ask about, and nobody would hear why.
+  const cars = useQuery(variantsQuery());
+  const waitsForCars = purchase !== null && !canBePriced(purchase);
+  const asked = waitsForCars ? cars : query;
+  const retry = () => void asked.refetch();
   if (!purchase) {
     return { status: "off", showrooms: [], lowest: null, note: "Audit a quote to see", retry };
   }
@@ -44,8 +51,11 @@ export function useNearbyShowrooms(purchase: FairPriceInput | null): NearbyShowr
       (showrooms.length > 0 ? "No complete quote yet" : `No quotes within ${RADIUS_KM} km`);
     return { status: "ready", showrooms, lowest, note, retry };
   }
+  if (isNotCovered(query.error)) {
+    return { status: "ready", showrooms: [], lowest: null, note: "No prices here yet", retry };
+  }
   // A retry shows as loading, not as the old failure.
-  return query.isError && !query.isFetching
+  return asked.isError && !asked.isFetching
     ? { status: "failed", showrooms: [], lowest: null, note: "Prices didn’t load", retry }
     : { status: "loading", showrooms: [], lowest: null, note: "Checking showrooms…", retry };
 }

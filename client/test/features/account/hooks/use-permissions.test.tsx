@@ -15,7 +15,6 @@ const query = vi.hoisted(() => ({
   error: null as Error | null,
 }));
 const asked = vi.hoisted(() => ({ options: {} as Record<string, unknown> }));
-const live = vi.hoisted(() => ({ value: true }));
 
 vi.mock("@clerk/nextjs", () => ({ useAuth: () => auth }));
 vi.mock("@tanstack/react-query", () => ({
@@ -27,7 +26,6 @@ vi.mock("@tanstack/react-query", () => ({
 vi.mock("@/services/fairquote", async () => ({
   ...(await import("@/services/fairquote/http/request")),
   apiMeQuery: (sessionId: string) => ({ queryKey: ["me", sessionId] }),
-  isLiveApi: () => live.value,
 }));
 
 describe("usePermissions", () => {
@@ -38,10 +36,9 @@ describe("usePermissions", () => {
     query.data = undefined;
     query.isPending = false;
     query.error = null;
-    live.value = true;
   });
 
-  it("with a live API, trusts only what the API says this token may do", () => {
+  it("trusts only what the API says this token may do", () => {
     // The token claims admin, but the API (the enforcer) says buyer: the UI follows the API.
     query.data = { permissions: ["account:read-own", "enquiries:create"] };
     const { result } = renderHook(() => usePermissions());
@@ -84,12 +81,5 @@ describe("usePermissions", () => {
     auth.sessionId = null;
     query.data = { permissions: ["offers:publish"] };
     expect(renderHook(() => usePermissions()).result.current.permissions).toEqual([]);
-  });
-
-  it("in demo mode, follows the role in the session token", () => {
-    live.value = false;
-    expect(renderHook(() => usePermissions()).result.current.can("offers:publish")).toBe(true);
-    auth.sessionClaims = { metadata: {} };
-    expect(renderHook(() => usePermissions()).result.current.can("offers:publish")).toBe(false);
   });
 });

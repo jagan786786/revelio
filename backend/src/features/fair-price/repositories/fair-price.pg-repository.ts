@@ -26,7 +26,8 @@ const SQL_TAX_RULES = `${SELECT_TAX_RULE}
    WHERE valid_during @> $1::date AND withdrawn_at IS NULL
      AND ((jurisdiction_level = 'country' AND jurisdiction_code = 'IN')
        OR (jurisdiction_level = 'state' AND jurisdiction_code = $2)
-       OR (jurisdiction_level = 'rto' AND jurisdiction_code = $3))
+       -- Without an RTO, those of every RTO in the state: the engine refuses to guess between them.
+       OR (jurisdiction_level = 'rto' AND jurisdiction_code LIKE coalesce($3, $2 || '-%')))
    ORDER BY component, id`;
 
 /**

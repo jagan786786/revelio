@@ -6,8 +6,7 @@ import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useNearbyShowrooms } from "@/features/purchase";
 import { useSavedQuote } from "@/features/saved-quotes";
 import { useQuoteCheck } from "@/providers/quote-check-provider";
-import { getSampleQuote, isLiveApi } from "@/services/fairquote";
-import { buildNegotiationPack, packSourceNote } from "../lib/build-pack";
+import { buildNegotiationPack, PACK_SOURCE_NOTE } from "../lib/build-pack";
 
 /** State and handlers for <NegotiationPackPage>. The component only renders what this returns. */
 export function useNegotiationPack() {
@@ -18,14 +17,8 @@ export function useNegotiationPack() {
     version: parseAsInteger,
   });
   const saved = useSavedQuote(savedId, version);
-  const quoteCheck = savedId ? (saved.data?.check ?? null) : lastCheck;
-  const live = isLiveApi();
-  const usingSample = !quoteCheck && !live && !savedId;
-  // Live, a pack is made of the buyer's own quote or not at all.
-  const quote = useMemo(
-    () => quoteCheck ?? (usingSample ? getSampleQuote() : null),
-    [quoteCheck, usingSample],
-  );
+  // A pack is made of the buyer's own quote or not at all.
+  const quote = savedId ? (saved.data?.check ?? null) : lastCheck;
   const nearby = useNearbyShowrooms(
     quote && {
       variantId: quote.fair.variantId,
@@ -42,11 +35,9 @@ export function useNegotiationPack() {
   const { copy } = useCopyToClipboard();
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(pack?.shareText ?? "")}`;
 
-  const sourceNote = packSourceNote({ live, usingSample });
-
   /** They asked for a saved quote that isn't here (yet). */
   const opening = savedId !== null && saved.isPending;
   const problem = savedId !== null && saved.error ? saved.error.message : null;
 
-  return { opening, problem, usingSample, pack, nearby, sourceNote, copy, whatsappUrl };
+  return { opening, problem, pack, nearby, sourceNote: PACK_SOURCE_NOTE, copy, whatsappUrl };
 }

@@ -2,19 +2,26 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  getShowroomComparison,
-  priceRangeOf,
-  type Showroom,
-  type ShowroomComparison,
-} from "@/services/fairquote";
+import type { FairPriceInput, Showroom, ShowroomComparison } from "@/services/fairquote";
+import { cars, defaultFairPriceInput } from "@/services/fairquote/testing/sample-pricing";
+import { getSampleComparison, priceRangeOf } from "@/services/fairquote/testing/sample-showrooms";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 
 import { CompareView } from "@/features/compare/components/compare-view";
-import { ComparePage, staticState } from "@/features/compare/compare-page";
+import { ComparePage } from "@/features/compare/compare-page";
+import type { ComparePageState } from "@/features/compare/hooks/use-compare-page";
+import { summarizeShowrooms } from "@/features/compare/lib/summarize-showrooms";
 
 vi.mock("@clerk/nextjs", () => ({ useAuth: () => ({ sessionId: "sess_1" }) }));
+vi.mock("@/services/fairquote", async (original) => ({
+  ...(await original<object>()),
+  variantsQuery: () => ({ queryKey: ["variants"], queryFn: () => cars }),
+  showroomComparisonQuery: (params: FairPriceInput & { radiusKm: number }) => ({
+    queryKey: ["comparison", params],
+    queryFn: () => getSampleComparison(params),
+  }),
+}));
 vi.mock("@/features/account", () => ({
   useAccount: () => ({ isLoaded: true, account: null }),
   RequirePermission: ({ children }: { children: ReactNode }) => children,
@@ -28,16 +35,44 @@ const withShowrooms = (data: ShowroomComparison, showrooms: Showroom[]): Showroo
   priceRange: priceRangeOf(showrooms),
 });
 
+const noop = () => undefined;
+/** What the hook would give the view for this board; null while it loads. */
+const staticState = (data: ShowroomComparison | null): ComparePageState => ({
+  filters: {
+    purchase: defaultFairPriceInput,
+    radiusKm: 20,
+    setPurchase: noop,
+    setRadiusKm: noop,
+    view: "list",
+    setView: noop,
+    offerId: null,
+  },
+  variants: cars,
+  data,
+  loading: data === null,
+  summary: summarizeShowrooms(data),
+  alerted: null,
+  problem: null,
+  refreshing: false,
+  retry: noop,
+  expanded: null,
+  toggle: noop,
+  openInList: noop,
+});
+
+const show = (view: ReactNode) =>
+  render(<QueryClientProvider client={new QueryClient()}>{view}</QueryClientProvider>);
+
 describe("ComparePage", () => {
   it("shows a loading skeleton, not an empty board, before live prices arrive", () => {
-    render(<CompareView state={staticState(null)} />);
+    show(<CompareView state={staticState(null)} />);
     expect(screen.getByText("Loading showroom prices…")).toBeInTheDocument();
     expect(screen.queryByText("No showrooms in this radius")).not.toBeInTheDocument();
   });
 
-  it("renders the server-fetched list on the first render, with no loading state", async () => {
-    const initialData = await getShowroomComparison();
-    render(<CompareView state={staticState(initialData)} />);
+  it("lists the showrooms, with no loading state", async () => {
+    const initialData = getSampleComparison();
+    show(<CompareView state={staticState(initialData)} />);
 
     expect(
       screen.getByText(`${initialData.showrooms.length} showrooms near you`),
@@ -49,8 +84,8 @@ describe("ComparePage", () => {
   });
 
   it("sums up the board in tiles: lowest price, spread and verified quotes", async () => {
-    const initialData = await getShowroomComparison();
-    render(<CompareView state={staticState(initialData)} />);
+    const initialData = getSampleComparison();
+    show(<CompareView state={staticState(initialData)} />);
     const verified = initialData.showrooms.filter((s) => s.confidence === "verified").length;
 
     expect(screen.getByText("Lowest price")).toBeInTheDocument();
@@ -61,17 +96,16 @@ describe("ComparePage", () => {
   });
 
   it("uses the singular for a single showroom", async () => {
-    const data = await getShowroomComparison();
-    render(<CompareView state={staticState(withShowrooms(data, data.showrooms.slice(0, 1)))} />);
+    const data = getSampleComparison();
+    show(<CompareView state={staticState(withShowrooms(data, data.showrooms.slice(0, 1)))} />);
     expect(screen.getByText("1 showroom near you")).toBeInTheDocument();
   });
 
   it("reads the filters from the URL and fetches that board (connected page)", async () => {
-    const initialData = await getShowroomComparison();
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <NuqsTestingAdapter searchParams="?radius=5">
-          <ComparePage initialData={initialData} />
+        <NuqsTestingAdapter searchParams="?radius=5&car=thar-lx-4wd-at&pincode=500084">
+          <ComparePage />
         </NuqsTestingAdapter>
       </QueryClientProvider>,
     );
@@ -83,10 +117,10 @@ describe("ComparePage", () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <NuqsTestingAdapter
-          searchParams="?car=creta-sx-o&buyer=company&payment=cash"
+          searchParams="?car=creta-sx-o&pincode=500084&buyer=company&payment=cash"
           onUrlUpdate={onUrlUpdate}
         >
-          <ComparePage initialData={await getShowroomComparison()} />
+          <ComparePage />
         </NuqsTestingAdapter>
       </QueryClientProvider>,
     );
@@ -104,7 +138,7 @@ describe("ComparePage", () => {
   describe("labels", () => {
     // As the API ranks the seeded Thar: lowest price first, incomplete last.
     const board = async (): Promise<Showroom[]> => {
-      const [one] = (await getShowroomComparison()).showrooms;
+      const [one] = getSampleComparison().showrooms;
       const base = { ...one!, highlights: [], valuePrice: 0, badges: [] };
       return [
         { ...base, id: "k", name: "Kukatpally Auto", price: 18_36_600, valuePrice: 18_36_600 },
@@ -119,8 +153,8 @@ describe("ComparePage", () => {
 
     it("say who asks for the least, who is the best value, and which quote isn't whole", async () => {
       const showrooms = await board();
-      const data = withShowrooms(await getShowroomComparison(), showrooms);
-      render(<CompareView state={staticState(data)} />);
+      const data = withShowrooms(getSampleComparison(), showrooms);
+      show(<CompareView state={staticState(data)} />);
 
       expect(within(row("Kukatpally Auto")).getByText("LOWEST PRICE")).toBeInTheDocument();
       const metro = within(row("Metro Motors"));
@@ -135,8 +169,8 @@ describe("ComparePage", () => {
       const [one, two] = await board();
       const lines = [{ label: "Road tax (lifetime)", difference: 30_500 }];
       const adjusted: Showroom = { ...one!, adjustment: { quotedFor: "individual", lines } };
-      const data = withShowrooms(await getShowroomComparison(), [adjusted, two!]);
-      render(<CompareView state={staticState(data)} />);
+      const data = withShowrooms(getSampleComparison(), [adjusted, two!]);
+      show(<CompareView state={staticState(data)} />);
       const text =
         "Quoted for a first car. Road tax (lifetime): ₹30,500 more for you, already in this price.";
       expect(within(row(one!.name)).getByText(text)).toBeInTheDocument();
@@ -145,11 +179,11 @@ describe("ComparePage", () => {
 
     it("say that the list is cut, and give the range over all of it", async () => {
       const data = {
-        ...withShowrooms(await getShowroomComparison(), await board()),
+        ...withShowrooms(getSampleComparison(), await board()),
         total: 51,
         priceRange: { completeQuotes: 50, lowest: 18_36_600, highest: 20_36_600 },
       };
-      render(<CompareView state={staticState(data)} />);
+      show(<CompareView state={staticState(data)} />);
       expect(screen.getByText("51 showrooms near you")).toBeInTheDocument();
       expect(screen.getByText(/the first 3 of 51/)).toBeInTheDocument();
       expect(screen.getByText("₹2,00,000")).toBeInTheDocument(); // the dearest isn't listed
@@ -159,8 +193,8 @@ describe("ComparePage", () => {
     it("say where a quote came from and when it was collected", async () => {
       const [one] = await board();
       const sourced = { ...one!, source: "mystery_shop", collectedOn: "2026-12-20" } as const;
-      const data = withShowrooms(await getShowroomComparison(), [sourced]);
-      render(<CompareView state={staticState(data)} />);
+      const data = withShowrooms(getSampleComparison(), [sourced]);
+      show(<CompareView state={staticState(data)} />);
       expect(
         screen.getByText("Price given to our visitor, collected 20 Dec 2026"),
       ).toBeInTheDocument();
@@ -168,8 +202,8 @@ describe("ComparePage", () => {
 
     it("say so when no quote is complete", async () => {
       const showrooms = (await board()).slice(2);
-      const data = withShowrooms(await getShowroomComparison(), showrooms);
-      render(<CompareView state={staticState(data)} />);
+      const data = withShowrooms(getSampleComparison(), showrooms);
+      show(<CompareView state={staticState(data)} />);
       expect(screen.getByText("No complete quote yet")).toBeInTheDocument();
       expect(screen.queryByText("LOWEST PRICE")).not.toBeInTheDocument();
     });

@@ -16,7 +16,7 @@ export function buildNegotiationPack(
   const summary = summarizeQuote(quote.lines);
 
   const script = [
-    `I’m comparing the same ${fair.variant.name} across a few Hyderabad showrooms.`,
+    `I’m comparing the same ${fair.variant.name} across a few showrooms.`,
     "Could you share an itemised proforma with the statutory charges listed separately?",
     ...summary.flaggedLines.flatMap((line) => (line.whatToSay ? [line.whatToSay] : [])),
     `If you can match a fair on-road price of ${formatLakhRange(fair.fairLow, fair.fairHigh)}, I’m ready to discuss booking.`,
@@ -36,17 +36,6 @@ export function buildNegotiationPack(
   return { fair, summary, lowestNearby, nearbyNote, script, shareText };
 }
 
-/** The pack's footer: where its numbers come from, said honestly. */
-export function packSourceNote({
-  live,
-  usingSample,
-}: {
-  live: boolean;
-  usingSample: boolean;
-}): string {
-  if (usingSample) return "Sample quote · audit your own quote to make this pack yours.";
-  if (live) {
-    return "Fair prices from FairQuote’s Telangana price rules · confirm the current dealer proforma before booking.";
-  }
-  return "Demo estimates · confirm the current dealer proforma before booking.";
-}
+/** The pack's footer: where its numbers come from. */
+export const PACK_SOURCE_NOTE =
+  "Fair prices from FairQuote’s checked price rules · confirm the current dealer proforma before booking.";

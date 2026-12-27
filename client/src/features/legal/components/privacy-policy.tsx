@@ -84,8 +84,9 @@ export function PrivacyPolicy({ business }: { business: Business }) {
       </Section>
       <Section title="Your location">
         <p>
-          We ask your browser where you are only when you press “Use my location”. We use it,
-          rounded to about a kilometre, to find your pincode, and don’t keep it.
+          We ask your browser where you are only when you press “Use my current location” or the
+          location button beside a pincode. We use it, rounded to about a kilometre, to find your
+          pincode, and don’t keep it. The pincode you choose is kept with your account.
         </p>
       </Section>
       <Section title="In your browser">

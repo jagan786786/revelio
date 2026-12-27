@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { getSampleQuote } from "@/services/fairquote";
+import { getSampleQuote } from "@/services/fairquote/testing/sample-pricing";
 import { AuditedLinesTable } from "@/components/shared/audited-lines-table";
 
 describe("AuditedLinesTable", () => {

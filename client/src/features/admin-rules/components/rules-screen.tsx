@@ -23,6 +23,11 @@ const ENDING_DAYS = 45;
 export function RulesScreen() {
   const state = useRules();
   const { rules, changingId, change, adding, setAdding, states } = state;
+  // An RTO's code starts with its state's: TG-07.
+  const stateOf = ({ jurisdiction: { level, code } }: TaxRule) =>
+    level === "country"
+      ? undefined
+      : (states.find((one) => one.code === code.slice(0, 2))?.name ?? code);
   return (
     <>
       <SectionCard
@@ -50,6 +55,7 @@ export function RulesScreen() {
             <li key={rule.id} className="space-y-3 px-5 py-3 sm:px-6">
               <RuleRow
                 rule={rule}
+                stateName={stateOf(rule)}
                 undoing={state.undoing}
                 onChange={() => change(rule.id)}
                 onUndo={() => state.undoRule(rule.id)}
@@ -75,19 +81,28 @@ export function RulesScreen() {
           onUndo={state.undoInsurance}
         />
       )}
-      <AddStateForm />
+      <AddStateForm
+        waiting={
+          state.loading
+            ? []
+            : states.filter(({ code }) => !state.insurance.some((band) => band.stateCode === code))
+        }
+      />
     </>
   );
 }
 
 function RuleRow({
   rule,
+  stateName,
   undoing,
   onChange,
   onUndo,
   onReview,
 }: {
   rule: TaxRule;
+  /** Undefined for a rule of the whole country. */
+  stateName: string | undefined;
   undoing: boolean;
   onChange: () => void;
   onUndo: () => void;
@@ -106,7 +121,10 @@ function RuleRow({
           {ending && <Badge variant="warning">Ends soon</Badge>}
           {rule.reviewedAt === null && <Badge variant="warning">Not checked</Badge>}
         </p>
-        <p>{describeConditions(rule)}</p>
+        <p>
+          {stateName && `${stateName} · `}
+          {describeConditions(rule)}
+        </p>
         <p className="text-xs text-muted-foreground">
           {formatPeriod(rule.validFrom, rule.validUntil)} · {rule.sourceReference}
           {rule.issuingAuthority && `, ${rule.issuingAuthority}`}

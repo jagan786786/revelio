@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ReportPrice } from "@/features/price-reports/components/report-price";
-import { defaultFairPriceInput } from "@/services/fairquote";
+import { defaultFairPriceInput } from "@/services/fairquote/testing/sample-pricing";
 
 const api = vi.hoisted(() => ({ reportPrice: vi.fn() }));
 vi.mock("@clerk/nextjs", () => ({ useAuth: () => ({ sessionId: "sess_1" }) }));
@@ -14,7 +14,6 @@ vi.mock("@/features/account", () => ({
 }));
 vi.mock("@/services/fairquote", async (original) => ({
   ...(await original<typeof import("@/services/fairquote")>()),
-  isLiveApi: () => true,
   priceReports: () => api,
 }));
 

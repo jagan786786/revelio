@@ -14,7 +14,6 @@ const buyer = vi.hoisted(() => ({
 }));
 vi.mock("@/services/fairquote", async (original) => ({
   ...(await original<object>()),
-  isLiveApi: () => true,
   variantsQuery: () => ({ queryKey: ["variants"], queryFn: () => [xuv] }),
   showroomComparisonQuery: (params: ComparisonParams) => ({
     queryKey: ["comparison", params],
@@ -37,7 +36,7 @@ vi.mock("@/providers/quote-check-provider", () => ({
 
 import { DashboardPage } from "@/features/dashboard";
 import { NegotiationPackPage } from "@/features/negotiation-pack";
-import { getQuoteForVariant } from "@/services/fairquote";
+import { getQuoteForVariant } from "@/services/fairquote/testing/sample-pricing";
 
 /** In the live catalogue only: the demo has never heard of it. */
 const xuv = { id: "xuv700-ax7", name: "Mahindra XUV700 AX7" };

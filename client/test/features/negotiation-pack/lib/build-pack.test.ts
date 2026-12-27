@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { getSampleQuote, getShowroomComparison } from "@/services/fairquote";
-import { buildNegotiationPack, packSourceNote } from "@/features/negotiation-pack/lib/build-pack";
+import { getSampleQuote } from "@/services/fairquote/testing/sample-pricing";
+import { getSampleComparison } from "@/services/fairquote/testing/sample-showrooms";
+import { buildNegotiationPack } from "@/features/negotiation-pack/lib/build-pack";
 
 describe("buildNegotiationPack", () => {
   it("adds a script line for every flagged charge with guidance", () => {
@@ -11,8 +12,8 @@ describe("buildNegotiationPack", () => {
     }
   });
 
-  it("mentions the showroom it is given, at what the buyer pays, and none otherwise", async () => {
-    const [showroom] = (await getShowroomComparison()).showrooms;
+  it("mentions the showroom it is given, at what the buyer pays, and none otherwise", () => {
+    const [showroom] = getSampleComparison().showrooms;
     const lowest = { ...showroom!, name: "Kukatpally Auto", price: 18_36_600, valuePrice: 1 };
     expect(buildNegotiationPack(getSampleQuote(), lowest).shareText).toContain(
       "Lowest nearby: ₹18,36,600 · Kukatpally Auto",
@@ -29,13 +30,5 @@ describe("buildNegotiationPack", () => {
     const pack = buildNegotiationPack(fairQuote, null);
     expect(pack.summary.flaggedLines).toHaveLength(0);
     expect(pack.script).toHaveLength(3);
-  });
-});
-
-describe("packSourceNote", () => {
-  it("says sample, live or demo, honestly", () => {
-    expect(packSourceNote({ live: true, usingSample: true })).toMatch(/^Sample quote/);
-    expect(packSourceNote({ live: true, usingSample: false })).toMatch(/Telangana price rules/);
-    expect(packSourceNote({ live: false, usingSample: false })).toMatch(/^Demo estimates/);
   });
 });

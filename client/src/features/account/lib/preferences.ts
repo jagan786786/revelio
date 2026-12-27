@@ -15,7 +15,9 @@ const OWNER_TYPES = ["individual", "individual_additional", "company"] as const;
 const PAYMENTS = ["cash", "loan"] as const;
 const MAX_BUDGET_LAKH = 1000;
 
-export type BuyingPreferences = Pick<FairPriceInput, "pincode" | "ownerType" | "payment"> & {
+export type BuyingPreferences = Pick<FairPriceInput, "ownerType" | "payment"> & {
+  /** Where they are; null until they have chosen it. */
+  pincode: string | null;
   /** On-road budget in lakh; null when not set. */
   budgetLakh: number | null;
 };
@@ -29,7 +31,7 @@ export type NotificationPreferences = {
 export type Preferences = { buying: BuyingPreferences; notifications: NotificationPreferences };
 
 export const defaultPreferences: Preferences = {
-  buying: { pincode: "500084", ownerType: "individual", payment: "loan", budgetLakh: null },
+  buying: { pincode: null, ownerType: "individual", payment: "loan", budgetLakh: null },
   notifications: { priceDrops: true, weeklyDigest: false, whatsappTips: false },
 };
 

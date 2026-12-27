@@ -41,7 +41,7 @@ export function RuleReviewForm({
           id={id}
           value={authority}
           maxLength={200}
-          placeholder="Transport Department, Government of Telangana"
+          placeholder="Transport Department, Government of Odisha"
           onChange={(event) => setAuthority(event.target.value)}
         />
       </div>

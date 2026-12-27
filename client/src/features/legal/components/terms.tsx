@@ -56,7 +56,7 @@ export function Terms({ business }: { business: Business }) {
       <Section title="Changes, law and contact">
         <p>
           When we change these terms, the date at the top changes too. Indian law applies, and the
-          courts of {siteConfig.region} decide disputes. Write to us at{" "}
+          courts of {siteConfig.courts} decide disputes. Write to us at{" "}
           <a href={`mailto:${contactEmail}`} className="text-primary hover:underline">
             {contactEmail}
           </a>

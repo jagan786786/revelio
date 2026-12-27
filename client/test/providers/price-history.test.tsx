@@ -4,12 +4,12 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resetStorageOwnerForTests, setStorageOwner } from "@/lib/user-storage";
-import { calculateFairPrice, type SavedPriceCheck } from "@/services/fairquote";
+import { type SavedPriceCheck } from "@/services/fairquote";
+import { calculateFairPrice } from "@/services/fairquote/testing/sample-pricing";
 import { usePriceHistory, useRecordPriceCheck } from "@/providers/price-history";
 import { resetWorkspaceCache } from "@/providers/workspace-store";
 
 const api = vi.hoisted(() => ({
-  live: false,
   saved: [] as SavedPriceCheck[],
   server: [] as SavedPriceCheck[],
   cleared: 0,
@@ -18,7 +18,6 @@ const api = vi.hoisted(() => ({
 vi.mock("@clerk/nextjs", () => ({ useAuth: () => ({ sessionId: "sess_1" }) }));
 vi.mock("@/services/fairquote", async (original) => ({
   ...(await original<typeof import("@/services/fairquote")>()),
-  isLiveApi: () => api.live,
   priceChecksQuery: (sessionId: string) => ({
     queryKey: ["price-checks", sessionId],
     queryFn: () => Promise.resolve(api.server),
@@ -43,21 +42,10 @@ describe("price history", () => {
     resetStorageOwnerForTests();
     resetWorkspaceCache();
     setStorageOwner("user_1");
-    Object.assign(api, { live: false, saved: [], server: [], cleared: 0 });
+    Object.assign(api, { saved: [], server: [], cleared: 0 });
   });
 
-  it("demo: keeps checks in this browser", () => {
-    const { result } = renderHook(
-      () => ({ history: usePriceHistory(), record: useRecordPriceCheck() }),
-      { wrapper },
-    );
-    act(() => result.current.record(calculateFairPrice()));
-    expect(result.current.history.history).toHaveLength(1);
-    expect(api.saved).toHaveLength(0);
-  });
-
-  it("live: saves each check on the server and shows the server's history", async () => {
-    api.live = true;
+  it("saves each check on the server and shows the server's history", async () => {
     api.server = [
       {
         id: "a",

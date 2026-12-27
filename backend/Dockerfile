@@ -17,7 +17,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
 COPY migrations ./migrations
-COPY seed ./seed
+COPY data/places ./data/places
 
 # Run as the unprivileged user the image ships with, never as root.
 USER node

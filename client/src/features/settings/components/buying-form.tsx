@@ -28,7 +28,7 @@ export function BuyingForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!PINCODE_PATTERN.test(draft.pincode)) return setError("Enter a 6-digit pincode.");
+    if (!PINCODE_PATTERN.test(draft.pincode ?? "")) return setError("Enter a 6-digit pincode.");
     if (budgetLakh !== null && (!Number.isFinite(budgetLakh) || budgetLakh <= 0)) {
       return setError("Enter your budget in lakh, like 18.5, or leave it empty.");
     }
@@ -58,11 +58,11 @@ export function BuyingForm({
       >
         <Field
           id="buying-pincode"
-          label="Showroom pincode"
+          label="Your pincode"
           inputMode="numeric"
           autoComplete="postal-code"
           maxLength={6}
-          value={draft.pincode}
+          value={draft.pincode ?? ""}
           onChange={(event) =>
             setDraft({ ...draft, pincode: event.target.value.replace(/\D/g, "") })
           }

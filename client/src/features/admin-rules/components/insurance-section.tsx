@@ -23,8 +23,11 @@ export function InsuranceSection({
   undoing: boolean;
   onUndo: (id: number) => void;
 }) {
-  const [changing, setChanging] = useState(false);
-  const latest = bands.at(-1);
+  const [changingId, setChangingId] = useState<number | null>(null);
+  // Each state has its own; within one, the newest comes last.
+  const versions = (band: InsuranceBand) =>
+    bands.filter((other) => other.stateCode === band.stateCode);
+  const isLatest = (band: InsuranceBand) => versions(band).at(-1) === band;
   return (
     <SectionCard
       icon={ShieldCheck}
@@ -44,12 +47,12 @@ export function InsuranceSection({
                   {formatPeriod(band.validFrom, band.validUntil)} · {band.source}
                 </p>
               </div>
-              {band === latest && !changing && (
+              {isLatest(band) && changingId !== band.id && (
                 <div className="flex gap-2">
-                  <Button size="sm" variant="outline" onClick={() => setChanging(true)}>
+                  <Button size="sm" variant="outline" onClick={() => setChangingId(band.id)}>
                     Change
                   </Button>
-                  {bands.length > 1 && (
+                  {versions(band).length > 1 && (
                     <Button
                       size="sm"
                       variant="ghost"
@@ -62,8 +65,8 @@ export function InsuranceSection({
                 </div>
               )}
             </div>
-            {band === latest && changing && (
-              <InsuranceForm band={band} onDone={() => setChanging(false)} />
+            {changingId === band.id && (
+              <InsuranceForm band={band} onDone={() => setChangingId(null)} />
             )}
           </li>
         ))}

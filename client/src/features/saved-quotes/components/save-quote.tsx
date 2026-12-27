@@ -8,7 +8,7 @@ import { CardSkeleton } from "@/components/shared/card-skeleton";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import { RequirePermission } from "@/features/account";
-import { isLiveApi, type QuoteCheck, type SavedQuote } from "@/services/fairquote";
+import { type QuoteCheck, type SavedQuote } from "@/services/fairquote";
 
 /** With the form libraries, only for those who open it. */
 const SaveQuoteForm = dynamic(() => import("./save-quote-form"), {
@@ -25,7 +25,6 @@ export type SaveQuoteProps = {
 
 /** "Save this quote": with the name, dates and discounts from the dealer's paper. */
 export function SaveQuote(props: SaveQuoteProps) {
-  if (!isLiveApi()) return null;
   return (
     <RequirePermission permission="saved-quotes:own">
       <SaveQuoteCard {...props} />

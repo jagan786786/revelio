@@ -1,10 +1,6 @@
 import type { OwnerType } from "../pricing/pricing.types";
 
-/**
- * The Telangana rules the FairQuote API applies (revelio `backend/migrations/0003`, `0013` and `0017`), so the
- * website's worked example and methodology match what the app calculates. The
- * number plate's price and the insurance range are estimates; the rest cites the law.
- */
+/** For tests only: the Telangana rules the sample prices are worked out with. */
 
 export const LAKH = 100_000;
 
@@ -41,18 +37,6 @@ export const telanganaRules = {
   insuranceHigh: 0.055,
   /** Road tax and registration are waived for electric cars registered up to this date. */
   evWaiverUntil: "2026-12-31",
-} as const;
-
-export const sources = {
-  roadTax: "G.O.Ms. No. 53, Transport Dept, 13 Aug 2025",
-  roadSafetyCess: "Telangana Motor Vehicles Taxation (Amendment) Act, 2026",
-  registration: "Central Motor Vehicles Rules, 1989, rule 81",
-  hsrp: "High-security number plate, Telangana (indicative)",
-  smartCard: "Central Motor Vehicles Rules, 1989, rule 81",
-  hypothecation: "Central Motor Vehicles Rules, 1989, rule 81",
-  tcs: "Income-tax Act, 2025, section 394(1)",
-  insurance: "Published estimates for Hyderabad, December 2026",
-  evWaiver: "G.O.Ms. No. 41, Transport Dept, 16 Nov 2024",
 } as const;
 
 export function roadTaxRate(exShowroom: number, ownerType: OwnerType = "individual"): number {

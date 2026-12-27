@@ -9,15 +9,40 @@ import { Form } from "@/components/ui/form";
 import { useAddStateForm } from "../hooks/use-add-state-form";
 
 /** Opening a state. Its rules, RTOs, pincodes and prices come after. */
-export function AddStateForm() {
-  const { form, saving, onSubmit } = useAddStateForm();
+export function AddStateForm({
+  waiting,
+}: {
+  /** States buyers can already choose, that have no rates yet. */
+  waiting: { code: string; name: string }[];
+}) {
+  const { form, saving, pick, onSubmit } = useAddStateForm();
   const { control } = form;
   return (
     <SectionCard
       icon={MapPlus}
-      title="Open another state"
-      description="Then add its road tax and registration fee above, its RTOs and pincodes on Areas, and prices for it. Buyers there see no price until all of them exist."
+      title="Start a state"
+      description="First its insurance range here, then its road tax and registration fee above, then car prices for it. Buyers there see no price until all of them exist."
     >
+      {waiting.length > 0 && (
+        <div className="mb-5">
+          <p className="mb-2 text-sm text-muted-foreground">
+            Buyers can already choose these, but they have no rates yet:
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {waiting.map((state) => (
+              <Button
+                key={state.code}
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => pick(state)}
+              >
+                {state.name}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
       <Form {...form}>
         <form
           onSubmit={(event) => void onSubmit(event)}
@@ -51,7 +76,7 @@ export function AddStateForm() {
           />
           <div className="sm:col-span-2">
             <Button type="submit" variant="outline" disabled={saving}>
-              {saving ? "Adding…" : "Add state"}
+              {saving ? "Saving…" : "Start state"}
             </Button>
           </div>
         </form>

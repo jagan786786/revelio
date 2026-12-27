@@ -24,8 +24,7 @@ import { PackDocument } from "./pack-document";
 import { useNegotiationPack } from "../hooks/use-negotiation-pack";
 
 export function NegotiationPackScreen() {
-  const { opening, problem, usingSample, pack, nearby, sourceNote, copy, whatsappUrl } =
-    useNegotiationPack();
+  const { opening, problem, pack, nearby, sourceNote, copy, whatsappUrl } = useNegotiationPack();
   if (opening) return <CardSkeleton label="Opening your saved quote…" />;
   if (problem) {
     return (
@@ -88,18 +87,6 @@ export function NegotiationPackScreen() {
       </StatGrid>
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_300px] [&>*]:min-w-0">
         <div className="space-y-4">
-          {usingSample && (
-            <InfoNote icon={FileCheck2} className="rounded-lg border bg-card p-3 print:hidden">
-              This pack uses a sample quote.{" "}
-              <Link
-                href={routes.quoteChecker}
-                className="font-semibold text-primary hover:underline"
-              >
-                Audit your own quote
-              </Link>{" "}
-              to build one for your car.
-            </InfoNote>
-          )}
           {nearby.status === "failed" && (
             <InfoNote icon={Store} className="rounded-lg border bg-card p-3 print:hidden">
               Nearby prices didn’t load, so the pack leaves them out.{" "}

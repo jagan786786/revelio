@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SaveQuote } from "@/features/saved-quotes/components/save-quote";
-import { getQuoteForVariant } from "@/services/fairquote";
+import { getQuoteForVariant } from "@/services/fairquote/testing/sample-pricing";
 
 const api = vi.hoisted(() => ({ saveQuote: vi.fn() }));
 vi.mock("@clerk/nextjs", () => ({ useAuth: () => ({ sessionId: "sess_1" }) }));
@@ -14,7 +14,6 @@ vi.mock("@/features/account", () => ({
 }));
 vi.mock("@/services/fairquote", async (original) => ({
   ...(await original<typeof import("@/services/fairquote")>()),
-  isLiveApi: () => true,
   savedQuotes: () => api,
 }));
 

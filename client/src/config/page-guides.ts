@@ -18,6 +18,14 @@ export const pageGuides: Readonly<Record<string, PageGuide>> = {
       "Compare showrooms, then take your negotiation pack along.",
     ],
   },
+  [routes.location]: {
+    about: "Where you are buying. Prices, road tax and showrooms are for this place.",
+    steps: [
+      "Press “Use my current location”, or choose your state.",
+      "Type your city, area or pincode, and pick it from the list.",
+    ],
+    tip: "You can change it at any time from the top of the page.",
+  },
   [routes.calculator]: {
     about: "Shows what a car should cost on the road in your area.",
     steps: [

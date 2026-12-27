@@ -3,7 +3,7 @@ import { z } from "zod";
 /** The publish form: what an admin types, in rupees. Mirrors the API's own checks. */
 export const publishPriceSchema = z.object({
   variantId: z.string().min(1, "Choose a car"),
-  stateCode: z.string().regex(/^[A-Z]{2}$/, "Two capital letters, like TG"),
+  stateCode: z.string().regex(/^[A-Z]{2}$/, "Choose the state"),
   // ₹1 lakh to ₹10 crore: outside that is almost certainly a unit mistake.
   amountRupees: z
     .string()

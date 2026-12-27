@@ -10,11 +10,11 @@ export type Coverage = {
   cars: { variantId: string; name: string; quotes: number }[];
 };
 
-/** Asked only when there is nothing to show: null in the demo, which covers what it shows. */
+/** Asked only when there is nothing to show. */
 export const coverageQuery = () =>
   queryOptions({
     queryKey: [...fairquoteKeys.all, "coverage"] as const,
-    queryFn: (): Promise<Coverage | null> => liveApi?.getCoverage() ?? Promise.resolve(null),
+    queryFn: () => liveApi.getCoverage(),
   });
 
 const NOT_COVERED = [
@@ -24,13 +24,9 @@ const NOT_COVERED = [
   "rule_not_available",
   "insurance_not_available",
   "variant_not_found",
+  "rto_not_known",
 ];
 
 /** The API works, but we have no verified data for this car or place: trying again won't help. */
 export const isNotCovered = (error: unknown): boolean =>
   error instanceof FairQuoteApiError && NOT_COVERED.includes(error.code ?? "");
-
-/** The pincode we cover closest to a point; null when we cover none near it. */
-export function findNearestPincode(point: { latitude: number; longitude: number }) {
-  return liveApi ? liveApi.findNearestPincode(point) : Promise.resolve(null);
-}

@@ -1,12 +1,12 @@
 "use client";
 
 import { PageHeader } from "@/components/shared/page-header";
-import { siteConfig } from "@/config/site";
 import { useQuoteCheck } from "@/providers/quote-check-provider";
 import { useAccount } from "@/features/account";
 import { useLatestCheck, usePriceHistory } from "@/providers/price-history";
 import { useWorkspace } from "@/providers/workspace-store";
 import { useNearbyShowrooms, usePurchase } from "@/features/purchase";
+import { usePlace } from "@/features/place";
 import { CurrentCarCard } from "./components/current-car-card";
 import { JourneyCard } from "./components/journey-card";
 import { NearbyShowrooms } from "./components/nearby-showrooms";
@@ -24,6 +24,7 @@ export function DashboardPage() {
   const latest = useLatestCheck();
   const firstName = account?.firstName || undefined;
   const purchase = usePurchase();
+  const { place } = usePlace();
   const nearby = useNearbyShowrooms(purchase);
 
   const journey = buildJourney({
@@ -37,7 +38,7 @@ export function DashboardPage() {
       <div>
         <PageHeader
           title={firstName ? `Welcome back, ${firstName}` : "Your car purchase"}
-          description={`Your car purchase in ${siteConfig.region}: the fair price, the dealer’s quote and where to buy.`}
+          description={`Your car purchase${place ? ` in ${place.district}` : ""}: the fair price, the dealer’s quote and where to buy.`}
         />
         <SummaryTiles
           latest={latest}

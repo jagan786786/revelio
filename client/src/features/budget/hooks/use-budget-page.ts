@@ -4,13 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import { parseAsInteger, useQueryState } from "nuqs";
 
 import { usePurchase, usePurchaseParams } from "@/features/purchase";
-import { budgetQuery, isLiveApi, type Purchase } from "@/services/fairquote";
+import { budgetQuery, type Purchase } from "@/services/fairquote";
 
 const MOST = 10_00_00_000;
 
 /** Which cars an on-road budget buys here. Budget and purchase are in the address. */
 export function useBudgetPage() {
-  const live = isLiveApi();
   const current = usePurchase();
   const { fromAddress, setPurchase } = usePurchaseParams();
   const { pincode, ownerType, payment } = { ...current, ...fromAddress };
@@ -19,10 +18,9 @@ export function useBudgetPage() {
   const usable = budget !== null && budget > 0 && budget <= MOST;
   const { data, error, refetch, isPlaceholderData } = useQuery({
     ...budgetQuery(budget ?? 0, purchase),
-    enabled: live && usable,
+    enabled: usable,
   });
   return {
-    live,
     budget,
     purchase,
     onBudget: (next: number) => void setBudget(next),

@@ -21,7 +21,13 @@ type ApiFixedLine = {
 
 export type ApiFairPrice = {
   variant: ApiVariant;
-  location: { pincode: string; locality: string; rtoCode: string; rtoName: string };
+  location: {
+    pincode: string;
+    locality: string;
+    /** Null: not known yet; the state's own rules were used. */
+    rtoCode: string | null;
+    stateName: string;
+  };
   asOf: string;
   ownerType: FairPriceInput["ownerType"];
   paymentMode: FairPriceInput["payment"];

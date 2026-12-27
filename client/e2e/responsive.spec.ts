@@ -4,6 +4,7 @@ import { expect, test } from "./fixtures";
 
 const BUYER_PAGES = [
   "/",
+  "/location",
   "/calculator",
   "/quote-checker",
   "/compare",

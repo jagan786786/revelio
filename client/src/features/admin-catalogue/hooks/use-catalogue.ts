@@ -13,7 +13,6 @@ import {
   createShowroom,
   fairquoteKeys,
   forgetCachedVariants,
-  isLiveApi,
   updateShowroom,
   type AdminShowroom,
 } from "@/services/fairquote";
@@ -37,9 +36,8 @@ type Editing =
 
 /** State and handlers for the admin catalogue screen (showrooms and cars). */
 export function useCatalogue() {
-  const live = isLiveApi();
   const queryClient = useQueryClient();
-  const showrooms = useQuery({ ...adminShowroomsQuery(), enabled: live });
+  const showrooms = useQuery({ ...adminShowroomsQuery() });
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<Editing>({ mode: "closed" });
 
@@ -116,7 +114,7 @@ export function useCatalogue() {
     total: all.length,
     search,
     setSearch,
-    loading: live && showrooms.isPending,
+    loading: showrooms.isPending,
     failed: showrooms.isError,
     editing,
     startNew: () => {

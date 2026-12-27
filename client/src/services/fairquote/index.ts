@@ -21,12 +21,3 @@ export * from "./test-drives";
 export * from "./config";
 export * from "./query-keys";
 export { FairQuoteApiError, isUnusualAmount } from "./http/request";
-export * from "./demo/demo-pricing";
-export * from "./demo/telangana-rules";
-export {
-  cars,
-  chargeBuckets,
-  defaultVariantId,
-  demoLocation,
-  samplePincode,
-} from "./demo/demo-data";

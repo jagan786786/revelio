@@ -7,24 +7,22 @@ import { useForm } from "react-hook-form";
 import { useConfirmedSave } from "@/features/admin-shell";
 import {
   adminKeys,
-  cars,
-  isLiveApi,
   publishExShowroomPrice,
+  statesQuery,
   variantsQuery,
 } from "@/services/fairquote";
 import { publishPriceSchema, type PublishPriceValues } from "../lib/schema";
 
 /** State and handlers for <PublishPriceForm>: the form, the car list and the publish call. */
 export function usePublishPriceForm() {
-  const live = isLiveApi();
-  const { data: liveVariants } = useQuery({ ...variantsQuery(), enabled: live });
-  const variants = liveVariants && liveVariants.length > 0 ? liveVariants : cars;
+  const { data: variants = [] } = useQuery(variantsQuery());
+  const { data: states = [] } = useQuery(statesQuery());
 
   const form = useForm<PublishPriceValues>({
     resolver: zodResolver(publishPriceSchema),
     defaultValues: {
-      variantId: variants[0]?.id ?? "",
-      stateCode: "TG",
+      variantId: "",
+      stateCode: "",
       amountRupees: "",
       effectiveFrom: "",
       source: "",
@@ -62,7 +60,7 @@ export function usePublishPriceForm() {
   return {
     form,
     variants,
-    live,
+    states,
     publishing: save.saving,
     unusual: save.unusual,
     publishAnyway: save.saveAnyway,

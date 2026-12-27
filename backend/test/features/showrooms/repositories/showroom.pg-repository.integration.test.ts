@@ -12,7 +12,7 @@ import { offerVisibility } from "../../../../src/features/showrooms/engine/offer
 import { ShowroomService } from "../../../../src/features/showrooms/services/showroom.service.js";
 import { PostgresShowroomRepository } from "../../../../src/features/showrooms/repositories/showroom.pg-repository.js";
 
-const KONDAPUR = { latitude: 17.4645, longitude: 78.364 };
+const KONDAPUR = { latitude: 17.4645, longitude: 78.364, stateCode: "TG" };
 const today = todayInIndia(new Date());
 
 describe("showrooms on real Postgres (migrated and seeded)", () => {

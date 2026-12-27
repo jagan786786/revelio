@@ -253,7 +253,10 @@ it("every address with an id is tried here or in dealer-access.integration.test.
   const routes = [...listed.matchAll(/^ \*\s+(GET|POST|PUT|PATCH|DELETE)\s+(\/v1\/\S*:\w+\S*)/gm)]
     .map(([, method = "", path = ""]) => `${method} ${path}`)
     .filter((route) => !/ \/v1\/(admin|dealer\/branches)\//.test(route));
-  const forEveryone = ["GET /v1/showrooms/:showroomId", "GET /v1/showroom-offers/:offerId"];
+  const forEveryone = [
+    "GET /v1/showrooms/:showroomId",
+    ...["GET /v1/showroom-offers/:offerId", "GET /v1/places/:pincode"],
+  ];
   // By car: each person has their own list, and the list is checked above.
   const byCar = ["GET", "PUT", "DELETE"].map((method) => `${method} /v1/wishlist/:variantId`);
   const tried = [...BUYERS, ...DEALERS].map(([method, path]) => `${method} ${path}`);

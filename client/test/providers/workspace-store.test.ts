@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { resetStorageOwnerForTests, setStorageOwner } from "@/lib/user-storage";
-import { calculateFairPrice } from "@/services/fairquote";
+import { calculateFairPrice } from "@/services/fairquote/testing/sample-pricing";
 import {
   HISTORY_LIMIT,
   resetWorkspaceCache,

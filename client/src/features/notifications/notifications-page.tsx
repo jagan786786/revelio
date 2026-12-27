@@ -20,7 +20,7 @@ const when = new Intl.DateTimeFormat("en-IN", {
 
 /** The buyer's notifications: enquiry updates and new quotes near the cars they priced. */
 export function NotificationsPage() {
-  const { live, notifications, unread, loading, failed, retry, markRead } = useNotifications();
+  const { notifications, unread, loading, failed, retry, markRead } = useNotifications();
 
   return (
     <>
@@ -36,13 +36,8 @@ export function NotificationsPage() {
         }
       />
       <SectionCard title="Latest" bodyClassName="p-0 sm:p-0">
-        {!live && (
-          <p className="p-6 text-sm text-muted-foreground">
-            This app is running on demo data, so there are no notifications.
-          </p>
-        )}
-        {live && loading && <p className="p-6 text-sm text-muted-foreground">Loading…</p>}
-        {live && failed && (
+        {loading && <p className="p-6 text-sm text-muted-foreground">Loading…</p>}
+        {failed && (
           <EmptyState
             icon={RefreshCw}
             title="Your notifications didn’t load"
@@ -50,7 +45,7 @@ export function NotificationsPage() {
             action={<Button onClick={retry}>Try again</Button>}
           />
         )}
-        {live && !loading && !failed && notifications.length === 0 && (
+        {!loading && !failed && notifications.length === 0 && (
           <EmptyState
             icon={BellOff}
             title="Nothing yet"

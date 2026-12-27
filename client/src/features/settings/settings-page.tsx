@@ -118,12 +118,7 @@ export function SettingsPage() {
               />
             )}
             {tab === "enquiries" && <MyEnquiries />}
-            {tab === "notifications" && (
-              <NotificationsSection
-                demo={account.preferences.notifications}
-                saveDemo={(notifications) => savePreferences({ notifications })}
-              />
-            )}
+            {tab === "notifications" && <NotificationsSection />}
             {tab === "privacy" && <PrivacyPanel account={account} />}
           </div>
         </div>
@@ -132,18 +127,8 @@ export function SettingsPage() {
   );
 }
 
-/** Notification settings from the server (live) or Clerk preferences (demo). */
-function NotificationsSection({
-  demo,
-  saveDemo,
-}: {
-  demo: NotificationPreferences;
-  saveDemo: (notifications: NotificationPreferences) => Promise<void>;
-}) {
-  const { live, settings, failed, retry, save } = useNotificationSettings({
-    settings: { ...demo, enquiryUpdates: true },
-    save: ({ enquiryUpdates: _always, ...rest }) => saveDemo(rest),
-  });
+function NotificationsSection() {
+  const { settings, failed, retry, save } = useNotificationSettings();
   if (failed) {
     return (
       <EmptyState
@@ -161,5 +146,5 @@ function NotificationsSection({
       </div>
     );
   }
-  return <NotificationsPanel notifications={settings} onSave={save} live={live} />;
+  return <NotificationsPanel notifications={settings} onSave={save} />;
 }

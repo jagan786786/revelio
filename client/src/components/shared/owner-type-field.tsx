@@ -6,7 +6,7 @@ import { SegmentedControl } from "./segmented-control";
 
 const options = OWNER_TYPES.map((value) => ({ value, label: ownerTypeLabel[value] }));
 
-/** "Buying as": a second car or a company car pays more road tax in Telangana. */
+/** "Buying as": a second car or a company car pays more road tax in some states. */
 export function OwnerTypeField({
   value,
   onChange,
