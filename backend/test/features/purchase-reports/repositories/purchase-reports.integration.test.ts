@@ -252,6 +252,29 @@ describe("which purchase it was", () => {
     expect((await decide(elsewhere, "approved", "admin-token", 1, read)).status).toBe(204);
   });
 
+  it("an invoice stays the dealer's who wrote it when the showroom goes to another", async () => {
+    const { branches } = await approvedDealer(api, "editor-token", ["deccan-auto", "metro-motors"]);
+    const at = async (showroomId: string) =>
+      (await send(purchase(await saveQuote(), { showroomId }))).body.id;
+    const approve = (id: string) => decide(id, "approved", "admin-token", 1, { invoiceNo: "D-10" });
+    expect((await approve(await at("deccan-auto"))).status).toBe(204);
+
+    const ended = await api.call(
+      ...([
+        "admin-token",
+        "POST",
+        `/v1/admin/dealer-branches/${branches[0] ?? ""}/decision`,
+      ] as const),
+      { decision: "rejected", version: 2, reason: "sold to another dealer" },
+    );
+    expect(ended.status, JSON.stringify(ended.body)).toBe(204);
+    await approvedDealer(api, "reviewer-token", ["deccan-auto", "city-motors"]);
+    // The new dealer's own D-10, from another showroom, is another invoice.
+    expect((await approve(await at("city-motors"))).status).toBe(204);
+    // The first dealer's D-10 is still that one, whoever has the showroom it was written in.
+    expect((await approve(await at("metro-motors"))).body.code).toBe("invoice_counted");
+  });
+
   it("two reviewers at once can't count one invoice twice", async () => {
     const ids = [
       (await send(purchase(await saveQuote()))).body.id,
