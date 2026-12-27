@@ -20,16 +20,19 @@ async function get(path: string): Promise<Reply> {
     headers: response.headers,
   };
 }
-const expectStatus = (reply: Reply, status: number) => {
-  if (reply.status !== status) {
+const expectStatus = (reply: Reply, ...right: number[]) => {
+  if (!right.includes(reply.status)) {
     throw new Error(
-      `${String(reply.status)} instead of ${String(status)}: ${JSON.stringify(reply.body)}`,
+      `${String(reply.status)} instead of ${right.join(" or ")}: ${JSON.stringify(reply.body)}`,
     );
   }
 };
 
 const NEEDS_SIGN_IN = [
   ...["/v1/me", "/v1/enquiries", "/v1/saved-quotes", "/v1/purchase-reports", "/v1/dealer"],
+];
+/** 403 is right too: with ADMIN_ALLOWED_CIDRS, whoever is outside isn't even asked to sign in. */
+const FOR_STAFF = [
   ...["/v1/admin/enquiries", "/v1/admin/dealer-applications", "/v1/admin/purchase-reports"],
   ...["/v1/admin/market/reviews", "/v1/admin/activity"],
 ];
@@ -87,6 +90,7 @@ const checks: Readonly<Record<string, () => Promise<void>>> = {
   },
   "what is private asks for a sign-in": async () => {
     for (const path of NEEDS_SIGN_IN) expectStatus(await get(path), 401);
+    for (const path of FOR_STAFF) expectStatus(await get(path), 401, 403);
   },
 };
 
