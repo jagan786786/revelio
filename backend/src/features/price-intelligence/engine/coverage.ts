@@ -12,7 +12,7 @@ import type {
   TrendPeriod,
 } from "../models/market.model.js";
 import { readInsurancePackage } from "../../../shared/domain/insurance-package.js";
-import { latestPerShowroom } from "./eligibility.js";
+import { latestPerDealer } from "./eligibility.js";
 import { median } from "./median.js";
 
 const HIDDEN = {
@@ -47,7 +47,7 @@ export function insuranceGroups(
   quotes: readonly Counted[],
   minDealers: number,
 ): Pick<InsuranceComparison, "groups" | "missingDetails"> {
-  const priced = latestPerShowroom(quotes).filter((one) => one.insurancePaise !== null);
+  const priced = latestPerDealer(quotes).filter((one) => one.insurancePaise !== null);
   const packages = Map.groupBy(priced, (one) => one.insurancePackage);
   const groups = [...packages].flatMap(([key, group]) => {
     const dealers = new Set(group.map((one) => one.dealer)).size;

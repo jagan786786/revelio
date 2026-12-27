@@ -78,11 +78,11 @@ export const newestFirst = (a: Counted, b: Counted): number =>
   b.sourceId.length - a.sourceId.length ||
   b.sourceId.localeCompare(a.sourceId);
 
-/** One quote for each showroom: its latest. A showroom that quotes often doesn't count more. */
-export function latestPerShowroom(observations: readonly Counted[]): Counted[] {
+/** One quote for each dealer: the latest. Quoting often, or having many showrooms, counts no more. */
+export function latestPerDealer(observations: readonly Counted[]): Counted[] {
   const latest = new Map<string, Counted>();
   for (const one of [...observations].sort(newestFirst)) {
-    if (!latest.has(one.showroomId)) latest.set(one.showroomId, one);
+    if (!latest.has(one.dealer)) latest.set(one.dealer, one);
   }
   return [...latest.values()];
 }

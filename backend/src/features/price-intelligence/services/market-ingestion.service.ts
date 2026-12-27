@@ -30,7 +30,8 @@ export class MarketIngestionService {
 
   /**
    * Once a day: takes in every source whose event never arrived (and, the first time, all there are),
-   * then works out every month again and compares. Null when it ran already, here or elsewhere.
+   * looks again for
+   * unusual prices, then works out every month again and compares. Null when it ran already, here or elsewhere.
    */
   async reconcile(): Promise<{ missed: number; drifted: number } | null> {
     const run = await this.observations.startReconciliation();
@@ -45,6 +46,10 @@ export class MarketIngestionService {
         after = ids.at(-1) ?? null;
         if (ids.length < PAGE) break;
       }
+    }
+    for (let after: string | null = null; ;) {
+      after = await this.observations.flagUnusual(after, PAGE);
+      if (after === null) break;
     }
     let drifted = 0;
     for (const month of await this.observations.listMonths()) {

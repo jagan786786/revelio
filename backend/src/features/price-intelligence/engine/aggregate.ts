@@ -1,6 +1,6 @@
 /** ENGINE (pure): every figure of one month, from the observations that count in it. */
 import type { Counted, Figure, Metric } from "../models/market.model.js";
-import { latestPerShowroom } from "./eligibility.js";
+import { latestPerDealer } from "./eligibility.js";
 import { median } from "./median.js";
 
 type Scope = Pick<Figure, "ownerType" | "paymentMode">;
@@ -38,16 +38,16 @@ function byPurchase(observations: readonly Counted[]): { scope: Scope; group: Co
 }
 
 /**
- * Quoted and paid never meet: each figure is from one of them. A quote counts once for each showroom
- * (its latest); every purchase counts, as each is another buyer.
+ * Quoted and paid never meet: each figure is from one of them. A quote counts once for each dealer
+ * (the latest); every purchase counts, as each is another buyer.
  */
 export function figuresOf(observations: readonly Counted[]): Figure[] {
   const quotes = observations.filter((one) => one.sourceType === "showroom_offer");
   const purchases = observations.filter((one) => one.sourceType === "purchase_report");
-  const latest = latestPerShowroom(quotes);
+  const latest = latestPerDealer(quotes);
   return [
     ...byPurchase(quotes).map(({ scope, group }) =>
-      figure("payable", scope, latestPerShowroom(group), (one) => one.payablePaise),
+      figure("payable", scope, latestPerDealer(group), (one) => one.payablePaise),
     ),
     ...byPurchase(purchases).map(({ scope, group }) =>
       figure("paid", scope, group, (one) => one.payablePaise),

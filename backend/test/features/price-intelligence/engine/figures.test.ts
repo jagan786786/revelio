@@ -8,7 +8,7 @@ import {
 } from "../../../../src/features/price-intelligence/engine/coverage.js";
 import { unconditionalCash } from "../../../../src/features/price-intelligence/engine/discount.js";
 import {
-  latestPerShowroom,
+  latestPerDealer,
   matchQuote,
   observe,
   qualityOf,
@@ -44,18 +44,20 @@ describe("the median", () => {
 });
 
 describe("what counts", () => {
-  it("one quote for each showroom: its latest, and of one day the one recorded last", () => {
+  it("one quote for each dealer: the latest, and of one day the one recorded last", () => {
     const at = (sourceId: string, observedOn: string) =>
       counted({ showroomId: "deccan", sourceId, observedOn });
-    const latest = (all: ReturnType<typeof at>[]) => latestPerShowroom(all).map((o) => o.sourceId);
+    const latest = (all: ReturnType<typeof at>[]) => latestPerDealer(all).map((o) => o.sourceId);
     expect(latest([at("7", "2026-12-20"), at("9", "2026-12-02")])).toEqual(["7"]);
     expect(latest([at("9", "2026-12-20"), at("10", "2026-12-20")])).toEqual(["10"]);
   });
 
-  it("two showrooms of one dealer are one dealer", () => {
-    const all = quotes([10, 10.2, 10.4, 10.6, 14]);
-    const same = all.map((one, n) => (n < 2 ? { ...one, dealer: "dealer-1" } : one));
-    expect(figure("payable", same)).toMatchObject({ sampleSize: 5, dealerCount: 4 });
+  it("a dealer with many showrooms has one vote", () => {
+    const branches = quotes([14, 14, 14, 14]).map((one) => ({ ...one, dealer: "dealer-1" }));
+    const all = [...branches, ...quotes([10, 10.2, 10.4, 10.6])];
+    expect(figure("payable", all)).toMatchObject({
+      ...{ median: Math.round(10.4 * LAKH), sampleSize: 5, dealerCount: 5 },
+    });
   });
 
   it("kinds of buyer, ways of paying, and quoted and paid prices never mix", () => {

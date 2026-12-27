@@ -268,6 +268,19 @@ describe("a price far from the others", () => {
   });
 });
 
+it("one that came in before there was anything to compare it with is flagged by the daily look", async () => {
+  const flagged = async () =>
+    (await api.pool.query<{ source_id: string }>("SELECT source_id FROM market_reviews")).rows.map(
+      (row) => row.source_id,
+    );
+  // The quotes of the seed, far from these, in a month of their own.
+  await api.pool.query("UPDATE showroom_offers SET collected_on = '2026-01-15'");
+  const [first] = await quoteAll([14, 10, 10.2, 10.4]);
+  expect(await flagged()).toEqual([]);
+  await api.reconcileMarket();
+  expect(await flagged()).toEqual([String(first)]);
+});
+
 it("refuses more than three years, and half a range", async () => {
   const path = "/v1/market/trends?city=TG-Hyderabad&variantId=thar-lx-4wd-at";
   const status = async (range: string) => (await api.call("", "GET", path + range)).status;

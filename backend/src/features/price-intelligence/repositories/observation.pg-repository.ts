@@ -60,6 +60,12 @@ const SQL_OTHERS = `${SQL_COUNTED}
      AND o.source_type = $1 AND o.source_id <> $2 AND o.city = $3 AND o.variant_id = $4
      AND o.owner_type = $5 AND o.payment_mode = $6
      AND o.observed_on >= $7::date AND o.observed_on < $8::date`;
+// Named by its kind and id together, so that one text is the whole cursor.
+const SQL_NOT_FLAGGED = `${SQL_COUNTED}
+     AND ($1::text IS NULL OR o.source_type || ':' || o.source_id > $1)
+     AND NOT EXISTS (SELECT 1 FROM market_reviews r
+                      WHERE r.source_type = o.source_type AND r.source_id = o.source_id)
+   ORDER BY o.source_type || ':' || o.source_id LIMIT $2`;
 const SQL_FLAG = `
   INSERT INTO market_reviews
     (source_type, source_id, value_paise, baseline_paise, baseline_count, deviation_bps)
@@ -119,7 +125,7 @@ export class PostgresObservationRepository implements ObservationRepository {
 
       const { city, variantId, observedOn } = observation;
       await rebuildMonths(client, [...before, { city, variantId, month: monthOf(observedOn) }]);
-      await this.flagIfUnusual(client, observation);
+      if (observation.quality === "eligible") await this.flagIfUnusual(client, observation);
       return "recorded";
     };
     // Refused as a value, so that the receipt goes too and the event is handled again.
@@ -128,6 +134,13 @@ export class PostgresObservationRepository implements ObservationRepository {
 
   listSources(sourceType: MarketSourceType, after: string | null, limit: number) {
     return this.sources[sourceType].list(this.pool, after, limit);
+  }
+
+  async flagUnusual(after: string | null, limit: number): Promise<string | null> {
+    const { rows } = await this.pool.query<Counted>(SQL_NOT_FLAGGED, [after, limit]);
+    for (const one of rows) await this.flagIfUnusual(this.pool, one);
+    const last = rows.at(-1);
+    return last && rows.length === limit ? `${last.sourceType}:${last.sourceId}` : null;
   }
 
   async listMonths(): Promise<MonthKey[]> {
@@ -149,8 +162,11 @@ export class PostgresObservationRepository implements ObservationRepository {
     await this.pool.query(SQL_FINISH, [id, found.missed, found.drifted]);
   }
 
-  private async flagIfUnusual(client: PoolClient, one: Observation): Promise<void> {
-    if (one.quality !== "eligible" || one.payablePaise === null) return;
+  private async flagIfUnusual(
+    client: Pool | PoolClient,
+    one: Observation | Counted,
+  ): Promise<void> {
+    if (one.payablePaise === null) return;
     const month = monthOf(one.observedOn);
     const { rows } = await client.query<Counted>(SQL_OTHERS, [
       ...[one.sourceType, one.sourceId, one.city, one.variantId, one.ownerType, one.paymentMode],

@@ -46,6 +46,11 @@ export interface ObservationRepository {
   /** Works one month out again; whether it was different. */
   rebuild(month: MonthKey): Promise<boolean>;
   /** Starts the daily comparison, unless one ran or is running. Its id. */
+  /**
+   * Looks again at a page of prices that nobody was asked about: when they came in there may have been
+   * too few others to compare with. Returns where the next page starts, or null.
+   */
+  flagUnusual(after: string | null, limit: number): Promise<string | null>;
   startReconciliation(): Promise<number | null>;
   finishReconciliation(id: number, found: { missed: number; drifted: number }): Promise<void>;
 }
