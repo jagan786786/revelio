@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { CITY_SQL } from "../../../shared/domain/market-source.js";
 import type { IsoDate } from "../../../shared/utils/types.js";
 import type { AccuracyRow, City, Counted, TrendQuery } from "../models/market.model.js";
-import { findTrend, SQL_COUNTED } from "./aggregate.pg-repository.js";
+import { findTrend, SQL_BEHIND, SQL_COUNTED } from "./aggregate.pg-repository.js";
 import type { MarketReader } from "./market.repository.js";
 
 const SQL_CITIES = `
@@ -16,7 +16,7 @@ const SQL_CITIES = `
    WHERE s.is_active ORDER BY name, id`;
 const SQL_QUOTES = `${SQL_COUNTED}
      AND o.source_type = 'showroom_offer' AND o.city = $1 AND o.variant_id = $2
-     AND o.observed_on >= $3::date`;
+     AND o.observed_on >= $3::date AND NOT ${SQL_BEHIND}`;
 // By whose showroom it was then. Nothing from before a dealer had it is held against them, and a dealer
 // who has left isn't listed.
 const SQL_PURCHASES = `
@@ -28,7 +28,7 @@ const SQL_PURCHASES = `
     LEFT JOIN dealers d ON d.id = o.dealer_id AND o.dealer_certain AND d.deleted_at IS NULL
    WHERE o.is_current AND o.quality = 'eligible' AND o.source_type = 'purchase_report'
      AND o.quote_match IS NOT NULL AND o.city = $1 AND o.observed_on >= $2::date
-     AND (o.dealer_id IS NULL OR d.id IS NOT NULL)`;
+     AND (o.dealer_id IS NULL OR d.id IS NOT NULL) AND NOT ${SQL_BEHIND}`;
 
 export class PostgresMarketReader implements MarketReader {
   constructor(private readonly pool: Pool) {}

@@ -9,6 +9,7 @@ beforeEach(async () => {
   return api.close;
 });
 
+const ON_INVOICE = inDays(-5);
 const rs = (rupees: number) => rupees * 100;
 const LINES = [
   { code: "ex_showroom", amountPaise: rs(15_25_000) },
@@ -56,12 +57,13 @@ const decide = (
     ...{ decision, expectedVersion },
     ...(decision === "rejected"
       ? { reason: "The invoice is for another car" }
-      : { invoiceNo: `INV-${id}`, quoteConfirmed: true, ...read }),
+      : { invoiceNo: `INV-${id}`, invoiceDate: ON_INVOICE, quoteConfirmed: true, ...read }),
   });
 const observation = async (id: string) => {
   await api.outbox.idle();
   const { rows } = await api.pool.query<Record<string, unknown>>(
-    `SELECT quality, payable_paise, quoted_paise, quote_match, delivery_days, city
+    `SELECT quality, payable_paise, quoted_paise, quote_match, delivery_days, city, dealer_id,
+            dealer_certain
        FROM market_observations WHERE source_id = $1 AND is_current`,
     [id],
   );
@@ -91,6 +93,7 @@ describe("telling what was paid", () => {
 
     expect((await decide(sent.body.id, "approved")).status).toBe(204);
     expect(await observation(sent.body.id)).toEqual({
+      ...{ dealer_id: null, dealer_certain: false },
       ...{ quality: "eligible", payable_paise: TOTAL - rs(5_000), quoted_paise: TOTAL },
       ...{ quote_match: "matched", delivery_days: 12, city: "TG-Hyderabad" },
     });
@@ -201,6 +204,113 @@ describe("which purchase it was", () => {
     expect(rows).toContainEqual({ id: first, invoice_key: null });
   });
 
+  it("a wrong date from the buyer doesn't make one invoice two, and the next year's is another", async () => {
+    // The buyers say 31 March and 1 April; the invoice says 1 April both times.
+    const on = (boughtOn: string) => ({ boughtOn, bookedOn: null, deliveredOn: null });
+    const ids: string[] = [];
+    for (const day of ["2026-03-31", "2026-04-01", "2025-04-01"]) {
+      ids.push((await send(purchase(await saveQuote(), on(day)))).body.id);
+    }
+    const [march = "", april = "", yearBefore = ""] = ids;
+    const read = (invoiceDate: string) => ({ invoiceNo: "INV-1001", invoiceDate });
+    const approve = (id: string, day: string) =>
+      decide(id, "approved", "admin-token", 1, read(day));
+    expect((await approve(march, "2026-04-01")).status).toBe(204);
+    expect((await approve(april, "2026-04-01")).body.code).toBe("invoice_counted");
+    expect((await approve(yearBefore, "2025-04-01")).status).toBe(204);
+    // It counts in the month on the invoice, not in the one the buyer said.
+    const { rows } = await api.pool.query("SELECT bought_on, invoice_date FROM purchase_reports");
+    expect(rows).toContainEqual({ bought_on: "2026-03-31", invoice_date: "2026-04-01" });
+    await api.outbox.idle();
+    const month = await api.pool.query(
+      "SELECT observed_on FROM market_observations WHERE source_id = $1 AND is_current",
+      [march],
+    );
+    expect(month.rows).toEqual([{ observed_on: "2026-04-01" }]);
+  });
+
+  it("the date on the invoice is needed, can't be in the future, and isn't the buyer's to send", async () => {
+    const sent = await send(purchase(await saveQuote(), { invoiceDate: ON_INVOICE }));
+    expect(sent.status).toBe(400);
+    const { id } = (await send(purchase(await saveQuote()))).body;
+    const approve = (read: object) => decide(id, "approved", "admin-token", 1, read);
+    expect((await approve({ invoiceDate: undefined })).status).toBe(400);
+    expect((await approve({ invoiceDate: inDays(1) })).status).toBe(422);
+  });
+
+  it("showrooms of one dealer number their invoices together", async () => {
+    await approvedDealer(api, "editor-token", ["deccan-auto", "metro-motors"]);
+    const at = async (showroomId: string) =>
+      (await send(purchase(await saveQuote(), { showroomId }))).body.id;
+    const read = { invoiceNo: "D-9" };
+    const [one, other, elsewhere] = [
+      ...[await at("deccan-auto"), await at("metro-motors"), await at("city-motors")],
+    ] as [string, string, string];
+    expect((await decide(one, "approved", "admin-token", 1, read)).status).toBe(204);
+    const again = await decide(other, "approved", "admin-token", 1, read);
+    expect(again.body.code).toBe("invoice_counted");
+    expect((await decide(elsewhere, "approved", "admin-token", 1, read)).status).toBe(204);
+  });
+
+  it("an invoice stays the dealer's who wrote it when the showroom goes to another", async () => {
+    const { branches } = await approvedDealer(api, "editor-token", ["deccan-auto", "metro-motors"]);
+    const at = async (showroomId: string) =>
+      (await send(purchase(await saveQuote(), { showroomId }))).body.id;
+    const approve = (id: string) => decide(id, "approved", "admin-token", 1, { invoiceNo: "D-10" });
+    expect((await approve(await at("deccan-auto"))).status).toBe(204);
+
+    const ended = await api.call(
+      ...([
+        "admin-token",
+        "POST",
+        `/v1/admin/dealer-branches/${branches[0] ?? ""}/decision`,
+      ] as const),
+      { decision: "rejected", version: 2, reason: "sold to another dealer" },
+    );
+    expect(ended.status, JSON.stringify(ended.body)).toBe(204);
+    await approvedDealer(api, "reviewer-token", ["deccan-auto", "city-motors"]);
+    // The new dealer's own D-10, from another showroom, is another invoice.
+    expect((await approve(await at("city-motors"))).status).toBe(204);
+    // The first dealer's D-10 is still that one, whoever has the showroom it was written in.
+    expect((await approve(await at("metro-motors"))).body.code).toBe("invoice_counted");
+  });
+
+  it("who wrote an invoice is decided once, and the database itself refuses it twice", async () => {
+    const { branches, dealerId } = await approvedDealer(api, "editor-token", [
+      ...["deccan-auto", "metro-motors"],
+    ]);
+    const { id } = (await send(purchase(await saveQuote()))).body;
+    expect((await decide(id, "approved", "admin-token", 1, { invoiceNo: "D-11" })).status).toBe(
+      204,
+    );
+    const ended = await api.call(
+      ...([
+        "admin-token",
+        "POST",
+        `/v1/admin/dealer-branches/${branches[0] ?? ""}/decision`,
+      ] as const),
+      { decision: "rejected", version: 2, reason: "sold to another dealer" },
+    );
+    expect(ended.status).toBe(204);
+    const { rows } = await api.pool.query(
+      `SELECT r.seller_dealer_id, o.dealer_id FROM purchase_reports r
+         JOIN market_origins o ON o.source_id = r.id::text`,
+    );
+    expect(rows).toEqual([{ seller_dealer_id: dealerId, dealer_id: dealerId }]);
+
+    // Past the comparison altogether: the index holds, over the dealer's other showroom.
+    const other = (await send(purchase(await saveQuote(), { showroomId: "metro-motors" }))).body.id;
+    await expect(
+      api.pool.query(
+        `UPDATE purchase_reports x
+            SET status = 'approved', invoice_key = y.invoice_key, invoice_date = y.invoice_date,
+                seller_dealer_id = y.seller_dealer_id, reviewed_by = 'x', reviewed_at = now()
+           FROM purchase_reports y WHERE x.id = $1 AND y.id = $2`,
+        [other, id],
+      ),
+    ).rejects.toMatchObject({ constraint: "purchase_reports_invoice_once_a_dealer_idx" });
+  });
+
   it("two reviewers at once can't count one invoice twice", async () => {
     const ids = [
       (await send(purchase(await saveQuote()))).body.id,
@@ -236,7 +346,7 @@ describe("which purchase it was", () => {
 });
 
 it("a chosen private offer says itself where it was bought and what was quoted", async () => {
-  const { branches } = await approvedDealer(api, "editor-token", ["deccan-auto"]);
+  const { branches, dealerId } = await approvedDealer(api, "editor-token", ["deccan-auto"]);
   const car = { variantId: "thar-lx-4wd-at", pincode: "500084", ownerType: "individual" };
   const deadline = new Date(Date.now() + 48 * 3_600_000).toISOString();
   type Asked = { id: string; branches: { id: string }[] };
@@ -264,10 +374,27 @@ it("a chosen private offer says itself where it was bought and what was quoted",
 
   const sent = await send(body);
   expect(sent.body).toMatchObject({ showroomName: "Deccan Auto" });
-  await decide(sent.body.id, "approved");
+  // Before staff get to it, another dealer takes the showroom over. The offer was the first one's.
+  const ended = await api.call(
+    ...([
+      "admin-token",
+      "POST",
+      `/v1/admin/dealer-branches/${branches[0] ?? ""}/decision`,
+    ] as const),
+    { decision: "rejected", version: 2, reason: "sold to another dealer" },
+  );
+  expect(ended.status, JSON.stringify(ended.body)).toBe(204);
+  await approvedDealer(api, "reviewer-token", ["deccan-auto"]);
+  await decide(sent.body.id, "approved", "admin-token", 1, { invoiceDate: inDays(0) });
   // The dealer's paper had fewer charges, so this purchase says nothing about its accuracy.
+  const { rows } = await api.pool.query(
+    "SELECT dealer_id, dealer_certain FROM market_origins WHERE source_id = $1",
+    [sent.body.id],
+  );
+  expect(rows).toEqual([{ dealer_id: dealerId, dealer_certain: true }]);
   expect(await observation(sent.body.id)).toMatchObject({
     ...{
+      ...{ dealer_id: dealerId, dealer_certain: true },
       quote_match: "changed_package",
       quoted_paise: rs(15_00_000 + 2_74_500 + 600 + 42_000 - 20_000),
     },

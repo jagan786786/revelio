@@ -74,6 +74,8 @@ export type Decision = {
       reason: string | null;
       /** As on the invoice. */
       invoiceNo: string;
+      /** Read on it too: the buyer's own date doesn't decide which invoice it is. */
+      invoiceDate: IsoDate;
       /** They saw that the quote was from the showroom on the invoice. */
       quoteConfirmed: boolean;
     }

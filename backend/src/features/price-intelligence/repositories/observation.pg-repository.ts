@@ -7,6 +7,7 @@ import type { Pool, PoolClient } from "pg";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import {
   CITY_SQL,
+  lockMarketSource,
   type MarketRecord,
   type MarketSource,
   type MarketSourceRef,
@@ -18,7 +19,7 @@ import { BASELINE_MONTHS, unusual, unusualIn } from "../engine/unusual.js";
 import type { Counted, MonthKey } from "../models/market.model.js";
 import { rebuildMonths, SQL_COUNTED } from "./aggregate.pg-repository.js";
 import type { ObservationRepository, RecordOutcome } from "./market.repository.js";
-import { linkShowroom, lockSource, project, relocate } from "./projection.js";
+import { linkShowroom, project, relocate } from "./projection.js";
 
 export type MarketSources = Readonly<Record<MarketSourceType, MarketSource>>;
 
@@ -26,10 +27,15 @@ const SQL_RECEIPT = `
   INSERT INTO market_event_receipts (event_id, source_type, source_id) VALUES ($1, $2, $3)
   ON CONFLICT (event_id) DO NOTHING`;
 
-const SQL_WINDOW = `${SQL_COUNTED}
+// What has changed since it was worked in says nothing about what is usual.
+const SQL_WINDOW = `${SQL_COUNTED} AND NOT o.is_stale
      AND o.city = $1 AND o.variant_id = $2
      AND o.observed_on >= $3::date AND o.observed_on < $4::date`;
 const SQL_ONE = `${SQL_COUNTED} AND o.source_type = $1 AND o.source_id = $2 AND o.source_version = $3`;
+// Behind their source, whatever became of the event that said so.
+const SQL_STALE = `
+  SELECT source_type AS "sourceType", source_id AS "sourceId" FROM market_observations
+   WHERE is_current AND is_stale ORDER BY source_type, source_id`;
 const SQL_FLAGGED = `
   SELECT source_id FROM market_reviews WHERE source_type = $1 AND source_id = ANY ($2::text[])`;
 const SQL_FLAG = `
@@ -97,8 +103,8 @@ export class PostgresObservationRepository implements ObservationRepository {
   }
 
   /**
-   * On the transaction in which a buyer takes purchases back: when it commits, no figure has them any
-   * more. All locks before the first month, or two of these could wait for each other.
+   * On the transaction in which a buyer takes purchases back, or a reviewer turns one down: when it
+   * commits, no figure has them any more, and its invoice is free for another. All locks before the first month, or two of these could wait for each other.
    */
   async forgetPurchases(client: PoolClient, reportIds: readonly string[]): Promise<void> {
     const records: MarketRecord[] = [];
@@ -128,6 +134,10 @@ export class PostgresObservationRepository implements ObservationRepository {
 
   listSources(sourceType: MarketSourceType, after: string | null, limit: number) {
     return this.sources[sourceType].list(this.pool, after, limit);
+  }
+
+  async listStale(): Promise<MarketSourceRef[]> {
+    return (await this.pool.query<MarketSourceRef>(SQL_STALE)).rows;
   }
 
   /** One read for the whole month; only what looks unusual is then looked at under its lock. */
@@ -172,7 +182,7 @@ export class PostgresObservationRepository implements ObservationRepository {
   }
 
   private async lockAndRead(client: PoolClient, source: MarketSourceRef) {
-    await lockSource(source, client);
+    await lockMarketSource(source, client);
     return this.sources[source.sourceType].read(client, source.sourceId);
   }
 

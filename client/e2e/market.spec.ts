@@ -95,6 +95,8 @@ test("a buyer shares what they paid, staff check it, and the buyer takes it back
   const matches = staff.getByRole("button", { name: "It matches the invoice" });
   await expect(matches).toBeDisabled();
   await staff.getByLabel(/^Invoice number for/).fill("INV-77");
+  await expect(matches).toBeDisabled();
+  await staff.getByLabel("Date on it").fill("2026-12-01");
   await staff.getByRole("checkbox", { name: "The quote is this showroom’s too" }).check();
   await matches.click();
   await expect(staff.getByText("No purchases.")).toBeVisible();

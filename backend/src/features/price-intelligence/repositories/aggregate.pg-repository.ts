@@ -7,6 +7,7 @@
  * reads after the first has committed, so neither is lost.
  */
 import type { Pool, PoolClient } from "pg";
+import { CITY_SQL } from "../../../shared/domain/market-source.js";
 import { figuresOf } from "../engine/aggregate.js";
 import { addMonths, firstDay } from "../engine/months.js";
 import {
@@ -22,6 +23,19 @@ import {
 const SQL_ONE_AT_A_TIME = `
   SELECT pg_advisory_xact_lock(hashtextextended('market:' || $1 || '|' || $2 || '|' || $3, 0))`;
 
+const OWNER_NOW = `
+  SELECT b.dealer_id FROM dealer_branches b
+    JOIN dealers d ON d.id = b.dealer_id AND d.deleted_at IS NULL
+   WHERE b.showroom_id = o.showroom_id AND b.status = 'approved'`;
+/**
+ * `o` still has to be worked in: its source changed, its showroom has a dealer now, or its RTO is part
+ * of another city. Read from the tables that were changed, so it is true from that commit on, whether
+ * or not any event is delivered.
+ */
+export const SQL_BEHIND = `(
+  o.is_stale OR (o.dealer_id IS NULL AND EXISTS (${OWNER_NOW}))
+  OR EXISTS (SELECT 1 FROM rtos r WHERE r.code = o.rto_code AND ${CITY_SQL} <> o.city))`;
+
 /** What counts, each with whose showroom it is: `WHERE` is added by the caller. */
 export const SQL_COUNTED = `
   SELECT o.source_type AS "sourceType", o.source_id AS "sourceId", o.city,
@@ -30,7 +44,7 @@ export const SQL_COUNTED = `
          o.payable_paise AS "payablePaise", o.cash_discount_paise AS "cashDiscountPaise",
          o.waiting_days AS "waitingDays", o.delivery_days AS "deliveryDays",
          o.insurance_paise AS "insurancePaise", o.insurance_package AS "insurancePackage",
-         coalesce(o.dealer_id::text, 'showroom:' || o.showroom_id) AS dealer
+         coalesce(o.dealer_id::text, (${OWNER_NOW})::text, 'showroom:' || o.showroom_id) AS dealer
     FROM market_observations o
    WHERE o.is_current AND o.quality = 'eligible'`;
 const SQL_MONTH = `${SQL_COUNTED}
@@ -56,11 +70,17 @@ const SQL_SAVE = `
          dealer_count = EXCLUDED.dealer_count, policy_version = EXCLUDED.policy_version,
          refreshed_at = now()`;
 
+// A month that rests on anything that isn't worked in is left out: there may be too few dealers now.
 const SQL_TREND = `
   SELECT ${COLUMNS}, to_char(month, 'YYYY-MM') AS month, refreshed_at AS "refreshedAt"
-    FROM market_monthly
+    FROM market_monthly m
    WHERE metric = $1 AND city = $2 AND variant_id = $3 AND owner_type = $4 AND payment_mode = $5
      AND month BETWEEN $6::date AND $7::date
+     AND NOT EXISTS (
+       SELECT 1 FROM market_observations o
+        WHERE o.is_current AND o.quality = 'eligible' AND o.city = m.city
+          AND o.variant_id = m.variant_id AND o.observed_on >= m.month
+          AND o.observed_on < m.month + interval '1 month' AND ${SQL_BEHIND})
    ORDER BY month`;
 
 const nameOf = (figure: Figure) => [figure.metric, figure.ownerType, figure.paymentMode].join("|");

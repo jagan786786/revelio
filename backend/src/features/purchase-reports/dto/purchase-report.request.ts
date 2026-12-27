@@ -76,6 +76,7 @@ export const decisionBody = z.discriminatedUnion("decision", [
       .trim()
       .max(60)
       .refine((text) => /^.{1,40}$/.test(invoiceKey(text)), "the number on the invoice"),
+    invoiceDate: isoDate,
     quoteConfirmed: z.boolean().default(false),
   }),
   z.strictObject({

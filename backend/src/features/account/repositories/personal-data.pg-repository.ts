@@ -58,7 +58,7 @@ export const PERSONAL_DATA_TABLES = Object.freeze({
   purchase_reports: {
     columns: `id, saved_quote_id, saved_version, request_id, showroom_id, variant_id, pincode,
               owner_type, payment_mode, lines, discounts, paid_paise, bought_on, booked_on,
-              delivered_on, evidence_ref, invoice_key, consented_at, status, reason, withdrawn_at, created_at`,
+              delivered_on, evidence_ref, invoice_key, invoice_date, consented_at, status, reason, withdrawn_at, created_at`,
     blank: ["evidence_ref", "invoice_key"],
   },
   wishlist_items: {

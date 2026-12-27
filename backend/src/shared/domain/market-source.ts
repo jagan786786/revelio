@@ -24,15 +24,94 @@ export const marketSourceChangedEvent = z.object({
   version: z.number().int().positive(),
 });
 
-/** On the transaction of the change: it was reviewed, corrected or withdrawn. */
-export const announceMarketSource = (
+const SQL_LOCK_SOURCE = `
+  SELECT pg_advisory_xact_lock(hashtextextended('market-source:' || $1 || ':' || $2, 0))`;
+/** Whoever changes a source, and whoever works it into the figures, take turns. */
+export const lockMarketSource = ({ sourceType, sourceId }: MarketSourceRef, client: PoolClient) =>
+  client.query(SQL_LOCK_SOURCE, [sourceType, sourceId]);
+
+// Not one that has caught up already: a purchase that is taken back does so on this transaction.
+const SQL_STALE = `
+  UPDATE market_observations SET is_stale = true
+   WHERE source_type = $1 AND source_id = $2 AND is_current AND (source_version < $3 OR $4)`;
+// A correction is the same quote: where and whose it was is already written down with an earlier version.
+const SQL_INHERIT = `
+  WITH RECURSIVE versions AS (
+    SELECT id, replaces_id, 0 AS back FROM showroom_offers WHERE id = $1::bigint
+    UNION ALL
+    SELECT o.id, o.replaces_id, v.back + 1 FROM showroom_offers o JOIN versions v ON o.id = v.replaces_id
+  )
+  INSERT INTO market_origins (source_type, source_id, rto_code, dealer_id, dealer_certain)
+  SELECT m.source_type, $1::text, m.rto_code, m.dealer_id, m.dealer_certain
+    FROM versions v JOIN market_origins m
+      ON m.source_type = 'showroom_offer' AND m.source_id = v.id::text
+   ORDER BY v.back LIMIT 1
+  ON CONFLICT (source_type, source_id) DO NOTHING`;
+/** `day`: when it was quoted or bought. The dealer had asked for the showroom by then: certain. */
+const hadIt = (day: string) =>
+  `coalesce((b.created_at AT TIME ZONE 'Asia/Kolkata')::date <= ${day}, false)`;
+const SQL_OFFER_ORIGIN = `
+  INSERT INTO market_origins (source_type, source_id, rto_code, dealer_id, dealer_certain)
+  SELECT 'showroom_offer', x.id::text, p.rto_code, b.dealer_id, ${hadIt("x.collected_on")}
+    FROM showroom_offers x
+    JOIN showrooms s ON s.id = x.showroom_id
+    JOIN pincodes p ON p.pincode = s.pincode
+    LEFT JOIN (dealer_branches b JOIN dealers d ON d.id = b.dealer_id AND d.deleted_at IS NULL)
+      ON b.showroom_id = x.showroom_id AND b.status = 'approved'
+   WHERE x.id::text = $1
+  ON CONFLICT (source_type, source_id) DO NOTHING`;
+/** SQL, for a purchase `x`: whose private offer the buyer accepted, whoever has the showroom now. */
+const acceptedFrom = (x: string) => `(SELECT c.dealer_id FROM quote_requests q
+    JOIN request_branches t ON t.id = q.selected_id
+    JOIN dealer_branches c ON c.id = t.branch_id WHERE q.id = ${x}.request_id)`;
+/**
+ * SQL, for a purchase `x`: the dealer who sold the car and wrote the invoice. What its approval decided;
+ * before that, as it was accepted or first recorded. Nobody known by then: whoever has the showroom now.
+ */
+export const sellerSql = (x: string) => `coalesce(${x}.seller_dealer_id, ${acceptedFrom(x)},
+    (SELECT o.dealer_id FROM market_origins o
+      WHERE o.source_type = 'purchase_report' AND o.source_id = ${x}.id::text),
+    (SELECT b.dealer_id FROM dealer_branches b JOIN dealers d ON d.id = b.dealer_id
+      WHERE b.showroom_id = ${x}.showroom_id AND b.status = 'approved' AND d.deleted_at IS NULL))`;
+// The seller of its approval, not a second look: the showroom may have changed hands in between.
+const SQL_PURCHASE_ORIGIN = `
+  INSERT INTO market_origins (source_type, source_id, rto_code, dealer_id, dealer_certain)
+  SELECT 'purchase_report', x.id::text, p.rto_code, a.dealer_id,
+         a.dealer_id IS NOT NULL
+           AND (a.dealer_id = ${acceptedFrom("x")} IS TRUE
+                OR EXISTS (SELECT 1 FROM dealer_branches b
+                            WHERE b.showroom_id = x.showroom_id AND b.dealer_id = a.dealer_id
+                              AND ${hadIt("coalesce(x.invoice_date, x.bought_on)")}))
+    FROM purchase_reports x
+    JOIN showrooms s ON s.id = x.showroom_id
+    JOIN pincodes p ON p.pincode = s.pincode
+    CROSS JOIN LATERAL (SELECT ${sellerSql("x")} AS dealer_id) a
+   WHERE x.id::text = $1
+  ON CONFLICT (source_type, source_id) DO NOTHING`;
+const SQL_ORIGIN: Readonly<Record<MarketSourceType, readonly string[]>> = {
+  showroom_offer: [SQL_INHERIT, SQL_OFFER_ORIGIN],
+  purchase_report: [SQL_PURCHASE_ORIGIN],
+};
+
+/**
+ * On the transaction of the change: it was reviewed, corrected or withdrawn. From its commit on, no
+ * figure that rests on the old state is shown; the event has it worked out again.
+ *
+ * `sameVersion`: the source is as it was, but whether it counts has changed.
+ */
+export async function announceMarketSource(
   client: PoolClient,
   { sourceType, sourceId, version }: MarketSourceRef & { version: number },
-): Promise<void> =>
-  addToOutbox(client, {
+  { sameVersion = false } = {},
+): Promise<void> {
+  await lockMarketSource({ sourceType, sourceId }, client);
+  await client.query(SQL_STALE, [sourceType, sourceId, version, sameVersion]);
+  for (const sql of SQL_ORIGIN[sourceType]) await client.query(sql, [sourceId]);
+  await addToOutbox(client, {
     kind: MARKET_SOURCE_CHANGED,
     payload: { eventId: randomUUID(), sourceType, sourceId, version },
   });
+}
 
 /** A dealer's claim on a showroom was approved: which showrooms are independent may have changed. */
 export const SHOWROOM_LINKED = "market.showroom_linked";
