@@ -22,7 +22,10 @@ const smoke = (address: string) =>
 it("passes on an API that works, and says what is wrong with one that doesn't", async ({
   onTestFinished,
 }) => {
-  const api = await createIntegrationApp({ METRICS_TOKEN: "a-token-for-the-smoke-test" });
+  const api = await createIntegrationApp({
+    METRICS_TOKEN: "a-token-for-the-smoke-test",
+    ADMIN_ALLOWED_CIDRS: "203.0.113.0/24", // not where this runs: staff addresses say 403
+  });
   onTestFinished(api.close);
   const address = await api.app.listen({ host: "127.0.0.1", port: 0 });
 
