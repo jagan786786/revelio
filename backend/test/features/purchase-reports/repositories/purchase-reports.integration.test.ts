@@ -62,7 +62,8 @@ const decide = (
 const observation = async (id: string) => {
   await api.outbox.idle();
   const { rows } = await api.pool.query<Record<string, unknown>>(
-    `SELECT quality, payable_paise, quoted_paise, quote_match, delivery_days, city
+    `SELECT quality, payable_paise, quoted_paise, quote_match, delivery_days, city, dealer_id,
+            dealer_certain
        FROM market_observations WHERE source_id = $1 AND is_current`,
     [id],
   );
@@ -285,7 +286,7 @@ describe("which purchase it was", () => {
 });
 
 it("a chosen private offer says itself where it was bought and what was quoted", async () => {
-  const { branches } = await approvedDealer(api, "editor-token", ["deccan-auto"]);
+  const { branches, dealerId } = await approvedDealer(api, "editor-token", ["deccan-auto"]);
   const car = { variantId: "thar-lx-4wd-at", pincode: "500084", ownerType: "individual" };
   const deadline = new Date(Date.now() + 48 * 3_600_000).toISOString();
   type Asked = { id: string; branches: { id: string }[] };
@@ -313,10 +314,27 @@ it("a chosen private offer says itself where it was bought and what was quoted",
 
   const sent = await send(body);
   expect(sent.body).toMatchObject({ showroomName: "Deccan Auto" });
+  // Before staff get to it, another dealer takes the showroom over. The offer was the first one's.
+  const ended = await api.call(
+    ...([
+      "admin-token",
+      "POST",
+      `/v1/admin/dealer-branches/${branches[0] ?? ""}/decision`,
+    ] as const),
+    { decision: "rejected", version: 2, reason: "sold to another dealer" },
+  );
+  expect(ended.status, JSON.stringify(ended.body)).toBe(204);
+  await approvedDealer(api, "reviewer-token", ["deccan-auto"]);
   await decide(sent.body.id, "approved", "admin-token", 1, { invoiceDate: inDays(0) });
   // The dealer's paper had fewer charges, so this purchase says nothing about its accuracy.
+  const { rows } = await api.pool.query(
+    "SELECT dealer_id, dealer_certain FROM market_origins WHERE source_id = $1",
+    [sent.body.id],
+  );
+  expect(rows).toEqual([{ dealer_id: dealerId, dealer_certain: true }]);
   expect(await observation(sent.body.id)).toMatchObject({
     ...{
+      ...{ dealer_id: dealerId, dealer_certain: true },
       quote_match: "changed_package",
       quoted_paise: rs(15_00_000 + 2_74_500 + 600 + 42_000 - 20_000),
     },
