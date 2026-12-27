@@ -143,9 +143,10 @@ async function originOf(
   const known =
     (await client.query<Known>(SQL_KNOWN, values)).rows[0] ??
     (await client.query<Known>(SQL_ORIGIN, [sourceType, sourceId])).rows[0];
-  if (known?.dealerId) return known;
   const place = known?.rtoCode ?? rtoCode;
+  // The source itself says whose offer it was: surer than whoever has the showroom.
   if (dealerId !== null) return { rtoCode: place, dealerId, dealerCertain: true };
+  if (known?.dealerId) return known;
   const owner = (
     await client.query<Pick<Known, "dealerId" | "dealerCertain">>(SQL_DEALER, [
       showroomId,

@@ -35,21 +35,33 @@ const SQL_STALE = `
   UPDATE market_observations SET is_stale = true
    WHERE source_type = $1 AND source_id = $2 AND is_current AND (source_version < $3 OR $4)`;
 /** `day`: when it was quoted or bought. The dealer had asked for the showroom by then: certain. */
-const originSql = (type: MarketSourceType, table: string, day: string) => `
+const originSql = (
+  type: MarketSourceType,
+  table: string,
+  day: string,
+  agreedWith = "NULL::uuid",
+) => `
   INSERT INTO market_origins (source_type, source_id, rto_code, dealer_id, dealer_certain)
-  SELECT '${type}', x.id::text, p.rto_code, b.dealer_id,
-         coalesce((b.created_at AT TIME ZONE 'Asia/Kolkata')::date <= ${day}, false)
+  SELECT '${type}', x.id::text, p.rto_code, coalesce(a.dealer_id, b.dealer_id),
+         a.dealer_id IS NOT NULL
+           OR coalesce((b.created_at AT TIME ZONE 'Asia/Kolkata')::date <= ${day}, false)
     FROM ${table} x
     JOIN showrooms s ON s.id = x.showroom_id
     JOIN pincodes p ON p.pincode = s.pincode
+    CROSS JOIN LATERAL (SELECT ${agreedWith} AS dealer_id) a
     LEFT JOIN (dealer_branches b JOIN dealers d ON d.id = b.dealer_id AND d.deleted_at IS NULL)
       ON b.showroom_id = x.showroom_id AND b.status = 'approved'
    WHERE x.id::text = $1
   ON CONFLICT (source_type, source_id) DO NOTHING`;
+/** Whose private offer the buyer accepted, whoever has the showroom when it is reviewed. */
+const ACCEPTED_FROM = `(SELECT c.dealer_id FROM quote_requests q
+    JOIN request_branches t ON t.id = q.selected_id
+    JOIN dealer_branches c ON c.id = t.branch_id WHERE q.id = x.request_id)`;
 const SQL_ORIGIN: Readonly<Record<MarketSourceType, string>> = {
   showroom_offer: originSql("showroom_offer", "showroom_offers", "x.collected_on"),
   purchase_report: originSql(
     ...(["purchase_report", "purchase_reports", "coalesce(x.invoice_date, x.bought_on)"] as const),
+    ACCEPTED_FROM,
   ),
 };
 
