@@ -17,7 +17,7 @@ export function CalculatorPage() {
           <Button asChild variant="outline" size="sm">
             <Link href={routes.howWeCalculate}>
               <CircleHelp />
-              How it works
+              How we calculate
             </Link>
           </Button>
         }

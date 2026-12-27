@@ -127,6 +127,14 @@ Anyone who uses this browser next can read localStorage and sessionStorage, so:
       main (see the PR for the script), and take a screenshot for anything visual.
 - [ ] Do `npm run check` and `npm run build` pass, with static routes still static (○)?
 
+## The guide on each page
+
+`PageHeader` shows "How this page works" under the title, closed. The texts are in
+`src/config/page-guides.ts`: one sentence, two or three steps, and one thing worth knowing, each at most
+100 characters. They are fetched when somebody opens the first one. A page without a text, a text that is
+too long, or a button in “quotes” that isn't on any screen fails `test/components/shared/page-guide.test.tsx`. So when
+you add a page, or rename a button, look there too. The privacy policy and the terms have none.
+
 ## Every window size
 
 - **The sidebar** has three shapes (`components/layout/app-sidebar.tsx`). From 1280 px (`xl`) it stands
