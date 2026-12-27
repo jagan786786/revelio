@@ -82,6 +82,28 @@ describe("the pilot in Hyderabad", () => {
                             issuing_authority = coalesce(issuing_authority, 'Transport Department')`,
     );
     expect(isReady(await coverage(pool, DAY))).toBe(true);
+
+    // The next version of a rule, from February on, is one more that somebody has to check.
+    const { rows } = await pool.query<{ id: number }>(
+      `UPDATE tax_rules SET valid_during = daterange(lower(valid_during), '2027-02-01')
+        WHERE id = (SELECT min(id) FROM tax_rules
+                     WHERE component = 'registration' AND upper_inf(valid_during))
+        RETURNING id`,
+    );
+    await pool.query(
+      `INSERT INTO tax_rules (jurisdiction_level, jurisdiction_code, component, price_min_paise,
+                              price_max_paise, fuels, owner_type, payment_mode, formula, rate_bps,
+                              amount_paise, priority, valid_during, source_reference)
+       SELECT jurisdiction_level, jurisdiction_code, component, price_min_paise, price_max_paise, fuels,
+              owner_type, payment_mode, formula, rate_bps, amount_paise, priority,
+              daterange('2027-02-01', NULL), 'a new order'
+         FROM tax_rules WHERE id = $1`,
+      [rows[0]?.id],
+    );
+    const later = await coverage(pool, DAY);
+    expect(later.gaps).toEqual([]);
+    expect(later.uncheckedRules).toMatchObject([{ source: "a new order", from: "2027-02-01" }]);
+    expect(isReady(later)).toBe(false);
   });
 
   it("names what has no price, for whom and from when", async () => {

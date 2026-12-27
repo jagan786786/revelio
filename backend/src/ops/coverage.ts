@@ -20,8 +20,8 @@ export type CoverageReport = {
   priced: number;
   /** A combination without a price, and why. The same reason for several buyers is one line. */
   gaps: { variantId: string; rtoCode: string; day: IsoDate; reason: string; buyers: number }[];
-  /** Rules in force that nobody compared with the authority's text. */
-  uncheckedRules: { id: number; rule: string; source: string }[];
+  /** Rules that nobody compared with the authority's text, in force now or within the next months. */
+  uncheckedRules: { id: number; rule: string; source: string; from: IsoDate }[];
   /** What ends within the next months: somebody has to look whether it goes on. */
   ending: { what: string; lastDay: IsoDate }[];
   /** Quotes that buyers can't see: not reviewed, or without evidence. */
@@ -44,8 +44,9 @@ const SQL_CHANGES = `
 const RULE = `concat_ws(' ', jurisdiction_code, component, owner_type, payment_mode,
                         array_to_string(fuels, '/'))`;
 const SQL_UNCHECKED = `
-  SELECT id::int AS id, ${RULE} AS rule, source_reference AS source FROM tax_rules
-   WHERE withdrawn_at IS NULL AND valid_during @> $1::date AND reviewed_at IS NULL ORDER BY id`;
+  SELECT id::int AS id, ${RULE} AS rule, source_reference AS source,
+         lower(valid_during)::text AS "from" FROM tax_rules
+   WHERE ${IN_FORCE} AND reviewed_at IS NULL ORDER BY id`;
 const SQL_ENDING = `
   SELECT what, (ends - 1)::text AS "lastDay" FROM (
     SELECT 'rule ' || id || ': ' || ${RULE} AS what, upper(valid_during) AS ends FROM tax_rules
@@ -101,7 +102,7 @@ export async function coverage(pool: Pool, asOf: IsoDate): Promise<CoverageRepor
   const missing = [...gaps.values()].reduce((sum, gap) => sum + gap.buyers, 0);
   return {
     ...{ asOf, days, combinations, priced: combinations - missing, gaps: [...gaps.values()] },
-    uncheckedRules: await rowsOf(pool, SQL_UNCHECKED, [asOf]),
+    uncheckedRules: await rowsOf(pool, SQL_UNCHECKED, period),
     ending: await rowsOf(pool, SQL_ENDING, period),
     quotes,
   };
@@ -136,7 +137,10 @@ export function inWords(report: CoverageReport): string {
     ),
     ...list(
       "Rules nobody compared with the official text",
-      uncheckedRules.map((rule) => `${String(rule.id)} ${rule.rule}: ${rule.source}`),
+      uncheckedRules.map(
+        (rule) =>
+          `${String(rule.id)} ${rule.rule}${rule.from > asOf ? ` (from ${rule.from})` : ""}: ${rule.source}`,
+      ),
     ),
     ...list(
       `Ends within ${String(AHEAD_DAYS)} days`,
