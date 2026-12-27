@@ -53,15 +53,24 @@ const originSql = (
       ON b.showroom_id = x.showroom_id AND b.status = 'approved'
    WHERE x.id::text = $1
   ON CONFLICT (source_type, source_id) DO NOTHING`;
-/** Whose private offer the buyer accepted, whoever has the showroom when it is reviewed. */
-const ACCEPTED_FROM = `(SELECT c.dealer_id FROM quote_requests q
+/** SQL, for a purchase `x`: whose private offer the buyer accepted, whoever has the showroom now. */
+const acceptedFrom = (x: string) => `(SELECT c.dealer_id FROM quote_requests q
     JOIN request_branches t ON t.id = q.selected_id
-    JOIN dealer_branches c ON c.id = t.branch_id WHERE q.id = x.request_id)`;
+    JOIN dealer_branches c ON c.id = t.branch_id WHERE q.id = ${x}.request_id)`;
+/**
+ * SQL, for a purchase `x`: the dealer who sold the car and wrote the invoice. As it was accepted, else as
+ * recorded when it was reviewed. Never reviewed, or nobody known then: whoever has the showroom now.
+ */
+export const sellerSql = (x: string) => `coalesce(${acceptedFrom(x)},
+    (SELECT o.dealer_id FROM market_origins o
+      WHERE o.source_type = 'purchase_report' AND o.source_id = ${x}.id::text),
+    (SELECT b.dealer_id FROM dealer_branches b
+      WHERE b.showroom_id = ${x}.showroom_id AND b.status = 'approved'))`;
 const SQL_ORIGIN: Readonly<Record<MarketSourceType, string>> = {
   showroom_offer: originSql("showroom_offer", "showroom_offers", "x.collected_on"),
   purchase_report: originSql(
     ...(["purchase_report", "purchase_reports", "coalesce(x.invoice_date, x.bought_on)"] as const),
-    ACCEPTED_FROM,
+    acceptedFrom("x"),
   ),
 };
 
