@@ -42,6 +42,7 @@ const quote: QuoteRecord = {
   collectedOn: "2026-12-23",
   source: "dealer_quote",
   waitingDays: null,
+  insurance: null,
   notes: null,
   withdrawnReason: null,
   charges: [{ code: "ex_showroom", amountRupees: 15_25_000 }],

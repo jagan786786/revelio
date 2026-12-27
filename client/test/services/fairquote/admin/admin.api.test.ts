@@ -59,6 +59,7 @@ it("posts a showroom offer in paise", async () => {
     collectedOn: "2026-12-20",
     source: "dealer_quote",
     waitingDays: 30,
+    insurance: null,
     notes: null,
     charges: [{ code: "ex_showroom", amountRupees: 15_25_000 }],
     benefits: [

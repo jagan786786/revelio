@@ -35,7 +35,12 @@ import { OutboxDispatcher } from "./shared/outbox/outbox-dispatcher.js";
 import { PostgresOutboxStore } from "./shared/outbox/outbox.js";
 import { AlertMonitor } from "./shared/monitoring/alert-monitor.js";
 import { Metrics } from "./shared/monitoring/metrics.js";
-import { APP_ERRORS, JOBS, POOL_WAIT_SECONDS } from "./shared/monitoring/names.js";
+import {
+  APP_ERRORS,
+  JOBS,
+  MARKET_CORRECTIONS,
+  POOL_WAIT_SECONDS,
+} from "./shared/monitoring/names.js";
 import { OnCall } from "./shared/monitoring/on-call.js";
 import { systemClock } from "./shared/utils/time.js";
 import {
@@ -149,8 +154,26 @@ import {
   PostgresTestDriveRepository,
   TestDriveService,
 } from "./features/test-drives/index.js";
+import {
+  MarketIngestionService,
+  MarketReviewService,
+  MarketTrendsService,
+  PostgresMarketReader,
+  PostgresMarketReviewRepository,
+  PostgresObservationRepository,
+  type MarketSources,
+} from "./features/price-intelligence/index.js";
+import {
+  PostgresPurchaseReportRepository,
+  purchaseMarketSource,
+  PurchaseReportService,
+  withdrawPurchasesOfClosedAccount,
+} from "./features/purchase-reports/index.js";
+import { MARKET_SOURCE_CHANGED, marketSourceChangedEvent } from "./shared/domain/market-source.js";
 import { ActivityRoleLog, TeamService } from "./features/team/index.js";
 import {
+  missingCharges,
+  offerMarketSource,
   OFFER_PUBLISHED,
   OfferEntryCheck,
   offerPublishedEvent,
@@ -179,6 +202,8 @@ export function createContainer(
   finishClosedAccounts: () => Promise<number>;
   /** Looks at the prices of shortlisted cars that nobody has looked at today. */
   lookAtUncheckedPrices: () => Promise<number>;
+  /** Compares the market figures with their sources, once a day; null = it ran already. */
+  reconcileMarket: () => Promise<{ missed: number; drifted: number } | null>;
 } {
   const metrics = new Metrics();
   const database = Database.connect({
@@ -203,10 +228,10 @@ export function createContainer(
   const insurance = new PostgresInsuranceRepository(database.pool);
   const fairPriceService = new FairPriceService(fairPriceRepository, clock);
   // Personal data, and which accounts are closed (access control refuses their tokens).
-  const personalData = new PostgresPersonalDataStore(
-    database.pool,
-    cancelTestDrivesOfClosedAccount,
-  );
+  const personalData = new PostgresPersonalDataStore(database.pool, async (client, userId) => {
+    await cancelTestDrivesOfClosedAccount(client, userId);
+    await withdrawPurchasesOfClosedAccount(client, userId);
+  });
   const notificationService = new NotificationService(
     new PostgresNotificationRepository(database.pool, config.quoteAge.hiddenAfterDays),
   );
@@ -246,6 +271,25 @@ export function createContainer(
     sender && clerk
       ? new BuyerEmail(sender, new ClerkTeamDirectory(() => clerk.client), wantsUpdates, appUrl)
       : null;
+
+  // Market figures: made from reviewed quotes and approved purchases, which those features read out.
+  const marketSources: MarketSources = {
+    showroom_offer: offerMarketSource,
+    purchase_report: purchaseMarketSource,
+  };
+  const marketIngestion = new MarketIngestionService(
+    new PostgresObservationRepository(database.pool, marketSources, config.market.unusualBps),
+    async ({ variantId, pincode, ownerType, paymentMode, pricedOn, charges }) => {
+      try {
+        const purchase = { variantId, pincode, ownerType, paymentMode, asOf: pricedOn };
+        return missingCharges({ charges }, await fairPriceService.calculate(purchase)).length === 0;
+      } catch (error) {
+        // No price for that car, place and day: we can't tell.
+        if (error instanceof DomainError && error.status < 500) return null;
+        throw error;
+      }
+    },
+  );
 
   // Events the showrooms and enquiries features stored with their changes, turned into in-app
   // notifications. A failure is retried, and a repeat adds nothing (dedupe key).
@@ -301,6 +345,8 @@ export function createContainer(
       },
       [OFFERS_CHANGED]: (payload) =>
         wishlistService.offersChanged(offersChangedEvent.parse(payload)),
+      [MARKET_SOURCE_CHANGED]: (payload) =>
+        marketIngestion.sourceChanged(marketSourceChangedEvent.parse(payload)),
       [MORE_WATCHERS]: (payload) => wishlistService.offersChanged(moreWatchersEvent.parse(payload)),
       [PRICE_WANTED]: (payload) => wishlistService.priceWanted(priceWantedEvent.parse(payload)),
       [LOWER_PRICE]: (payload) => {
@@ -542,6 +588,20 @@ export function createContainer(
     quoteComparisonService: new QuoteComparisonService(ownedQuotes, clock),
     priceReportService: new PriceReportService(priceReportRepository, wakeOutbox),
     wishlistService,
+    marketTrendsService: new MarketTrendsService(
+      new PostgresMarketReader(database.pool),
+      config.market,
+      clock,
+    ),
+    marketReviewService: new MarketReviewService(
+      new PostgresMarketReviewRepository(database.pool, marketSources, config.secondPerson),
+      wakeOutbox,
+    ),
+    purchaseReportService: new PurchaseReportService(
+      new PostgresPurchaseReportRepository(database.pool, config.secondPerson),
+      clock,
+      wakeOutbox,
+    ),
     showroomService,
     enquiryService,
     emailReports: {
@@ -585,6 +645,15 @@ export function createContainer(
     closedAccounts: personalData,
     outbox,
     lookAtUncheckedPrices: () => wishlistService.lookAtUnchecked(),
+    reconcileMarket: async () => {
+      const found = await marketIngestion.reconcile();
+      if (found) {
+        const help = "What the daily comparison of the market figures corrected";
+        metrics.count(MARKET_CORRECTIONS, help, { kind: "missed" }, found.missed);
+        metrics.count(MARKET_CORRECTIONS, help, { kind: "drifted" }, found.drifted);
+      }
+      return found;
+    },
     finishClosedAccounts: () => personalData.finishClosedAccounts(),
     blankOldEnquiries: async () => {
       const keepDays = config.enquiryKeepDays;

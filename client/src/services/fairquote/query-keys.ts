@@ -20,6 +20,10 @@ export const fairquoteKeys = {
     [...fairquoteKeys.all, "saved-quotes", sessionId ?? null] as const,
   priceReports: (sessionId: string | null | undefined) =>
     [...fairquoteKeys.all, "price-reports", sessionId ?? null] as const,
+  purchaseReports: (sessionId: string | null | undefined) =>
+    [...fairquoteKeys.all, "purchase-reports", sessionId ?? null] as const,
+  /** The same for everyone. */
+  market: () => [...fairquoteKeys.all, "market"] as const,
   wishlist: (sessionId: string | null | undefined) =>
     [...fairquoteKeys.all, "wishlist", sessionId ?? null] as const,
   quoteRequests: (sessionId: string | null | undefined) =>

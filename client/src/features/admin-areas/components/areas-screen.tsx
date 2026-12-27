@@ -152,30 +152,64 @@ function PincodeList({ state }: { state: AreasState }) {
 }
 
 function RtoForm({ state }: { state: AreasState }) {
-  const { rtoForm: form, addingRto, onAddRto, states } = state;
+  const { rtoForm: form, editingRto, savingRto, onSaveRto, stopEditingRto, states, rtos } = state;
   const { control } = form;
   return (
     <SectionCard
       icon={Landmark}
-      title="Add an RTO"
+      title={editingRto ? `Edit ${editingRto}` : "RTOs"}
       description={`For ${states.map((s) => `${s.name} (${s.code})`).join(", ") || "the states we have tax rules for"}. Open another state on Tax and insurance first.`}
     >
       <Form {...form}>
         <form
-          onSubmit={(event) => void onAddRto(event)}
-          className="grid gap-5 sm:grid-cols-3"
+          onSubmit={(event) => void onSaveRto(event)}
+          className="grid gap-5 sm:grid-cols-2"
           noValidate
         >
-          <TextField control={control} name="code" label="Code" placeholder="TG-10" />
+          {!editingRto && (
+            <TextField control={control} name="code" label="Code" placeholder="TG-10" />
+          )}
           <TextField control={control} name="name" label="Name" placeholder="Secunderabad" />
-          <TextField control={control} name="district" label="District" placeholder="Hyderabad" />
-          <div className="sm:col-span-3">
-            <Button type="submit" variant="outline" disabled={addingRto}>
-              {addingRto ? "Adding…" : "Add RTO"}
+          <TextField control={control} name="district" label="District" placeholder="Ranga Reddy" />
+          <TextField
+            control={control}
+            name="city"
+            label="City (optional)"
+            placeholder="Hyderabad"
+            description="Price trends add up all RTOs of a city. Empty: the district."
+          />
+          <div className="flex gap-3 sm:col-span-2">
+            <Button type="submit" variant="outline" disabled={savingRto}>
+              {savingRto ? "Saving…" : editingRto ? "Save changes" : "Add RTO"}
             </Button>
+            {editingRto && (
+              <Button type="button" variant="ghost" onClick={stopEditingRto}>
+                Cancel
+              </Button>
+            )}
           </div>
         </form>
       </Form>
+      {rtos.length > 0 && (
+        <ul className="mt-5 divide-y border-t">
+          {rtos.map((rto) => (
+            <li key={rto.code} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+              <p>
+                <span className="font-semibold tabular-nums">{rto.code}</span> {rto.name}{" "}
+                <span className="text-muted-foreground">· {rto.city ?? rto.district}</span>
+              </p>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={`Edit ${rto.code}`}
+                onClick={() => state.editRto(rto)}
+              >
+                <Pencil /> Edit
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
     </SectionCard>
   );
 }

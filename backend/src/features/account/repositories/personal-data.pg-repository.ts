@@ -55,6 +55,12 @@ export const PERSONAL_DATA_TABLES = Object.freeze({
               created_at, status_changed_at`,
     blank: ["message"],
   },
+  purchase_reports: {
+    columns: `id, saved_quote_id, saved_version, request_id, showroom_id, variant_id, pincode,
+              owner_type, payment_mode, lines, discounts, paid_paise, bought_on, booked_on,
+              delivered_on, evidence_ref, consented_at, status, reason, withdrawn_at, created_at`,
+    blank: ["evidence_ref"],
+  },
   wishlist_items: {
     columns: `variant_id, pincode, owner_type, payment_mode, price_alerts, created_at`,
     blank: [],
@@ -136,6 +142,8 @@ export const REVIEWED_TABLES = Object.freeze({
     by: "quoted_by",
     columns: `request_branch_id, version, payable_paise, created_at`,
   },
+  purchase_reports: { by: "reviewed_by", columns: `id, status, reason, reviewed_at` },
+  market_reviews: { by: "decided_by", columns: `id, status, reason, decided_at` },
   tax_rules: { by: "reviewed_by", columns: `id, component, issuing_authority, reviewed_at` },
 } as const);
 

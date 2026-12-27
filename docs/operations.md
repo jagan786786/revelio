@@ -162,6 +162,20 @@ After migration 0020 none is confirmed yet.
 "We don't know who entered this": the showroom is from before that was recorded. One person opens it,
 checks the address and number, and saves; then another confirms.
 
+## Price trends
+
+- They fill themselves: from approved quotes, and from purchases that an admin approved. After migration 0025 the first
+  start of the API brings in all earlier quotes; that can take a few minutes. Until five dealers have a quote for the
+  same car, city, buyer and payment in a month, the page says "Not enough data yet". That is right, not broken.
+- **Paid prices** (admin): compare the invoice with the amounts. "It matches the invoice" makes it count; "Reject" is
+  final for that one, the buyer reads your reason and may send another.
+- **Unusual prices** (admin): look at the proforma. "Leave it out" only takes it out of the figures; buyers still see the
+  quote. If the quote is wrong, correct it on Showroom quotes.
+- The insurance range needs the cover, years and add-ons on each quote (Showroom quotes → What the insurance covers).
+- A new city: give its RTOs the same city name on Areas. Without one, each district counts as its own city.
+- Once a day the API compares the figures with their sources. `fairquote_market_corrections_total` in the metrics should stay at 0;
+  if it rises, an event was lost or a row was changed by hand.
+
 ## Releasing with more than one API process
 
 Migrate, replace every API process, and only then put the new app out. Meanwhile:

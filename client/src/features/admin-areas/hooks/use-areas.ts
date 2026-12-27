@@ -7,9 +7,10 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { useAdminMutation } from "@/features/admin-shell";
-import { adminKeys, adminTools, areasQuery, type Pincode } from "@/services/fairquote";
+import { adminKeys, adminTools, areasQuery, type Pincode, type Rto } from "@/services/fairquote";
 import {
   blankPincode,
+  blankRto,
   pincodeSchema,
   rtoSchema,
   type PincodeValues,
@@ -21,13 +22,14 @@ export function useAreas() {
   const areas = useQuery(areasQuery());
   const [rto, setRto] = useQueryState("rto");
   const [editing, setEditing] = useState<string | null>(null);
+  const [editingRto, setEditingRto] = useState<string | null>(null);
   const pincodeForm = useForm<PincodeValues>({
     resolver: zodResolver(pincodeSchema),
     defaultValues: blankPincode,
   });
   const rtoForm = useForm<RtoValues>({
     resolver: zodResolver(rtoSchema),
-    defaultValues: { code: "", name: "", district: "" },
+    defaultValues: blankRto,
   });
 
   const stopEditing = () => {
@@ -46,11 +48,22 @@ export function useAreas() {
       onSuccess: stopEditing,
     },
   );
-  const addRto = useAdminMutation((values: RtoValues) => adminTools().addRto(values), {
-    success: ({ code }) => `Added ${code}. Add its pincodes next.`,
-    changes: [adminKeys.areas],
-    onSuccess: () => rtoForm.reset(),
-  });
+  const stopEditingRto = () => {
+    setEditingRto(null);
+    rtoForm.reset(blankRto);
+  };
+  const saveRto = useAdminMutation(
+    ({ city, ...values }: RtoValues) => {
+      const rto = { ...values, city: city || null };
+      return editingRto ? adminTools().updateRto(rto) : adminTools().addRto(rto);
+    },
+    {
+      success: ({ code }) =>
+        editingRto ? `Saved ${code}.` : `Added ${code}. Add its pincodes next.`,
+      changes: [adminKeys.areas],
+      onSuccess: stopEditingRto,
+    },
+  );
 
   const pincodes = areas.data?.pincodes ?? [];
   return {
@@ -81,8 +94,14 @@ export function useAreas() {
       }),
     ),
     rtoForm,
-    addingRto: addRto.isPending,
-    onAddRto: rtoForm.handleSubmit((values) => addRto.mutate(values)),
+    editingRto,
+    editRto: ({ code, name, district, city }: Rto) => {
+      setEditingRto(code);
+      rtoForm.reset({ code, name, district, city: city ?? "" });
+    },
+    stopEditingRto,
+    savingRto: saveRto.isPending,
+    onSaveRto: rtoForm.handleSubmit((values) => saveRto.mutate(values)),
   };
 }
 

@@ -25,6 +25,7 @@ describe("loadConfig", () => {
       metricsToken: null,
       onCallEmails: [],
       quoteAge: { oldAfterDays: 15, hiddenAfterDays: 45 },
+      market: { minDealers: 5, minMatchedPurchases: 10, unusualBps: 1_500 },
       clerk: null,
     });
   });

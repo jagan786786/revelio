@@ -37,7 +37,10 @@ export function requiredCharges(fair: FairPriceForShowrooms): { code: string; la
   ];
 }
 
-export function missingCharges(offer: ShowroomOffer, fair: FairPriceForShowrooms): string[] {
+export function missingCharges(
+  offer: Pick<ShowroomOffer, "charges">,
+  fair: FairPriceForShowrooms,
+): string[] {
   const quoted = new Set(offer.charges.map((charge) => charge.code));
   return requiredCharges(fair)
     .filter((charge) => !quoted.has(charge.code))

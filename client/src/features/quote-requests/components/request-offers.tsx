@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
 import { BuyerContactForm, useBuyerContact } from "@/features/enquiries";
+import { ReportPurchaseLink } from "@/features/purchase-reports";
 import { formatMoment, todayInIndia } from "@/lib/dates";
 import { formatRupees } from "@/lib/format";
 import { boughtAs } from "@/lib/owner-type";
@@ -86,6 +87,9 @@ function Summary({ request }: { request: QuoteRequest }) {
             </Link>
             .
           </p>
+        )}
+        {request.chosen && (
+          <ReportPurchaseLink quote={{ type: "private_offer", requestId: request.id }} />
         )}
         {active &&
           (sure ? (

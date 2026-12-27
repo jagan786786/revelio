@@ -108,12 +108,17 @@ export const newPincodeBody = z.strictObject({ pincode, ...pincodeFields });
 export const pincodeParams = z.object({ pincode });
 export const pincodeBody = z.strictObject(pincodeFields);
 
-/** POST /v1/admin/rtos */
-export const newRtoBody = z.strictObject({
-  code: rtoCode,
+const rtoFields = {
   name: z.string().trim().min(2).max(120),
   district: z.string().trim().min(2).max(80),
-});
+  /** The city buyers know it by, when several districts are one: market figures are by city. */
+  city: z.string().trim().min(2).max(80).nullable().default(null),
+};
+/** POST /v1/admin/rtos */
+export const newRtoBody = z.strictObject({ code: rtoCode, ...rtoFields });
+/** PUT /v1/admin/rtos/:code */
+export const rtoParams = z.object({ code: rtoCode });
+export const rtoBody = z.strictObject(rtoFields);
 
 /** POST /v1/admin/variants (id optional: made from model and name). */
 export const newVariantBody = z.strictObject({

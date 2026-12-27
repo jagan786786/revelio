@@ -3,6 +3,7 @@ import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { quoteVersions } from "../../../shared/database/quote-versions.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import { AlreadyWithdrawnError, RecordNotFoundError } from "../../../shared/domain/admin-entry.js";
+import { announceMarketSource } from "../../../shared/domain/market-source.js";
 import { announceOffersChanged } from "../../../shared/domain/offers-changed.js";
 import type { IsoDate } from "../../../shared/utils/types.js";
 import { OfferChangedError, OwnQuoteError } from "../errors/showroom.errors.js";
@@ -94,6 +95,9 @@ export class PostgresOfferReviewRepository implements OfferReviewRepository {
       } else {
         await announceOffersChanged(client, { showroomId, variantId });
       }
+      await announceMarketSource(client, {
+        ...{ sourceType: "showroom_offer", sourceId: String(offerId), version },
+      });
       return { id, version };
     });
   }

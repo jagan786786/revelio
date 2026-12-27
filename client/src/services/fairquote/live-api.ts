@@ -13,6 +13,8 @@ import { createPriceChecksApi } from "./price-checks/price-checks.api";
 import { createPricingApi } from "./pricing/pricing.api";
 import { createQuoteAuditApi } from "./quote-audit/quote-audit.api";
 import { createCostsApi } from "./costs/costs.api";
+import { createMarketApi } from "./market/market.api";
+import { createPurchaseReportsApi } from "./purchase-reports/purchase-reports.api";
 import { createPriceReportsApi } from "./price-reports/price-reports.api";
 import { createQuoteComparisonApi } from "./quote-comparison/quote-comparison.api";
 import { createSavedQuotesApi } from "./saved-quotes/saved-quotes.api";
@@ -33,6 +35,8 @@ export function createLiveApi(baseUrl: string, fetchImpl?: typeof fetch, getToke
     ...createPriceChecksApi(request),
     ...createCostsApi(request),
     ...createPriceReportsApi(request),
+    ...createPurchaseReportsApi(request),
+    ...createMarketApi(request),
     ...createQuoteComparisonApi(request),
     ...createSavedQuotesApi(request),
     ...createWishlistApi(request),

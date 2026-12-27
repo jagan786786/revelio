@@ -6,6 +6,7 @@
 import type { Pool, PoolClient } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { addToOutbox } from "../../../shared/outbox/outbox.js";
+import type { InsuranceDetails } from "../../../shared/domain/insurance-package.js";
 import type { OwnerType } from "../../../shared/domain/purchase.js";
 import type { BenefitKind } from "../../../shared/domain/benefits.js";
 import { paise } from "../../../shared/utils/money.js";
@@ -36,12 +37,13 @@ export type OfferRow = {
   waiting_days: number | null;
   source: OfferSource;
   collected_on: IsoDate;
+  insurance_details: InsuranceDetails | null;
 };
 
 export const OFFER_COLUMNS = `
   o.id AS offer_id, o.showroom_id, o.variant_id, o.owner_type,
   lower(o.valid_during) AS valid_from, upper(o.valid_during) AS valid_until,
-  o.waiting_days, o.source, o.collected_on`;
+  o.waiting_days, o.source, o.collected_on, o.insurance_details`;
 
 const SQL_CHARGES = `
   SELECT offer_id, code, amount_paise FROM showroom_offer_charges
@@ -100,8 +102,8 @@ export async function publishOffer(
   const inserted = await client.query<{ id: number }>(
     `INSERT INTO showroom_offers
          (showroom_id, variant_id, valid_during, waiting_days, source, collected_on, notes, created_by,
-          owner_type)
-       VALUES ($1, $2, daterange($3::date, NULL), $4, $5, $6, $7, $8, $9)
+          owner_type, insurance_details)
+       VALUES ($1, $2, daterange($3::date, NULL), $4, $5, $6, $7, $8, $9, $10)
        RETURNING id`,
     [
       offer.showroomId,
@@ -113,6 +115,7 @@ export async function publishOffer(
       offer.notes,
       offer.createdBy,
       offer.ownerType,
+      offer.insurance,
     ],
   );
   const id = inserted.rows[0]?.id;
@@ -217,6 +220,7 @@ export async function withLines(pool: Pool, rows: OfferRow[]): Promise<ShowroomO
     collectedOn: row.collected_on,
     charges: chargesBy.get(row.offer_id) ?? [],
     benefits: benefitsBy.get(row.offer_id) ?? [],
+    insurance: row.insurance_details,
   }));
 }
 

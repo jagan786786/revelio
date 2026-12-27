@@ -315,6 +315,30 @@ After a review of the pull request:
 **Not in it:** paying through FairQuote, chat between buyer and showroom, a reminder before a test drive, and moving a
 dealership to another owner. If the owner closes their account, the dealership ends and its showrooms are free again.
 
+### 16. Market prices (December 2026)
+
+| Decision                                                                                                                                                                                | Why                                                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| A quote or purchase becomes one **observation** (`market_observations`), keyed by source, id and version; an outbox event says that a source changed, and the source is read again then | A replay adds nothing, and a late event can't put an old amount back                          |
+| A changed observation has its month and, if it moved, its old month worked out again from the start, under a lock per car, city and month                                               | Adding and subtracting drifts. Two workers can't each count without the other                 |
+| Per dealer and month only the latest complete, approved quote counts; two showrooms of one dealer are one dealer                                                                        | Twenty quotes of one dealer would be "the market"                                             |
+| Months are India's: 19:00 UTC on 31 January is February                                                                                                                                 | A buyer's calendar, not the server's                                                          |
+| Under `MARKET_MIN_SHOWROOMS` (5) dealers a month has no value and no counts: in the API, the chart, the table and the download                                                          | "3 showrooms" would already say something about them                                          |
+| A month without a figure is `null` and a gap in the line, never ₹0 and never joined up                                                                                                  | A line across it draws a price nobody quoted                                                  |
+| The median, in whole paise; rounding only on screen                                                                                                                                     | One odd price doesn't move it                                                                 |
+| The cash discount counts only when a quote lists one without conditions; exchange, corporate and bundled offers don't                                                                   | Not everyone gets those. "Doesn't say" isn't ₹0                                               |
+| Quoted and paid, and promised waiting and real delivery, are separate figures, and each chart and download names which                                                                  | Mixed, they would be neither                                                                  |
+| A purchase starts from a quote the buyer kept or a private offer they chose; the car, buyer, place and payment are that quote's                                                         | They can't be typed differently, so the two compare                                           |
+| A purchase counts only after a reviewer saw its evidence; the buyer can take it back, which removes it from every figure and deletes the evidence                                       | It is theirs. Consent that can't be taken back isn't consent                                  |
+| Dealer accuracy: the median absolute difference between invoice and accepted quote, for the same charges, from 10 matches; what was left out is counted beside it                       | A buyer who added accessories didn't get a wrong quote                                        |
+| Premiums only next to others for the same cover, years and add-ons; a quote that doesn't say is left out, and the page says so                                                          | The cheapest premium is often the thinnest cover                                              |
+| A price `MARKET_UNUSUAL_PERCENT` (15) off the median of the others goes to a reviewer with that baseline. It keeps counting until someone decides, and nothing changes the price itself | A rule finds; a person decides                                                                |
+| Once a day everything is compared with its sources, and differences are repaired and counted (`fairquote_market_corrections_total`)                                                     | A lost event would be wrong for ever. On the first start it also brings in all earlier quotes |
+| The same months of other years are shown side by side, with how many showrooms, and no forecast                                                                                         | Last December's discount promises nothing                                                     |
+
+**Not in it:** forecasts, a photo upload for invoices (the reference is written, as with quotes), and insurance details
+in the CSV upload of quotes: those are added in the form.
+
 ## Checklist for new backend code
 
 Ask these before opening a PR:

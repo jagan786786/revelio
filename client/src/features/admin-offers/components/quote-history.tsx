@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { ListState, VersionBadge } from "@/features/admin-shell";
 import { formatDay, formatPeriod } from "@/lib/dates";
 import { formatRupees } from "@/lib/format";
+import { describeInsurance } from "@/lib/insurance-labels";
 import { quotedFor } from "@/lib/owner-type";
 import type { QuoteRecord, ReviewDecision } from "@/services/fairquote";
 import { useQuoteHistory } from "../hooks/use-quote-history";
@@ -167,6 +168,11 @@ function QuoteLines({ quote }: { quote: QuoteRecord }) {
           />
         ))}
       </dl>
+      {quote.insurance && (
+        <p className="mt-2 text-muted-foreground">
+          Insurance: {describeInsurance(quote.insurance)}
+        </p>
+      )}
       {quote.notes && <p className="mt-2 text-muted-foreground">Notes: {quote.notes}</p>}
     </details>
   );

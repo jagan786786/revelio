@@ -15,6 +15,8 @@ export const entityLabel: Record<ActivityEntity, string> = {
   team_member: "Team",
   dealer: "Dealers",
   test_drive: "Test drives",
+  market_review: "Unusual prices",
+  purchase_report: "Paid prices",
 };
 
 const ACTION: Record<string, string> = {
@@ -59,6 +61,11 @@ const ACTION: Record<string, string> = {
   "dealer.member_removed": "Was taken off a dealer’s branch",
   "dealer.leads_exported": "Downloaded a branch’s enquiries",
   "test_drive.contact_viewed": "Viewed the number on a test drive",
+  "market_review.kept": "Kept an unusual price",
+  "market_review.excluded": "Left an unusual price out of the figures",
+  "purchase_report.approved": "Approved a paid price",
+  "purchase_report.rejected": "Rejected a paid price",
+  "area.rto_updated": "Changed an RTO",
   "team_member.role_requested": "Asked to change someone’s role (not finished)",
   "team_member.role_failed": "Asked to change someone’s role, but it didn’t happen",
   "team_member.role_unresolved": "Asked to change someone’s role; check what they have now",
@@ -90,6 +97,11 @@ export function describeDetails({ entity, entityId, details }: ActivityEntry): s
     insurance_band: [text("stateCode"), text("source")],
     dealer: [`ref ${entityId.slice(0, 8).toUpperCase()}`, text("showroomId"), text("role")],
     test_drive: [`ref ${entityId.slice(0, 8).toUpperCase()}`],
+    market_review: [
+      text("sourceType")?.replaceAll("_", " "),
+      `ref ${entityId.slice(0, 8).toUpperCase()}`,
+    ],
+    purchase_report: [`ref ${entityId.slice(0, 8).toUpperCase()}`],
     team_member: [text("from") && `${text("from")} to ${text("to")}`],
   }[entity];
   const reason = text("reason");

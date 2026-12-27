@@ -19,7 +19,7 @@ describe("areas", () => {
   });
 
   it("takes an RTO code however it is typed", () => {
-    const rto = { code: "tg-10", name: "Secunderabad", district: "Hyderabad" };
+    const rto = { code: "tg-10", name: "Secunderabad", district: "Hyderabad", city: "" };
     expect(rtoSchema.parse(rto).code).toBe("TG-10");
   });
 

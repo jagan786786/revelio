@@ -13,6 +13,7 @@ export type Permission =
   | "price-checks:own"
   | "saved-quotes:own"
   | "price-reports:own"
+  | "purchase-reports:own"
   | "wishlist:own"
   | "notifications:own"
   | "quote-requests:own"
@@ -32,6 +33,8 @@ export type Permission =
   | "enquiries:manage"
   | "dealers:verify"
   | "price-reports:manage"
+  | "purchase-reports:review"
+  | "market:review"
   | "rules:manage"
   | "team:manage"
   | "overview:read"
@@ -45,6 +48,7 @@ const BUYER: readonly Permission[] = [
   "price-checks:own",
   "saved-quotes:own",
   "price-reports:own",
+  "purchase-reports:own",
   "wishlist:own",
   "notifications:own",
   "quote-requests:own",
@@ -83,6 +87,8 @@ export const DEMO_ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>
     "enquiries:manage",
     "dealers:verify",
     "price-reports:manage",
+    "purchase-reports:review",
+    "market:review",
     "rules:manage",
     "team:manage",
     "overview:read",

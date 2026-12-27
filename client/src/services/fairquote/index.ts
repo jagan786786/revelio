@@ -10,6 +10,8 @@ export * from "./price-checks";
 export * from "./saved-quotes";
 export * from "./quote-comparison";
 export * from "./price-reports";
+export * from "./purchase-reports";
+export * from "./market";
 export * from "./wishlist";
 export * from "./costs";
 export * from "./dealers";

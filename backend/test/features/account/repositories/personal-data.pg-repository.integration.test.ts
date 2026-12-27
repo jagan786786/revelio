@@ -43,8 +43,10 @@ describe("account persistence", () => {
     const userTables = await tablesWith("user_id");
     expect(userTables).toEqual(Object.keys(PERSONAL_DATA_TABLES).sort());
     expect(await tablesWith("created_by")).toEqual(Object.keys(AUTHORED_TABLES).sort());
-    for (const [table, { by }] of Object.entries(REVIEWED_TABLES)) {
-      expect(await tablesWith(by)).toEqual([table]);
+    const reviewed = Object.entries(REVIEWED_TABLES);
+    for (const by of new Set(reviewed.map(([, one]) => one.by))) {
+      const covered = reviewed.filter(([, one]) => one.by === by).map(([table]) => table);
+      expect(await tablesWith(by)).toEqual(covered.sort());
     }
     const softDeletable = await tablesWith("deleted_at");
     for (const table of userTables) expect(softDeletable).toContain(table);

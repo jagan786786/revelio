@@ -15,6 +15,8 @@ import {
   pointBody,
   newPincodeBody,
   newRtoBody,
+  rtoBody,
+  rtoParams,
   newShowroomBody,
   newVariantBody,
   pincodeBody,
@@ -135,6 +137,13 @@ export class CatalogueController {
   addRto = async (request: FastifyRequest, reply: FastifyReply) => {
     const body = parseOrThrow(newRtoBody, request.body);
     return created(reply, await this.areas.addRto(body, principalOf(request).userId));
+  };
+
+  /** PUT /v1/admin/rtos/:code */
+  replaceRto = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { code } = parseOrThrow(rtoParams, request.params);
+    const body = parseOrThrow(rtoBody, request.body);
+    return ok(reply, await this.areas.replaceRto({ ...body, code }, principalOf(request).userId));
   };
 
   /** POST /v1/admin/pincodes */

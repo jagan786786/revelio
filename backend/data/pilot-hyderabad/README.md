@@ -4,13 +4,13 @@ Real cars, prices and showrooms to start with, in the format the admin pages upl
 **24 December 2026** from public pages. It is a starting point, not checked data: go through "Check
 first" before buyers see it.
 
-| File                  | Upload it on                          | Holds                                             |
-| --------------------- | ------------------------------------- | ------------------------------------------------- |
-| `cars.csv`            | Showrooms and cars                    | 13 cars: Hyundai Creta, Tata Nexon, Tata Nexon EV |
-| `pincodes.csv`        | Areas (add RTO `TG-08` Medchal first) | 7 pincodes in west Hyderabad                      |
-| `showrooms.csv`       | Showrooms and cars                    | 6 dealers                                         |
-| `prices.csv`          | Publish prices                        | Ex-showroom prices, each with its page            |
-| `quotes-template.csv` | Showroom quotes                       | Only the header: fill it from real proformas      |
+| File                  | Upload it on                                           | Holds                                             |
+| --------------------- | ------------------------------------------------------ | ------------------------------------------------- |
+| `cars.csv`            | Showrooms and cars                                     | 13 cars: Hyundai Creta, Tata Nexon, Tata Nexon EV |
+| `pincodes.csv`        | Areas (add RTO `TG-08` Medchal, city Hyderabad, first) | 7 pincodes in west Hyderabad                      |
+| `showrooms.csv`       | Showrooms and cars                                     | 6 dealers                                         |
+| `prices.csv`          | Publish prices                                         | Ex-showroom prices, each with its page            |
+| `quotes-template.csv` | Showroom quotes                                        | Only the header: fill it from real proformas      |
 
 Upload them in that order. The price page asks you to confirm each one, because a first price has
 nothing to be compared with: that is the moment to look at the manufacturer's own list. Don't run

@@ -1,0 +1,212 @@
+/** What buyers paid, on real Postgres, wired as in production. */
+import { beforeEach, describe, expect, it } from "vitest";
+import { approvedDealer, postOnce, quotation } from "../../../../src/testing/dealer-setup.js";
+import { createIntegrationApp, inDays } from "../../../../src/testing/integration-app.js";
+
+let api: Awaited<ReturnType<typeof createIntegrationApp>>;
+beforeEach(async () => {
+  api = await createIntegrationApp();
+  return api.close;
+});
+
+const rs = (rupees: number) => rupees * 100;
+const LINES = [
+  { code: "ex_showroom", amountPaise: rs(15_25_000) },
+  { code: "road_tax", amountPaise: rs(2_74_500) },
+  { code: "road_safety_cess", amountPaise: rs(5_000) },
+  { code: "registration", amountPaise: rs(600) },
+  { code: "hsrp", amountPaise: rs(1_100) },
+  { code: "smart_card", amountPaise: rs(200) },
+  { code: "tcs", amountPaise: rs(15_250) },
+  { code: "insurance", amountPaise: rs(42_000) },
+];
+const TOTAL = LINES.reduce((sum, line) => sum + line.amountPaise, 0);
+
+type Report = { id: string; paidPaise: number; status: string; code?: string };
+const saveQuote = async (token = "user-token"): Promise<string> => {
+  const saved = await postOnce<{ id: string }>(api, token, "/v1/saved-quotes", {
+    ...{ name: "First offer", quotedOn: inDays(-20), lines: LINES },
+    ...{ variantId: "thar-lx-4wd-at", pincode: "500084", ownerType: "individual" },
+    paymentMode: "cash",
+  });
+  expect(saved.status, JSON.stringify(saved.body)).toBe(201);
+  return saved.body.id;
+};
+const purchase = (quoteId: string, over: object = {}) => ({
+  quote: { type: "saved_quote", quoteId, version: 1 },
+  ...{ showroomId: "deccan-auto", lines: LINES },
+  discounts: [
+    { kind: "cash", amountPaise: rs(5_000) },
+    { kind: "exchange", amountPaise: rs(30_000) },
+  ],
+  ...{ boughtOn: inDays(-5), bookedOn: inDays(-15), deliveredOn: inDays(-3) },
+  ...{ evidenceRef: "https://files.example/invoice-of-asha", consent: true },
+  ...over,
+});
+const send = (body: object, { token = "user-token", key }: { token?: string; key?: string } = {}) =>
+  postOnce<Report>(api, token, "/v1/purchase-reports", body, key);
+const decide = (id: string, decision: string, token = "admin-token", expectedVersion = 1) =>
+  api.call<{ code: string }>(token, "POST", `/v1/admin/purchase-reports/${id}/decision`, {
+    ...{ decision, expectedVersion },
+    ...(decision === "rejected" && { reason: "The invoice is for another car" }),
+  });
+const observation = async (id: string) => {
+  await api.outbox.idle();
+  const { rows } = await api.pool.query<Record<string, unknown>>(
+    `SELECT quality, payable_paise, quoted_paise, quote_match, delivery_days, city
+       FROM market_observations WHERE source_id = $1 AND is_current`,
+    [id],
+  );
+  return rows[0];
+};
+const figures = async () =>
+  (
+    await api.pool.query<{ metric: string; sample_size: number }>(
+      "SELECT metric, sample_size FROM market_monthly WHERE sample_size > 0 ORDER BY metric",
+    )
+  ).rows;
+
+describe("telling what was paid", () => {
+  it("counts only once approved, apart from quotes, and matched with its quote", async () => {
+    const quoteId = await saveQuote();
+    const sent = await send(purchase(quoteId), { key: "purchase-key-1" });
+    expect(sent.status, JSON.stringify(sent.body)).toBe(201);
+    // The exchange money isn't for everyone, so it isn't in the figure.
+    expect(sent.body).toMatchObject({ status: "received", paidPaise: TOTAL - rs(5_000) });
+    expect(JSON.stringify(sent.body)).not.toContain("invoice-of-asha");
+    expect(await observation(sent.body.id)).toBeUndefined();
+
+    const again = await send(purchase(quoteId), { key: "purchase-key-1" });
+    expect(again).toMatchObject({ status: 200, body: { id: sent.body.id } });
+    expect((await send(purchase(quoteId))).body.code).toBe("already_reported");
+    expect((await send(purchase(quoteId), { token: "other-token" })).status).toBe(404);
+
+    expect((await decide(sent.body.id, "approved")).status).toBe(204);
+    expect(await observation(sent.body.id)).toEqual({
+      ...{ quality: "eligible", payable_paise: TOTAL - rs(5_000), quoted_paise: TOTAL },
+      ...{ quote_match: "matched", delivery_days: 12, city: "TG-Hyderabad" },
+    });
+    expect(await figures()).toEqual([
+      { metric: "delivery_days", sample_size: 1 },
+      { metric: "paid", sample_size: 1 },
+    ]);
+  });
+
+  it("needs consent, evidence, a day that has been, and a showroom that sells the car", async () => {
+    const quoteId = await saveQuote();
+    const refused = async (over: object) => (await send(purchase(quoteId, over))).status;
+    expect(await refused({ consent: false })).toBe(400);
+    expect(await refused({ evidenceRef: "" })).toBe(400);
+    expect(await refused({ boughtOn: inDays(1) })).toBe(422);
+    expect(await refused({ bookedOn: inDays(-2) })).toBe(400); // delivered before it was booked
+    expect(await refused({ showroomId: null })).toBe(400);
+    expect(await refused({ showroomId: "nobody" })).toBe(404);
+  });
+
+  it("two sends at once store one purchase", async () => {
+    const quoteId = await saveQuote();
+    const sent = await Promise.all([1, 2, 3].map(() => send(purchase(quoteId))));
+    expect(sent.map((one) => one.status).sort()).toEqual([201, 409, 409]);
+  });
+});
+
+describe("taking it back", () => {
+  it("removes the amounts and where the invoice is, and it can be told again", async () => {
+    const quoteId = await saveQuote();
+    const { id } = (await send(purchase(quoteId))).body;
+    await decide(id, "approved");
+    expect(await observation(id)).toMatchObject({ quality: "eligible" });
+
+    const withdraw = (token: string) =>
+      api.call(token, "POST", `/v1/purchase-reports/${id}/withdraw`);
+    expect((await withdraw("other-token")).status).toBe(404);
+    expect((await withdraw("user-token")).status).toBe(204);
+    expect((await withdraw("user-token")).status).toBe(204);
+    expect(await observation(id)).toMatchObject({ quality: "withdrawn", payable_paise: null });
+    expect(await figures()).toEqual([]);
+    const left = await api.pool.query(
+      `SELECT (SELECT evidence_ref FROM purchase_reports) AS evidence,
+              (SELECT count(*)::int FROM market_observations WHERE payable_paise IS NOT NULL) AS n`,
+    );
+    expect(left.rows).toEqual([{ evidence: null, n: 0 }]);
+    expect((await decide(id, "approved", "admin-token", 3)).body.code).toBe("stale_version");
+    expect((await send(purchase(quoteId))).status).toBe(201);
+  });
+
+  it("happens by itself when the account is closed", async () => {
+    const { id } = (await send(purchase(await saveQuote()))).body;
+    await decide(id, "approved");
+    expect(await observation(id)).toMatchObject({ quality: "eligible" });
+    expect((await api.call("user-token", "DELETE", "/v1/me")).status).toBe(200);
+    expect(await observation(id)).toMatchObject({ quality: "withdrawn", payable_paise: null });
+    const { rows } = await api.pool.query("SELECT evidence_ref FROM purchase_reports");
+    expect(rows).toEqual([{ evidence_ref: null }]);
+  });
+});
+
+describe("reviewing", () => {
+  it("shows the evidence to reviewers only, and never whose it is", async () => {
+    const { id } = (await send(purchase(await saveQuote()))).body;
+    const path = "/v1/admin/purchase-reports";
+    expect((await api.call("user-token", "GET", path)).status).toBe(403);
+    expect((await api.call("editor-token", "GET", path)).status).toBe(403);
+    const list = await api.call<{ data: object[] }>("admin-token", "GET", path);
+    expect(list.body.data).toMatchObject([
+      { id, version: 1, evidenceRef: "https://files.example/invoice-of-asha" },
+    ]);
+    expect(JSON.stringify(list.body)).not.toContain("user_buyer");
+
+    expect((await decide(id, "rejected")).status).toBe(204);
+    expect((await decide(id, "approved", "reviewer-token", 2)).status).toBe(409);
+    const mine = await api.call<{ data: object[] }>("user-token", "GET", "/v1/purchase-reports");
+    expect(mine.body.data).toMatchObject([
+      { status: "rejected", reason: "The invoice is for another car" },
+    ]);
+  });
+
+  it("nobody approves their own", async () => {
+    const quoteId = await saveQuote("admin-token");
+    const { id } = (await send(purchase(quoteId), { token: "admin-token" })).body;
+    expect((await decide(id, "approved")).body.code).toBe("own_entry");
+    expect((await decide(id, "approved", "reviewer-token")).status).toBe(204);
+  });
+});
+
+it("a chosen private offer says itself where it was bought and what was quoted", async () => {
+  const { branches } = await approvedDealer(api, "editor-token", ["deccan-auto"]);
+  const car = { variantId: "thar-lx-4wd-at", pincode: "500084", ownerType: "individual" };
+  const deadline = new Date(Date.now() + 48 * 3_600_000).toISOString();
+  type Asked = { id: string; branches: { id: string }[] };
+  const asked = await postOnce<Asked>(api, "user-token", "/v1/quote-requests", {
+    ...{ ...car, paymentMode: "cash", deadline, branchIds: branches },
+  });
+  const responseId = asked.body.branches[0]?.id ?? "";
+  const answered = await api.call(
+    ...(["editor-token", "POST", `/v1/dealer/requests/${responseId}/responses`] as const),
+    quotation(rs(15_00_000), inDays(10)),
+  );
+  expect(answered.status, JSON.stringify(answered.body)).toBe(201);
+  const quote = { type: "private_offer", requestId: asked.body.id };
+  const body = purchase("", { quote, showroomId: null, boughtOn: inDays(0), deliveredOn: null });
+  expect((await send(body)).status).toBe(404); // not chosen yet
+  const chosen = await api.call(
+    "user-token",
+    "POST",
+    `/v1/quote-requests/${asked.body.id}/select`,
+    {
+      ...{ responseId, version: 1, buyerName: "Asha Rao", phone: "9849012345", consent: true },
+    },
+  );
+  expect(chosen.status, JSON.stringify(chosen.body)).toBeLessThan(300);
+
+  const sent = await send(body);
+  expect(sent.body).toMatchObject({ showroomName: "Deccan Auto" });
+  await decide(sent.body.id, "approved");
+  // The dealer's paper had fewer charges, so this purchase says nothing about its accuracy.
+  expect(await observation(sent.body.id)).toMatchObject({
+    ...{
+      quote_match: "changed_package",
+      quoted_paise: rs(15_00_000 + 2_74_500 + 600 + 42_000 - 20_000),
+    },
+  });
+});

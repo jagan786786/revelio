@@ -25,6 +25,7 @@ describe("GET /v1/me", () => {
         "price-checks:own",
         "saved-quotes:own",
         "price-reports:own",
+        "purchase-reports:own",
         "wishlist:own",
         "notifications:own",
         "quote-requests:own",

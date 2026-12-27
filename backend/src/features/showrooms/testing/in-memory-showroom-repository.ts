@@ -77,6 +77,7 @@ export function sampleShowrooms(): { showrooms: Showroom[]; offers: ShowroomOffe
     collectedOn: "2026-12-08",
     charges: base(42_500),
     benefits: [],
+    insurance: null,
     ...o,
   });
   const offers = [
@@ -288,6 +289,7 @@ export class InMemoryShowroomRepository implements ShowroomRepository {
       collectedOn: offer.collectedOn,
       charges: offer.charges.map((c) => ({ ...c, amount: paise(c.amount) })),
       benefits: offer.benefits,
+      insurance: offer.insurance,
     });
     return Promise.resolve({ id, supersededId: open?.id ?? null });
   }

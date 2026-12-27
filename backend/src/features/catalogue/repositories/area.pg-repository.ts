@@ -23,7 +23,7 @@ import type { AreaRepository } from "./area.repository.js";
 const FOREIGN_KEY_VIOLATION = "23503";
 
 const SQL_STATES = `SELECT code, name FROM states ORDER BY name`;
-const SQL_RTOS = `SELECT code, state_code AS "stateCode", name, district FROM rtos ORDER BY code`;
+const SQL_RTOS = `SELECT code, state_code AS "stateCode", name, district, city FROM rtos ORDER BY code`;
 const SQL_PINCODES = `
   SELECT pincode, rto_code AS "rtoCode", locality, latitude::float8 AS latitude,
          longitude::float8 AS longitude
@@ -61,9 +61,12 @@ const SQL_COVERED_CARS = `
 
 // The state is the first two letters of the RTO code (TG-07 → TG).
 const SQL_ADD_RTO = `
-  INSERT INTO rtos (code, state_code, name, district) VALUES ($1, left($1, 2), $2, $3)
+  INSERT INTO rtos (code, state_code, name, district, city) VALUES ($1, left($1, 2), $2, $3, $4)
   ON CONFLICT (code) DO NOTHING
   RETURNING state_code`;
+
+const SQL_REPLACE_RTO = `
+  UPDATE rtos SET name = $2, district = $3, city = $4 WHERE code = $1 RETURNING state_code`;
 
 const SQL_ADD_PINCODE = `
   INSERT INTO pincodes (pincode, rto_code, locality, latitude, longitude)
@@ -125,9 +128,10 @@ export class PostgresAreaRepository implements AreaRepository {
           rto.code,
           rto.name,
           rto.district,
+          rto.city,
         ]);
         if (!rows[0]) throw new RtoExistsError(rto.code);
-        const details = { name: rto.name, district: rto.district };
+        const details = { name: rto.name, district: rto.district, city: rto.city };
         await recordActivity(client, {
           by,
           action: "area.rto_added",
@@ -141,6 +145,20 @@ export class PostgresAreaRepository implements AreaRepository {
       if (isForeignKeyViolation(error)) throw new UnknownStateError(rto.code.slice(0, 2));
       throw error;
     }
+  }
+
+  replaceRto(rto: Omit<Rto, "stateCode">, by: string): Promise<Rto> {
+    const { code, name, district, city } = rto;
+    return withTransaction(this.pool, async (client) => {
+      const values = [code, name, district, city];
+      const { rows } = await client.query<{ state_code: string }>(SQL_REPLACE_RTO, values);
+      if (!rows[0]) throw new UnknownRtoError(code);
+      await recordActivity(client, {
+        ...{ by, action: "area.rto_updated", entity: "area", entityId: code },
+        details: { name, district, city },
+      });
+      return { ...rto, stateCode: rows[0].state_code };
+    });
   }
 
   addPincode(pincode: Pincode, by: string): Promise<Pincode> {

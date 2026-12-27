@@ -30,5 +30,9 @@ export const rtoSchema = z.object({
     .regex(/^[A-Z]{2}-\d{2,3}$/, "Like TG-10"),
   name: z.string().trim().min(2, "The office’s name").max(120),
   district: z.string().trim().min(2, "The district").max(80),
+  /** Left empty: price trends use the district. */
+  city: z.union([z.literal(""), z.string().trim().min(2, "The city").max(80)]),
 });
 export type RtoValues = z.infer<typeof rtoSchema>;
+
+export const blankRto: RtoValues = { code: "", name: "", district: "", city: "" };

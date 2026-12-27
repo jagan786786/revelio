@@ -18,6 +18,7 @@ import { createLogger } from "./shared/logging/logger.js";
 const SHUTDOWN_GRACE_MS = 10_000;
 const SETTLE_ROLES_MS = 5 * 60 * 1_000;
 const CHECK_PRICES_MS = 10 * 60 * 1_000;
+const COMPARE_MARKET_MS = 30 * 60 * 1_000;
 const DAY_MS = 24 * 60 * 60 * 1_000;
 
 const config = loadConfig();
@@ -30,6 +31,7 @@ const {
   alerts,
   blankOldEnquiries,
   finishClosedAccounts,
+  reconcileMarket,
   lookAtUncheckedPrices,
   settleRoleChanges,
   ...dependencies
@@ -71,6 +73,21 @@ async function checkPrices(): Promise<void> {
     app.log.warn({ err: error }, "looking at shortlisted cars failed; it runs again soon");
   } finally {
     checkingPrices = false;
+  }
+}
+
+let comparingMarket = false;
+/** Asked often, does its work once a day in one process. The first time it takes in every quote. */
+async function compareMarket(): Promise<void> {
+  if (comparingMarket) return;
+  comparingMarket = true;
+  try {
+    const found = await reconcileMarket();
+    if (found) app.log.info(found, "compared the market figures with their sources");
+  } catch (error) {
+    app.log.warn({ err: error }, "comparing the market figures failed; it runs again soon");
+  } finally {
+    comparingMarket = false;
   }
 }
 
@@ -141,6 +158,8 @@ try {
   setInterval(() => void settleRoles(), SETTLE_ROLES_MS).unref();
   void checkPrices();
   setInterval(() => void checkPrices(), CHECK_PRICES_MS).unref();
+  void compareMarket();
+  setInterval(() => void compareMarket(), COMPARE_MARKET_MS).unref();
   void applyRetention();
   setInterval(() => void applyRetention(), DAY_MS).unref();
   void finishClosing();

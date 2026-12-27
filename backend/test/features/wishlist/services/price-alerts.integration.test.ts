@@ -456,8 +456,12 @@ describe("an alert that waited", () => {
     await settle();
     await api.approve(id);
     // Deliver the approval's own event only: what it stores stays.
+    // (The market figures have an event of their own.)
     const { rows } = await api.pool.query<{ payload: { showroomId: string; variantId: string } }>(
-      `UPDATE outbox_events SET delivered_at = now() WHERE delivered_at IS NULL RETURNING payload`,
+      `WITH all_of_them AS (
+         UPDATE outbox_events SET delivered_at = now() WHERE delivered_at IS NULL
+         RETURNING kind, payload)
+       SELECT payload FROM all_of_them WHERE kind <> 'market.source_changed'`,
     );
     expect(rows).toHaveLength(1);
     const service = serviceThat(() =>
