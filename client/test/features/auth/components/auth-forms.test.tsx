@@ -12,6 +12,7 @@ const ok: Result = { error: null };
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({
+  usePathname: () => null,
   useRouter: () => ({ push }),
   useSearchParams: () => new URLSearchParams("redirect_url=/compare"),
 }));

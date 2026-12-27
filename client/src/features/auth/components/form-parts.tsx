@@ -3,6 +3,7 @@
 import { AlertCircle, Check, Eye, EyeOff } from "lucide-react";
 import { useId, useState, type ComponentProps, type ReactNode } from "react";
 
+import { PageGuide } from "@/components/shared/page-guide";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,7 @@ export function AuthCard({
         {description && (
           <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{description}</p>
         )}
+        <PageGuide className="mt-3" />
         <div className="mt-6">{children}</div>
       </div>
       {footer && <div className="mt-5 text-center text-sm text-muted-foreground">{footer}</div>}

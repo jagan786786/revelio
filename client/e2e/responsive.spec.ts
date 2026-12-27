@@ -82,6 +82,9 @@ test.describe("every window size", () => {
         await page.goto(path);
         await expect(page.locator("h1").first()).toBeVisible();
         await page.waitForLoadState("networkidle");
+        // Its guide too, opened.
+        await page.getByText("How this page works").click();
+        await expect(page.locator("main details[open] ol").first()).toBeVisible();
         for (const [width, height] of WINDOWS) {
           await page.setViewportSize({ width, height });
           await page.waitForTimeout(320); // the sidebar's own movement

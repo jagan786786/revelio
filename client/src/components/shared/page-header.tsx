@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { PageGuide } from "@/components/shared/page-guide";
 import { cn } from "@/lib/utils";
 
 type PageHeaderProps = {
@@ -12,7 +13,7 @@ type PageHeaderProps = {
 /**
  * The title row at the top of a page. App-sized, not a landing-page headline: the numbers
  * and sections below it carry the page, so the header stays to one or two lines. Its buttons go
- * under it when they don't fit beside it, however wide the window is.
+ * under it when they don't fit beside it, however wide the window is. Under them the page's guide, closed.
  */
 export function PageHeader({ title, description, actions, className }: PageHeaderProps) {
   return (
@@ -28,6 +29,7 @@ export function PageHeader({ title, description, actions, className }: PageHeade
         )}
       </div>
       {actions && <div className="flex max-w-full flex-wrap gap-2">{actions}</div>}
+      <PageGuide className="basis-full" />
     </header>
   );
 }
