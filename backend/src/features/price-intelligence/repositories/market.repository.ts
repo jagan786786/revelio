@@ -61,6 +61,8 @@ export interface ObservationRepository {
   listStale(): Promise<MarketSourceRef[]>;
   /** So that no other process takes it for dead. */
   stillReconciling(id: number): Promise<void>;
+  /** Not finished: anybody may start again at once. */
+  leaveReconciliation(id: number): Promise<void>;
   finishReconciliation(id: number, found: { missed: number; drifted: number }): Promise<void>;
 }
 

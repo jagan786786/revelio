@@ -6,21 +6,22 @@ What the code does today, and what the owner still has to decide. The privacy po
 **Blanked** means that the name, number or text becomes empty and the row stays without the person, so
 that counts and prices remain right. We never remove rows ([api-security.md](api-security.md#soft-delete-only)).
 
-| What                                                                       | Kept until                                                                       | What does it                             |
-| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------- |
-| Enquiry: name, number, message, staff notes                                | `ENQUIRY_KEEP_DAYS` after it was closed, or the account is closed                | Daily job                                |
-| Test drive: name, number                                                   | `ENQUIRY_KEEP_DAYS` after the visit, or the account is closed                    | Daily job                                |
-| An enquiry that nobody closes                                              | For ever, or the account is closed. **So close them**                            | Staff, in the inbox                      |
-| Price paid: where the invoice is, its number                               | The buyer withdraws it, or closes the account                                    | At once                                  |
-| Saved quotes, wrong price reports: names and free text                     | The account is closed, also for those the buyer removed before                   | At once                                  |
-| Price checks, shortlist, notifications                                     | The account is closed. They hold no name                                         | At once                                  |
-| Dealer: business, GSTIN, contact, papers                                   | The account of the person who applied is closed                                  | At once                                  |
-| Invited dealer staff: display name                                         | They or, if they never came, the person who invited them closes the account      | At once                                  |
-| What staff entered or decided                                              | The record for ever; whose it was, until their account is closed (then "erased") | At once                                  |
-| Sign-in at Clerk: email address, name, password                            | For ever: closing the account **locks** it there, it isn't removed               | **Delete locked users in Clerk by hand** |
-| Emails sent                                                                | As long as Brevo is set to keep them                                             | **Set it in Brevo**                      |
-| Logs: request ids, addresses of the network, no names, numbers or messages | As long as the hosting keeps them                                                | **Set it at the hosting**                |
-| Backups: everything above, as it was that day                              | Until the file is deleted                                                        | **Delete them on the schedule below**    |
+| What                                                                           | Kept until                                                                       | What does it                             |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- | ---------------------------------------- |
+| Enquiry: name, number, message, staff notes                                    | `ENQUIRY_KEEP_DAYS` after it was closed, or the account is closed                | Daily job                                |
+| Test drive: name, number                                                       | `ENQUIRY_KEEP_DAYS` after the visit, or the account is closed                    | Daily job                                |
+| An enquiry that nobody closes                                                  | For ever, or the account is closed. **So close them**                            | Staff, in the inbox                      |
+| Price paid: where the invoice is, its number                                   | The buyer withdraws it, or closes the account                                    | At once                                  |
+| Saved quotes, wrong price reports: names and free text                         | The account is closed, also for those the buyer removed before                   | At once                                  |
+| Price checks, shortlist, notifications                                         | The account is closed. They hold no name                                         | At once                                  |
+| Dealer: business, GSTIN, contact, papers                                       | The account of the person who applied is closed                                  | At once                                  |
+| Invited dealer staff: display name                                             | They or, if they never came, the person who invited them closes the account      | At once                                  |
+| What staff entered or decided                                                  | The record for ever; whose it was, until their account is closed (then "erased") | At once                                  |
+| Sign-in at Clerk: email address, name, password                                | For ever: closing the account **locks** it there, it isn't removed               | **Delete locked users in Clerk by hand** |
+| Emails sent                                                                    | As long as Brevo is set to keep them                                             | **Set it in Brevo**                      |
+| Request counts in Redis (only with `REDIS_URL`): network address or account id | One minute                                                                       | Redis                                    |
+| Logs: request ids, addresses of the network, no names, numbers or messages     | As long as the hosting keeps them                                                | **Set it at the hosting**                |
+| Backups: everything above, as it was that day                                  | Until the file is deleted                                                        | **Delete them on the schedule below**    |
 
 ## What the owner decides
 

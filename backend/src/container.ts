@@ -31,13 +31,18 @@ import {
 import type { ClosedAccounts } from "./shared/security/access-control.js";
 import { Database } from "./shared/database/database.js";
 import { BrevoEmailSender } from "./shared/email/brevo-email-sender.js";
+import type { FastifyRateLimitStoreCtor } from "@fastify/rate-limit";
+import { RedisCounter } from "./shared/rate-limit/redis-counter.js";
+import { sharedLimits } from "./shared/rate-limit/shared-limits.js";
 import { OutboxDispatcher } from "./shared/outbox/outbox-dispatcher.js";
 import { PostgresOutboxStore } from "./shared/outbox/outbox.js";
 import { AlertMonitor } from "./shared/monitoring/alert-monitor.js";
+import { JobLog } from "./shared/monitoring/job-log.js";
 import { Metrics } from "./shared/monitoring/metrics.js";
 import {
   APP_ERRORS,
   JOBS,
+  LIMIT_FALLBACKS,
   MARKET_CORRECTIONS,
   POOL_WAIT_SECONDS,
 } from "./shared/monitoring/names.js";
@@ -194,14 +199,27 @@ import {
   type LineAuditor,
 } from "./features/showrooms/index.js";
 
+export type ProcessOptions = {
+  /** What Postgres calls this process's connections. */
+  name?: string;
+  /** How often to look for stored events. The API is told of its own; a worker isn't. */
+  pollMs?: number;
+};
+
 export function createContainer(
   config: Config,
   logger: AppLogger,
+  { name = "fairquote-api", pollMs }: ProcessOptions = {},
 ): RouteDependencies & {
   verifier: TokenVerifier | null;
   closedAccounts: ClosedAccounts;
   outbox: OutboxDispatcher;
+  /** Where requests are counted; null = in each process. */
+  limitStore: FastifyRateLimitStoreCtor | null;
+  /** Ends the connections that aren't the database's. */
+  closeConnections: () => void;
   alerts: AlertMonitor;
+  jobLog: JobLog;
   /** Writes the end of role changes that were cut off. */
   settleRoleChanges: () => Promise<number>;
   /** Blanks buyers' details in enquiries and test drives over long ago; does nothing unless configured. */
@@ -209,18 +227,33 @@ export function createContainer(
   /** Accounts closed through an older API: takes their id out of tables it didn't know. */
   finishClosedAccounts: () => Promise<number>;
   /** Looks at the prices of shortlisted cars that nobody has looked at today. */
-  lookAtUncheckedPrices: () => Promise<number>;
+  lookAtUncheckedPrices: (stop?: AbortSignal) => Promise<number>;
   /** Compares the market figures with their sources, once a day; null = it ran already. */
-  reconcileMarket: () => Promise<{ missed: number; drifted: number } | null>;
+  reconcileMarket: (stop?: AbortSignal) => Promise<{ missed: number; drifted: number } | null>;
 } {
   const metrics = new Metrics();
   const database = Database.connect({
     connectionString: config.databaseUrl,
     max: config.databasePoolMax,
+    name,
     onWait: (seconds) => {
       metrics.observe(POOL_WAIT_SECONDS, "Time waiting for a database connection", seconds);
     },
   });
+  const counter = config.redisUrl
+    ? new RedisCounter(config.redisUrl, (error) => {
+        logger.warn({ err: error }, "Redis: connection failed; it is tried again");
+      })
+    : null;
+  const limitStore =
+    counter &&
+    sharedLimits({
+      counter,
+      onFallback: (error) => {
+        metrics.count(LIMIT_FALLBACKS, "Requests counted by this process alone");
+        if (error) logger.warn({ err: error }, "Redis didn't count a request; counting here");
+      },
+    });
   const clerk = config.clerk ? Clerk.init(config.clerk) : null;
   const clock = systemClock;
 
@@ -312,6 +345,7 @@ export function createContainer(
   // notifications. A failure is retried, and a repeat adds nothing (dedupe key).
   const outboxStore = new PostgresOutboxStore(database.pool);
   const outbox = new OutboxDispatcher(outboxStore, {
+    ...(pollMs === undefined ? {} : { pollMs }),
     handlers: {
       [DEALER_DECIDED]: async (payload) => {
         const event = dealerDecidedEvent.parse(payload);
@@ -412,6 +446,8 @@ export function createContainer(
       logger.warn({ err: error, event }, "delivering a stored event failed; it will be retried");
     },
   });
+  // The worker delivers, and finds events by itself: here wake() does nothing from now on.
+  if (!config.backgroundJobs) void outbox.stop();
   const deliverStoredEvents = () => {
     outbox.wake();
     return Promise.resolve();
@@ -542,9 +578,12 @@ export function createContainer(
     recipients: config.onCallEmails,
     environment: config.env,
   });
+  const jobLog = new JobLog(database.pool);
   const alerts = new AlertMonitor({
     metrics,
+    lateWork: () => jobLog.late(),
     jobs: () => outboxStore.stats(),
+    sharedLimits: counter ? () => counter.check() : undefined,
     notify: onCall.notify,
     onError: (error) => {
       logger.error({ err: error }, "an alert could not be sent; the next check tries again");
@@ -585,6 +624,7 @@ export function createContainer(
       clock,
     ),
     teamService,
+    jobLog,
     settleRoleChanges: () => teamService.settleInterrupted(),
     alerts,
     metricsSource: {
@@ -665,9 +705,13 @@ export function createContainer(
     verifier: clerk?.verifier ?? null,
     closedAccounts: personalData,
     outbox,
-    lookAtUncheckedPrices: () => wishlistService.lookAtUnchecked(),
-    reconcileMarket: async () => {
-      const found = await marketIngestion.reconcile();
+    limitStore,
+    closeConnections: () => {
+      counter?.close();
+    },
+    lookAtUncheckedPrices: (stop) => wishlistService.lookAtUnchecked(stop),
+    reconcileMarket: async (stop) => {
+      const found = await marketIngestion.reconcile(stop);
       if (found) {
         const help = "What the daily comparison of the market figures corrected";
         metrics.count(MARKET_CORRECTIONS, help, { kind: "missed" }, found.missed);

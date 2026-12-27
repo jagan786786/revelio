@@ -267,3 +267,9 @@ const features = [
 export function registerRoutes(app: FastifyInstance, deps: RouteDependencies): void {
   for (const feature of features) feature.register(app, deps);
 }
+
+/** All that a worker answers (worker.ts): is it alive, and its numbers. */
+export type WorkerRouteDependencies = HealthDependencies;
+export function registerWorkerRoutes(app: FastifyInstance, deps: WorkerRouteDependencies): void {
+  healthFeature.register(app, deps);
+}

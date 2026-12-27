@@ -18,12 +18,21 @@ export type OutboxEvent = { kind: string; payload: Record<string, string | numbe
 
 export type ClaimedEvent = { id: number; kind: string; payload: unknown; attempts: number };
 
+/** `attempts` goes up with every claim, so together they name one. */
+export type Claim = Pick<ClaimedEvent, "id" | "attempts">;
+
 /** What the dispatcher needs from storage. */
 export interface OutboxStore {
   /** Takes the next due event for this worker, or null when nothing is due. */
   claimNext(): Promise<ClaimedEvent | null>;
-  markDelivered(id: number): Promise<void>;
-  markFailed(id: number, reason: string): Promise<void>;
+  /**
+   * This and the next two only while the claim is the newest one: a slow worker doesn't speak for the next
+   * one. False: somebody else has the event now, and finishes it.
+   */
+  markDelivered(event: Claim): Promise<boolean>;
+  markFailed(event: Claim, reason: string): Promise<void>;
+  /** Still being handled: nobody else should take it yet. */
+  keep(event: Claim): Promise<void>;
 }
 
 /** After this many tries an event is left for a person to look at (about 15 hours). */
@@ -49,10 +58,14 @@ const SQL_CLAIM = `
                   FOR UPDATE SKIP LOCKED)
   RETURNING id, kind, payload, attempts`;
 
+const THIS_CLAIM = "id = $1 AND attempts = $2 AND delivered_at IS NULL";
 const SQL_DELIVERED = `
-  UPDATE outbox_events SET delivered_at = now(), last_error = NULL WHERE id = $1`;
+  UPDATE outbox_events SET delivered_at = now(), last_error = NULL WHERE ${THIS_CLAIM}`;
 
-const SQL_FAILED = `UPDATE outbox_events SET last_error = left($2, 500) WHERE id = $1`;
+const SQL_FAILED = `UPDATE outbox_events SET last_error = left($3, 500) WHERE ${THIS_CLAIM}`;
+const SQL_KEEP = `
+  UPDATE outbox_events SET next_attempt_at = greatest(next_attempt_at, now() + interval '30 seconds')
+   WHERE ${THIS_CLAIM}`;
 
 const SQL_STATS = `
   SELECT count(*) FILTER (WHERE attempts >= $1)::int AS failed,
@@ -82,11 +95,15 @@ export class PostgresOutboxStore implements OutboxStore {
     return rows[0] ?? { failed: 0, oldestDueAt: null };
   }
 
-  async markDelivered(id: number): Promise<void> {
-    await this.pool.query(SQL_DELIVERED, [id]);
+  async markDelivered({ id, attempts }: Claim): Promise<boolean> {
+    return (await this.pool.query(SQL_DELIVERED, [id, attempts])).rowCount === 1;
   }
 
-  async markFailed(id: number, reason: string): Promise<void> {
-    await this.pool.query(SQL_FAILED, [id, reason]);
+  async markFailed({ id, attempts }: Claim, reason: string): Promise<void> {
+    await this.pool.query(SQL_FAILED, [id, attempts, reason]);
+  }
+
+  async keep({ id, attempts }: Claim): Promise<void> {
+    await this.pool.query(SQL_KEEP, [id, attempts]);
   }
 }

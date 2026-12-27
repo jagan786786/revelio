@@ -42,6 +42,7 @@ npm run dev                 # http://localhost:8080, reloads on change
 | --------------------------- | ----------------------------------------------------- |
 | `npm run dev`               | Start with reload, reading `.env`                     |
 | `npm run build` / `start`   | Compile to `dist/` / run the compiled app             |
+| `npm run start:worker`      | The background work in a process of its own           |
 | `npm run db:migrate`        | Apply pending migrations                              |
 | `npm run db:seed`           | Migrations, then the demo catalogue (safe to repeat)  |
 | `npm run check`             | Typecheck, lint, unit tests                           |
@@ -208,6 +209,7 @@ backend/
 ```
 backend/src/
 ├── server.ts                 1. starts the process: config → database → container → app → listen
+├── worker.ts                 or: the background work alone (background.ts), without the API
 ├── container.ts              2. opens the Database + Clerk singletons, creates repositories and services
 ├── app.ts                    3. Fastify settings + plugins + routes
 ├── routes.ts                 4. THE list of every URL, and which feature owns it
@@ -432,6 +434,6 @@ after, so they never touch your data. CI runs both suites against `postgres:16`.
   (₹35) and temporary registration. We found no official list of them.
 - **Telangana only.** The seed is a made-up demo; [`data/pilot-hyderabad`](data/pilot-hyderabad/README.md)
   has real cars, prices and showrooms to start from.
-- **Rate limits are per instance.** With more than one instance, point `@fastify/rate-limit`
-  at Redis so the limit is shared.
+- **Rate limits are per instance** unless `REDIS_URL` is set ([`docs/operations.md`](../docs/operations.md),
+  "More than one process").
 - No response cache beyond HTTP `Cache-Control`; add one if `/v1/fair-price` gets hot.
