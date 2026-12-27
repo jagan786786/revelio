@@ -6,7 +6,7 @@ import type { IsoDate } from "../../../shared/utils/types.js";
 import type {
   ChargeDifference,
   Extremes,
-  GeoPoint,
+  Origin,
   NearbyOffer,
   NewShowroomOffer,
   OfferStatus,
@@ -18,15 +18,15 @@ import type {
 } from "../models/showroom.model.js";
 
 export interface ShowroomRepository {
-  findPincodeLocation(pincode: string): Promise<GeoPoint | null>;
+  findPincodeLocation(pincode: string): Promise<Origin | null>;
   /**
-   * Active showrooms within `radiusKm` with an offer for the car on `asOf`: the best `limit`
+   * Active showrooms within `radiusKm`, in the buyer's own state, with an offer for the car on `asOf`: the best `limit`
    * by the buyer's ranking (so a cut list never drops a better showroom), plus how many
    * matched and the extremes over all of those. Only quotes buyers may see (visible-offer).
    */
   findOffersNear(query: {
     variantId: string;
-    origin: GeoPoint;
+    origin: Origin;
     radiusKm: number;
     asOf: IsoDate;
     ranking: Ranking;

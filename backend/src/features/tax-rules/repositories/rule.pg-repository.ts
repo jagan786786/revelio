@@ -122,6 +122,12 @@ const SQL_CLASH = `
 const SQL_ADD_STATE = `
   INSERT INTO states (code, name) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING code`;
 
+const SQL_LOCK_STATE_WITHOUT_BAND = `
+  SELECT 1 FROM states s
+   WHERE s.code = $1 AND NOT EXISTS (
+     SELECT 1 FROM insurance_bands b WHERE b.state_code = s.code AND b.withdrawn_at IS NULL)
+     FOR NO KEY UPDATE`;
+
 const SQL_WITHDRAW_RULE = `UPDATE tax_rules SET withdrawn_at = now() WHERE id = $1`;
 
 const SQL_REVIEW_RULE = `
@@ -293,8 +299,12 @@ export class PostgresRuleRepository implements RuleRepository {
   addState(state: NewState): Promise<{ code: string }> {
     return withTransaction(this.pool, async (client) => {
       const { code, name, insurance, validFrom, by } = state;
-      const { rowCount } = await client.query(SQL_ADD_STATE, [code, name]);
-      if (!rowCount) throw new RuleVersionError(`We already have ${name} or ${code}.`);
+      const added = await client.query(SQL_ADD_STATE, [code, name]);
+      if (!added.rowCount) {
+        // Buyers can choose a state (npm run db:migrate loads them) before it has any rates.
+        const waiting = await client.query(SQL_LOCK_STATE_WITHOUT_BAND, [code]);
+        if (!waiting.rowCount) throw new RuleVersionError(`We already have ${name} or ${code}.`);
+      }
       const { low, high, source } = insurance;
       await client.query(SQL_INSERT_BAND, [code, low, high, validFrom, source]);
       await recordActivity(client, {

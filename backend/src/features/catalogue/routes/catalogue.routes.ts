@@ -1,7 +1,10 @@
 /**
  * ROUTES (public one first; the rest catalogue:manage, admin network only):
  *   GET  /v1/coverage                      where we have prices, for which cars
- *   POST /v1/nearest-pincode               the pincode we cover closest to a point
+ *   GET  /v1/states                        the states a buyer can choose, and how many cars have a price
+ *   GET  /v1/places?q=&state=              places by name, district or pincode
+ *   GET  /v1/places/:pincode               one of them
+ *   POST /v1/nearest-pincode               the pincode closest to a point
  *   GET  /v1/admin/showrooms               every showroom, active or not
  *   POST /v1/admin/showrooms               add a showroom
  *   PUT  /v1/admin/showrooms/:showroomId   edit (or deactivate) a showroom
@@ -34,6 +37,11 @@ export function catalogueRoutes(
 ): void {
   const { controller } = options;
   app.get("/v1/coverage", { config: { access: PUBLIC } }, controller.coverage);
+  app.get("/v1/states", { config: { access: PUBLIC } }, controller.listStates);
+  // Asked while somebody types.
+  const looking = { access: PUBLIC, rateLimit: { max: 120, timeWindow: "1 minute" } } as const;
+  app.get("/v1/places", { config: looking }, controller.searchPlaces);
+  app.get("/v1/places/:pincode", { config: looking }, controller.findPlace);
   app.post(
     "/v1/nearest-pincode",
     { config: { access: PUBLIC, rateLimit: { max: 20, timeWindow: "1 minute" } } },

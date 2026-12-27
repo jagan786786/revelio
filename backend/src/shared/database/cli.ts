@@ -1,20 +1,14 @@
 /**
- * Database commands:
- *   npm run db:migrate   apply pending migrations
- *   npm run db:seed      apply migrations, then load the demo catalogue
+ * npm run db:migrate: applies pending migrations, then adds the places of the states we open
+ * (ops/places.ts). Cars, prices and showrooms are entered or uploaded by staff: no command makes any up.
  */
+import { loadPlaces } from "../../ops/places.js";
 import { createPool } from "./pool.js";
-import { migrate, seedDemoData } from "./migrator.js";
-
-const command = process.argv[2];
-if (command !== "migrate" && command !== "seed") {
-  console.error("Usage: cli.ts <migrate|seed>");
-  process.exit(2);
-}
+import { migrate } from "./migrator.js";
 
 const connectionString = process.env.DATABASE_URL;
-if (!connectionString) {
-  console.error("DATABASE_URL is not set");
+if (process.argv[2] !== "migrate" || !connectionString) {
+  console.error(connectionString ? "Usage: cli.ts migrate" : "DATABASE_URL is not set");
   process.exit(2);
 }
 
@@ -24,10 +18,8 @@ const pool = createPool({ connectionString, max: 1 });
 try {
   const applied = await migrate(pool);
   console.log(applied.length > 0 ? `Applied ${applied.join(", ")}` : "Schema is up to date");
-  if (command === "seed") {
-    await seedDemoData(pool);
-    console.log("Loaded the demo catalogue");
-  }
+  const places = await loadPlaces(pool);
+  if (places > 0) console.log(`Added ${String(places)} pincodes`);
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;

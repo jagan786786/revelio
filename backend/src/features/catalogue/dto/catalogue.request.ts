@@ -133,6 +133,15 @@ export const newVariantBody = z.strictObject({
   transmission: z.enum(TRANSMISSIONS),
 });
 
+/** GET /v1/places */
+export const placesQuery = z.object({
+  q: z.string().trim().min(2, "type at least 2 letters").max(60),
+  state: z
+    .string()
+    .regex(/^[A-Z]{2}$/, "must be a state code like TG")
+    .optional(),
+});
+
 /** POST /v1/nearest-pincode. Two decimals (about 1 km) are enough, so nothing finer is kept. */
 export const pointBody = z.strictObject({
   latitude: z.number().min(6).max(38).transform(toTwoDecimals),

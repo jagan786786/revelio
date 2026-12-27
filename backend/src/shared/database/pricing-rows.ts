@@ -12,11 +12,11 @@ import type {
 
 /** Shared with the admin's rule repository, so both read a place and a rule the same way. */
 export const SELECT_LOCATION = `
-  SELECT p.pincode, p.locality, r.code AS rto_code, r.name AS rto_name, r.district,
+  SELECT p.pincode, p.locality, r.code AS rto_code, r.name AS rto_name, p.district,
          s.code AS state_code, s.name AS state_name
     FROM pincodes p
-    JOIN rtos r ON r.code = p.rto_code
-    JOIN states s ON s.code = r.state_code`;
+    JOIN states s ON s.code = p.state_code
+    LEFT JOIN rtos r ON r.code = p.rto_code`;
 
 export const SELECT_TAX_RULE = `
   SELECT id, jurisdiction_level, jurisdiction_code, component, price_min_paise,
@@ -27,8 +27,8 @@ export const SELECT_TAX_RULE = `
 export type LocationRow = {
   pincode: string;
   locality: string;
-  rto_code: string;
-  rto_name: string;
+  rto_code: string | null;
+  rto_name: string | null;
   district: string;
   state_code: string;
   state_name: string;

@@ -29,7 +29,11 @@ import {
   type PriceLine,
   type TaxRule,
 } from "../models/fair-price.model.js";
-import { AmbiguousRuleError, NoApplicableRuleError } from "../errors/fair-price.errors.js";
+import {
+  AmbiguousRuleError,
+  NoApplicableRuleError,
+  RtoNotKnownError,
+} from "../errors/fair-price.errors.js";
 import type { PricingInput as EngineInput } from "../../../shared/domain/pricing.js";
 export type { EngineInput };
 
@@ -115,12 +119,12 @@ export function appliesTo(rule: TaxRule, input: EngineInput): boolean {
   const price = input.exShowroom.amount;
   return (
     isValidOn(rule, input.asOf) &&
-    coversJurisdiction(rule, input.location) &&
     price >= conditions.priceMin &&
     (conditions.priceMax === null || price < conditions.priceMax) &&
     (conditions.fuels === null || conditions.fuels.includes(input.variant.fuel)) &&
     (conditions.ownerType === null || conditions.ownerType === input.ownerType) &&
-    (conditions.paymentMode === null || conditions.paymentMode === input.paymentMode)
+    (conditions.paymentMode === null || conditions.paymentMode === input.paymentMode) &&
+    coversJurisdiction(rule, input.location)
   );
 }
 
@@ -136,6 +140,13 @@ function coversJurisdiction(rule: TaxRule, location: Location): boolean {
     case "state":
       return rule.jurisdiction.code === location.stateCode;
     case "rto":
+      // This RTO charges something of its own, and we don't know whether it is the buyer's.
+      if (
+        location.rtoCode === null &&
+        rule.jurisdiction.code.startsWith(`${location.stateCode}-`)
+      ) {
+        throw new RtoNotKnownError(location.pincode);
+      }
       return rule.jurisdiction.code === location.rtoCode;
   }
 }

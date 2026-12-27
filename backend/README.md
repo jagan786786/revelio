@@ -20,12 +20,12 @@ proforma against it, and showroom comparison ranks dealers by how far above it t
 
 ## Quick start
 
-**With Docker** (Postgres, migrations, demo data and the API):
+**With Docker** (Postgres, migrations, places and the API):
 
 ```sh
 cd backend
 docker compose up --build
-curl "http://localhost:8080/v1/fair-price?variantId=thar-lx-4wd-at&pincode=500084"
+curl "http://localhost:8080/v1/places?q=bhubaneswar"
 ```
 
 **Without Docker** (Node 22+, Postgres 14+ with the `btree_gist` extension available):
@@ -34,7 +34,7 @@ curl "http://localhost:8080/v1/fair-price?variantId=thar-lx-4wd-at&pincode=50008
 cd backend
 npm ci
 cp .env.example .env        # set DATABASE_URL
-npm run db:seed             # migrations + Hyderabad demo catalogue
+npm run db:migrate          # migrations, and the pincodes of ten states
 npm run dev                 # http://localhost:8080, reloads on change
 ```
 
@@ -43,8 +43,8 @@ npm run dev                 # http://localhost:8080, reloads on change
 | `npm run dev`               | Start with reload, reading `.env`                     |
 | `npm run build` / `start`   | Compile to `dist/` / run the compiled app             |
 | `npm run start:worker`      | The background work in a process of its own           |
-| `npm run db:migrate`        | Apply pending migrations                              |
-| `npm run db:seed`           | Migrations, then the demo catalogue (safe to repeat)  |
+| `npm run db:migrate`        | Pending migrations, then places (`data/places`)       |
+| `npm run db:retire-demo`    | Takes the old made-up cars and showrooms off the app  |
 | `npm run check`             | Typecheck, lint, unit tests                           |
 | `npm run test:integration`  | Postgres tests (needs `TEST_DATABASE_URL`, see below) |
 | `npm run db:backup`         | A dump, and a description of what it holds            |
@@ -70,6 +70,9 @@ All responses are JSON. Money is always **integer paise** in fields ending in `P
 | `POST /v1/enquiries`                                                         | user                  | Contact a showroom; needs an `Idempotency-Key` header; returns call / WhatsApp / email links                                                                                    |
 | `GET /v1/enquiries`                                                          | user                  | My enquiries                                                                                                                                                                    |
 | `GET /v1/showroom-offers/:offerId`                                           | —                     | Whether the quote an alert was about can still be had: `available`, `expired` or `withdrawn`                                                                                    |
+| `GET /v1/states`                                                             | —                     | The states a buyer can choose, and how many cars have a price there                                                                                                             |
+| `GET /v1/places?q=&state=`                                                   | —                     | Places by name, district or pincode                                                                                                                                             |
+| `GET /v1/places/:pincode`                                                    | —                     | One place                                                                                                                                                                       |
 | `GET /v1/coverage`                                                           | —                     | Where we have prices, and how many quotes for which car                                                                                                                         |
 | `POST /v1/saved-quotes`, `GET`, `GET/DELETE …/:quoteId`, `POST …/versions`   | user                  | Keep a dealer's quote under a name, with every earlier version. The two `POST`s need an `Idempotency-Key`                                                                       |
 | `POST /v1/quote-comparisons`                                                 | user                  | Two to four saved versions side by side: every charge, what each leaves out, and which is lowest                                                                                |
@@ -202,7 +205,7 @@ flowchart LR
 ```
 backend/
 ├── migrations/      # Append-only SQL, applied in order
-├── seed/demo.sql     # Hyderabad demo catalogue (idempotent)
+├── data/places/      # Every pincode of ten states, and how the file is made
 └── src/           # see below
 ```
 
@@ -409,7 +412,7 @@ Fixtures, fakes and helpers stay inside `src/` next to the code they stand in fo
 (`features/<name>/testing/`, `src/testing/`, `shared/testing/`), so the app's own types and
 layering rules apply to them; everything under a `testing/` folder is left out of the build.
 
-Integration tests create a throwaway database per file (migrated and seeded) and drop it
+Integration tests create a throwaway database per file (migrated, with the cars and showrooms of `shared/testing/fixtures.sql`) and drop it
 after, so they never touch your data. CI runs both suites against `postgres:16`.
 
 ## Design decisions
@@ -432,8 +435,9 @@ after, so they never touch your data. CI runs both suites against `postgres:16`.
   has compared with that text yet; do it before launch.
 - **Small department charges aren't counted**: receipts also show a service charge (about ₹400), postage
   (₹35) and temporary registration. We found no official list of them.
-- **Telangana only.** The seed is a made-up demo; [`data/pilot-hyderabad`](data/pilot-hyderabad/README.md)
-  has real cars, prices and showrooms to start from.
+- **Prices only where somebody entered them.** Buyers can choose a place in ten states; only Telangana has tax
+  rules. A new database has no cars, prices or showrooms: add them on the admin pages.
+  [`data/pilot-hyderabad`](data/pilot-hyderabad/README.md) has real ones to start from.
 - **Rate limits are per instance** unless `REDIS_URL` is set ([`docs/operations.md`](../docs/operations.md),
   "More than one process").
 - No response cache beyond HTTP `Cache-Control`; add one if `/v1/fair-price` gets hot.

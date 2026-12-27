@@ -4,8 +4,10 @@
  * DATABASE (the CI service container and a local superuser both can).
  */
 import { randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import pg, { type Pool } from "pg";
-import { migrate, seedDemoData } from "../database/migrator.js";
+import { withTransaction } from "../database/transaction.js";
+import { migrate } from "../database/migrator.js";
 import { createPool } from "../database/pool.js";
 
 export type TestDatabase = { pool: Pool; url: string; drop: () => Promise<void> };
@@ -52,11 +54,18 @@ export async function createEmptyDatabase(): Promise<TestDatabase> {
   };
 }
 
+/** Made-up cars, showrooms and quotes. For tests only: nothing in the app can load them. */
+const FIXTURES = new URL("./fixtures.sql", import.meta.url);
+async function loadFixtures(pool: Pool): Promise<void> {
+  const sql = await readFile(FIXTURES, "utf8");
+  await withTransaction(pool, (client) => client.query(sql));
+}
+
 export async function createTestDatabase(): Promise<TestDatabase> {
   const db = await createEmptyDatabase();
   try {
     await migrate(db.pool);
-    await seedDemoData(db.pool);
+    await loadFixtures(db.pool);
     return db;
   } catch (error) {
     await db.drop();

@@ -6,8 +6,9 @@ import type { IsoDate } from "../../../shared/utils/types.js";
 import type {
   Coverage,
   GeoPoint,
-  NearestPincode,
   Pincode,
+  Place,
+  PricedState,
   Rto,
   State,
 } from "../models/area.model.js";
@@ -15,8 +16,13 @@ import type {
 export interface AreaRepository {
   list(): Promise<{ states: State[]; rtos: Rto[]; pincodes: Pincode[] }>;
   coverage(today: IsoDate): Promise<Coverage>;
-  /** The covered pincode closest to a point; null when none is within `withinKm`. */
-  findNearest(point: GeoPoint, withinKm: number): Promise<NearestPincode | null>;
+  /** The pincode closest to a point; null when none is within `withinKm`. */
+  findNearest(point: GeoPoint, withinKm: number): Promise<Place | null>;
+  findPlace(pincode: string): Promise<Place | null>;
+  /** Places called so, or in a district called so, the best match first. */
+  searchPlaces(names: string[], stateCode: string | null, limit: number): Promise<Place[]>;
+  /** The states we know the places of. */
+  listStates(): Promise<PricedState[]>;
   addRto(rto: Omit<Rto, "stateCode">, by: string): Promise<Rto>;
   /** Its code stays: pincodes and tax rules hang on it. */
   replaceRto(rto: Omit<Rto, "stateCode">, by: string): Promise<Rto>;

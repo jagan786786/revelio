@@ -53,7 +53,9 @@ const SQL_LIST = `
     FROM showrooms s JOIN brands b ON b.id = s.brand_id
    ORDER BY b.name, s.name`;
 
-const SQL_PINCODE = `SELECT latitude, longitude FROM pincodes WHERE pincode = $1`;
+// A showroom needs the RTO too: its quotes count for that city in the price trends.
+const SQL_PINCODE = `
+  SELECT latitude, longitude FROM pincodes WHERE pincode = $1 AND rto_code IS NOT NULL`;
 
 // Returns the brand's id, creating the brand the first time (the no-op update makes
 // RETURNING work for an existing row too).

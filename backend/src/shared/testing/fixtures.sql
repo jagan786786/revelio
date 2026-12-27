@@ -1,6 +1,5 @@
--- Demo catalogue for Hyderabad. Fictional prices that mirror the web app's mock data
--- (client/src/services/fairquote/mock-data.ts) so both show the same numbers. Not for production.
--- Safe to run more than once.
+-- Made-up catalogue, showrooms and quotes around Hyderabad, for tests only (testing/database.ts).
+-- Never loaded by the app or by any command. Safe to run more than once.
 
 INSERT INTO rtos (code, state_code, name, district, city) VALUES
   ('TG-07', 'TG', 'Ranga Reddy (Kondapur)', 'Ranga Reddy', 'Hyderabad'),

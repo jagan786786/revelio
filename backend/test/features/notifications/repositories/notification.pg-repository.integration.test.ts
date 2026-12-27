@@ -96,7 +96,7 @@ describe("notifications persistence", () => {
     const origin = { latitude: north(19), longitude: 78.3489 };
     const page = await new PostgresShowroomRepository(database.pool, 45).findOffersNear({
       variantId: "thar-lx-4wd-at",
-      origin,
+      origin: { ...origin, stateCode: "TG" },
       radiusKm: Number(link.searchParams.get("radius")),
       asOf: todayInIndia(new Date()),
       ranking: "price",

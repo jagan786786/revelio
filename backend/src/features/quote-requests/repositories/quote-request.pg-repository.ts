@@ -16,7 +16,7 @@ import {
   notYourBranch,
   onlyAssignedTo,
 } from "../../../shared/database/branch-access.js";
-import { distanceKm } from "../../../shared/database/distance.js";
+import { distanceKm, sameState } from "../../../shared/database/distance.js";
 import { withOpenAccount } from "../../../shared/database/open-account.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import type { ContactChannel } from "../../../shared/domain/contact.js";
@@ -77,7 +77,8 @@ const ELIGIBLE = `
     JOIN showrooms s ON s.brand_id = m.brand_id
     JOIN dealer_branches b ON b.showroom_id = s.id
     JOIN pincodes p ON p.pincode = $2
-   WHERE v.id = $1 AND v.is_active AND ${AVAILABLE} AND ${distanceKm("s", "p")} <= $3`;
+   WHERE v.id = $1 AND v.is_active AND ${AVAILABLE} AND ${sameState("s", "p")}
+     AND ${distanceKm("s", "p")} <= $3`;
 const SQL_ELIGIBLE = `
   SELECT b.id AS "branchId", s.id AS "showroomId", s.name AS "showroomName", s.area,
          ${distanceKm("s", "p")} AS "distanceKm",

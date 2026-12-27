@@ -5,7 +5,7 @@
  * notification. The new-quote fan-out is a single INSERT … SELECT: no loop, no N+1.
  */
 import type { Pool } from "pg";
-import { distanceKm } from "../../../shared/database/distance.js";
+import { distanceKm, sameState } from "../../../shared/database/distance.js";
 import { lockOpenAccounts, withOpenAccount } from "../../../shared/database/open-account.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import { quoteVersions } from "../../../shared/database/quote-versions.js";
@@ -104,7 +104,8 @@ const SQL_LOWER_PRICE = `
     JOIN brands b ON b.id = m.brand_id
    WHERE o.id = $2 AND o.variant_id = $3 AND ${offerOnShow(TODAY, "$10")}
      AND EXISTS (SELECT 1 FROM pincodes p
-                  WHERE p.pincode = $4 AND ${distanceKm("s", "p")} <= $7)
+                  WHERE p.pincode = $4 AND ${sameState("s", "p")}
+                    AND ${distanceKm("s", "p")} <= $7)
      AND coalesce((SELECT price_drops FROM notification_preferences
                     WHERE user_id = $1 AND deleted_at IS NULL), true)
   ON CONFLICT (user_id, dedupe_key) DO UPDATE
@@ -157,7 +158,7 @@ const SQL_NEW_QUOTE = `${quoteVersions("$5")}
      AND pc.deleted_at IS NULL
      AND pc.checked_at > now() - make_interval(days => $4)
      AND coalesce(np.price_drops, true)
-     AND p.latitude IS NOT NULL
+     AND p.latitude IS NOT NULL AND ${sameState("s", "p")}
      AND 2 * 6371 * asin(sqrt(
            power(sin(radians(s.latitude - p.latitude) / 2), 2)
            + cos(radians(p.latitude)) * cos(radians(s.latitude))

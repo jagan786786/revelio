@@ -36,8 +36,9 @@ export type Variant = {
 export type Location = {
   pincode: string;
   locality: string;
-  rtoCode: string;
-  rtoName: string;
+  /** Null: nobody has said yet which RTO registers cars there. The state's own rules apply. */
+  rtoCode: string | null;
+  rtoName: string | null;
   district: string;
   stateCode: string;
   stateName: string;

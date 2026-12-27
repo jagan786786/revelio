@@ -25,4 +25,14 @@ export type Pincode = {
 };
 
 export type GeoPoint = { latitude: number; longitude: number };
-export type NearestPincode = { pincode: string; locality: string };
+/** Somewhere a buyer can be, whether we have prices there or not. */
+export type Place = {
+  pincode: string;
+  locality: string;
+  district: string;
+  stateCode: string;
+  stateName: string;
+  /** Cars with a price there today; 0 = we have none in this state yet. */
+  carsPriced: number;
+};
+export type PricedState = State & { carsPriced: number };

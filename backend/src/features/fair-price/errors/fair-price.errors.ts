@@ -44,3 +44,13 @@ export class AmbiguousRuleError extends FairPriceError {
     super(`Rules ${ruleIds.join(", ")} both apply to ${component.replaceAll("_", " ")}.`);
   }
 }
+
+export class RtoNotKnownError extends FairPriceError {
+  readonly code = "rto_not_known";
+  readonly status = 422;
+  constructor(pincode: string) {
+    super(
+      `We don't know yet which RTO registers cars in ${pincode}, and it decides the price there.`,
+    );
+  }
+}

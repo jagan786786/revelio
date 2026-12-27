@@ -1,6 +1,6 @@
-# Local stack: Postgres, a one-off migrate + seed job, and the API.
+# Local stack: Postgres, a one-off migrate job, and the API.
 #   docker compose up --build
-#   curl "http://localhost:8080/v1/fair-price?variantId=thar-lx-4wd-at&pincode=500084"
+#   curl "http://localhost:8080/v1/places?q=bhubaneswar"
 services:
   db:
     image: postgres:16-alpine
@@ -17,7 +17,7 @@ services:
 
   migrate:
     build: .
-    command: ["node", "dist/shared/database/cli.js", "seed"]
+    command: ["node", "dist/shared/database/cli.js", "migrate"]
     environment:
       DATABASE_URL: postgres://fairquote:fairquote@db:5432/fairquote
     depends_on:

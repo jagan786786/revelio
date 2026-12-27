@@ -16,7 +16,7 @@ import {
   MONEY_OFF_KINDS,
   type ChargeDifference,
   type Extremes,
-  type GeoPoint,
+  type Origin,
   type NearbyOffer,
   type NewShowroomOffer,
   type OfferHistoryPoint,
@@ -123,6 +123,8 @@ const SQL_CANDIDATES = `
      AND s.latitude BETWEEN $2 - $6::numeric AND $2 + $6::numeric
      AND d.km <= $4
      AND o.owner_type = ANY($16::owner_type[])
+     -- Road tax and prices are a state's own: a quote from the next one isn't for this buyer.
+     AND EXISTS (SELECT 1 FROM pincodes sp WHERE sp.pincode = s.pincode AND sp.state_code = $17)
    ORDER BY s.id, ${quoteForBuyer("o", "$11")}`;
 
 // One fixed query per ranking (chosen by the validated enum, never built from input).
@@ -182,7 +184,8 @@ const SQL_HISTORY = `
   WHERE n <= ${String(HISTORY_POINTS)}
   ORDER BY showroom_id, valid_from`;
 
-const SQL_PINCODE_LOCATION = `SELECT latitude, longitude FROM pincodes WHERE pincode = $1`;
+const SQL_PINCODE_LOCATION = `
+  SELECT latitude, longitude, state_code AS "stateCode" FROM pincodes WHERE pincode = $1`;
 
 const SQL_CONTACT = `
   SELECT s.id, s.name, s.phone, s.whatsapp, s.email,
@@ -201,19 +204,21 @@ export class PostgresShowroomRepository implements ShowroomRepository {
     private readonly hideQuotesAfterDays: number,
   ) {}
 
-  async findPincodeLocation(pincode: string): Promise<GeoPoint | null> {
-    const { rows } = await this.pool.query<{ latitude: string | null; longitude: string | null }>(
-      SQL_PINCODE_LOCATION,
-      [pincode],
-    );
+  async findPincodeLocation(pincode: string): Promise<Origin | null> {
+    const { rows } = await this.pool.query<{
+      latitude: string | null;
+      longitude: string | null;
+      stateCode: string;
+    }>(SQL_PINCODE_LOCATION, [pincode]);
     const row = rows[0];
     if (!row || row.latitude === null || row.longitude === null) return null;
-    return { latitude: Number(row.latitude), longitude: Number(row.longitude) };
+    const { latitude, longitude, stateCode } = row;
+    return { latitude: Number(latitude), longitude: Number(longitude), stateCode };
   }
 
   async findOffersNear(query: {
     variantId: string;
-    origin: GeoPoint;
+    origin: Origin;
     radiusKm: number;
     asOf: IsoDate;
     ranking: Ranking;
@@ -246,6 +251,7 @@ export class PostgresShowroomRepository implements ShowroomRepository {
       query.ownerType,
       ...adjustments,
       query.quotesFor,
+      query.origin.stateCode,
     ]);
     const first = rows[0];
     if (!first) return { offers: [], total: 0, extremes: NO_EXTREMES };

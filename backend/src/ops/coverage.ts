@@ -31,7 +31,11 @@ export type CoverageReport = {
 
 const SQL_CARS = "SELECT id FROM variants WHERE is_active ORDER BY id";
 const SQL_PLACES = `
-  SELECT DISTINCT ON (rto_code) rto_code AS "rtoCode", pincode FROM pincodes ORDER BY rto_code, pincode`;
+  SELECT DISTINCT ON (p.state_code, p.rto_code) coalesce(p.rto_code, p.state_code) AS "rtoCode", p.pincode
+    FROM pincodes p
+   WHERE EXISTS (SELECT 1 FROM ex_showroom_prices x
+                  WHERE x.state_code = p.state_code AND x.withdrawn_at IS NULL)
+   ORDER BY p.state_code, p.rto_code, p.pincode`;
 const IN_FORCE =
   "withdrawn_at IS NULL AND valid_during && daterange($1::date, $1::date + $2::int, '[]')";
 const SQL_CHANGES = `

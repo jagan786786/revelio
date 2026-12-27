@@ -13,7 +13,7 @@
     "start": "node dist/server.js",
     "start:worker": "node dist/worker.js",
     "db:migrate": "tsx --env-file-if-exists=.env src/shared/database/cli.ts migrate",
-    "db:seed": "tsx --env-file-if-exists=.env src/shared/database/cli.ts seed",
+    "db:retire-demo": "tsx --env-file-if-exists=.env src/ops/cli.ts retire-demo",
     "db:backup": "tsx --env-file-if-exists=.env src/ops/cli.ts backup",
     "db:verify-restore": "tsx --env-file-if-exists=.env src/ops/cli.ts verify",
     "db:coverage": "tsx --env-file-if-exists=.env src/ops/cli.ts coverage",
