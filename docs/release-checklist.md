@@ -19,7 +19,7 @@ else stays searchable and says that we don't cover it, without an amount.
    missing ([data-retention.md](data-retention.md) for the last). Then run `npm run alerts:test` and see
    it arrive.
    Then `npm run db:coverage`: every car, RTO, buyer and payment has a price today and on each day of the
-   next 90 on which a rule or price changes, and each rule was checked by a person. It lists what is
+   next 90 (the ninetieth included) on which a rule or price changes, and each rule was checked by a person. It lists what is
    missing and what ends soon.
 5. **Review**: after migration 0014 no showroom quote is shown to buyers until a reviewer has
    approved it. Admin home → "Quotes to review".

@@ -10,6 +10,7 @@ import { FairPriceError } from "../shared/domain/pricing.errors.js";
 import { OWNER_TYPES, PAYMENT_MODES } from "../shared/domain/purchase.js";
 import type { IsoDate } from "../shared/utils/types.js";
 
+/** The last of them included. */
 export const AHEAD_DAYS = 90;
 
 export type CoverageReport = {
@@ -31,7 +32,8 @@ export type CoverageReport = {
 const SQL_CARS = "SELECT id FROM variants WHERE is_active ORDER BY id";
 const SQL_PLACES = `
   SELECT DISTINCT ON (rto_code) rto_code AS "rtoCode", pincode FROM pincodes ORDER BY rto_code, pincode`;
-const IN_FORCE = "withdrawn_at IS NULL AND valid_during && daterange($1::date, $1::date + $2::int)";
+const IN_FORCE =
+  "withdrawn_at IS NULL AND valid_during && daterange($1::date, $1::date + $2::int, '[]')";
 const SQL_CHANGES = `
   SELECT DISTINCT day::text AS day FROM (
     SELECT lower(valid_during) AS day FROM ex_showroom_prices WHERE ${IN_FORCE}
@@ -40,7 +42,7 @@ const SQL_CHANGES = `
     UNION SELECT upper(valid_during) FROM tax_rules WHERE ${IN_FORCE}
     UNION SELECT lower(valid_during) FROM insurance_bands WHERE ${IN_FORCE}
     UNION SELECT upper(valid_during) FROM insurance_bands WHERE ${IN_FORCE}) AS changes
-   WHERE day > $1::date AND day < $1::date + $2::int ORDER BY day`;
+   WHERE day > $1::date AND day <= $1::date + $2::int ORDER BY day`;
 const RULE = `concat_ws(' ', jurisdiction_code, component, owner_type, payment_mode,
                         array_to_string(fuels, '/'))`;
 const SQL_UNCHECKED = `
@@ -57,7 +59,7 @@ const SQL_ENDING = `
     UNION ALL
     SELECT 'insurance range of ' || state_code, upper(valid_during) FROM insurance_bands
      WHERE ${IN_FORCE}) AS all_of_them
-   WHERE ends <= $1::date + $2::int ORDER BY ends, what`;
+   WHERE ends - 1 <= $1::date + $2::int ORDER BY ends, what`;
 const SQL_QUOTES = `
   SELECT count(*) FILTER (WHERE review = 'approved')::int AS approved,
          count(*) FILTER (WHERE review IS NULL)::int AS "toReview"

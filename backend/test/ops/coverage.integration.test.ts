@@ -126,4 +126,18 @@ describe("the pilot in Hyderabad", () => {
     expect(isReady(report)).toBe(false);
     expect(inWords(report)).toContain("creta-e-petrol");
   });
+
+  it("looks at the ninetieth day too, and not at the day after", async () => {
+    const endsOn = async (day: string) => {
+      await pool.query(
+        `UPDATE ex_showroom_prices SET valid_during = daterange(lower(valid_during), $1::date)
+          WHERE variant_id = 'creta-e-petrol'`,
+        [day],
+      );
+      return (await coverage(pool, DAY)).gaps.map((gap) => gap.day);
+    };
+    // 24 December and 90 days: 24 March.
+    expect(new Set(await endsOn("2027-03-24"))).toEqual(new Set(["2027-03-24"]));
+    expect(await endsOn("2027-03-25")).toEqual([]);
+  });
 });

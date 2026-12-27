@@ -128,4 +128,28 @@ describe("loadConfig", () => {
     const config = loadConfig({ ...minimal, BREVO_API_KEY: "xkeysib-1", EMAIL_FROM: text });
     expect(config.email?.from).toEqual(from);
   });
+
+  it("takes an origin as a browser sends it, however it was typed", () => {
+    const { corsAllowedOrigins, clerk } = loadConfig({
+      ...minimal,
+      CORS_ALLOWED_ORIGINS:
+        "https://FairQuote.in/, https://www.fairquote.in:443,http://localhost:3000/",
+      ...{ CLERK_SECRET_KEY: "sk_test_abc", CLERK_AUTHORIZED_PARTIES: "https://fairquote.in/" },
+    });
+    expect(corsAllowedOrigins).toEqual([
+      ...["https://fairquote.in", "https://www.fairquote.in", "http://localhost:3000"],
+    ]);
+    expect(clerk?.authorizedParties).toEqual(["https://fairquote.in"]);
+  });
+
+  it.each([
+    "https://fairquote.in/app",
+    "https://*.fairquote.in",
+    "ftp://fairquote.in",
+    "https://a.in?x=1",
+  ])("refuses %s as an origin: no browser would ever send it", (address) => {
+    expect(() => loadConfig({ ...minimal, CORS_ALLOWED_ORIGINS: address })).toThrow(
+      /CORS_ALLOWED_ORIGINS.*without a path/,
+    );
+  });
 });

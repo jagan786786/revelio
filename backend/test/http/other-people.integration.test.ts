@@ -9,7 +9,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { approvedDealer, postOnce, quotation } from "../../src/testing/dealer-setup.js";
 import { createIntegrationApp, inDays } from "../../src/testing/integration-app.js";
 
-const ID = "00000000-0000-4000-8000-000000000000";
 const CAR = "thar-lx-4wd-at";
 const contact = { buyerName: "Asha Rao", phone: "9849012345", consent: true };
 const SECRETS = ["Asha", "9849012345", "INV-OF-ASHA"];
@@ -17,6 +16,7 @@ const SECRETS = ["Asha", "9849012345", "INV-OF-ASHA"];
 let api: Awaited<ReturnType<typeof createIntegrationApp>>;
 /** Ids of what was made, by the name of the parameter in the address. */
 let ids: Record<string, string>;
+let otherQuoteId: string;
 const created = <T extends { status: number; body: unknown }>(reply: T): T["body"] => {
   if (reply.status !== 201)
     throw new Error(`${String(reply.status)}: ${JSON.stringify(reply.body)}`);
@@ -58,7 +58,13 @@ beforeAll(async () => {
   const part = await api.pool.query<{ id: string }>("SELECT id FROM request_branches");
   const partId = part.rows[0]?.id ?? "";
   const priced = `/v1/dealer/requests/${partId}/responses`;
-  await api.call("editor-token", "POST", priced, quotation(15_25_000_00, inDays(5)));
+  created(await api.call("editor-token", "POST", priced, quotation(15_25_000_00, inDays(5))));
+  // The other buyer has a quote of their own.
+  const theirs = await postOnce<{ id: string }>(api, "other-token", "/v1/saved-quotes", {
+    ...{ ...purchase, name: "Another", quotedOn: inDays(-20), paymentMode: "cash" },
+    lines: [{ code: "ex_showroom", amountPaise: 15_00_000_00 }],
+  });
+  otherQuoteId = created(theirs).id;
   const cars = `/v1/dealer/branches/${branchId}/demo-cars`;
   const demoCarId = created(
     await api.call<{ id: string }>("editor-token", "POST", cars, { variantId: CAR, label: "Red" }),
@@ -77,6 +83,8 @@ beforeAll(async () => {
     slotId,
     testDriveId,
   };
+  // Real rows, every one: an empty id would be "not found" for its owner as well.
+  for (const [name, id] of Object.entries(ids)) expect(id, name).toMatch(/^[0-9a-f-]{36}$/);
   return api.close;
 });
 
@@ -85,7 +93,6 @@ type Call = readonly [
   path: string,
   body?: object,
 ];
-const RESPONSE = { responseId: ID, version: 1 };
 /** Everything of a buyer that has an id. */
 const BUYERS: readonly Call[] = [
   ["POST", "/v1/enquiries/:enquiryId/purchase", { bought: true }],
@@ -102,7 +109,11 @@ const BUYERS: readonly Call[] = [
   ["POST", "/v1/purchase-reports/:reportId/withdraw"],
   ["GET", "/v1/quote-requests/:requestId"],
   ["POST", "/v1/quote-requests/:requestId/cancel"],
-  ["POST", "/v1/quote-requests/:requestId/select", { ...RESPONSE, ...contact }],
+  [
+    "POST",
+    "/v1/quote-requests/:requestId/select",
+    { responseId: ":partId", version: 1, ...contact },
+  ],
   ["GET", "/v1/test-drives/:testDriveId/slots"],
   ["PATCH", "/v1/test-drives/:testDriveId", { action: "cancel", version: 1 }],
 ];
@@ -130,6 +141,13 @@ const at = (path: string) =>
     .replace("dealer/requests/:requestId", "dealer/requests/:partId")
     .replace(/:(\w+)/g, (_, name: string) => ids[name] ?? "missing");
 
+/** The body may name an id too. */
+const ask = (token: string, [method, path, body]: Call) =>
+  api.call(
+    ...([token, method, at(path)] as const),
+    body && (JSON.parse(JSON.stringify(body).replace(":partId", ids["partId"] ?? "")) as object),
+  );
+
 /** Everything that could have changed, to see that nothing did. */
 const everything = async () => {
   const tables = ["enquiries", "saved_quotes", "saved_quote_versions", "purchase_reports"];
@@ -143,7 +161,7 @@ const everything = async () => {
 };
 const refuses = async (token: string, [method, path, body]: Call) => {
   const before = await everything();
-  const reply = await api.call(token, method, at(path), body);
+  const reply = await ask(token, [method, path, body]);
   // Not 403: that would say that it exists. Not 400 either: then the test would prove nothing.
   expect(reply.status, `${method} ${path} as ${token}: ${JSON.stringify(reply.body)}`).toBe(404);
   for (const secret of SECRETS) expect(JSON.stringify(reply.body)).not.toContain(secret);
@@ -166,7 +184,7 @@ describe("a buyer's things", () => {
   it("can't be used through a list of ids or a new report either", async () => {
     const both = { quoteId: ids["quoteId"], version: 1 };
     const compare = await api.call("other-token", "POST", "/v1/quote-comparisons", {
-      quotes: [both, { ...both, quoteId: ID }],
+      quotes: [both, { quoteId: otherQuoteId, version: 1 }],
     });
     expect(compare.status).toBe(404);
     const claim = await postOnce(api, "other-token", "/v1/purchase-reports", {
@@ -207,6 +225,29 @@ describe("a dealer's work", () => {
   );
 });
 
+/** Used before it is cancelled, changed before it is deleted. */
+const rank = ([method, path, body]: Call) =>
+  method === "DELETE"
+    ? 2
+    : path.endsWith("/cancel") || JSON.stringify(body ?? "").includes("cancel")
+      ? 1
+      : 0;
+const inOrder = (calls: readonly Call[]) => [...calls].sort((a, b) => rank(a) - rank(b));
+
+/** Last, because it changes things. Without it, a 404 above could come from a wrong body or id. */
+it("the very same requests work for whoever it belongs to", async () => {
+  const owners: (readonly [string, Call])[] = [
+    ...inOrder(DEALERS).map((call) => ["editor-token", call] as const),
+  ];
+  owners.push(...inOrder(BUYERS).map((call) => ["user-token", call] as const));
+  const replies: string[] = [];
+  for (const [token, call] of owners) {
+    const { status } = await ask(token, call);
+    // 409: too late for it by now, which only its owner is told.
+    if (!(status < 300 || status === 409)) replies.push(`${call[0]} ${call[1]}: ${String(status)}`);
+  }
+  expect(replies).toEqual([]);
+});
 it("every address with an id is tried here or in dealer-access.integration.test.ts", async () => {
   const listed = await readFile(join(import.meta.dirname, "../../src/routes.ts"), "utf8");
   const routes = [...listed.matchAll(/^ \*\s+(GET|POST|PUT|PATCH|DELETE)\s+(\/v1\/\S*:\w+\S*)/gm)]
