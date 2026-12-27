@@ -2,7 +2,7 @@
 import { payableOf, type Charge } from "../../../shared/domain/benefits.js";
 import { insurancePackage } from "../../../shared/domain/insurance-package.js";
 import type { MarketRecord } from "../../../shared/domain/market-source.js";
-import type { Counted, Observation, Quality, QuoteMatch } from "../models/market.model.js";
+import type { Counted, Observation, Origin, Quality, QuoteMatch } from "../models/market.model.js";
 import { unconditionalCash } from "./discount.js";
 
 /** Whether every charge a buyer pays is there; null = we can't tell (no price for that day). */
@@ -33,6 +33,7 @@ const packageOf = (charges: readonly Charge[]) =>
  */
 export function matchQuote({ charges, quote, observedOn }: MarketRecord): QuoteMatch | null {
   if (!quote) return null;
+  if (!quote.confirmed) return "unconfirmed_quote";
   if (quote.quotedOn > observedOn) return "later_quote";
   return packageOf(quote.charges) === packageOf(charges) ? "matched" : "changed_package";
 }
@@ -41,12 +42,13 @@ export function observe(
   record: MarketRecord,
   complete: Completeness,
   excluded: boolean,
+  origin: Origin,
 ): Observation {
-  const { sourceType, sourceId, version, city, showroomId, variantId, ownerType } = record;
+  const { sourceType, sourceId, version, showroomId, variantId, ownerType } = record;
   // A buyer who takes their contribution back takes the amounts back too.
   if (sourceType === "purchase_report" && record.status === "withdrawn") {
     return {
-      ...{ sourceType, sourceId, version, city, showroomId, variantId, ownerType },
+      ...{ sourceType, sourceId, version, ...origin, showroomId, variantId, ownerType },
       ...{ paymentMode: record.paymentMode, observedOn: record.observedOn, quality: "withdrawn" },
       ...{ payablePaise: null, cashDiscountPaise: null, benefits: [], waitingDays: null },
       ...{ deliveryDays: null, insurancePaise: null, insurancePackage: null },
@@ -54,7 +56,7 @@ export function observe(
     };
   }
   return {
-    ...{ sourceType, sourceId, version, city, showroomId, variantId, ownerType },
+    ...{ sourceType, sourceId, version, ...origin, showroomId, variantId, ownerType },
     paymentMode: record.paymentMode,
     observedOn: record.observedOn,
     quality: qualityOf(record, complete, excluded),

@@ -1,12 +1,13 @@
 /** REPOSITORY (Postgres): what buyers' pages are made from. Only observations that count. */
 import type { Pool } from "pg";
+import { CITY_SQL } from "../../../shared/domain/market-source.js";
 import type { IsoDate } from "../../../shared/utils/types.js";
 import type { AccuracyRow, City, Counted, TrendQuery } from "../models/market.model.js";
 import { findTrend, SQL_COUNTED } from "./aggregate.pg-repository.js";
 import type { MarketReader } from "./market.repository.js";
 
 const SQL_CITIES = `
-  SELECT DISTINCT r.state_code || '-' || coalesce(r.city, r.district) AS id,
+  SELECT DISTINCT ${CITY_SQL} AS id,
          coalesce(r.city, r.district) AS name, t.name AS "stateName"
     FROM showrooms s
     JOIN pincodes p ON p.pincode = s.pincode
@@ -16,17 +17,18 @@ const SQL_CITIES = `
 const SQL_QUOTES = `${SQL_COUNTED}
      AND o.source_type = 'showroom_offer' AND o.city = $1 AND o.variant_id = $2
      AND o.observed_on >= $3::date`;
-// All of a dealer's showrooms are one dealer, by the name they applied with.
+// By whose showroom it was then. Nothing from before a dealer had it is held against them, and a dealer
+// who has left isn't listed.
 const SQL_PURCHASES = `
   SELECT coalesce(d.id::text, 'showroom:' || s.id) AS dealer,
          coalesce(d.business_name, s.name) AS "dealerName", o.payable_paise AS "paidPaise",
          o.quoted_paise AS "quotedPaise", o.quote_match AS match
     FROM market_observations o
     JOIN showrooms s ON s.id = o.showroom_id
-    LEFT JOIN dealer_branches b ON b.showroom_id = s.id AND b.status = 'approved'
-    LEFT JOIN dealers d ON d.id = b.dealer_id AND d.deleted_at IS NULL
+    LEFT JOIN dealers d ON d.id = o.dealer_id AND o.dealer_certain AND d.deleted_at IS NULL
    WHERE o.is_current AND o.quality = 'eligible' AND o.source_type = 'purchase_report'
-     AND o.quote_match IS NOT NULL AND o.city = $1 AND o.observed_on >= $2::date`;
+     AND o.quote_match IS NOT NULL AND o.city = $1 AND o.observed_on >= $2::date
+     AND (o.dealer_id IS NULL OR d.id IS NOT NULL)`;
 
 export class PostgresMarketReader implements MarketReader {
   constructor(private readonly pool: Pool) {}

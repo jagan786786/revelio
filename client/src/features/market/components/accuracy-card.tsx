@@ -57,10 +57,16 @@ export function AccuracyCard({
   );
 }
 
-function leftOut({ changedPackage, laterQuote }: DealerAccuracy["dealers"][number]["excluded"]) {
+function leftOut({
+  changedPackage,
+  laterQuote,
+  unconfirmedQuote,
+}: DealerAccuracy["dealers"][number]["excluded"]) {
   const reasons = [
     changedPackage > 0 && `${String(changedPackage)} because the package changed`,
     laterQuote > 0 && `${String(laterQuote)} because the quote is dated after the purchase`,
+    unconfirmedQuote > 0 &&
+      `${String(unconfirmedQuote)} because we couldn’t confirm whose quote it was`,
   ].filter(Boolean);
   return reasons.length > 0 ? `. Left out: ${reasons.join(", ")}` : "";
 }

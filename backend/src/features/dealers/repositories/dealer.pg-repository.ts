@@ -4,6 +4,7 @@
  * line in the activity log and the message to the dealer.
  */
 import type { Pool, PoolClient } from "pg";
+import { announceShowroomLinked } from "../../../shared/domain/market-source.js";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { branchAccess, holdBranchAccess } from "../../../shared/database/branch-access.js";
 import { withOpenAccount } from "../../../shared/database/open-account.js";
@@ -457,6 +458,7 @@ export class PostgresDealerRepository implements DealerRepository {
       ...{ branchId, status: input.decision, version: branch.version + 1 },
     } satisfies BranchDecided;
     await addToOutbox(client, { kind: BRANCH_DECIDED, payload });
+    if (input.decision === "approved") await announceShowroomLinked(client, branch.showroom_id);
     return { outcome: "decided" };
   }
 

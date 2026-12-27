@@ -52,7 +52,7 @@ function Trend({
         <span className="text-2xl font-extrabold">{formatShort(latest.value, trend.unit)}</span>
         <span className="text-sm text-muted-foreground">
           in {formatMonth(latest.month)}
-          {latest.inProgress && " so far"}, from {latest.dealers} showrooms
+          {latest.inProgress && " so far"}, from {latest.dealers} dealers
         </span>
       </p>
       <TrendChart trend={trend} label={label} />

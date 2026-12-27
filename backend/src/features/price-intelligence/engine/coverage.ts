@@ -83,7 +83,11 @@ export function dealerAccuracy(rows: readonly AccuracyRow[], minMatched: number)
           dealerName: purchases[0]?.dealerName ?? "",
           medianDifference: difference,
           matched: matched.length,
-          excluded: { changedPackage: count("changed_package"), laterQuote: count("later_quote") },
+          excluded: {
+            changedPackage: count("changed_package"),
+            laterQuote: count("later_quote"),
+            unconfirmedQuote: count("unconfirmed_quote"),
+          },
         },
       ];
     })

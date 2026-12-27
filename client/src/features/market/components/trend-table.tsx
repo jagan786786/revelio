@@ -17,7 +17,7 @@ export function TrendTable({ trend, label }: { trend: MarketTrend; label: string
               Middle value
             </th>
             <th scope="col" className="px-2 py-2 sm:px-3 text-right font-semibold">
-              Showrooms
+              Dealers
             </th>
             <th scope="col" className="px-2 py-2 sm:px-3 text-right font-semibold">
               Records

@@ -19,7 +19,7 @@ import {
   monthOf,
   monthsFrom,
 } from "../../../../src/features/price-intelligence/engine/months.js";
-import { unusual } from "../../../../src/features/price-intelligence/engine/unusual.js";
+import { unusual, unusualIn } from "../../../../src/features/price-intelligence/engine/unusual.js";
 import { counted, LAKH } from "../../../../src/features/price-intelligence/testing/observations.js";
 import type { MarketRecord } from "../../../../src/shared/domain/market-source.js";
 import { paise } from "../../../../src/shared/utils/money.js";
@@ -160,7 +160,7 @@ describe("what is shown", () => {
     expect(dealerAccuracy(rows, 3)).toEqual([
       {
         ...{ dealerName: "Deccan", medianDifference: 100, matched: 3 },
-        excluded: { changedPackage: 1, laterQuote: 0 },
+        excluded: { changedPackage: 1, laterQuote: 0, unconfirmedQuote: 0 },
       },
     ]);
     expect(dealerAccuracy(rows, 4)).toEqual([]);
@@ -170,13 +170,58 @@ describe("what is shown", () => {
 describe("an unusual price", () => {
   it("is far from at least three others, either way", () => {
     const others = quotes([10, 10.2, 10.4]);
-    expect(unusual(14 * LAKH, others, 1_500)).toMatchObject({
+    const flag = (lakh: number, all: typeof others) => {
+      const one = counted({ payablePaise: Math.round(lakh * LAKH) });
+      return unusual(one, [one, ...all], 1_500);
+    };
+    expect(flag(14, others)).toMatchObject({
       baselineCount: 3,
       deviationBps: 3725,
     });
-    expect(unusual(8 * LAKH, others, 1_500)?.deviationBps).toBeLessThan(-1_500);
-    expect(unusual(10.6 * LAKH, others, 1_500)).toBeNull();
-    expect(unusual(14 * LAKH, others.slice(1), 1_500)).toBeNull();
+    expect(flag(8, others)?.deviationBps).toBeLessThan(-1_500);
+    expect(flag(10.6, others)).toBeNull();
+    expect(flag(14, others.slice(1))).toBeNull();
+  });
+});
+
+describe("an unusual quote among a dealer's own", () => {
+  const own = (lakh: number) => ({ ...(quotes([lakh])[0] ?? counted()), dealer: "dealer-a" });
+  it("is held against other dealers only, and needs three of them", () => {
+    const one = own(14);
+    expect(unusual(one, [one, own(14), own(14), ...quotes([10, 10])], 1_500)).toBeNull();
+    const flag = unusual(one, [one, own(14), own(14), ...quotes([10, 10.2, 10.4])], 1_500);
+    expect(flag).toMatchObject({ baselineCount: 3, baseline: Math.round(10.2 * LAKH) });
+  });
+  it("a purchase is held against every other one, also at the same dealer", () => {
+    const paid = (lakh: number) =>
+      counted({ sourceType: "purchase_report", payablePaise: lakh * LAKH, dealer: "dealer-a" });
+    const one = paid(14);
+    expect(unusual(one, [one, paid(10), paid(10), paid(10)], 1_500)?.baselineCount).toBe(3);
+  });
+  it("is left out of what it is held against, whatever its place", () => {
+    const paid = (paise: number) => counted({ sourceType: "purchase_report", payablePaise: paise });
+    for (const values of [
+      [1, 5, 5, 9, 20, 50],
+      [3, 3, 3, 3],
+      [1, 2, 4, 8, 16],
+    ]) {
+      const all = values.map((value) => paid(value * 100));
+      for (const one of all) {
+        const others = all.filter((other) => other !== one).map((other) => other.payablePaise);
+        const expected = median(others) ?? 0;
+        const far = Math.round(((one.payablePaise - expected) * 10_000) / expected);
+        expect(unusual(one, all, 0)?.baseline ?? expected).toBe(expected);
+        expect(unusual(one, all, 0)?.deviationBps ?? 0).toBe(far);
+      }
+    }
+  });
+  it("a month finds its own only, whatever order they came in", () => {
+    const early = counted({ observedOn: "2026-11-02", payablePaise: 14 * LAKH });
+    const all = [early, own(14), ...quotes([10, 10.1, 10.2, 10.3, 10.4])];
+    for (const order of [all, [...all].reverse()]) {
+      expect(unusualIn("2026-12", order, 1_500).map((one) => one.dealer)).toEqual(["dealer-a"]);
+      expect(unusualIn("2026-11", order, 1_500)).toEqual([early]);
+    }
   });
 });
 
@@ -184,15 +229,24 @@ describe("a purchase", () => {
   const charge = (code: string, amount: number) => ({ code, amount: paise(amount) });
   const bought: MarketRecord = {
     ...{ sourceType: "purchase_report", sourceId: "p1", version: 2, status: "approved" },
-    ...{ enteredBy: "user_1", city: "TG-Hyderabad", showroomId: "deccan-auto" },
+    ...{
+      enteredBy: "user_1",
+      rtoCode: "TG-09",
+      replacesId: null,
+      dealerId: null,
+      showroomId: "deccan-auto",
+    },
     ...{ variantId: "thar-lx-4wd-at", ownerType: "individual", paymentMode: "cash" },
     ...{ pincode: "500084", pricedOn: "2026-12-10", observedOn: "2026-12-10" },
     charges: [charge("ex_showroom", 1_000), charge("insurance", 50), charge("handling", 0)],
     ...{ benefits: [], waitingDays: null, deliveryDays: 20, insurance: null },
     quote: {
       charges: [charge("insurance", 40), charge("ex_showroom", 1_000)],
-      ...{ benefits: [], quotedOn: "2026-12-01" },
+      ...{ benefits: [], quotedOn: "2026-12-01", confirmed: true },
     },
+  };
+  const origin = {
+    ...{ rtoCode: "TG-09", city: "TG-Hyderabad", dealerId: null, dealerCertain: false },
   };
   it("is held against its quote only for the same package, made before", () => {
     expect(matchQuote(bought)).toBe("matched"); // a line at ₹0 changes nothing
@@ -201,9 +255,16 @@ describe("a purchase", () => {
     const later = { ...bought.quote, quotedOn: "2026-12-11" } as MarketRecord["quote"];
     expect(matchQuote({ ...bought, quote: later })).toBe("later_quote");
   });
+  it("isn't held against a quote nobody saw was this showroom's", () => {
+    const typed = { ...bought.quote, confirmed: false } as MarketRecord["quote"];
+    expect(matchQuote({ ...bought, quote: typed })).toBe("unconfirmed_quote");
+  });
   it("leaves no amounts behind once it is taken back", () => {
-    expect(observe(bought, true, false)).toMatchObject({ payablePaise: 1_050, quotedPaise: 1_040 });
-    expect(observe({ ...bought, status: "withdrawn" }, null, false)).toMatchObject({
+    expect(observe(bought, true, false, origin)).toMatchObject({
+      payablePaise: 1_050,
+      quotedPaise: 1_040,
+    });
+    expect(observe({ ...bought, status: "withdrawn" }, null, false, origin)).toMatchObject({
       ...{ quality: "withdrawn", payablePaise: null, quotedPaise: null, deliveryDays: null },
     });
   });

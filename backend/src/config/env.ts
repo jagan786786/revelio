@@ -66,8 +66,8 @@ const schema = z.object({
 
   // Market figures. A month is shown from this many independent showrooms on; a dealer's accuracy
   // from this many matched purchases on. Below three, people could work out who is behind a figure.
-  MARKET_MIN_SHOWROOMS: z.coerce.number().int().min(3).max(100).default(5),
-  MARKET_MIN_PURCHASES: z.coerce.number().int().min(3).max(1_000).default(10),
+  MARKET_MIN_SHOWROOMS: z.coerce.number().int().min(5).max(100).default(5),
+  MARKET_MIN_PURCHASES: z.coerce.number().int().min(10).max(1_000).default(10),
   // A price this many percent above or below the usual one goes to a reviewer.
   MARKET_UNUSUAL_PERCENT: z.coerce.number().min(1).max(100).default(15),
 

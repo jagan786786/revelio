@@ -77,7 +77,7 @@ export type DealerAccuracy = {
     dealerName: string;
     medianDifference: number;
     matched: number;
-    excluded: { changedPackage: number; laterQuote: number };
+    excluded: { changedPackage: number; laterQuote: number; unconfirmedQuote: number };
   }[];
 };
 

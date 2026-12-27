@@ -165,11 +165,19 @@ import {
 } from "./features/price-intelligence/index.js";
 import {
   PostgresPurchaseReportRepository,
+  type ForgetPurchases,
   purchaseMarketSource,
   PurchaseReportService,
   withdrawPurchasesOfClosedAccount,
 } from "./features/purchase-reports/index.js";
-import { MARKET_SOURCE_CHANGED, marketSourceChangedEvent } from "./shared/domain/market-source.js";
+import {
+  MARKET_SOURCE_CHANGED,
+  marketSourceChangedEvent,
+  PLACE_RENAMED,
+  placeRenamedEvent,
+  SHOWROOM_LINKED,
+  showroomLinkedEvent,
+} from "./shared/domain/market-source.js";
 import { ActivityRoleLog, TeamService } from "./features/team/index.js";
 import {
   missingCharges,
@@ -227,10 +235,24 @@ export function createContainer(
   const rules = new PostgresRuleRepository(database.pool, findRuleProblems);
   const insurance = new PostgresInsuranceRepository(database.pool);
   const fairPriceService = new FairPriceService(fairPriceRepository, clock);
+  // Market figures: made from reviewed quotes and approved purchases, which those features read out.
+  const marketSources: MarketSources = {
+    showroom_offer: offerMarketSource,
+    purchase_report: purchaseMarketSource,
+  };
+  const observations = new PostgresObservationRepository(
+    database.pool,
+    marketSources,
+    config.market.unusualBps,
+  );
+  // A purchase that is taken back leaves the figures with it, not some time after.
+  const forgetPurchases: ForgetPurchases = (client, ids) =>
+    observations.forgetPurchases(client, ids);
+
   // Personal data, and which accounts are closed (access control refuses their tokens).
   const personalData = new PostgresPersonalDataStore(database.pool, async (client, userId) => {
     await cancelTestDrivesOfClosedAccount(client, userId);
-    await withdrawPurchasesOfClosedAccount(client, userId);
+    await withdrawPurchasesOfClosedAccount(client, userId, forgetPurchases);
   });
   const notificationService = new NotificationService(
     new PostgresNotificationRepository(database.pool, config.quoteAge.hiddenAfterDays),
@@ -272,13 +294,8 @@ export function createContainer(
       ? new BuyerEmail(sender, new ClerkTeamDirectory(() => clerk.client), wantsUpdates, appUrl)
       : null;
 
-  // Market figures: made from reviewed quotes and approved purchases, which those features read out.
-  const marketSources: MarketSources = {
-    showroom_offer: offerMarketSource,
-    purchase_report: purchaseMarketSource,
-  };
   const marketIngestion = new MarketIngestionService(
-    new PostgresObservationRepository(database.pool, marketSources, config.market.unusualBps),
+    observations,
     async ({ variantId, pincode, ownerType, paymentMode, pricedOn, charges }) => {
       try {
         const purchase = { variantId, pincode, ownerType, paymentMode, asOf: pricedOn };
@@ -347,6 +364,10 @@ export function createContainer(
         wishlistService.offersChanged(offersChangedEvent.parse(payload)),
       [MARKET_SOURCE_CHANGED]: (payload) =>
         marketIngestion.sourceChanged(marketSourceChangedEvent.parse(payload)),
+      [SHOWROOM_LINKED]: (payload) =>
+        marketIngestion.showroomLinked(showroomLinkedEvent.parse(payload).showroomId),
+      [PLACE_RENAMED]: (payload) =>
+        marketIngestion.placeRenamed(placeRenamedEvent.parse(payload).rtoCode),
       [MORE_WATCHERS]: (payload) => wishlistService.offersChanged(moreWatchersEvent.parse(payload)),
       [PRICE_WANTED]: (payload) => wishlistService.priceWanted(priceWantedEvent.parse(payload)),
       [LOWER_PRICE]: (payload) => {
@@ -598,7 +619,7 @@ export function createContainer(
       wakeOutbox,
     ),
     purchaseReportService: new PurchaseReportService(
-      new PostgresPurchaseReportRepository(database.pool, config.secondPerson),
+      new PostgresPurchaseReportRepository(database.pool, config.secondPerson, forgetPurchases),
       clock,
       wakeOutbox,
     ),

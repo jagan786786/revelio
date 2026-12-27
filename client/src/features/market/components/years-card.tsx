@@ -84,7 +84,7 @@ function Cell({ period, unit }: { period: TrendPeriod | null; unit: MarketTrend[
     <>
       <span className="font-semibold">{formatShort(period.value, unit)}</span>
       <span className="block text-xs text-muted-foreground">
-        {period.dealers} showrooms{period.inProgress && ", so far"}
+        {period.dealers} dealers{period.inProgress && ", so far"}
       </span>
     </>
   );

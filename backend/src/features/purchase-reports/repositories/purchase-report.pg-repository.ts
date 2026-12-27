@@ -6,6 +6,7 @@ import type { Pool, PoolClient } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { withOpenAccount } from "../../../shared/database/open-account.js";
 import { announceMarketSource } from "../../../shared/domain/market-source.js";
+import { invoiceKey } from "../models/purchase-report.model.js";
 import type {
   AcceptedQuote,
   Decision,
@@ -26,6 +27,7 @@ const SQL_FROM_SAVED = `
     JOIN variants x ON x.id = q.variant_id
     JOIN models m ON m.id = x.model_id
     JOIN showrooms s ON s.id = $4 AND s.brand_id = m.brand_id
+                    AND s.id = coalesce(v.showroom_id, s.id)
    WHERE v.user_id = $1 AND v.quote_id = $2 AND v.version = $3 AND v.deleted_at IS NULL`;
 const SQL_FROM_OFFER = `
   SELECT q.variant_id AS "variantId", q.pincode, q.owner_type AS "ownerType",
@@ -65,7 +67,12 @@ const SQL_MINE = `${SELECT} ${FROM} AND r.user_id = $1
      AND ($2::uuid IS NULL OR (r.created_at, r.id) <
           (SELECT a.created_at, a.id FROM purchase_reports a WHERE a.id = $2 AND a.user_id = $1))
    ORDER BY r.created_at DESC, r.id DESC LIMIT $3`;
-const SQL_ALL = `${SELECT}, r.version, r.evidence_ref AS "evidenceRef" ${FROM}
+const SQL_ALL = `${SELECT}, r.version, r.evidence_ref AS "evidenceRef",
+         CASE WHEN r.request_id IS NOT NULL THEN s.name
+              ELSE (SELECT coalesce(w.name, v.dealer_name)
+                      FROM saved_quote_versions v LEFT JOIN showrooms w ON w.id = v.showroom_id
+                     WHERE v.quote_id = r.saved_quote_id AND v.version = r.saved_version)
+         END AS "quotedBy" ${FROM}
      AND r.withdrawn_at IS NULL AND ($1::purchase_report_status IS NULL OR r.status = $1)
      AND ($2::uuid IS NULL OR (r.created_at, r.id) <
           (SELECT a.created_at, a.id FROM purchase_reports a WHERE a.id = $2))
@@ -83,10 +90,12 @@ const SQL_LOCK_MINE = `
   SELECT withdrawn_at IS NOT NULL AS withdrawn FROM purchase_reports
    WHERE user_id = $1 AND id = $2 AND deleted_at IS NULL FOR UPDATE`;
 const SQL_WITHDRAW = `
-  UPDATE purchase_reports SET withdrawn_at = now(), evidence_ref = NULL, version = version + 1
+  UPDATE purchase_reports SET withdrawn_at = now(), evidence_ref = NULL, invoice_key = NULL,
+                              version = version + 1
    WHERE id = $1 RETURNING version`;
 const SQL_WITHDRAW_ALL = `
-  UPDATE purchase_reports SET withdrawn_at = now(), evidence_ref = NULL, version = version + 1
+  UPDATE purchase_reports SET withdrawn_at = now(), evidence_ref = NULL, invoice_key = NULL,
+                              version = version + 1
    WHERE user_id = $1 AND withdrawn_at IS NULL RETURNING id, version`;
 
 const SQL_LOCK = `
@@ -94,10 +103,15 @@ const SQL_LOCK = `
     FROM purchase_reports WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`;
 const SQL_DECIDE = `
   UPDATE purchase_reports
-     SET status = $2, reason = $3, reviewed_by = $4, reviewed_at = now(), version = version + 1
+     SET status = $2, reason = $3, reviewed_by = $4, reviewed_at = now(), version = version + 1,
+         invoice_key = $5, quote_confirmed = $6
    WHERE id = $1 RETURNING version`;
 
 const UNIQUE_VIOLATION = "23505";
+const INVOICE_ONCE = "purchase_reports_invoice_once_idx";
+
+/** PORT: takes these out of the market figures, on the same transaction (container.ts). */
+export type ForgetPurchases = (client: PoolClient, reportIds: string[]) => Promise<void>;
 type Purchase = Pick<PurchaseReport, "variantId" | "pincode" | "ownerType" | "paymentMode"> & {
   showroomId: string;
 };
@@ -107,6 +121,7 @@ export class PostgresPurchaseReportRepository implements PurchaseReportRepositor
     private readonly pool: Pool,
     /** Nobody approves their own purchase. */
     private readonly secondPerson: boolean,
+    private readonly forget: ForgetPurchases,
   ) {}
 
   async create(report: NewPurchaseReport) {
@@ -149,6 +164,7 @@ export class PostgresPurchaseReportRepository implements PurchaseReportRepositor
       if (!rows[0]) return false;
       if (rows[0].withdrawn) return true;
       await announce(client, reportId, await versionAfter(client, SQL_WITHDRAW, [reportId]));
+      await this.forget(client, [reportId]);
       return true;
     });
   }
@@ -161,7 +177,17 @@ export class PostgresPurchaseReportRepository implements PurchaseReportRepositor
     return (await this.pool.query<ReviewedReport>(SQL_ALL, [status, after, limit])).rows;
   }
 
-  decide({ reportId, expectedVersion, decision, reason, by }: Decision) {
+  async decide(input: Decision) {
+    try {
+      return await this.decideOnce(input);
+    } catch (error) {
+      if ((error as { constraint?: string }).constraint === INVOICE_ONCE) return "invoice_counted";
+      throw error;
+    }
+  }
+
+  private decideOnce(input: Decision) {
+    const { reportId, expectedVersion, decision, reason, by } = input;
     return withOpenAccount(this.pool, by, async (client) => {
       type Locked = {
         owner: string;
@@ -176,7 +202,11 @@ export class PostgresPurchaseReportRepository implements PurchaseReportRepositor
         return "moved";
       }
       if (this.secondPerson && decision === "approved" && found.owner === by) return "own_entry";
-      const version = await versionAfter(client, SQL_DECIDE, [reportId, decision, reason, by]);
+      const version = await versionAfter(client, SQL_DECIDE, [
+        ...[reportId, decision, reason, by],
+        input.decision === "approved" ? invoiceKey(input.invoiceNo) : null,
+        input.decision === "approved" && input.quoteConfirmed,
+      ]);
       await recordActivity(client, {
         by,
         action: `purchase_report.${decision}`,
@@ -229,7 +259,12 @@ const announce = (client: PoolClient, sourceId: string, version: number) =>
 export async function withdrawPurchasesOfClosedAccount(
   client: PoolClient,
   userId: string,
+  forget: ForgetPurchases,
 ): Promise<void> {
   const { rows } = await client.query<{ id: string; version: number }>(SQL_WITHDRAW_ALL, [userId]);
   for (const { id, version } of rows) await announce(client, id, version);
+  await forget(
+    client,
+    rows.map((row) => row.id),
+  );
 }

@@ -21,7 +21,8 @@ import {
 import type { MarketReviewService } from "../services/market-review.service.js";
 import type { MarketTrendsService } from "../services/market-trends.service.js";
 
-/** Short: a figure that lost its evidence must be gone soon. */
+/** Figures with purchases in them are kept nowhere: one that is taken back is gone at once. */
+const FRESH = cacheControl.noStore;
 const CACHE = cacheControl.publicFor(60);
 
 export class MarketController {
@@ -33,7 +34,7 @@ export class MarketController {
   /** GET /v1/market/trends?city=&variantId=&ownerType=&paymentMode=&metric=&from=&to= */
   trend = async (request: FastifyRequest, reply: FastifyReply) => {
     const query = parseOrThrow(trendQuery, request.query);
-    return ok(reply, toTrendJson(await this.trends.trend(query)), CACHE);
+    return ok(reply, toTrendJson(await this.trends.trend(query)), FRESH);
   };
 
   /** GET /v1/market/cities */
@@ -50,7 +51,7 @@ export class MarketController {
   accuracy = async (request: FastifyRequest, reply: FastifyReply) => {
     const { city } = parseOrThrow(accuracyQuery, request.query);
     const { dealers, ...rest } = await this.trends.accuracy(city);
-    return ok(reply, { ...rest, data: dealers.map(toAccuracyJson) }, CACHE);
+    return ok(reply, { ...rest, data: dealers.map(toAccuracyJson) }, FRESH);
   };
 
   /** GET /v1/admin/market/reviews?status=&after= */

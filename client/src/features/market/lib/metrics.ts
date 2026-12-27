@@ -13,7 +13,7 @@ export const METRICS: Record<MarketMetric, Metric> = {
     label: "On-road price quoted",
     kind: "Quoted by showrooms",
     definition:
-      "The middle on-road price of the month: half the showrooms quoted less, half more. The cash discount everybody gets is taken off. Exchange and corporate offers aren’t.",
+      "The middle on-road price of the month: half the dealers quoted less, half more. A dealer with many showrooms counts once. The cash discount everybody gets is taken off. Exchange and corporate offers aren’t.",
   },
   discount: {
     label: "Cash discount quoted",

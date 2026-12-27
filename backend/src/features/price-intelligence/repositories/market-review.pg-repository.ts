@@ -26,7 +26,7 @@ const SQL_LIST = `
     JOIN models m ON m.id = v.model_id
     JOIN brands b ON b.id = m.brand_id
    WHERE ($1::text IS NULL OR r.status = $1)
-     AND o.quality IN ('eligible', 'excluded')
+     AND o.quality IN ('eligible', 'excluded') AND r.value_paise IS NOT NULL
      AND ($2::uuid IS NULL OR (r.created_at, r.id) <
           (SELECT a.created_at, a.id FROM market_reviews a WHERE a.id = $2))
    ORDER BY r.created_at DESC, r.id DESC LIMIT $3`;
@@ -59,7 +59,7 @@ export class PostgresMarketReviewRepository implements MarketReviewRepository {
       if (review.version !== expectedVersion) return "moved";
       const { sourceType, sourceId } = review;
       const source = await this.sources[sourceType].read(client, sourceId);
-      if (!source) return "not_found";
+      if (!source || source.status === "withdrawn") return "not_found";
       if (this.secondPerson && decision === "keep" && source.enteredBy === by) return "own_entry";
       await client.query(SQL_DECIDE, [id, decision === "keep" ? "kept" : "excluded", reason, by]);
       await recordActivity(client, {

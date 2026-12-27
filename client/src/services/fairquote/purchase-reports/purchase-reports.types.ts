@@ -37,8 +37,20 @@ export type PurchaseReport = FairPriceInput &
   };
 export type PurchaseReportsPage = { reports: PurchaseReport[]; nextAfter: string | null };
 /** For reviewers: with the evidence, without who sent it. */
-export type ReviewedPurchase = PurchaseReport & { version: number; evidenceRef: string | null };
+export type ReviewedPurchase = PurchaseReport & {
+  version: number;
+  evidenceRef: string | null;
+  /** For a saved quote: the dealer the buyer typed. */
+  quotedBy: string | null;
+};
 export type PurchaseDecision =
-  | { decision: "approved"; expectedVersion: number }
+  | {
+      decision: "approved";
+      expectedVersion: number;
+      /** As on the invoice: one invoice counts once. */
+      invoiceNo: string;
+      /** The quote is from the showroom on the invoice. Without it, it says nothing about them. */
+      quoteConfirmed: boolean;
+    }
   | { decision: "rejected"; expectedVersion: number; reason: string };
 export type ShowroomChoice = { id: string; name: string; area: string };

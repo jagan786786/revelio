@@ -34,14 +34,31 @@ export const announceMarketSource = (
     payload: { eventId: randomUUID(), sourceType, sourceId, version },
   });
 
+/** A dealer's claim on a showroom was approved: which showrooms are independent may have changed. */
+export const SHOWROOM_LINKED = "market.showroom_linked";
+export const showroomLinkedEvent = z.object({ showroomId: z.string().min(1) });
+export const announceShowroomLinked = (client: PoolClient, showroomId: string): Promise<void> =>
+  addToOutbox(client, { kind: SHOWROOM_LINKED, payload: { showroomId } });
+
+/** An RTO now belongs to another city. */
+export const PLACE_RENAMED = "market.place_renamed";
+export const placeRenamedEvent = z.object({ rtoCode: z.string().min(1) });
+export const announcePlaceRenamed = (client: PoolClient, rtoCode: string): Promise<void> =>
+  addToOutbox(client, { kind: PLACE_RENAMED, payload: { rtoCode } });
+
 /** A source as it is now. Never says who a buyer is, or where the evidence is kept. */
 export type MarketRecord = MarketSourceRef & {
   /** Goes up with every change. */
   version: number;
   status: "approved" | "unreviewed" | "rejected" | "withdrawn";
+  /** The one this corrects: what was known about that still holds. */
+  replacesId: string | null;
+  /** The dealer it was agreed with, where the source itself says so. */
+  dealerId: string | null;
   /** Who entered it, so that they don't judge it themselves. */
   enteredBy: string;
-  city: string;
+  /** Where the showroom is now. */
+  rtoCode: string;
   showroomId: string;
   variantId: string;
   ownerType: OwnerType;
@@ -56,8 +73,13 @@ export type MarketRecord = MarketSourceRef & {
   waitingDays: number | null;
   deliveryDays: number | null;
   insurance: InsuranceDetails | null;
-  /** Purchases: the quote that was accepted. */
-  quote: { charges: Charge[]; benefits: Benefit[]; quotedOn: IsoDate } | null;
+  /** Purchases: the quote that was accepted. `confirmed`: it is known to be that showroom's. */
+  quote: {
+    charges: Charge[];
+    benefits: Benefit[];
+    quotedOn: IsoDate;
+    confirmed: boolean;
+  } | null;
 };
 
 /** PORT: met by the feature that owns the source (container.ts). */
@@ -67,5 +89,5 @@ export type MarketSource = {
   list(db: Pool, after: string | null, limit: number): Promise<string[]>;
 };
 
-/** SQL for the city of a pincode `p` in RTO `r`: 'TG-Hyderabad'. */
+/** SQL for the city of an RTO `r`: 'TG-Hyderabad'. */
 export const CITY_SQL = `r.state_code || '-' || coalesce(r.city, r.district)`;

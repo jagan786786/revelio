@@ -11,6 +11,7 @@ export { purchaseMarketSource } from "./repositories/purchase-market-source.js";
 export {
   PostgresPurchaseReportRepository,
   withdrawPurchasesOfClosedAccount,
+  type ForgetPurchases,
 } from "./repositories/purchase-report.pg-repository.js";
 export { PurchaseReportService } from "./services/purchase-report.service.js";
 

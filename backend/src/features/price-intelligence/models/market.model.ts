@@ -18,12 +18,21 @@ export type Quality =
   | "excluded";
 
 /** A purchase compared with the quote it came from. */
-export type QuoteMatch = "matched" | "changed_package" | "later_quote";
+export type QuoteMatch =
+  | "matched"
+  | "changed_package"
+  | "later_quote"
+  /** The buyer typed it in, and nobody saw that it was this showroom's. */
+  | "unconfirmed_quote";
 
 export type Observation = MarketSourceRef & {
   version: number;
   quality: Quality;
+  /** Fixed when it was first recorded (repositories/projection.ts). */
+  rtoCode: string;
   city: string;
+  dealerId: string | null;
+  dealerCertain: boolean;
   showroomId: string;
   variantId: string;
   ownerType: OwnerType;
@@ -42,11 +51,14 @@ export type Observation = MarketSourceRef & {
   quoteMatch: QuoteMatch | null;
 };
 
+/** Where it was, and whose. */
+export type Origin = Pick<Observation, "rtoCode" | "city" | "dealerId" | "dealerCertain">;
+
 /** An observation that counts, with whose showroom it was: two of one dealer aren't independent. */
 export type Counted = Omit<
   Observation,
-  "quality" | "version" | "benefits" | "quotedPaise" | "quoteMatch" | "payablePaise"
-> & { payablePaise: number; dealer: string };
+  keyof Origin | "quality" | "version" | "benefits" | "quotedPaise" | "quoteMatch" | "payablePaise"
+> & { city: string; payablePaise: number; dealer: string };
 
 export const METRICS = ["payable", "discount", "waiting_days", "paid", "delivery_days"] as const;
 export type Metric = (typeof METRICS)[number];
@@ -130,7 +142,7 @@ export type DealerAccuracy = {
   dealerName: string;
   medianDifference: number;
   matched: number;
-  excluded: { changedPackage: number; laterQuote: number };
+  excluded: { changedPackage: number; laterQuote: number; unconfirmedQuote: number };
 };
 
 export const REVIEW_STATUSES = ["open", "kept", "excluded"] as const;

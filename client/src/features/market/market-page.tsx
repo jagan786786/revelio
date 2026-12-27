@@ -22,7 +22,7 @@ export function MarketPage() {
     <>
       <PageHeader
         title="Price trends"
-        description="What showrooms quoted and what buyers paid, month by month. A figure shows only when enough different showrooms are behind it."
+        description="What showrooms quoted and what buyers paid, month by month. A figure shows only when enough different dealers are behind it."
       />
       {!live && <NeedsLiveApi what="Price trends" />}
       {live && !city && !state.citiesFailed && !state.noCity && (

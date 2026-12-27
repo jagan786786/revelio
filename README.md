@@ -76,7 +76,7 @@ FairQuote splits every quote into three buckets:
 | `/budget`              | Cars in my budget     | Cars whose on-road price fits, all of the range or only its low end                                                                                |
 | `/costs`               | Loan and running cost | Monthly instalment, and what the car costs over five years, with your own figures                                                                  |
 | `/price-reports`       | Reported prices       | Amounts you told us are wrong, and what we found                                                                                                   |
-| `/market`              | Price trends          | What showrooms quoted and buyers paid, month by month, only with enough showrooms behind it; insurance ranges; how close invoices were to quotes   |
+| `/market`              | Price trends          | What showrooms quoted and buyers paid, month by month, only with enough dealers behind it; insurance ranges; how close invoices were to quotes     |
 | `/purchases`           | What I paid           | Share the final price of your car after buying, follow the check, or take it back                                                                  |
 | `/sign-up`, `/sign-in` | **Sign up / sign in** | Name, email, password and confirm password with an email code, or Continue with Google; forgot password; two-step codes (Clerk)                    |
 | `/settings`            | Settings              | Account card with Sign out; Profile, Sign-in and security (Clerk), Buying preferences, Notifications, Privacy and data (`/profile` redirects here) |

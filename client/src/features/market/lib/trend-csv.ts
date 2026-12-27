@@ -8,7 +8,7 @@ const COLUMNS = [
   "source",
   "value",
   "unit",
-  "showrooms",
+  "dealers",
   "records",
   "coverage",
   "car",
@@ -25,7 +25,7 @@ const cell = (value: string | number | null) => {
   return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 };
 
-/** What is on screen and no more: a month with too few showrooms has no value and no counts. */
+/** What is on screen and no more: a month with too few dealers has no value and no counts. */
 export function trendCsv(
   trend: MarketTrend,
   { metric, ownerType, payment }: TrendParams,

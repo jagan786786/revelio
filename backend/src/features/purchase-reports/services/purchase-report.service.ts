@@ -8,6 +8,7 @@ import { todayInIndia, type Clock } from "../../../shared/utils/time.js";
 import {
   AlreadyReportedError,
   FutureDateError,
+  InvoiceCountedError,
   OwnPurchaseError,
   PurchaseReportMovedError,
   PurchaseReportNotFoundError,
@@ -94,6 +95,7 @@ export class PurchaseReportService {
     const outcome = await this.reports.decide(decision);
     if (outcome === "not_found") throw new PurchaseReportNotFoundError();
     if (outcome === "moved") throw new PurchaseReportMovedError();
+    if (outcome === "invoice_counted") throw new InvoiceCountedError();
     if (outcome === "own_entry") throw new OwnPurchaseError();
     this.deliver();
   }

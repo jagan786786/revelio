@@ -29,10 +29,10 @@ export function CardState<T>({
   );
 }
 
-/** Said wherever a figure is held back. It never says how many showrooms there are. */
+/** Said wherever a figure is held back. It never says how many dealers there are. */
 export const NotEnough = ({ minDealers }: { minDealers: number }) => (
   <p role="status" className="rounded-lg bg-muted/60 p-4 text-sm">
     <strong>Not enough data yet.</strong> We show a figure once at least {minDealers} different
-    showrooms are behind it, so that one unusual price can’t mislead you.
+    dealers are behind it, so that one unusual price can’t mislead you.
   </p>
 );

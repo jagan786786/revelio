@@ -38,7 +38,7 @@ test("too few showrooms: the page says so, and shows and downloads no figure", a
   await expect(page.getByRole("heading", { name: "Price trends", level: 1 })).toBeVisible();
   const trend = page.getByRole("region", { name: "On-road price quoted" });
   await expect(trend.getByText("Not enough data yet.")).toBeVisible();
-  await expect(trend.getByText("at least 5 different showrooms")).toBeVisible();
+  await expect(trend.getByText("at least 5 different dealers")).toBeVisible();
   await expect(trend.getByRole("button", { name: "Download (CSV)" })).toHaveCount(0);
   await expect(page.getByText(/at least 10 checked purchases/)).toBeVisible();
 });
@@ -50,7 +50,7 @@ test("months with figures: a line, a table and a download that leave out the res
   await answerWith(page, [10.0 * lakh, 10.2 * lakh, null, 10.6 * lakh, 10.4 * lakh]);
   await page.goto(`/market?${CAR}`);
   const trend = page.getByRole("region", { name: "On-road price quoted" });
-  await expect(trend.getByText(/from 6 showrooms/)).toBeVisible();
+  await expect(trend.getByText(/from 6 dealers/)).toBeVisible();
   await expect(trend.getByRole("img", { name: /On-road price quoted: ₹10 L in/ })).toBeVisible();
   await expect(trend.getByRole("row", { name: /₹10,60,000/ })).toBeVisible();
   await expect(trend.getByRole("row", { name: /Not enough data/ })).toHaveCount(8);
@@ -92,7 +92,11 @@ test("a buyer shares what they paid, staff check it, and the buyer takes it back
   const staff = await openAs("admin");
   await staff.goto("/admin/purchases?status=received");
   await expect(staff.getByText("Evidence: Tax invoice INV-77")).toBeVisible();
-  await staff.getByRole("button", { name: "It matches the invoice" }).click();
+  const matches = staff.getByRole("button", { name: "It matches the invoice" });
+  await expect(matches).toBeDisabled();
+  await staff.getByLabel(/^Invoice number for/).fill("INV-77");
+  await staff.getByRole("checkbox", { name: "The quote is this showroom’s too" }).check();
+  await matches.click();
   await expect(staff.getByText("No purchases.")).toBeVisible();
 
   await page.reload();

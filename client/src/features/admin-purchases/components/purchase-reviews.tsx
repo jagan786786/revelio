@@ -10,6 +10,7 @@ import { ReasonPrompt } from "@/components/shared/reason-prompt";
 import { SectionCard } from "@/components/shared/section-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { ListState, useAdminMutation, usePagedList } from "@/features/admin-shell";
 import { PurchaseLines, purchaseStatusBadge } from "@/features/purchase-reports";
 import { formatDay } from "@/lib/dates";
@@ -79,6 +80,11 @@ function PurchaseItem({ report }: { report: ReviewedPurchase }) {
           : ""}
       </p>
       <p>Evidence: {report.evidenceRef ?? "none"}</p>
+      <p className="text-muted-foreground">
+        {report.quote.type === "private_offer"
+          ? "From a private offer of this showroom"
+          : `From a quote the buyer saved${report.quotedBy ? `, from “${report.quotedBy}”` : ""}`}
+      </p>
       {report.reason && <p className="rounded-lg bg-muted/60 p-3">{report.reason}</p>}
       <PurchaseLines report={report} />
       {/* Final: the buyer may have sent a better one since. */}
@@ -89,6 +95,9 @@ function PurchaseItem({ report }: { report: ReviewedPurchase }) {
 
 function Decide({ report }: { report: ReviewedPurchase }) {
   const [rejecting, setRejecting] = useState(false);
+  const [invoiceNo, setInvoiceNo] = useState("");
+  const typed = report.quote.type === "saved_quote";
+  const [quoteConfirmed, setQuoteConfirmed] = useState(!typed);
   const decide = useAdminMutation(
     (decision: PurchaseDecision) => purchaseReports().decidePurchase(report.id, decision),
     {
@@ -110,15 +119,38 @@ function Decide({ report }: { report: ReviewedPurchase }) {
     );
   }
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {report.status !== "approved" && (
-        <Button
-          size="sm"
-          disabled={decide.isPending}
-          onClick={() => decide.mutate({ decision: "approved", expectedVersion })}
-        >
-          It matches the invoice
-        </Button>
+        <>
+          <Input
+            aria-label={`Invoice number for ${report.variantName} at ${report.showroomName}`}
+            placeholder="Number on the invoice"
+            maxLength={60}
+            value={invoiceNo}
+            onChange={(event) => setInvoiceNo(event.target.value)}
+            className="w-full sm:w-56"
+          />
+          {typed && (
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                className="size-4 accent-primary"
+                checked={quoteConfirmed}
+                onChange={(event) => setQuoteConfirmed(event.target.checked)}
+              />
+              The quote is this showroom’s too
+            </label>
+          )}
+          <Button
+            size="sm"
+            disabled={decide.isPending || !/[a-z0-9]/i.test(invoiceNo)}
+            onClick={() =>
+              decide.mutate({ decision: "approved", expectedVersion, invoiceNo, quoteConfirmed })
+            }
+          >
+            It matches the invoice
+          </Button>
+        </>
       )}
       <Button size="sm" variant="outline" onClick={() => setRejecting(true)}>
         Reject

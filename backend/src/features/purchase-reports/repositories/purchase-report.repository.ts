@@ -25,5 +25,7 @@ export interface PurchaseReportRepository {
     after: string | null,
     limit: number,
   ): Promise<ReviewedReport[]>;
-  decide(decision: Decision): Promise<"decided" | "not_found" | "moved" | "own_entry">;
+  decide(
+    decision: Decision,
+  ): Promise<"decided" | "not_found" | "moved" | "own_entry" | "invoice_counted">;
 }

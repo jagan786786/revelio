@@ -3,10 +3,10 @@
 import { useAuth } from "@clerk/nextjs";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-import { useRetryKey } from "@/hooks/use-retry-key";
 import {
   fairquoteKeys,
   purchaseReports,
@@ -23,10 +23,20 @@ import {
 } from "../lib/schema";
 
 /** The form, its showrooms, and sending it. */
-export function usePurchaseForm(start: StartingPoint, onSent: () => void) {
+export function usePurchaseForm(
+  start: StartingPoint,
+  keyFor: (content: unknown) => string,
+  onSent: () => void,
+) {
   const { sessionId } = useAuth();
   const queryClient = useQueryClient();
-  const keyFor = useRetryKey();
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
   const showrooms = useQuery({
     ...purchaseShowroomsQuery(sessionId, start.variantId),
     enabled: start.showroomName === null && Boolean(sessionId),
@@ -39,12 +49,15 @@ export function usePurchaseForm(start: StartingPoint, onSent: () => void) {
   const send = useMutation({
     mutationFn: (report: NewPurchaseReport) =>
       purchaseReports().reportPurchase(report, keyFor(report)),
-    onSuccess: async () => {
+    onSuccess: () => {
       toast.success("Thank you. We check it before it counts.");
-      onSent();
-      await queryClient.invalidateQueries({ queryKey: fairquoteKeys.purchaseReports(sessionId) });
+      // An answer that comes late must not close what they opened since.
+      if (open.current) onSent();
     },
     onError: (error) => toast.error(error.message),
+    // After an error too: "you already told us" means that the list has it.
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: fairquoteKeys.purchaseReports(sessionId) }),
   });
   return {
     form,

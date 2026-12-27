@@ -40,6 +40,10 @@ CREATE TABLE purchase_reports (
   booked_on        date,
   delivered_on     date,
   evidence_ref     text CHECK (length(evidence_ref) BETWEEN 3 AND 500),  -- null once withdrawn
+  -- What the reviewer read on the invoice: letters and digits only. Null once withdrawn.
+  invoice_key      text CHECK (invoice_key ~ '^[A-Z0-9]{1,40}$'),
+  -- The reviewer saw that the quote was this showroom's too. A saved quote is what the buyer typed.
+  quote_confirmed  boolean NOT NULL DEFAULT false,
   consented_at     timestamptz NOT NULL DEFAULT now(),
   status           purchase_report_status NOT NULL DEFAULT 'received',
   reason           text CHECK (length(reason) BETWEEN 3 AND 300),        -- the buyer reads it
@@ -57,13 +61,19 @@ CREATE TABLE purchase_reports (
   CHECK ((reviewed_by IS NULL) = (reviewed_at IS NULL)),
   CHECK ((status = 'received') = (reviewed_at IS NULL)),
   CHECK (status <> 'rejected' OR reason IS NOT NULL),
-  CHECK (evidence_ref IS NOT NULL OR withdrawn_at IS NOT NULL OR deleted_at IS NOT NULL)
+  CHECK (evidence_ref IS NOT NULL OR withdrawn_at IS NOT NULL OR deleted_at IS NOT NULL),
+  CHECK (status <> 'approved' OR invoice_key IS NOT NULL OR withdrawn_at IS NOT NULL
+         OR deleted_at IS NOT NULL)
 );
 -- One purchase counts once. After it was turned down or taken back, it can be sent again.
 CREATE UNIQUE INDEX purchase_reports_saved_once_idx ON purchase_reports (saved_quote_id)
   WHERE status <> 'rejected' AND withdrawn_at IS NULL AND deleted_at IS NULL;
 CREATE UNIQUE INDEX purchase_reports_request_once_idx ON purchase_reports (request_id)
   WHERE status <> 'rejected' AND withdrawn_at IS NULL AND deleted_at IS NULL;
+-- One invoice counts once, whichever quotes it was told from. Numbers start again each April.
+CREATE UNIQUE INDEX purchase_reports_invoice_once_idx ON purchase_reports
+  (showroom_id, invoice_key, (extract(year FROM bought_on - interval '3 months')))
+  WHERE status = 'approved' AND withdrawn_at IS NULL AND deleted_at IS NULL;
 CREATE INDEX purchase_reports_mine_idx ON purchase_reports (user_id, created_at DESC, id DESC);
 CREATE INDEX purchase_reports_staff_idx ON purchase_reports (created_at DESC, id DESC)
   WHERE deleted_at IS NULL AND withdrawn_at IS NULL;
@@ -77,7 +87,13 @@ CREATE TABLE market_observations (
   quality              text NOT NULL CHECK (quality IN (
                          'eligible', 'unreviewed', 'rejected', 'withdrawn', 'incomplete', 'unpriced',
                          'excluded')),
-  city                 text NOT NULL,        -- 'TG-Hyderabad': two states can have the same name
+  -- Where the showroom was when this was first recorded: one that moves leaves its past behind.
+  rto_code             text NOT NULL REFERENCES rtos (code),
+  city                 text NOT NULL,        -- 'TG-Hyderabad', that RTO's; follows a new name
+  -- Whose showroom it was. Null = nobody we know; once known it stays, also after a transfer.
+  dealer_id            uuid REFERENCES dealers (id),
+  -- They had it on that day. If not, it says nothing about them; it only isn't independent of them.
+  dealer_certain       boolean NOT NULL DEFAULT false,
   showroom_id          text NOT NULL REFERENCES showrooms (id),
   variant_id           text NOT NULL REFERENCES variants (id),
   owner_type           owner_type NOT NULL,
@@ -92,15 +108,20 @@ CREATE TABLE market_observations (
   insurance_paise      bigint CHECK (insurance_paise >= 0),
   insurance_package    text,                 -- null = the quote doesn't say what is covered
   quoted_paise         bigint,               -- purchases: the quote they had accepted
-  quote_match          text CHECK (quote_match IN ('matched', 'changed_package', 'later_quote')),
+  quote_match          text CHECK (quote_match IN ('matched', 'changed_package', 'later_quote',
+                                                  'unconfirmed_quote')),
   recorded_at          timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (source_type, source_id, source_version),
-  CHECK (quality <> 'eligible' OR payable_paise IS NOT NULL)
+  CHECK (quality <> 'eligible' OR payable_paise IS NOT NULL),
+  CHECK (dealer_id IS NOT NULL OR NOT dealer_certain)
 );
 CREATE UNIQUE INDEX market_observations_current_idx
   ON market_observations (source_type, source_id) WHERE is_current;
 CREATE INDEX market_observations_compare_idx
   ON market_observations (city, variant_id, observed_on) WHERE is_current AND quality = 'eligible';
+CREATE INDEX market_observations_ownerless_idx
+  ON market_observations (showroom_id) WHERE dealer_id IS NULL;
+CREATE INDEX market_observations_place_idx ON market_observations (rto_code);
 
 -- Every event is handled once, however often it is delivered.
 CREATE TABLE market_event_receipts (
@@ -135,10 +156,11 @@ CREATE TABLE market_reviews (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   source_type     text NOT NULL,
   source_id       text NOT NULL,
-  value_paise     bigint NOT NULL,
+  -- Null, with the deviation it could be worked out from, once a buyer takes their purchase back.
+  value_paise     bigint,
   baseline_paise  bigint NOT NULL CHECK (baseline_paise > 0),
   baseline_count  integer NOT NULL CHECK (baseline_count > 0),
-  deviation_bps   integer NOT NULL,
+  deviation_bps   integer,
   status          text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'kept', 'excluded')),
   reason          text CHECK (length(reason) BETWEEN 3 AND 300),
   decided_by      text,
@@ -147,7 +169,8 @@ CREATE TABLE market_reviews (
   created_at      timestamptz NOT NULL DEFAULT now(),
   UNIQUE (source_type, source_id),   -- the amounts of a source never change: a correction is a new one
   CHECK ((status = 'open') = (decided_by IS NULL)),
-  CHECK ((status = 'open') = (reason IS NULL))
+  CHECK ((status = 'open') = (reason IS NULL)),
+  CHECK ((value_paise IS NULL) = (deviation_bps IS NULL))
 );
 CREATE INDEX market_reviews_list_idx ON market_reviews (created_at DESC, id DESC);
 CREATE INDEX market_reviews_decided_by_idx ON market_reviews (decided_by);
@@ -156,6 +179,7 @@ CREATE INDEX market_reviews_decided_by_idx ON market_reviews (decided_by);
 CREATE TABLE market_reconciliations (
   id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   started_at   timestamptz NOT NULL DEFAULT now(),
+  seen_at      timestamptz NOT NULL DEFAULT now(),   -- it says so while it runs
   finished_at  timestamptz,
   missed       integer NOT NULL DEFAULT 0,   -- sources whose event never arrived
   drifted      integer NOT NULL DEFAULT 0    -- months that were different after a rebuild

@@ -167,7 +167,8 @@ checks the address and number, and saves; then another confirms.
 - They fill themselves: from approved quotes, and from purchases that an admin approved. After migration 0025 the first
   start of the API brings in all earlier quotes; that can take a few minutes. Until five dealers have a quote for the
   same car, city, buyer and payment in a month, the page says "Not enough data yet". That is right, not broken.
-- **Paid prices** (admin): compare the invoice with the amounts. "It matches the invoice" makes it count; "Reject" is
+- **Paid prices** (admin): compare the invoice with the amounts, type the invoice number, and tick "The quote is this
+  showroom's too" only if you saw that. "It matches the invoice" makes it count; "Reject" is
   final for that one, the buyer reads your reason and may send another.
 - **Unusual prices** (admin): look at the proforma. "Leave it out" only takes it out of the figures; buyers still see the
   quote. If the quote is wrong, correct it on Showroom quotes.

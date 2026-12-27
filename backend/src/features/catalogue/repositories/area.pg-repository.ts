@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from "pg";
+import { announcePlaceRenamed } from "../../../shared/domain/market-source.js";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import {
@@ -157,6 +158,7 @@ export class PostgresAreaRepository implements AreaRepository {
         ...{ by, action: "area.rto_updated", entity: "area", entityId: code },
         details: { name, district, city },
       });
+      await announcePlaceRenamed(client, code);
       return { ...rto, stateCode: rows[0].state_code };
     });
   }

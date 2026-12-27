@@ -2,7 +2,11 @@
 import { z } from "zod";
 import { LINE_CODES } from "../../../shared/domain/charge-lines.js";
 import { amountPaise, isoDate, showroomId, variantId } from "../../../shared/validation/fields.js";
-import { PAID_DISCOUNT_KINDS, PURCHASE_REPORT_STATUSES } from "../models/purchase-report.model.js";
+import {
+  invoiceKey,
+  PAID_DISCOUNT_KINDS,
+  PURCHASE_REPORT_STATUSES,
+} from "../models/purchase-report.model.js";
 
 const once = (what: string) => `each ${what} may appear once`;
 
@@ -67,6 +71,12 @@ export const decisionBody = z.discriminatedUnion("decision", [
     decision: z.literal("approved"),
     expectedVersion: z.number().int().positive(),
     reason: reason.nullable().default(null),
+    invoiceNo: z
+      .string()
+      .trim()
+      .max(60)
+      .refine((text) => /^.{1,40}$/.test(invoiceKey(text)), "the number on the invoice"),
+    quoteConfirmed: z.boolean().default(false),
   }),
   z.strictObject({
     decision: z.literal("rejected"),

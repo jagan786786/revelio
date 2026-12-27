@@ -23,12 +23,15 @@ const chargeOptions = OFFER_CHARGE_CODES.map((code) => ({ value: code, label: ch
 /** What they paid, starting from the quote they accepted. Loaded when it is opened. */
 export default function PurchaseForm({
   start,
+  keyFor,
   onClose,
 }: {
   start: StartingPoint;
+  /** The Idempotency-Key for a content; it outlives this form. */
+  keyFor: (content: unknown) => string;
   onClose: () => void;
 }) {
-  const state = usePurchaseForm(start, onClose);
+  const state = usePurchaseForm(start, keyFor, onClose);
   const { form, charges, sending, onSubmit } = state;
   const { control } = form;
   return (

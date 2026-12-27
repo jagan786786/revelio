@@ -50,6 +50,12 @@ describe("loadConfig", () => {
     });
   });
 
+  it("market figures need five dealers and ten purchases at least, whatever is set", () => {
+    expect(() => loadConfig({ ...minimal, MARKET_MIN_SHOWROOMS: "4" })).toThrow();
+    expect(() => loadConfig({ ...minimal, MARKET_MIN_PURCHASES: "9" })).toThrow();
+    expect(loadConfig({ ...minimal, MARKET_MIN_SHOWROOMS: "7" }).market.minDealers).toBe(7);
+  });
+
   it("treats an empty Clerk key as admin routes switched off", () => {
     expect(loadConfig({ ...minimal, CLERK_SECRET_KEY: "" }).clerk).toBeNull();
   });

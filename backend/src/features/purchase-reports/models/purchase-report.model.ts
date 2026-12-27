@@ -57,14 +57,31 @@ export type PurchaseReport = {
   createdAt: Date;
 };
 /** For reviewers. Never says whose it is; the evidence may. */
-export type ReviewedReport = PurchaseReport & { version: number; evidenceRef: string | null };
+export type ReviewedReport = PurchaseReport & {
+  version: number;
+  evidenceRef: string | null;
+  /** Whose quote it was, as far as we know: for a saved one, what the buyer typed. */
+  quotedBy: string | null;
+};
 
 export type Decision = {
   reportId: string;
   expectedVersion: number;
-  decision: "approved" | "rejected";
-  reason: string | null;
   by: string;
-};
+} & (
+  | {
+      decision: "approved";
+      reason: string | null;
+      /** As on the invoice. */
+      invoiceNo: string;
+      /** They saw that the quote was from the showroom on the invoice. */
+      quoteConfirmed: boolean;
+    }
+  | { decision: "rejected"; reason: string }
+);
+
+/** "INV / 2026-0412" and "inv/20260412" are the same invoice. */
+export const invoiceKey = (invoiceNo: string): string =>
+  invoiceNo.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 export type ShowroomChoice = { id: string; name: string; area: string };

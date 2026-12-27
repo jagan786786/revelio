@@ -34,7 +34,7 @@ export function InsuranceCard({ query }: { query: UseQueryResult<InsuranceCompar
                         {formatRupees(group.low)} to {formatRupees(group.high)}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {group.observations} quotes from {group.dealers} showrooms since{" "}
+                        {group.observations} quotes from {group.dealers} dealers since{" "}
                         {formatDay(since)}
                       </p>
                     </li>

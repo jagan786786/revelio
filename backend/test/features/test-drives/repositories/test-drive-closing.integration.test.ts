@@ -48,6 +48,13 @@ it.each(["the buyer", "the dealer"] as const)(
   "a dealer leaves while a buyer moves their booking, %s first: no deadlock, and it is cancelled",
   async (first) => {
     const { api, free, earlier, moving, dealer } = await dealerWithBookings();
+    // However this ends, or closing the database would wait for whoever still holds a row.
+    onTestFinished(async () => {
+      if (!released) other.release(true);
+      await Promise.all(pools.filter((pool) => !pool.ended).map((pool) => pool.end()));
+    });
+    let released = false;
+    const other: PoolClient = await api.pool.connect();
     const pools = [1, 2].map(
       () => new Pool({ connectionString: api.url, max: 1, application_name: NAME }),
     );
@@ -69,7 +76,6 @@ it.each(["the buyer", "the dealer"] as const)(
         dealer,
       );
 
-    const other: PoolClient = await api.pool.connect();
     await other.query("BEGIN");
     if (first === "the buyer") await other.query(SQL_HOLD_SLOT, [free]);
     else await other.query(SQL_HOLD_BOOKING, [earlier.id]);
@@ -81,6 +87,7 @@ it.each(["the buyer", "the dealer"] as const)(
     }
     await other.query("COMMIT");
     other.release();
+    released = true;
     const results = await Promise.all(running);
 
     const moved = results[order.indexOf(move)];

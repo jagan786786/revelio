@@ -18,7 +18,8 @@ export type ApiPurchaseReport = Omit<PurchaseReport, "lines" | "discounts" | "pa
   paidPaise: number;
   paymentMode: PurchaseReport["payment"];
 };
-type ApiReviewed = ApiPurchaseReport & Pick<ReviewedPurchase, "version" | "evidenceRef">;
+type ApiReviewed = ApiPurchaseReport &
+  Pick<ReviewedPurchase, "version" | "evidenceRef" | "quotedBy">;
 
 const toReport = <T extends ApiPurchaseReport>({
   lines,

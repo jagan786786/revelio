@@ -6,11 +6,7 @@
  */
 import type { Benefit } from "../../../shared/domain/benefits.js";
 import type { InsuranceDetails } from "../../../shared/domain/insurance-package.js";
-import {
-  CITY_SQL,
-  type MarketRecord,
-  type MarketSource,
-} from "../../../shared/domain/market-source.js";
+import type { MarketRecord, MarketSource } from "../../../shared/domain/market-source.js";
 import type { OwnerType } from "../../../shared/domain/purchase.js";
 import { paise } from "../../../shared/utils/money.js";
 import type { IsoDate } from "../../../shared/utils/types.js";
@@ -18,7 +14,7 @@ import type { ReviewDecision } from "../models/showroom.model.js";
 
 const SQL_READ = `
   SELECT o.version, o.review, o.withdrawn_at IS NOT NULL AS withdrawn, o.created_by AS "enteredBy",
-         ${CITY_SQL} AS city, o.showroom_id AS "showroomId", o.variant_id AS "variantId",
+         p.rto_code AS "rtoCode", o.replaces_id::text AS "replacesId", o.showroom_id AS "showroomId", o.variant_id AS "variantId",
          o.owner_type AS "ownerType", s.pincode, lower(o.valid_during) AS "pricedOn",
          o.collected_on AS "observedOn", o.waiting_days AS "waitingDays",
          o.insurance_details AS insurance,
@@ -32,7 +28,6 @@ const SQL_READ = `
     FROM showroom_offers o
     JOIN showrooms s ON s.id = o.showroom_id
     JOIN pincodes p ON p.pincode = s.pincode
-    JOIN rtos r ON r.code = p.rto_code
    WHERE o.id = $1::bigint`;
 const SQL_LIST = `
   SELECT o.id::text AS id FROM showroom_offers o
@@ -45,7 +40,8 @@ type Row = {
   review: ReviewDecision | null;
   withdrawn: boolean;
   enteredBy: string;
-  city: string;
+  rtoCode: string;
+  replacesId: string | null;
   showroomId: string;
   variantId: string;
   ownerType: OwnerType;
@@ -74,7 +70,7 @@ export const offerMarketSource: MarketSource = {
       status: withdrawn ? "withdrawn" : (review ?? "unreviewed"),
       paymentMode: forLoan ? "loan" : "cash",
       benefits: (offer.benefits ?? []).map((one) => ({ ...one, value: paise(one.value) })),
-      ...{ deliveryDays: null, quote: null },
+      ...{ deliveryDays: null, quote: null, dealerId: null },
     };
   },
   list: async (db, after, limit) =>

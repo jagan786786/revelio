@@ -28,10 +28,20 @@ export class MarketIngestionService {
     await this.record(event, event.eventId);
   }
 
+  /** For an event: a dealer took on the showroom. */
+  async showroomLinked(showroomId: string): Promise<void> {
+    await this.observations.linkShowroom(showroomId);
+  }
+
+  /** For an event: the RTO belongs to another city now. */
+  async placeRenamed(rtoCode: string): Promise<void> {
+    await this.observations.relocate(rtoCode);
+  }
+
   /**
    * Once a day: takes in every source whose event never arrived (and, the first time, all there are),
-   * looks again for
-   * unusual prices, then works out every month again and compares. Null when it ran already, here or elsewhere.
+   * then works out every month again and compares, and looks again for unusual prices in it. Null when
+   * it ran already, here or elsewhere.
    */
   async reconcile(): Promise<{ missed: number; drifted: number } | null> {
     const run = await this.observations.startReconciliation();
@@ -43,17 +53,19 @@ export class MarketIngestionService {
         for (const sourceId of ids) {
           if ((await this.record({ sourceType, sourceId }, null)) === "recorded") missed += 1;
         }
+        await this.observations.stillReconciling(run);
         after = ids.at(-1) ?? null;
         if (ids.length < PAGE) break;
       }
     }
-    for (let after: string | null = null; ;) {
-      after = await this.observations.flagUnusual(after, PAGE);
-      if (after === null) break;
-    }
     let drifted = 0;
-    for (const month of await this.observations.listMonths()) {
+    const { showroomIds, rtoCodes } = await this.observations.listRelabels();
+    for (const id of showroomIds) drifted += await this.observations.linkShowroom(id);
+    for (const code of rtoCodes) drifted += await this.observations.relocate(code);
+    for (const [n, month] of (await this.observations.listMonths()).entries()) {
+      if (n % PAGE === 0) await this.observations.stillReconciling(run);
       if (await this.observations.rebuild(month)) drifted += 1;
+      await this.observations.flagUnusual(month);
     }
     await this.observations.finishReconciliation(run, { missed, drifted });
     return { missed, drifted };

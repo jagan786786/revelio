@@ -29,6 +29,13 @@ export class PurchaseReportMovedError extends DomainError {
     super("This purchase has changed since: decided on, or taken back. Reload the list.");
   }
 }
+export class InvoiceCountedError extends DomainError {
+  readonly code = "invoice_counted";
+  readonly status = 409;
+  constructor() {
+    super("This invoice of this showroom counts already, on another purchase. Reject this one.");
+  }
+}
 export class OwnPurchaseError extends DomainError {
   readonly code = "own_entry";
   readonly status = 403;

@@ -9,6 +9,7 @@ import { NeedsLiveApi } from "@/components/shared/needs-live-api";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { RequirePermission } from "@/features/account";
+import { useRetryKey } from "@/hooks/use-retry-key";
 import { isLiveApi } from "@/services/fairquote";
 import { MyPurchases } from "./components/my-purchases";
 import { useStartingPoint } from "./hooks/use-starting-point";
@@ -21,6 +22,8 @@ const PurchaseForm = dynamic(() => import("./components/purchase-form"), {
 /** What this buyer paid in the end: only if they want to say, and until they take it back. */
 export function PurchasesPage() {
   const { starting, close } = useStartingPoint();
+  // Kept here, so that a form closed and opened again still sends the same purchase only once.
+  const keyFor = useRetryKey();
   return (
     <>
       <PageHeader
@@ -46,6 +49,7 @@ export function PurchasesPage() {
             <PurchaseForm
               key={JSON.stringify(starting.start.quote)}
               start={starting.start}
+              keyFor={keyFor}
               onClose={close}
             />
           )}

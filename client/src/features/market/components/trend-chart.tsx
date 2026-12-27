@@ -116,7 +116,7 @@ export function TrendChart({ trend, label }: { trend: MarketTrend; label: string
             <p className="text-muted-foreground">
               {formatMonth(hovered.month)}
               {hovered.inProgress && ", so far"}
-              {hovered.value !== null && `, ${String(hovered.dealers)} showrooms`}
+              {hovered.value !== null && `, ${String(hovered.dealers)} dealers`}
             </p>
           </div>
         )}

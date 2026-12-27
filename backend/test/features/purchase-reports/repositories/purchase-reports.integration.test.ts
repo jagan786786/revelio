@@ -45,10 +45,18 @@ const purchase = (quoteId: string, over: object = {}) => ({
 });
 const send = (body: object, { token = "user-token", key }: { token?: string; key?: string } = {}) =>
   postOnce<Report>(api, token, "/v1/purchase-reports", body, key);
-const decide = (id: string, decision: string, token = "admin-token", expectedVersion = 1) =>
+const decide = (
+  id: string,
+  decision: string,
+  token = "admin-token",
+  expectedVersion = 1,
+  read: object = {},
+) =>
   api.call<{ code: string }>(token, "POST", `/v1/admin/purchase-reports/${id}/decision`, {
     ...{ decision, expectedVersion },
-    ...(decision === "rejected" && { reason: "The invoice is for another car" }),
+    ...(decision === "rejected"
+      ? { reason: "The invoice is for another car" }
+      : { invoiceNo: `INV-${id}`, quoteConfirmed: true, ...read }),
   });
 const observation = async (id: string) => {
   await api.outbox.idle();
@@ -169,6 +177,61 @@ describe("reviewing", () => {
     const { id } = (await send(purchase(quoteId), { token: "admin-token" })).body;
     expect((await decide(id, "approved")).body.code).toBe("own_entry");
     expect((await decide(id, "approved", "reviewer-token")).status).toBe(204);
+  });
+});
+
+describe("which purchase it was", () => {
+  it("an invoice counts once, however it is written and whichever quote it was told from", async () => {
+    const [first, second] = [
+      (await send(purchase(await saveQuote()))).body.id,
+      (await send(purchase(await saveQuote()))).body.id,
+    ];
+    const read = { invoiceNo: "INV / 2026-0412" };
+    expect((await decide(first, "approved", "admin-token", 1, read)).status).toBe(204);
+    const same = { invoiceNo: "inv/2026/0412" };
+    const again = await decide(second, "approved", "admin-token", 1, same);
+    expect(again).toMatchObject({ status: 409, body: { code: "invoice_counted" } });
+    expect((await decide(second, "approved", "admin-token", 1, { invoiceNo: "//" })).status).toBe(
+      400,
+    );
+    // Taken back, its number is forgotten, and the other one can count.
+    await api.call("user-token", "POST", `/v1/purchase-reports/${first}/withdraw`);
+    expect((await decide(second, "approved", "admin-token", 1, same)).status).toBe(204);
+    const { rows } = await api.pool.query("SELECT id, invoice_key FROM purchase_reports");
+    expect(rows).toContainEqual({ id: first, invoice_key: null });
+  });
+
+  it("two reviewers at once can't count one invoice twice", async () => {
+    const ids = [
+      (await send(purchase(await saveQuote()))).body.id,
+      (await send(purchase(await saveQuote()))).body.id,
+    ];
+    const read = { invoiceNo: "77" };
+    const done = await Promise.all(
+      ids.map((id, n) =>
+        decide(id, "approved", n === 0 ? "admin-token" : "reviewer-token", 1, read),
+      ),
+    );
+    expect(done.map((one) => one.status).sort()).toEqual([204, 409]);
+  });
+
+  it("a saved quote says nothing about a dealer until the reviewer saw that it is theirs", async () => {
+    const { id } = (await send(purchase(await saveQuote()))).body;
+    await decide(id, "approved", "admin-token", 1, { quoteConfirmed: false });
+    expect(await observation(id)).toMatchObject({
+      ...{ quality: "eligible", quote_match: "unconfirmed_quote" },
+    });
+  });
+
+  it("a quote of another showroom isn't the one they accepted", async () => {
+    const quoteId = await saveQuote();
+    await api.pool.query("UPDATE saved_quote_versions SET showroom_id = 'metro-motors'");
+    expect((await send(purchase(quoteId))).body.code).toBe("unknown_quote");
+    expect((await send(purchase(quoteId, { showroomId: "metro-motors" }))).status).toBe(201);
+    const list = await api.call<{ data: object[] }>(
+      ...(["admin-token", "GET", "/v1/admin/purchase-reports"] as const),
+    );
+    expect(list.body.data).toMatchObject([{ quotedBy: "Metro Motors" }]);
   });
 });
 

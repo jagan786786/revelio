@@ -30,10 +30,7 @@ export const SQL_COUNTED = `
          o.payable_paise AS "payablePaise", o.cash_discount_paise AS "cashDiscountPaise",
          o.waiting_days AS "waitingDays", o.delivery_days AS "deliveryDays",
          o.insurance_paise AS "insurancePaise", o.insurance_package AS "insurancePackage",
-         coalesce((SELECT b.dealer_id::text FROM dealer_branches b
-                     JOIN dealers d ON d.id = b.dealer_id AND d.deleted_at IS NULL
-                    WHERE b.showroom_id = o.showroom_id AND b.status = 'approved'),
-                  'showroom:' || o.showroom_id) AS dealer
+         coalesce(o.dealer_id::text, 'showroom:' || o.showroom_id) AS dealer
     FROM market_observations o
    WHERE o.is_current AND o.quality = 'eligible'`;
 const SQL_MONTH = `${SQL_COUNTED}

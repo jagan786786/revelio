@@ -45,13 +45,20 @@ export interface ObservationRepository {
   listMonths(): Promise<MonthKey[]>;
   /** Works one month out again; whether it was different. */
   rebuild(month: MonthKey): Promise<boolean>;
-  /** Starts the daily comparison, unless one ran or is running. Its id. */
+  /** The showroom has a dealer now, and the RTO another city: the months that this changed. */
+  linkShowroom(showroomId: string): Promise<number>;
+  relocate(rtoCode: string): Promise<number>;
+  /** Those that no event told of. */
+  listRelabels(): Promise<{ showroomIds: string[]; rtoCodes: string[] }>;
   /**
-   * Looks again at a page of prices that nobody was asked about: when they came in there may have been
-   * too few others to compare with. Returns where the next page starts, or null.
+   * Looks again for prices of this month far from the others: when they came in there may have been too
+   * few to compare with. A flag that is there already stays as it was, with what it was compared to.
    */
-  flagUnusual(after: string | null, limit: number): Promise<string | null>;
+  flagUnusual(month: MonthKey): Promise<number>;
+  /** Starts the daily comparison, unless one ran or is running. Its id. */
   startReconciliation(): Promise<number | null>;
+  /** So that no other process takes it for dead. */
+  stillReconciling(id: number): Promise<void>;
   finishReconciliation(id: number, found: { missed: number; drifted: number }): Promise<void>;
 }
 
