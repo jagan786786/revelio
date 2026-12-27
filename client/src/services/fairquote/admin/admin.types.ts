@@ -1,6 +1,7 @@
 import type { OwnerType, TaxRule, RuleCharge } from "../pricing/pricing.types";
 import type { FUELS, TRANSMISSIONS } from "../catalogue/catalogue.types";
 import type { AdminEnquiry, EnquiryStatus } from "../enquiries/enquiries.types";
+import type { InsuranceDetails } from "../market/market.types";
 import type { Role } from "@/lib/roles";
 
 /** A new manufacturer price an admin publishes (rupees, as typed). */
@@ -71,6 +72,8 @@ export type NewShowroomOffer = {
   collectedOn: string;
   source: OfferSource;
   waitingDays: number | null;
+  /** What the insurance on it covers; null = the quote doesn't say. */
+  insurance: InsuranceDetails | null;
   notes: string | null;
   charges: { code: OfferChargeCode; amountRupees: number }[];
   benefits: {
@@ -121,6 +124,7 @@ export type QuoteRecord = Version & {
   variantName: string;
   ownerType: OwnerType;
   waitingDays: number | null;
+  insurance: InsuranceDetails | null;
   source: OfferSource;
   collectedOn: string;
   notes: string | null;
@@ -266,7 +270,14 @@ export type AdminCar = {
 };
 export type CarChanges = Pick<AdminCar, "id" | "name" | "fuel" | "transmission" | "isActive">;
 
-export type Rto = { code: string; stateCode: string; name: string; district: string };
+export type Rto = {
+  code: string;
+  stateCode: string;
+  name: string;
+  district: string;
+  /** The city buyers know it by, where several districts are one. */
+  city: string | null;
+};
 export type Pincode = {
   pincode: string;
   rtoCode: string;
@@ -339,6 +350,8 @@ export const ACTIVITY_ENTITIES = [
   "team_member",
   "dealer",
   "test_drive",
+  "market_review",
+  "purchase_report",
 ] as const;
 export type ActivityEntity = (typeof ACTIVITY_ENTITIES)[number];
 export type ActivityEntry = {

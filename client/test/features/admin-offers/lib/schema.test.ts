@@ -11,6 +11,9 @@ const valid: OfferValues = {
   source: "dealer_quote",
   waitingDays: "30",
   notes: "",
+  insuranceCover: "unknown" as const,
+  insuranceYears: "1",
+  insuranceAddOns: [],
   charges: [
     { code: "ex_showroom", amountRupees: "1525000" },
     { code: "road_tax", amountRupees: "259250" },

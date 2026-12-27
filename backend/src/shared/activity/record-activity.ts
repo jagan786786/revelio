@@ -28,6 +28,8 @@ export const ACTIVITY_ENTITIES = [
   "team_member",
   "dealer",
   "test_drive",
+  "market_review",
+  "purchase_report",
 ] as const;
 export type ActivityEntity = (typeof ACTIVITY_ENTITIES)[number];
 

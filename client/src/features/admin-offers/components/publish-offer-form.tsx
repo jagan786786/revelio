@@ -16,6 +16,7 @@ import {
   type QuoteRecord,
 } from "@/services/fairquote";
 import { usePublishOfferForm } from "../hooks/use-publish-offer-form";
+import { InsuranceFields } from "./insurance-fields";
 import { benefitLabel, chargeLabel, sourceLabel } from "../lib/schema";
 
 const chargeOptions = OFFER_CHARGE_CODES.map((code) => ({ value: code, label: chargeLabel[code] }));
@@ -192,6 +193,8 @@ export function PublishOfferForm({
               <Plus aria-hidden /> Add benefit
             </Button>
           </fieldset>
+
+          <InsuranceFields form={form} />
 
           <TextField control={control} name="notes" label="Notes (optional)" />
 

@@ -46,6 +46,7 @@ export function toOfferJson(offer: ShowroomOffer) {
     collectedOn: offer.collectedOn,
     charges: offer.charges.map((charge) => ({ code: charge.code, amountPaise: charge.amount })),
     benefits: offer.benefits.map(toBenefitJson),
+    insurance: offer.insurance,
   };
 }
 

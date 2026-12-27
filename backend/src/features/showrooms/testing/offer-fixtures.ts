@@ -78,6 +78,7 @@ export function offer(overrides: Partial<ShowroomOffer> = {}): ShowroomOffer {
     waitingDays: 14,
     source: "dealer_quote",
     collectedOn: TODAY,
+    insurance: null,
     charges: charges(),
     benefits: [],
     ...overrides,

@@ -7,7 +7,14 @@ export type Coverage = {
   /** Cars with a price today, and how many approved quotes buyers can see for each. */
   cars: { variantId: string; name: string; quotes: number }[];
 };
-export type Rto = { code: string; stateCode: string; name: string; district: string };
+export type Rto = {
+  code: string;
+  stateCode: string;
+  name: string;
+  district: string;
+  /** The city buyers know it by, where that is more than the district. */
+  city: string | null;
+};
 export type Pincode = {
   pincode: string;
   rtoCode: string;

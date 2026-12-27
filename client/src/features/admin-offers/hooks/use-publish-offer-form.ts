@@ -27,6 +27,9 @@ const blankOffer = (): OfferValues => ({
   collectedOn: todayInIndia(),
   source: "dealer_quote",
   waitingDays: "",
+  insuranceCover: "unknown",
+  insuranceYears: "1",
+  insuranceAddOns: [],
   notes: "",
   charges: REQUIRED_OFFER_CHARGES.map((code) => ({ code, amountRupees: "" })),
   benefits: [],
@@ -41,6 +44,9 @@ const valuesOf = (quote: QuoteRecord): OfferValues => ({
   collectedOn: quote.collectedOn,
   source: quote.source,
   waitingDays: quote.waitingDays === null ? "" : String(quote.waitingDays),
+  insuranceCover: quote.insurance?.cover ?? "unknown",
+  insuranceYears: String(quote.insurance?.years ?? 1),
+  insuranceAddOns: quote.insurance?.addOns ?? [],
   notes: quote.notes ?? "",
   reason: "",
   charges: quote.charges.map((c) => ({ code: c.code, amountRupees: String(c.amountRupees) })),
@@ -57,6 +63,14 @@ const quoteFields = (values: OfferValues) => ({
   collectedOn: values.collectedOn,
   source: values.source,
   waitingDays: values.waitingDays === "" ? null : Number(values.waitingDays),
+  insurance:
+    values.insuranceCover === "unknown"
+      ? null
+      : {
+          cover: values.insuranceCover,
+          years: Number(values.insuranceYears),
+          addOns: values.insuranceAddOns,
+        },
   notes: values.notes || null,
   charges: values.charges.map((c) => ({ code: c.code, amountRupees: Number(c.amountRupees) })),
   benefits: values.benefits.map((b) => ({

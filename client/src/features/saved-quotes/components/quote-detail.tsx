@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/select";
 import { routes } from "@/config/navigation";
 import { fairAmounts, ReportPrice } from "@/features/price-reports";
+import { ReportPurchaseLink } from "@/features/purchase-reports";
 import { formatDay, formatMoment } from "@/lib/dates";
 import { formatLakhRange, formatRupees } from "@/lib/format";
 import { boughtAs } from "@/lib/owner-type";
@@ -142,6 +143,9 @@ export function QuoteDetail({ id, version, onVersion, onClose }: QuoteDetailProp
                   </Button>
                 </>
               )}
+              <ReportPurchaseLink
+                quote={{ type: "saved_quote", quoteId: quote.id, version: quote.version }}
+              />
               <RemoveQuote quote={quote} onRemoved={onClose} />
             </div>
           </SectionCard>

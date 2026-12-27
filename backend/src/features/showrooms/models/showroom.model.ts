@@ -3,6 +3,7 @@
  * Plain data, no I/O. Money is integer paise.
  */
 import type { Benefit, Charge } from "../../../shared/domain/benefits.js";
+import type { InsuranceDetails } from "../../../shared/domain/insurance-package.js";
 import type { OwnerType, PaymentMode } from "../../../shared/domain/purchase.js";
 import type { Paise } from "../../../shared/utils/money.js";
 import type { IsoDate } from "../../../shared/utils/types.js";
@@ -43,6 +44,8 @@ export type ShowroomOffer = {
   collectedOn: IsoDate;
   charges: OfferCharge[];
   benefits: OfferBenefit[];
+  /** What its insurance covers; null = the quote doesn't say. */
+  insurance: InsuranceDetails | null;
 };
 
 /** For a quote made for `quotedFor`: the buyer pays this much more (or less) on this charge. */
@@ -171,6 +174,7 @@ export type NewShowroomOffer = {
   notes: string | null;
   charges: OfferCharge[];
   benefits: OfferBenefit[];
+  insurance: InsuranceDetails | null;
   createdBy: string;
 };
 

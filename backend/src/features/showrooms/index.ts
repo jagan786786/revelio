@@ -25,6 +25,8 @@ export type {
   OfferCharge,
   ShowroomContact,
 } from "./models/showroom.model.js";
+export { missingCharges } from "./engine/offer-evaluator.js";
+export { offerMarketSource } from "./repositories/offer-market-source.js";
 export { PostgresOfferRecordRepository } from "./repositories/offer-record.pg-repository.js";
 export { OfferEntryCheck } from "./services/offer-entry-check.js";
 export { OfferRecordService } from "./services/offer-record.service.js";

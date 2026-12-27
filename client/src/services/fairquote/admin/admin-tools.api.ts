@@ -68,6 +68,7 @@ export const toApiQuoteFields = (
   collectedOn: quote.collectedOn,
   source: quote.source,
   waitingDays: quote.waitingDays,
+  insurance: quote.insurance,
   notes: quote.notes,
   charges: quote.charges.map((c) => ({ code: c.code, amountPaise: toPaise(c.amountRupees) })),
   benefits: quote.benefits.map((b) => ({
@@ -198,6 +199,8 @@ export function createAdminToolsApi(request: ApiRequest) {
       put<CarChanges>(`/v1/admin/variants/${encodeURIComponent(id)}`, car),
     listAreas: () => request<Areas>("/v1/admin/areas"),
     addRto: (rto: Omit<Rto, "stateCode">) => request<Rto>("/v1/admin/rtos", rto),
+    updateRto: ({ code, name, district, city }: Omit<Rto, "stateCode">) =>
+      put<Rto>(`/v1/admin/rtos/${encodeURIComponent(code)}`, { name, district, city }),
     addPincode: (pincode: Pincode) => request<Pincode>("/v1/admin/pincodes", pincode),
     updatePincode: ({ pincode, ...area }: Pincode) =>
       put<Pincode>(`/v1/admin/pincodes/${pincode}`, area),

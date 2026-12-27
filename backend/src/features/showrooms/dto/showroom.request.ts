@@ -3,6 +3,7 @@
  */
 import { z } from "zod";
 import { NEARBY_RADIUS_KM } from "../../../shared/domain/nearby.js";
+import { insuranceDetails } from "../../../shared/domain/insurance-package.js";
 import { OWNER_TYPES, PAYMENT_MODES } from "../../../shared/domain/purchase.js";
 import { quotationFields, waitingDays } from "../../../shared/validation/quotation.js";
 import { OFFER_SOURCES, RANKINGS } from "../models/showroom.model.js";
@@ -38,6 +39,7 @@ const quoteFields = {
   source: z.enum(OFFER_SOURCES),
   collectedOn: isoDate,
   notes: z.string().trim().max(1000).nullable().default(null),
+  insurance: insuranceDetails,
   ...quotationFields,
 };
 /** Set after the admin has seen the "this looks wrong" warning. */

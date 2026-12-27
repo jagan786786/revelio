@@ -3,6 +3,8 @@ import { z } from "zod";
 import { chargeLabel } from "@/lib/charge-labels";
 import {
   BENEFIT_KINDS,
+  INSURANCE_ADD_ONS,
+  INSURANCE_COVERS,
   OFFER_CHARGE_CODES,
   OFFER_SOURCES,
   OWNER_TYPES,
@@ -33,6 +35,10 @@ export const offerSchema = z
     collectedOn: z.iso.date("Pick the date it was collected"),
     source: z.enum(OFFER_SOURCES),
     waitingDays: z.union([z.literal(""), z.string().regex(/^\d{1,3}$/, "Days, 0–730")]),
+    /** What the insurance covers: premiums only compare for the same cover. */
+    insuranceCover: z.enum(["unknown", ...INSURANCE_COVERS]),
+    insuranceYears: z.string().regex(/^[1-5]$/, "1 to 5 years"),
+    insuranceAddOns: z.array(z.enum(INSURANCE_ADD_ONS)),
     notes: z.string().trim().max(1000),
     /** Only when correcting a recorded quote (the form then asks for it). */
     reason: z.string().trim().min(3, "Say what was wrong").max(300).optional(),

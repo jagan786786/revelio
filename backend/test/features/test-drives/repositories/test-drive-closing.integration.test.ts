@@ -40,17 +40,30 @@ async function dealerWithBookings() {
 const SQL_HOLD_SLOT = "SELECT 1 FROM test_drive_slots WHERE id = $1 FOR UPDATE";
 const SQL_HOLD_BOOKING = "SELECT 1 FROM test_drives WHERE id = $1 FOR UPDATE";
 
+// So that the app's own messages, which may wait for the same row, aren't counted.
+const NAME = "closing-test";
+
 // Somebody else holds a row for a moment, so that the first one stops halfway, with what it has.
 it.each(["the buyer", "the dealer"] as const)(
   "a dealer leaves while a buyer moves their booking, %s first: no deadlock, and it is cancelled",
   async (first) => {
     const { api, free, earlier, moving, dealer } = await dealerWithBookings();
-    const pools = [1, 2].map(() => new Pool({ connectionString: api.url, max: 1 }));
+    // However this ends, or closing the database would wait for whoever still holds a row.
+    onTestFinished(async () => {
+      if (!released) other.release(true);
+      await Promise.all(pools.filter((pool) => !pool.ended).map((pool) => pool.end()));
+    });
+    let released = false;
+    const other: PoolClient = await api.pool.connect();
+    const pools = [1, 2].map(
+      () => new Pool({ connectionString: api.url, max: 1, application_name: NAME }),
+    );
     const [buyersPool, dealersPool] = pools as [Pool, Pool];
     const waiting = async (count: number) => {
       const sql = `SELECT 1 FROM pg_stat_activity
-                    WHERE datname = current_database() AND wait_event_type = 'Lock'`;
-      await expect.poll(async () => (await api.pool.query(sql)).rowCount).toBe(count);
+                    WHERE datname = current_database() AND wait_event_type = 'Lock'
+                      AND application_name = $1`;
+      await expect.poll(async () => (await api.pool.query(sql, [NAME])).rowCount).toBe(count);
     };
     const move = () =>
       new PostgresTestDriveRepository(buyersPool)
@@ -63,7 +76,6 @@ it.each(["the buyer", "the dealer"] as const)(
         dealer,
       );
 
-    const other: PoolClient = await api.pool.connect();
     await other.query("BEGIN");
     if (first === "the buyer") await other.query(SQL_HOLD_SLOT, [free]);
     else await other.query(SQL_HOLD_BOOKING, [earlier.id]);
@@ -75,6 +87,7 @@ it.each(["the buyer", "the dealer"] as const)(
     }
     await other.query("COMMIT");
     other.release();
+    released = true;
     const results = await Promise.all(running);
 
     const moved = results[order.indexOf(move)];

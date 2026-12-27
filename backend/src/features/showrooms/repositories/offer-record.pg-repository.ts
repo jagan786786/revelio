@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { withTransaction } from "../../../shared/database/transaction.js";
 import { AlreadyWithdrawnError, RecordNotFoundError } from "../../../shared/domain/admin-entry.js";
+import { announceMarketSource } from "../../../shared/domain/market-source.js";
 import { announceOffersChanged } from "../../../shared/domain/offers-changed.js";
 import { DomainError } from "../../../shared/errors/problem.js";
 import type { NewShowroomOffer, ReviewDecision, ShowroomOffer } from "../models/showroom.model.js";
@@ -62,13 +63,15 @@ const SQL_LOCK_VERSION = `
     FROM showroom_offers WHERE id = $1 FOR UPDATE`;
 
 const SQL_WITHDRAW = `
-  UPDATE showroom_offers SET withdrawn_at = now(), withdrawn_reason = $2 WHERE id = $1`;
+  UPDATE showroom_offers SET withdrawn_at = now(), withdrawn_reason = $2, version = version + 1
+   WHERE id = $1 RETURNING version`;
 
 const SQL_INSERT_CORRECTED = `
   INSERT INTO showroom_offers
     (showroom_id, variant_id, valid_during, waiting_days, source, collected_on, notes, created_by,
-     replaces_id, owner_type)
-  SELECT showroom_id, variant_id, valid_during, $2, $3::offer_source, $4::date, $5, $6, id, owner_type
+     replaces_id, owner_type, insurance_details)
+  SELECT showroom_id, variant_id, valid_during, $2, $3::offer_source, $4::date, $5, $6, id, owner_type,
+         $7::jsonb
     FROM showroom_offers WHERE id = $1
   RETURNING id`;
 
@@ -117,6 +120,7 @@ export class PostgresOfferRecordRepository implements OfferRecordRepository {
         correction.collectedOn,
         correction.notes,
         correction.createdBy,
+        correction.insurance,
       ]);
       const newId = rows[0]?.id;
       if (newId === undefined) throw new Error("INSERT … RETURNING returned no row");
@@ -213,7 +217,12 @@ async function takeAway(client: PoolClient, id: number, reason: string): Promise
   const version = rows[0];
   if (!version) throw new RecordNotFoundError("quote", id);
   if (version.withdrawn) throw new AlreadyWithdrawnError("quote");
-  await client.query(SQL_WITHDRAW, [id, reason]);
+  const withdrawn = await client.query<{ version: number }>(SQL_WITHDRAW, [id, reason]);
+  const now = withdrawn.rows[0]?.version;
+  if (now === undefined) throw new Error("the quote this transaction locked is missing");
+  await announceMarketSource(client, {
+    ...{ sourceType: "showroom_offer", sourceId: String(id), version: now },
+  });
   await announceOffersChanged(client, {
     showroomId: version.showroom_id,
     variantId: version.variant_id,

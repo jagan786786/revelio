@@ -103,6 +103,7 @@ describe("showrooms on real Postgres (migrated and seeded)", () => {
       notes: null,
       charges: [{ code: "ex_showroom", amount: rupees(15_25_000) }],
       benefits: [],
+      insurance: null,
       createdBy: "test",
     });
     try {
@@ -142,6 +143,7 @@ describe("showrooms on real Postgres (migrated and seeded)", () => {
         notes: null,
         charges: [{ code: "ex_showroom", amount: rupees(15_00_000) }],
         benefits: [],
+        insurance: null,
         createdBy: "test",
       }),
     ).rejects.toBeInstanceOf(VariantNotSoldHereError);
@@ -364,6 +366,7 @@ describe("showrooms on real Postgres (migrated and seeded)", () => {
           conditions: null,
         },
       ],
+      insurance: null,
       createdBy: "test",
     });
     await database.pool.query("UPDATE showroom_offers SET review = 'approved' WHERE id = $1", [id]);

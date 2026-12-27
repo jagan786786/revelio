@@ -102,6 +102,8 @@ backend/src/
 │   ├── saved-quotes/         a buyer's named quotes; every version kept as it was
 │   ├── quote-comparison/     POST /v1/quote-comparisons   engine/ (which may be ranked, and why not)
 │   ├── price-reports/        "this amount is wrong", the reference, and our answer
+│   ├── purchase-reports/     what a buyer paid, the evidence, review, taking it back
+│   ├── price-intelligence/   market figures   engine/ (median, months, coverage, unusual prices); reads its sources through ports
 │   ├── wishlist/             the shortlist, and who hears about a lower price
 │   ├── dealers/              verification, branches, people, a branch's numbers
 │   ├── inventory/            a branch's stock, and when it was last counted
@@ -294,9 +296,9 @@ client/src/
 │   ├── (app)/                    signed-in shell: sidebar, top bar, mobile nav
 │   │   ├── page.tsx              → features/dashboard
 │   │   ├── calculator/ compare/ quote-checker/ negotiation-pack/ settings/ how-we-calculate/
-│   │   ├── saved-quotes/ quote-comparison/ price-reports/ wishlist/ costs/ budget/
+│   │   ├── saved-quotes/ quote-comparison/ price-reports/ wishlist/ costs/ budget/ market/ purchases/
 │   │   ├── quote-requests/ test-drives/  dealer/ (home, requests, leads, appointments, inventory, team)
-│   │   ├── notifications/  admin/ (home, dealers, prices, offers, price-reports, enquiries, catalogue, areas, rules, team, activity)
+│   │   ├── notifications/  admin/ (home, dealers, prices, offers, price-reports, market, purchases, enquiries, catalogue, areas, rules, team, activity)
 │   └── (auth)/                   sign-in, sign-up, reset, sso-callback
 ├── features/
 │   ├── <feature>/
@@ -308,13 +310,14 @@ client/src/
 │   ├── negotiation-pack/  settings/  how-we-calculate/  enquiries/  notifications/  legal/
 │   ├── saved-quotes/  quote-comparison/  price-reports/  wishlist/  costs/ (loan, five years)  budget/
 │   ├── quote-requests/  test-drives/ (the buyer's side)  dealer-portal/ (everything under /dealer)
+│   ├── market/ (price trends)  purchase-reports/ (what I paid)
 │   └── admin-shell/ (shared by the admin pages)  admin-home/  admin-prices/  admin-offers/
-│       admin-enquiries/  admin-catalogue/  admin-areas/  admin-rules/  admin-team/  admin-activity/  admin-price-reports/  admin-dealers/
+│       admin-enquiries/  admin-catalogue/  admin-areas/  admin-rules/  admin-team/  admin-activity/  admin-price-reports/  admin-dealers/  admin-market/  admin-purchases/
 ├── services/fairquote/           data layer (import only from "@/services/fairquote")
 │   ├── pricing/                  pricing.api.ts, pricing.mapper.ts, pricing.service.ts, pricing.queries.ts, pricing.types.ts, index.ts
 │   ├── quote-audit/  showrooms/  enquiries/  account/  notifications/  catalogue/  admin/  price-checks/
 │   ├── saved-quotes/  quote-comparison/  price-reports/  wishlist/  costs/
-│   ├── dealers/  inventory/  quote-requests/  test-drives/
+│   ├── dealers/  inventory/  quote-requests/  test-drives/  market/  purchase-reports/
 │   ├── http/                     transport, bearer tokens, errors, currency helpers
 │   ├── config.ts  session.ts  live-api.ts  query-keys.ts  index.ts
 │   └── demo/                     demo-data.ts  demo-pricing.ts  telangana-rules.ts

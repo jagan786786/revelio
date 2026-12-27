@@ -27,6 +27,10 @@ describe("areas", () => {
     );
     const rto = { code: "TG-10", name: "Secunderabad", district: "Hyderabad" };
     expect((await admin("POST", "/rtos", rto)).body).toMatchObject({ stateCode: "TG" });
+    const { code, ...rest } = rto;
+    const inCity = await admin("PUT", `/rtos/${code}`, { ...rest, city: "Hyderabad" });
+    expect(inCity.body).toMatchObject({ code, city: "Hyderabad" });
+    expect((await admin("PUT", "/rtos/TG-99", rest)).status).toBeGreaterThanOrEqual(400);
     expect((await admin("POST", "/pincodes", { pincode: "500003", ...place })).status).toBe(201);
     expect((await api.call("user-token", "GET", price)).status).toBe(200);
   });

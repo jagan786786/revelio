@@ -18,6 +18,8 @@ const BUYER_PAGES = [
   "/budget",
   "/costs",
   "/price-reports",
+  "/market",
+  "/purchases",
   "/notifications",
   "/settings",
   "/dealer",
@@ -32,6 +34,8 @@ const STAFF_PAGES = [
   "/admin/enquiries",
   "/admin/dealers",
   "/admin/price-reports",
+  "/admin/market",
+  "/admin/purchases",
   "/admin/team",
   "/admin/activity",
 ];

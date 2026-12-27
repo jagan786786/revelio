@@ -64,6 +64,13 @@ const schema = z.object({
   QUOTE_OLD_AFTER_DAYS: z.coerce.number().int().min(1).max(365).default(15),
   QUOTE_HIDDEN_AFTER_DAYS: z.coerce.number().int().min(1).max(3_650).default(45),
 
+  // Market figures. A month is shown from this many independent showrooms on; a dealer's accuracy
+  // from this many matched purchases on. Below three, people could work out who is behind a figure.
+  MARKET_MIN_SHOWROOMS: z.coerce.number().int().min(5).max(100).default(5),
+  MARKET_MIN_PURCHASES: z.coerce.number().int().min(10).max(1_000).default(10),
+  // A price this many percent above or below the usual one goes to a reviewer.
+  MARKET_UNUSUAL_PERCENT: z.coerce.number().min(1).max(100).default(15),
+
   CORS_ALLOWED_ORIGINS: commaSeparated.pipe(z.array(z.url())),
   TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(60),
@@ -120,6 +127,8 @@ export type Config = {
   /** 0 = no cache. */
   fairPriceCacheTtlSeconds: number;
   quoteAge: { oldAfterDays: number; hiddenAfterDays: number };
+  /** How much evidence a public figure needs, and when a price looks odd. */
+  market: { minDealers: number; minMatchedPurchases: number; unusualBps: number };
   corsAllowedOrigins: string[];
   /** Empty = admin routes from any network. */
   adminAllowedCidrs: string[];
@@ -202,6 +211,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     quoteAge: {
       oldAfterDays: value.QUOTE_OLD_AFTER_DAYS,
       hiddenAfterDays: value.QUOTE_HIDDEN_AFTER_DAYS,
+    },
+    market: {
+      minDealers: value.MARKET_MIN_SHOWROOMS,
+      minMatchedPurchases: value.MARKET_MIN_PURCHASES,
+      unusualBps: Math.round(value.MARKET_UNUSUAL_PERCENT * 100),
     },
     corsAllowedOrigins: value.CORS_ALLOWED_ORIGINS,
     adminAllowedCidrs: value.ADMIN_ALLOWED_CIDRS,

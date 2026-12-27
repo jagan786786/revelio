@@ -38,6 +38,7 @@ export async function createIntegrationApp(
     blankOldEnquiries,
     finishClosedAccounts,
     lookAtUncheckedPrices,
+    reconcileMarket,
     settleRoleChanges,
     ...dependencies
   } = createContainer(config, logger);
@@ -67,6 +68,7 @@ export async function createIntegrationApp(
     blankOldEnquiries,
     finishClosedAccounts,
     lookAtUncheckedPrices,
+    reconcileMarket,
     pool: database.pool,
     url,
     /** Calls the API; the body comes back parsed, as the type the test says it is. */

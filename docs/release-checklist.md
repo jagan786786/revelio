@@ -22,6 +22,9 @@ else stays searchable and says that we don't cover it, without an amount.
    `NEXT_PUBLIC_BUSINESS_*` and `NEXT_PUBLIC_GRIEVANCE_*` values and build the app. Until then the pages
    and their links don't exist. Don't open to buyers without them: the app collects names and numbers.
 
+8. **Price trends**: check the city of each RTO on Areas, and add what the insurance covers to the quotes you have. The page
+   may stay empty for months: it needs five dealers.
+
 **Going back**: start the previous API and app; the database stays as it is. The previous API knows
 nothing of reviews and shows every current quote, approved or not, so withdraw the doubtful ones
 first. It also takes every quote for a first-car one: withdraw second-car and company quotes too. Metrics, reviews and alerts

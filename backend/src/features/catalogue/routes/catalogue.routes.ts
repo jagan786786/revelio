@@ -14,6 +14,7 @@
  *   PUT  /v1/admin/variants/:variantId     edit or hide a car
  *   GET  /v1/admin/areas                   states, RTOs and pincodes we cover
  *   POST /v1/admin/rtos                    add an RTO
+ *   PUT  /v1/admin/rtos/:code              rename it, or say which city it is in
  *   POST /v1/admin/pincodes                cover a new pincode
  *   PUT  /v1/admin/pincodes/:pincode       fix one
  *   POST /v1/admin/imports/{cars,showrooms,pincodes}   check or save many from a file
@@ -55,6 +56,7 @@ export function catalogueRoutes(
   app.put("/v1/admin/variants/:variantId", { config: WRITE }, controller.updateCar);
   app.get("/v1/admin/areas", { config: ADMIN }, controller.listAreas);
   app.post("/v1/admin/rtos", { config: WRITE }, controller.addRto);
+  app.put("/v1/admin/rtos/:code", { config: WRITE }, controller.replaceRto);
   app.post("/v1/admin/pincodes", { config: WRITE }, controller.addPincode);
   app.put("/v1/admin/pincodes/:pincode", { config: WRITE }, controller.replacePincode);
   for (const kind of IMPORT_KINDS) {

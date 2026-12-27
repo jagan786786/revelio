@@ -31,6 +31,7 @@
  *   PUT  /v1/admin/variants/:variantId   catalogue   admin: edit or hide a car
  *   GET  /v1/admin/areas                 catalogue   admin: states, RTOs and pincodes
  *   POST /v1/admin/rtos                  catalogue   admin: add an RTO
+ *   PUT  /v1/admin/rtos/:code            catalogue   admin: rename one, or set its city
  *   POST /v1/admin/pincodes              catalogue   admin: cover a new pincode
  *   PUT  /v1/admin/pincodes/:pincode     catalogue   admin: fix one
  *   GET  /v1/tax-rules                   tax-rules   today's tax rules for a state
@@ -88,6 +89,18 @@
  *   GET  /v1/price-reports               price-reports  mine, with their answers
  *   GET  /v1/admin/price-reports         price-reports  staff: all of them
  *   PATCH /v1/admin/price-reports/:reportId  price-reports  staff: look into it, or answer
+ *   POST /v1/purchase-reports            purchase-reports  what I paid, with my consent
+ *   GET  /v1/purchase-reports            purchase-reports  mine
+ *   GET  /v1/purchase-reports/showrooms  purchase-reports  who sells this car
+ *   POST /v1/purchase-reports/:reportId/withdraw  purchase-reports  take it back
+ *   GET  /v1/admin/purchase-reports      purchase-reports  reviewer: all, with their evidence
+ *   POST /v1/admin/purchase-reports/:reportId/decision  purchase-reports  reviewer: does it count?
+ *   GET  /v1/market/trends               price-intelligence  one figure, month by month
+ *   GET  /v1/market/cities               price-intelligence  where we have showrooms
+ *   GET  /v1/market/insurance            price-intelligence  premiums for the same cover
+ *   GET  /v1/market/dealer-accuracy      price-intelligence  final bills against accepted quotes
+ *   GET  /v1/admin/market/reviews        price-intelligence  reviewer: prices far from the others
+ *   POST /v1/admin/market/reviews/:reviewId/decision  price-intelligence  reviewer: does it count?
  *   GET  /v1/wishlist                    wishlist    my shortlisted cars
  *   GET  /v1/wishlist/:variantId         wishlist    is this car on it?
  *   PUT  /v1/wishlist/:variantId         wishlist    add or change one
@@ -175,6 +188,14 @@ import {
   type PriceReportDependencies,
 } from "./features/price-reports/index.js";
 import {
+  priceIntelligenceFeature,
+  type PriceIntelligenceDependencies,
+} from "./features/price-intelligence/index.js";
+import {
+  purchaseReportFeature,
+  type PurchaseReportDependencies,
+} from "./features/purchase-reports/index.js";
+import {
   quoteComparisonFeature,
   type QuoteComparisonDependencies,
 } from "./features/quote-comparison/index.js";
@@ -199,6 +220,8 @@ export type RouteDependencies = HealthDependencies &
   SavedQuoteDependencies &
   QuoteComparisonDependencies &
   PriceReportDependencies &
+  PurchaseReportDependencies &
+  PriceIntelligenceDependencies &
   WishlistDependencies &
   NotificationDependencies &
   ActivityDependencies &
@@ -226,6 +249,8 @@ const features = [
   savedQuoteFeature,
   quoteComparisonFeature,
   priceReportFeature,
+  purchaseReportFeature,
+  priceIntelligenceFeature,
   wishlistFeature,
   financeFeature,
   ownershipCostFeature,

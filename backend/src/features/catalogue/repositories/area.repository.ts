@@ -18,6 +18,8 @@ export interface AreaRepository {
   /** The covered pincode closest to a point; null when none is within `withinKm`. */
   findNearest(point: GeoPoint, withinKm: number): Promise<NearestPincode | null>;
   addRto(rto: Omit<Rto, "stateCode">, by: string): Promise<Rto>;
+  /** Its code stays: pincodes and tax rules hang on it. */
+  replaceRto(rto: Omit<Rto, "stateCode">, by: string): Promise<Rto>;
   addPincode(pincode: Pincode, by: string): Promise<Pincode>;
   replacePincode(pincode: Pincode, by: string): Promise<Pincode>;
 }

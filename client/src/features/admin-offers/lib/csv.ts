@@ -67,6 +67,8 @@ export function quotesFromCsv(text: string): ParsedFile<NewShowroomOffer> {
       collectedOn: csvDate(value("collected_on")),
       source: (value("source") || "dealer_quote") as OfferSource,
       waitingDays: value("waiting_days") === "" ? null : csvRupees(value("waiting_days")),
+      // What it covers is added in the form.
+      insurance: null,
       notes: value("notes") || null,
       charges: amounts
         .filter((name) => name !== DISCOUNT)

@@ -1,6 +1,10 @@
 import { paged } from "../http/paged";
 import { priceReports } from "../price-reports/price-reports.service";
 import type { ReportStatus } from "../price-reports/price-reports.types";
+import { market } from "../market/market.service";
+import type { MarketReviewStatus } from "../market/market.types";
+import { purchaseReports } from "../purchase-reports/purchase-reports.service";
+import type { PurchaseReportStatus } from "../purchase-reports/purchase-reports.types";
 import { listAdminShowrooms } from "../catalogue/catalogue.service";
 import { listInbox } from "../enquiries/enquiries.service";
 import { adminTools } from "./admin.service";
@@ -23,6 +27,8 @@ export const adminKeys = {
   rules: [...admin, "rules"] as const,
   team: [...admin, "team"] as const,
   priceReports: [...admin, "price-reports"] as const,
+  marketReviews: [...admin, "market-reviews"] as const,
+  purchases: [...admin, "purchases"] as const,
   activity: [...admin, "activity"] as const,
 };
 
@@ -89,3 +95,13 @@ export const staffReportsQuery = (status: ReportStatus | null) =>
     const { reports, nextAfter } = await priceReports().listReports(status, after);
     return { items: reports, nextAfter };
   });
+
+export const marketReviewsQuery = (status: MarketReviewStatus | null) =>
+  paged([...adminKeys.marketReviews, status], (after: string | null) =>
+    market().listMarketReviews(status, after),
+  );
+
+export const purchaseReviewsQuery = (status: PurchaseReportStatus | null) =>
+  paged([...adminKeys.purchases, status], (after: string | null) =>
+    purchaseReports().listPurchases(status, after),
+  );

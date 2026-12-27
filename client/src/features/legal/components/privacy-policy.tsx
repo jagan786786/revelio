@@ -31,6 +31,11 @@ export function PrivacyPolicy({ business }: { business: Business }) {
             and which one you chose. Test drives you book: your name, mobile number and the time.
           </li>
           <li>
+            What you paid for your car, only if you choose to share it: the amounts, dates, showroom
+            and which paper shows it. We check it and use it in our market figures without your
+            name. Take it back at any time and it no longer counts.
+          </li>
+          <li>
             If you sell cars through us: your business name, GSTIN, contact person and number, where
             your papers are, and who works at your branches.
           </li>

@@ -25,6 +25,7 @@ describe("loadConfig", () => {
       metricsToken: null,
       onCallEmails: [],
       quoteAge: { oldAfterDays: 15, hiddenAfterDays: 45 },
+      market: { minDealers: 5, minMatchedPurchases: 10, unusualBps: 1_500 },
       clerk: null,
     });
   });
@@ -47,6 +48,12 @@ describe("loadConfig", () => {
       jwtKey: undefined,
       authorizedParties: ["https://fairquote.in"],
     });
+  });
+
+  it("market figures need five dealers and ten purchases at least, whatever is set", () => {
+    expect(() => loadConfig({ ...minimal, MARKET_MIN_SHOWROOMS: "4" })).toThrow();
+    expect(() => loadConfig({ ...minimal, MARKET_MIN_PURCHASES: "9" })).toThrow();
+    expect(loadConfig({ ...minimal, MARKET_MIN_SHOWROOMS: "7" }).market.minDealers).toBe(7);
   });
 
   it("treats an empty Clerk key as admin routes switched off", () => {
