@@ -13,6 +13,7 @@ import type {
   HookHandlerDoneFunction,
 } from "fastify";
 import type { Config } from "../../config/env.js";
+import type { FastifyRateLimitStoreCtor } from "@fastify/rate-limit";
 import { httpErrors } from "../errors/http-errors.js";
 
 export type SecurityConfig = Pick<
@@ -63,7 +64,12 @@ export function isolateFromOtherSites(allowedOrigins: readonly string[]) {
   };
 }
 
-export async function registerSecurity(app: FastifyInstance, config: SecurityConfig) {
+/** `limitStore`: where requests are counted. null = in this process's memory. */
+export async function registerSecurity(
+  app: FastifyInstance,
+  config: SecurityConfig,
+  limitStore: FastifyRateLimitStoreCtor | null = null,
+) {
   app.addHook("onSend", async (request, reply) => {
     reply.header("x-request-id", request.id);
   });
@@ -94,7 +100,7 @@ export async function registerSecurity(app: FastifyInstance, config: SecurityCon
     maxAge: 7200,
   });
 
-  await registerRateLimits(app, config);
+  await registerRateLimits(app, config, limitStore);
 }
 
 /**
@@ -107,11 +113,16 @@ export async function registerSecurity(app: FastifyInstance, config: SecurityCon
  *    set on a route (`config.rateLimit`) are counted per caller in the same way. The id comes
  *    from a VERIFIED token, so nobody can invent ids to get more.
  *
- * In-memory and per instance. With more than one instance, move the store to Redis (the
- * plugin's `redis` option) so the limits are shared.
+ * Counted in this process's memory, or together with the other processes when REDIS_URL is set
+ * (shared/rate-limit).
  */
-async function registerRateLimits(app: FastifyInstance, config: SecurityConfig) {
+async function registerRateLimits(
+  app: FastifyInstance,
+  config: SecurityConfig,
+  limitStore: FastifyRateLimitStoreCtor | null,
+) {
   await app.register(rateLimit, {
+    ...(limitStore && { store: limitStore }),
     global: true,
     max: config.rateLimitPerMinute,
     timeWindow: "1 minute",

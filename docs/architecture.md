@@ -67,6 +67,7 @@ import each other.
 ```
 backend/src/
 ├── server.ts                 1. starts the process: config → database → container → app → listen
+├── worker.ts                 or: the background work alone (background.ts), without the API
 ├── container.ts              2. opens the Database + Clerk singletons, creates repositories and services
 ├── app.ts                    3. Fastify settings + plugins + routes
 ├── routes.ts                 4. THE list of every URL, and which feature owns it

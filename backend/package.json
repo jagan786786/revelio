@@ -11,6 +11,7 @@
     "dev": "tsx watch --env-file-if-exists=.env src/server.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
+    "start:worker": "node dist/worker.js",
     "db:migrate": "tsx --env-file-if-exists=.env src/shared/database/cli.ts migrate",
     "db:seed": "tsx --env-file-if-exists=.env src/shared/database/cli.ts seed",
     "db:backup": "tsx --env-file-if-exists=.env src/ops/cli.ts backup",
@@ -33,6 +34,7 @@
     "@fastify/helmet": "^13.2.1",
     "@fastify/rate-limit": "^11.3.0",
     "fastify": "^5.12.9",
+    "ioredis": "^5.11.1",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "zod": "^4.6.7"

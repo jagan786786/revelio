@@ -4,9 +4,11 @@
  * with fakes and call it in memory.
  */
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from "fastify";
+import type { FastifyRateLimitStoreCtor } from "@fastify/rate-limit";
 import { LOG_OPTIONS } from "./shared/logging/logger.js";
 import type { Config } from "./config/env.js";
 import { watchRequests } from "./shared/monitoring/watch-requests.js";
+import { healthFeature, type HealthDependencies } from "./features/health/index.js";
 import { registerRoutes, type RouteDependencies } from "./routes.js";
 import { registerErrorHandling } from "./shared/plugins/error-handler.js";
 import { registerSecurity, requestId } from "./shared/plugins/security.js";
@@ -14,6 +16,8 @@ import { registerAccessControl, type ClosedAccounts } from "./shared/security/ac
 import type { TokenVerifier } from "./shared/auth/token-verifier.js";
 
 export type AppDependencies = RouteDependencies & {
+  /** Where requests are counted. Absent or null: in this process's memory. */
+  limitStore?: FastifyRateLimitStoreCtor | null;
   /** Checks session tokens for routes that need a permission; null when Clerk isn't set up. */
   verifier: TokenVerifier | null;
   /** Rejects sign-in tokens of closed accounts (a token stays valid for up to a minute). */
@@ -32,14 +36,15 @@ export type AppDependencies = RouteDependencies & {
   logger?: boolean | FastifyBaseLogger;
 };
 
-export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> {
-  const { config } = deps;
+type ServerSettings = Pick<AppDependencies, "config" | "logger" | "metricsSource">;
 
+/** The server without any route: how requests are read, logged and measured. */
+function createServer({ config, logger, metricsSource }: ServerSettings): FastifyInstance {
   const logging =
-    deps.logger === false
+    logger === false
       ? { logger: false as const }
-      : typeof deps.logger === "object"
-        ? { loggerInstance: deps.logger }
+      : typeof logger === "object"
+        ? { loggerInstance: logger }
         : { logger: { level: config.logLevel, ...LOG_OPTIONS } };
 
   const app = Fastify({
@@ -59,8 +64,14 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     return503OnClosing: true,
   });
 
-  watchRequests(app, deps.metricsSource.metrics);
-  await registerSecurity(app, config);
+  watchRequests(app, metricsSource.metrics);
+  return app;
+}
+
+export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> {
+  const { config } = deps;
+  const app = createServer(deps);
+  await registerSecurity(app, config, deps.limitStore);
   registerErrorHandling(app);
   // Before the routes: it checks each route declares an access policy as it is added.
   registerAccessControl(app, {
@@ -70,5 +81,17 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   });
   registerRoutes(app, deps);
 
+  return app;
+}
+
+/** For a worker: is it alive, and its numbers. Nobody signs in here. */
+export async function buildWorkerApp(
+  deps: ServerSettings & HealthDependencies,
+): Promise<FastifyInstance> {
+  const app = createServer(deps);
+  await registerSecurity(app, deps.config);
+  registerErrorHandling(app);
+  registerAccessControl(app, { verifier: null, adminNetworks: [], closedAccounts: null });
+  healthFeature.register(app, deps);
   return app;
 }

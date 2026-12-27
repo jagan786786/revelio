@@ -143,8 +143,7 @@ Tests (under `backend/test/`): `features/notifications/services/delivery.integra
 
 ### Known limits (deliberate, documented)
 
-- **Rate limits are per process.** With N replicas a client gets up to N × the limit. Moving the
-  store to Redis (an option of `@fastify/rate-limit`) fixes it when it matters.
+- **Rate limits are per process** unless `REDIS_URL` is set (section 19).
 - **Undeliverable events stay stored.** After 20 failed tries (about 15 hours) an outbox event is left
   for a person: `SELECT * FROM outbox_events WHERE delivered_at IS NULL AND attempts >= 20`.
 - **Caches are per process.** After running the seed without a deploy, each process may serve old
@@ -381,6 +380,18 @@ worked in, the showroom as it is now stays the best we can say.
 | Rules nobody compared with the official text count as not ready                                               | Only a person can do that. The arithmetic being right says nothing about the rate                                                 |
 | Approving a dealer needs how it was checked, in the log only                                                  | The decision could not be explained a year later. A GSTIN's check digit finds typing errors, not lies                             |
 | One test tries every address with an id as somebody else, and fails when an address is missing from it        | A check for each feature leaves out the feature nobody thought of                                                                 |
+
+### 19. More than one process, when it is needed (December 2026)
+
+| Decision                                                                                        | Why                                                                                                                                               |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One process stays the default. Redis and the worker are switched on by a setting                | Nothing we measured asks for them yet, and each is one more thing that can break                                                                  |
+| Without Redis, a process counts by itself, and it has been counting all along                   | Letting everybody through would switch protection off for whoever can overload Redis; refusing everybody would make Redis a second way to be down |
+| Routes with a limit of their own count double meanwhile                                         | They write, or are expensive, and with two processes that is the same total as before                                                             |
+| After a failure Redis is left alone for 5 seconds                                               | Otherwise each request waits a quarter of a second in vain                                                                                        |
+| The worker is the same code with another entry point                                            | A second set of wiring would drift                                                                                                                |
+| A claim on a stored event is extended while it is worked on, and the number of the try names it | One that takes over 30 seconds was handed to a second process, and could write its error over that one's                                          |
+| Large repositories stay as they are (FQ-G08)                                                    | Size alone isn't a fault. Splitting them changes much and fixes nothing that anybody noticed. Split one when a change to it is hard               |
 
 ## Checklist for new backend code
 

@@ -21,6 +21,8 @@ export type OutboxDispatcherOptions = {
 };
 
 const DEFAULT_POLL_MS = 15_000;
+/** A claim holds 30 seconds at least; one that takes longer says so before that. */
+const KEEP_EVERY_MS = 10_000;
 
 export class OutboxDispatcher {
   private readonly handlers: ReadonlyMap<string, OutboxHandler>;
@@ -84,6 +86,18 @@ export class OutboxDispatcher {
     return this.stopped;
   }
 
+  private async keeping(event: ClaimedEvent, handle: OutboxHandler): Promise<void> {
+    const timer = setInterval(() => {
+      // Failing to say so is no reason to stop: another process may handle it too, which is safe.
+      void this.store.keep(event).catch(() => undefined);
+    }, KEEP_EVERY_MS);
+    try {
+      await handle(event.payload);
+    } finally {
+      clearInterval(timer);
+    }
+  }
+
   /** True when an event was taken (delivered or not), so there may be more. Never throws. */
   private async deliverNext(): Promise<boolean> {
     let event: ClaimedEvent | null = null;
@@ -92,7 +106,7 @@ export class OutboxDispatcher {
       if (!event) return false;
       const handler = this.handlers.get(event.kind);
       if (!handler) throw new Error(`no handler for outbox event "${event.kind}"`);
-      await handler(event.payload);
+      await this.keeping(event, handler);
       await this.store.markDelivered(event.id);
       this.onDelivered(event);
       return true;
@@ -100,7 +114,7 @@ export class OutboxDispatcher {
       this.onError(error, event && { id: event.id, kind: event.kind, attempts: event.attempts });
       if (!event) return false; // storage is down: the next poll tries again
       const reason = error instanceof Error ? error.message : String(error);
-      await this.store.markFailed(event.id, reason).catch(() => undefined);
+      await this.store.markFailed(event, reason).catch(() => undefined);
       return true;
     }
   }

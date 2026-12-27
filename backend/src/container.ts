@@ -31,6 +31,9 @@ import {
 import type { ClosedAccounts } from "./shared/security/access-control.js";
 import { Database } from "./shared/database/database.js";
 import { BrevoEmailSender } from "./shared/email/brevo-email-sender.js";
+import type { FastifyRateLimitStoreCtor } from "@fastify/rate-limit";
+import { RedisCounter } from "./shared/rate-limit/redis-counter.js";
+import { sharedLimits } from "./shared/rate-limit/shared-limits.js";
 import { OutboxDispatcher } from "./shared/outbox/outbox-dispatcher.js";
 import { PostgresOutboxStore } from "./shared/outbox/outbox.js";
 import { AlertMonitor } from "./shared/monitoring/alert-monitor.js";
@@ -38,6 +41,7 @@ import { Metrics } from "./shared/monitoring/metrics.js";
 import {
   APP_ERRORS,
   JOBS,
+  LIMIT_FALLBACKS,
   MARKET_CORRECTIONS,
   POOL_WAIT_SECONDS,
 } from "./shared/monitoring/names.js";
@@ -194,13 +198,25 @@ import {
   type LineAuditor,
 } from "./features/showrooms/index.js";
 
+export type ProcessOptions = {
+  /** What Postgres calls this process's connections. */
+  name?: string;
+  /** How often to look for stored events. The API is told of its own; a worker isn't. */
+  pollMs?: number;
+};
+
 export function createContainer(
   config: Config,
   logger: AppLogger,
+  { name = "fairquote-api", pollMs }: ProcessOptions = {},
 ): RouteDependencies & {
   verifier: TokenVerifier | null;
   closedAccounts: ClosedAccounts;
   outbox: OutboxDispatcher;
+  /** Where requests are counted; null = in each process. */
+  limitStore: FastifyRateLimitStoreCtor | null;
+  /** Ends the connections that aren't the database's. */
+  closeConnections: () => void;
   alerts: AlertMonitor;
   /** Writes the end of role changes that were cut off. */
   settleRoleChanges: () => Promise<number>;
@@ -217,10 +233,25 @@ export function createContainer(
   const database = Database.connect({
     connectionString: config.databaseUrl,
     max: config.databasePoolMax,
+    name,
     onWait: (seconds) => {
       metrics.observe(POOL_WAIT_SECONDS, "Time waiting for a database connection", seconds);
     },
   });
+  const counter = config.redisUrl
+    ? new RedisCounter(config.redisUrl, (error) => {
+        logger.warn({ err: error }, "Redis: connection failed; it is tried again");
+      })
+    : null;
+  const limitStore =
+    counter &&
+    sharedLimits({
+      counter,
+      onFallback: (error) => {
+        metrics.count(LIMIT_FALLBACKS, "Requests counted by this process alone");
+        if (error) logger.warn({ err: error }, "Redis didn't count a request; counting here");
+      },
+    });
   const clerk = config.clerk ? Clerk.init(config.clerk) : null;
   const clock = systemClock;
 
@@ -312,6 +343,7 @@ export function createContainer(
   // notifications. A failure is retried, and a repeat adds nothing (dedupe key).
   const outboxStore = new PostgresOutboxStore(database.pool);
   const outbox = new OutboxDispatcher(outboxStore, {
+    ...(pollMs === undefined ? {} : { pollMs }),
     handlers: {
       [DEALER_DECIDED]: async (payload) => {
         const event = dealerDecidedEvent.parse(payload);
@@ -412,6 +444,8 @@ export function createContainer(
       logger.warn({ err: error, event }, "delivering a stored event failed; it will be retried");
     },
   });
+  // The worker delivers, and finds events by itself: here wake() does nothing from now on.
+  if (!config.backgroundJobs) void outbox.stop();
   const deliverStoredEvents = () => {
     outbox.wake();
     return Promise.resolve();
@@ -545,6 +579,7 @@ export function createContainer(
   const alerts = new AlertMonitor({
     metrics,
     jobs: () => outboxStore.stats(),
+    sharedLimits: counter ? () => counter.ping() : undefined,
     notify: onCall.notify,
     onError: (error) => {
       logger.error({ err: error }, "an alert could not be sent; the next check tries again");
@@ -665,6 +700,10 @@ export function createContainer(
     verifier: clerk?.verifier ?? null,
     closedAccounts: personalData,
     outbox,
+    limitStore,
+    closeConnections: () => {
+      counter?.close();
+    },
     lookAtUncheckedPrices: () => wishlistService.lookAtUnchecked(),
     reconcileMarket: async () => {
       const found = await marketIngestion.reconcile();

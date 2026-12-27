@@ -24,7 +24,12 @@ class FakeStore implements OutboxStore {
     this.delivered.push(id);
     return Promise.resolve();
   }
-  markFailed(id: number, reason: string) {
+  readonly kept: number[] = [];
+  keep({ id }: { id: number }) {
+    this.kept.push(id);
+    return Promise.resolve();
+  }
+  markFailed({ id }: { id: number }, reason: string) {
     this.failed.push({ id, reason });
     return Promise.resolve();
   }

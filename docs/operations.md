@@ -42,16 +42,17 @@ line is JSON.
 Set `METRICS_TOKEN` and `GET /metrics` answers a request with `Authorization: Bearer <token>` in
 Prometheus's text format. Scrape each replica by itself; the numbers are per process.
 
-| Name                                                 | What                                                    |
-| ---------------------------------------------------- | ------------------------------------------------------- |
-| `fairquote_http_requests_total{method,route,status}` | Requests; `status="5xx"` are errors                     |
-| `fairquote_http_request_seconds`                     | How long they took (histogram)                          |
-| `fairquote_db_pool_wait_seconds`                     | How long queries waited for a database connection       |
-| `fairquote_db_pool_{connections,idle,waiting}`       | The pool right now                                      |
-| `fairquote_db_up`                                    | 1 if the database answers                               |
-| `fairquote_jobs_failed`                              | Notifications and alerts given up on after 20 tries     |
-| `fairquote_app_errors_total`                         | Pages that broke in a browser, as the app reported them |
-| `fairquote_oldest_pending_notification_seconds`      | How late the oldest undelivered one is                  |
+| Name                                                 | What                                                     |
+| ---------------------------------------------------- | -------------------------------------------------------- |
+| `fairquote_http_requests_total{method,route,status}` | Requests; `status="5xx"` are errors                      |
+| `fairquote_http_request_seconds`                     | How long they took (histogram)                           |
+| `fairquote_db_pool_wait_seconds`                     | How long queries waited for a database connection        |
+| `fairquote_db_pool_{connections,idle,waiting}`       | The pool right now                                       |
+| `fairquote_db_up`                                    | 1 if the database answers                                |
+| `fairquote_jobs_failed`                              | Notifications and alerts given up on after 20 tries      |
+| `fairquote_rate_limit_fallback_total`                | Requests counted by one process alone, for want of Redis |
+| `fairquote_app_errors_total`                         | Pages that broke in a browser, as the app reported them  |
+| `fairquote_oldest_pending_notification_seconds`      | How late the oldest undelivered one is                   |
 
 ### Alerts
 
@@ -62,15 +63,16 @@ by then, and "over" never comes before the problem; a restart forgets it, the lo
 keeps it from nobody else. After setting it, and whenever that person changes: `npm run alerts:test`, and
 check that it arrived.
 
-| Alert                  | When                                       | What to do                                                                                                                                                                        |
-| ---------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `database_down`        | It doesn't answer                          | Look at the host. The API recovers by itself once it is back                                                                                                                      |
-| `server_errors`        | 5 or more in a minute                      | Error lines in the log, by request id. Just released? Go back ([release-checklist.md](release-checklist.md))                                                                      |
-| `app_errors`           | 5 or more broken pages in an hour          | Log lines "a page broke in someone's browser": what, and on which page. Anyone can send these, so look before you act                                                             |
-| `slow_requests`        | Over 1 s for the slowest 5% (20+ requests) | Which route, in the metrics. Then the database's slow queries                                                                                                                     |
-| `database_connections` | Over 0.25 s wait for the slowest 5%        | Raise `DATABASE_POOL_MAX`, keeping replicas × that under Postgres's `max_connections`                                                                                             |
-| `late_notifications`   | The oldest is over 10 minutes late         | Usually the database, or Brevo (its daily limit, or an unknown server address). They go out by themselves afterwards                                                              |
-| `failed_jobs`          | Any given up on                            | `SELECT id, kind, last_error FROM outbox_events WHERE delivered_at IS NULL AND attempts >= 20`. Fix the cause, then `UPDATE … SET attempts = 0, next_attempt_at = now()` for them |
+| Alert                  | When                                         | What to do                                                                                                                                                                        |
+| ---------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `database_down`        | It doesn't answer                            | Look at the host. The API recovers by itself once it is back                                                                                                                      |
+| `server_errors`        | 5 or more in a minute                        | Error lines in the log, by request id. Just released? Go back ([release-checklist.md](release-checklist.md))                                                                      |
+| `app_errors`           | 5 or more broken pages in an hour            | Log lines "a page broke in someone's browser": what, and on which page. Anyone can send these, so look before you act                                                             |
+| `slow_requests`        | Over 1 s for the slowest 5% (20+ requests)   | Which route, in the metrics. Then the database's slow queries                                                                                                                     |
+| `database_connections` | Over 0.25 s wait for the slowest 5%          | Raise `DATABASE_POOL_MAX`, keeping replicas × that under Postgres's `max_connections`                                                                                             |
+| `shared_limits`        | Redis doesn't answer (only with `REDIS_URL`) | Look at Redis. Buyers notice nothing; the limits are looser until it is back, see "More than one process"                                                                         |
+| `late_notifications`   | The oldest is over 10 minutes late           | Usually the database, or Brevo (its daily limit, or an unknown server address). They go out by themselves afterwards                                                              |
+| `failed_jobs`          | Any given up on                              | `SELECT id, kind, last_error FROM outbox_events WHERE delivered_at IS NULL AND attempts >= 20`. Fix the cause, then `UPDATE … SET attempts = 0, next_attempt_at = now()` for them |
 
 ## How fast is it?
 
@@ -182,6 +184,33 @@ checks the address and number, and saves; then another confirms.
 - A new city: give its RTOs the same city name on Areas. Without one, each district counts as its own city.
 - Once a day the API compares the figures with their sources. `fairquote_market_corrections_total` in the metrics should stay at 0;
   if it rises, an event was lost or a row was changed by hand.
+
+## More than one process
+
+**Start with one.** One API process served about 390 requests a second on two cores that it shared with the
+database and the load generator, with the regular jobs running. Add these when the numbers ask for it.
+
+**A second API process** needs `REDIS_URL` on both, or a caller gets each limit twice. Counting is all Redis
+does here: nothing is lost if it is emptied. When it doesn't answer, a request waits a quarter of a second at
+most, then each process goes on with its own count and asks Redis again every 5 seconds. Until then a caller
+gets each limit once from each process, and half of it on routes with a limit of their own (writes, exports,
+budget search). There is an alert. Tried with two processes and a limit of 60: 60 of 80 requests
+answered together; with Redis stopped, no more than 60 from each; right again by itself.
+
+**A worker** (`npm run start:worker`, in Docker `node dist/worker.js`) takes over emails, notifications,
+market figures and the regular jobs. Set `BACKGROUND_JOBS=off` on the APIs only once it runs; for a while
+both may do the work, that is safe. If neither does, the alert `late_notifications` comes after 10 minutes,
+and months whose sources changed stay hidden. It has the same settings as the API and answers only
+`/healthz`, `/readyz` and `/metrics` on its `PORT`.
+
+- Connections: give it `DATABASE_POOL_MAX=4`. All API processes and workers together, plus 5 for backups and
+  yourself, must stay below Postgres's `max_connections`.
+- Stopping it is safe: it finishes the event in hand, and the rest wait in the database.
+- What it brings, measured on two cores while 10,800 quotes were taken in for the first time (20 s, 10
+  clients): the slowest 5% of buyers' requests took over 70 ms without that job, 73 ms with it in the API, and
+  82 ms with it in a worker **on the same machine**, where it simply got more done (1,375 quotes instead of
+  564). So it helps once it has a machine of its own, not before. Without load the first time took 63 s
+  for all of them, and each day after that 39 s.
 
 ## Releasing with more than one API process
 

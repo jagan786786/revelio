@@ -19,6 +19,7 @@ function setUp() {
     failed: 0,
     oldestDueAt: null as Date | null,
     databaseUp: true,
+    redisUp: true,
     emailUp: true,
     /** The one alert that can't be sent. */
     stuck: "",
@@ -30,6 +31,8 @@ function setUp() {
       state.databaseUp
         ? Promise.resolve({ failed: state.failed, oldestDueAt: state.oldestDueAt })
         : Promise.reject(new Error("ECONNREFUSED")),
+    sharedLimits: () =>
+      state.redisUp ? Promise.resolve() : Promise.reject(new Error("no answer")),
     notify: (alert) => {
       if (!state.emailUp || alert.name === state.stuck || state.failNext-- > 0)
         return Promise.reject(new Error("no email"));
@@ -54,6 +57,14 @@ function setUp() {
 }
 
 describe("AlertMonitor", () => {
+  it("says when requests aren't counted together any more, and when they are again", async () => {
+    const { state, nextMinute } = setUp();
+    state.redisUp = false;
+    expect(await nextMinute()).toEqual(["shared_limits firing"]);
+    state.redisUp = true;
+    expect(await nextMinute()).toEqual(["shared_limits resolved"]);
+  });
+
   it("says nothing while all is well", async () => {
     const { nextMinute, requests } = setUp();
     requests(500, 0.02);

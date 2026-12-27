@@ -82,6 +82,15 @@ const schema = z.object({
   CORS_ALLOWED_ORIGINS: commaSeparated.pipe(z.array(z.url())),
   TRUSTED_PROXY_HOPS: unsetIsUndefined(z.coerce.number().int().min(0).max(5)),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(60),
+  // Optional: several API processes count requests together. Unset = each counts its own.
+  REDIS_URL: optionalSecret.pipe(
+    z
+      .string()
+      .regex(/^rediss?:\/\/\S+$/, "must be redis://… or rediss://…")
+      .optional(),
+  ),
+  // "off": this API delivers no stored events and runs no regular jobs; worker.ts does.
+  BACKGROUND_JOBS: z.enum(["on", "off"]).default("on"),
   RATE_LIMIT_PER_IP_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(600),
 
   // Days a CLOSED enquiry keeps the buyer's name, number and message. 0 = for ever.
@@ -151,6 +160,10 @@ export type Config = {
   rateLimitPerMinute: number;
   /** Everyone behind one IP address together: flood protection, so set it well above that. */
   rateLimitPerIpPerMinute: number;
+  /** Where processes count requests together; null = each its own. */
+  redisUrl: string | null;
+  /** false: another process (worker.ts) delivers events and runs the regular jobs. */
+  backgroundJobs: boolean;
   /** Nobody approves what they entered themselves. */
   secondPerson: boolean;
   /** `null`: no emails are sent; everything is still in the app. */
@@ -244,6 +257,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     trustedProxyHops: value.TRUSTED_PROXY_HOPS ?? 0,
     rateLimitPerMinute: value.RATE_LIMIT_PER_MINUTE,
     rateLimitPerIpPerMinute: value.RATE_LIMIT_PER_IP_PER_MINUTE,
+    redisUrl: value.REDIS_URL ?? null,
+    backgroundJobs: value.BACKGROUND_JOBS === "on",
     secondPerson: value.SECOND_PERSON === "required",
     email:
       apiKey && from

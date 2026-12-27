@@ -11,6 +11,8 @@ pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
 
 export type DatabaseOptions = {
   connectionString: string;
+  /** What Postgres shows these connections as. */
+  name?: string;
   /** Upper bound on connections this process opens. */
   max?: number;
   /**
@@ -29,6 +31,7 @@ export const DEFAULT_POOL_MAX = 10;
 export function createPool({
   connectionString,
   max = DEFAULT_POOL_MAX,
+  name = "fairquote-api",
   onIdleClientError = () => undefined,
   onWait,
 }: DatabaseOptions): pg.Pool {
@@ -39,7 +42,7 @@ export function createPool({
     idleTimeoutMillis: 30_000,
     // A runaway query fails instead of holding a connection forever.
     statement_timeout: 5_000,
-    application_name: "fairquote-api",
+    application_name: name,
   });
   pool.on("error", onIdleClientError);
   if (onWait) timeConnect(pool, onWait);
