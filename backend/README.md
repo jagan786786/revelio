@@ -49,6 +49,8 @@ npm run dev                 # http://localhost:8080, reloads on change
 | `npm run db:backup`         | A dump, and a description of what it holds            |
 | `npm run db:verify-restore` | Restore it into an empty database and compare         |
 | `npm run alerts:test`       | Send the on-call owner a test alert                   |
+| `npm run db:coverage`       | What has no price, which rules nobody checked         |
+| `npm run smoke:test`        | Right after a release: does it work, is it closed     |
 | `npm run load:test`         | Play buyers against a copy, and print the p95         |
 
 ## API

@@ -13,19 +13,40 @@ const LABEL = {
 } as const;
 export type Choice = keyof typeof LABEL;
 
-/** Approving is one press; anything against a dealer asks why, because they read it. */
+/** Approving asks how it was checked, for the log; anything against a dealer why: they read it. */
 export function DecisionButtons<T extends Choice>({
   name,
   options,
   pending,
+  howToCheck,
   onDecide,
 }: {
   name: string;
   options: readonly T[];
   pending: boolean;
-  onDecide: (decision: T, reason: string | null) => void;
+  /** How an approver can know: shown in the empty box. */
+  howToCheck: string;
+  onDecide: (decision: T, reason: string | null, checked: string | null) => void;
 }) {
   const [asking, setAsking] = useState<T | null>(null);
+  if (asking === "approved") {
+    return (
+      <ReasonPrompt
+        question={`${name} gets buyers’ enquiries, with names and numbers.`}
+        label="How did you check it?"
+        placeholder={howToCheck}
+        minLength={10}
+        harmless
+        confirmLabel={LABEL.approved}
+        pending={pending}
+        onConfirm={(checked) => {
+          onDecide(asking, null, checked);
+          setAsking(null);
+        }}
+        onCancel={() => setAsking(null)}
+      />
+    );
+  }
   if (asking) {
     return (
       <ReasonPrompt
@@ -33,7 +54,7 @@ export function DecisionButtons<T extends Choice>({
         confirmLabel={LABEL[asking]}
         pending={pending}
         onConfirm={(reason) => {
-          onDecide(asking, reason);
+          onDecide(asking, reason, null);
           setAsking(null);
         }}
         onCancel={() => setAsking(null)}
@@ -49,7 +70,7 @@ export function DecisionButtons<T extends Choice>({
           variant={option === "approved" ? "default" : "outline"}
           disabled={pending}
           aria-label={`${LABEL[option]} ${name}`}
-          onClick={() => (option === "approved" ? onDecide(option, null) : setAsking(option))}
+          onClick={() => setAsking(option)}
         >
           {LABEL[option]}
         </Button>

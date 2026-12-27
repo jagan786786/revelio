@@ -145,8 +145,9 @@ try {
   await app.listen({ host: config.host, port: config.port });
   outbox.start();
   alerts.start();
-  if (config.env === "production" && config.onCallEmails.length === 0) {
-    app.log.warn("ON_CALL_EMAILS is not set: nobody is told when the API is in trouble");
+  if (config.missingForProduction.length > 0) {
+    const { missingForProduction: missing } = config;
+    app.log.warn({ missing }, "ALLOW_INCOMPLETE_SETUP: not ready for real buyers");
   }
   if (config.env === "production" && !config.secondPerson) {
     app.log.warn("SECOND_PERSON is off: people can approve what they entered themselves");

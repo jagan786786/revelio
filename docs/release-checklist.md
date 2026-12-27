@@ -12,8 +12,15 @@ else stays searchable and says that we don't cover it, without an amount.
 3. **API** (every process), then **app** ([operations.md](operations.md#releasing-with-more-than-one-api-process)). The app's build needs `NEXT_PUBLIC_FAIRQUOTE_API_URL`; without it the
    build stops. Between the two, buyers' pages keep working; admins can't add tax rules or confirm
    price files until they reload the new app.
-4. **Set** `METRICS_TOKEN` and `ON_CALL_EMAILS` on the API, then run `npm run alerts:test` and see
+   Then `npm run smoke:test -- <the API's address>`: it reads only, and ends with an error if something is
+   wrong. Do all of this on **staging** first (its own database and Clerk instance), then for real.
+4. **Set** what the API needs. In production it doesn't start without its keys, addresses,
+   `METRICS_TOKEN`, `ON_CALL_EMAILS`, `TRUSTED_PROXY_HOPS` and `ENQUIRY_KEEP_DAYS`, and says which one is
+   missing ([data-retention.md](data-retention.md) for the last). Then run `npm run alerts:test` and see
    it arrive.
+   Then `npm run db:coverage`: every car, RTO, buyer and payment has a price today and on each day of the
+   next 90 on which a rule or price changes, and each rule was checked by a person. It lists what is
+   missing and what ends soon.
 5. **Review**: after migration 0014 no showroom quote is shown to buyers until a reviewer has
    approved it. Admin home → "Quotes to review".
 6. **Two people**: an editor and an admin, or two admins, or `SECOND_PERSON=off` for now

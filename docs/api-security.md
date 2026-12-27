@@ -140,6 +140,8 @@ comparison: a public quote is entered and reviewed separately.
 for good; the next dealer of that showroom never sees it. Choosing a price needs consent. It is stored with the version chosen and the
 enquiry it makes, in one transaction. Lists show no numbers; each look at one is a line in the
 activity log with who and when. The evidence of an application is returned to `dealers:verify` only.
+The check digit of a GSTIN must be right. Approving a dealer or a showroom needs a line on how it was
+checked; the activity log keeps it with the person and the time.
 Invitation codes are kept as hashes, and work once, for 7 days.
 
 ## In the browser
@@ -161,6 +163,10 @@ code and that a forbidden statement fails. (The app still wipes its own browser 
 sign-out: that protects a shared computer and deletes nothing on the server.)
 
 ## Personal data (DPDP)
+
+What is kept for how long: [data-retention.md](data-retention.md). That nobody reaches another person's
+data is tried on every address with an id, as another buyer, another dealer and staff
+(`backend/test/http/other-people.integration.test.ts`); a new address without such a try fails the build.
 
 - **Consent:** `POST /v1/enquiries` needs `consent: true` (the buyer ticks a box naming the
   showroom); the time is stored as `consented_at`, and the admin inbox won't pass on an
@@ -268,3 +274,14 @@ the rate limits keep that slow, and nothing private is public.
 | `RATE_LIMIT_PER_IP_PER_MINUTE` | Requests per minute from one IP address in total                                             |
 | `METRICS_TOKEN`                | Turns `GET /metrics` on, and is the only thing that opens it                                 |
 | `CLERK_AUTHORIZED_PARTIES`     | Origins whose session tokens the API accepts                                                 |
+| `ALLOW_INCOMPLETE_SETUP`       | `yes` starts a production API whose settings are incomplete. Never with real buyers          |
+
+In production the API refuses to start without the settings that keep it safe and watched
+(`backend/src/config/production.ts`).
+
+## In the repository
+
+CI looks for known holes in the packages we ship and for secrets in every commit, also each Monday.
+Dependabot proposes updates (`.github/dependabot.yml`). Actions are named by commit. Three things are
+switches on GitHub, which only the owner can turn on: `main` accepts pull requests with passing checks
+only, Dependabot alerts, and secret scanning with push protection.

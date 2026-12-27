@@ -372,6 +372,16 @@ in the CSV upload of quotes: those are added in the form.
 invoice number, both stay approved: the comparison is made on approval. For reviews from before 0026 that were never
 worked in, the showroom as it is now stays the best we can say.
 
+### 18. Before real buyers (December 2026)
+
+| Decision                                                                                                      | Why                                                                                                                               |
+| ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| A production API without its safety settings doesn't start; one variable overrides that, loudly               | A warning in a log is read by nobody. Each of these has a default that is quietly wrong with real buyers                          |
+| "What can we price?" is a command that asks the price service itself, for each day on which something changes | A second set of rules for "complete" would drift from the first. A rule that ends on 31 December is a gap on 1 January, not today |
+| Rules nobody compared with the official text count as not ready                                               | Only a person can do that. The arithmetic being right says nothing about the rate                                                 |
+| Approving a dealer needs how it was checked, in the log only                                                  | The decision could not be explained a year later. A GSTIN's check digit finds typing errors, not lies                             |
+| One test tries every address with an id as somebody else, and fails when an address is missing from it        | A check for each feature leaves out the feature nobody thought of                                                                 |
+
 ## Checklist for new backend code
 
 Ask these before opening a PR:

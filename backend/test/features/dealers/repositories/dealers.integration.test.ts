@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   application,
+  CHECKED,
   approvedDealer,
   joinBranch,
   postOnce,
@@ -53,7 +54,9 @@ describe("verifying a dealer", () => {
     expect((await decide(path, { decision: "rejected", version: 1 })).status).toBe(400);
     const reject = { decision: "rejected", version: 1, reason: "The GSTIN is another firm's" };
     expect((await decide(path, reject)).status).toBe(204);
-    expect((await decide(path, { decision: "approved", version: 1 })).status).toBe(409);
+    expect(
+      (await decide(path, { decision: "approved", version: 1, checked: CHECKED })).status,
+    ).toBe(409);
     expect((await workspace("user-token")).dealership).toMatchObject({
       status: "rejected",
       reason: "The GSTIN is another firm's",
@@ -68,6 +71,37 @@ describe("verifying a dealer", () => {
     });
   });
 
+  it("a mistyped GSTIN is refused, and nobody is approved without saying how it was checked", async () => {
+    const body = { ...application("Typo Motors"), gstin: "36ABCDE1234F1Z5" };
+    const typo = await postOnce(api, "reviewer-token", "/v1/dealer-applications", body);
+    expect(typo.status).toBe(400);
+    const { id } = (
+      await postOnce<{ id: string }>(
+        ...([
+          api,
+          "reviewer-token",
+          "/v1/dealer-applications",
+          application("Good Motors"),
+        ] as const),
+      )
+    ).body;
+    const path = `dealer-applications/${id}`;
+    for (const checked of [undefined, "ok"]) {
+      expect((await decide(path, { decision: "approved", version: 1, checked })).status).toBe(400);
+    }
+    expect(
+      (await decide(path, { decision: "approved", version: 1, checked: CHECKED })).status,
+    ).toBe(204);
+    const { rows } = await api.pool.query(
+      `SELECT created_by, details FROM admin_activity
+        WHERE action = 'dealer.approved' AND entity_id = $1`,
+      [id],
+    );
+    expect(rows).toEqual([{ created_by: "user_admin", details: { checked: CHECKED } }]);
+    // What was checked is ours; the dealer doesn't read it.
+    expect(JSON.stringify(await workspace("reviewer-token"))).not.toContain(CHECKED);
+  });
+
   it("nobody decides about their own", async () => {
     const mine = await postOnce<{ id: string }>(
       api,
@@ -76,7 +110,9 @@ describe("verifying a dealer", () => {
       application("Admin Motors"),
     );
     const path = `dealer-applications/${mine.body.id}`;
-    expect(await decide(path, { decision: "approved", version: 1 })).toMatchObject({
+    expect(
+      await decide(path, { decision: "approved", version: 1, checked: CHECKED }),
+    ).toMatchObject({
       status: 403,
       body: { code: "own_application" },
     });
@@ -103,7 +139,9 @@ describe("verifying a dealer", () => {
     const told = await api.call("editor-token", "GET", "/v1/notifications");
     expect(JSON.stringify(told.body)).toContain("Complaints from buyers");
 
-    expect((await decide(path, { decision: "approved", version: 3 })).status).toBe(204);
+    expect(
+      (await decide(path, { decision: "approved", version: 3, checked: CHECKED })).status,
+    ).toBe(204);
     expect((await api.call("editor-token", "GET", stock)).status).toBe(200);
   });
 });
@@ -171,7 +209,9 @@ it("a dealer who closes their account frees the showroom for another, who gets n
   });
   expect(asked.status).toBe(201);
   const path = `dealer-branches/${asked.body.id}`;
-  expect((await decide(path, { decision: "approved", version: 1 })).status).toBe(204);
+  expect((await decide(path, { decision: "approved", version: 1, checked: CHECKED })).status).toBe(
+    204,
+  );
 
   const branch = asked.body.id;
   expect((await leadsOf("editor-token", branch)).body.data).toEqual([]);

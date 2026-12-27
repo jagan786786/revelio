@@ -1,0 +1,16 @@
+# Updates arrive as pull requests, so CI judges them like any other change. Small ones together.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories: [/backend, /client]
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+  - package-ecosystem: docker
+    directory: /backend
+    schedule: { interval: monthly }

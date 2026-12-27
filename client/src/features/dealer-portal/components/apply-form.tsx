@@ -40,7 +40,7 @@ export function ApplyForm() {
           noValidate
         >
           <TextField control={control} name="businessName" label="Registered business name" />
-          <TextField control={control} name="gstin" label="GSTIN" placeholder="36ABCDE1234F1Z5" />
+          <TextField control={control} name="gstin" label="GSTIN" placeholder="36ABCDE1234F1Z1" />
           <TextField control={control} name="contactName" label="Who should we talk to?" />
           <TextField control={control} name="contactPhone" label="Their number" type="tel" />
           <TextField

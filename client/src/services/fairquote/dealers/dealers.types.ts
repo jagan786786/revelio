@@ -98,5 +98,7 @@ export type DealerApplication = Omit<Dealership, "branches"> & {
 export type DealerDecision<T extends string> = {
   decision: T;
   reason: string | null;
+  /** Approving: how you checked it, for the activity log. */
+  checked: string | null;
   version: number;
 };

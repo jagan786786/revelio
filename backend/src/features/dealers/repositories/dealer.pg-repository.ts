@@ -488,13 +488,17 @@ function recordDecision(
   client: PoolClient,
   dealerId: string,
   showroomId: string | null,
-  { decision, reason, by }: Decision<DealerDecision>,
+  { decision, reason, checked, by }: Decision<DealerDecision>,
 ): Promise<number> {
   return recordActivity(client, {
     by,
     action: showroomId ? `dealer.branch_${decision}` : `dealer.${decision}`,
     entity: "dealer",
     entityId: dealerId,
-    details: { ...(showroomId && { showroomId }), ...(reason && { reason }) },
+    details: {
+      ...(showroomId && { showroomId }),
+      ...(reason && { reason }),
+      ...(checked && { checked }),
+    },
   });
 }

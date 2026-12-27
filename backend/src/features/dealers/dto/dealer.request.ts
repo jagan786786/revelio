@@ -1,9 +1,9 @@
 /** DTO (in): what valid dealer requests look like. */
 import { z } from "zod";
 import { isoDate, showroomId } from "../../../shared/validation/fields.js";
+import { isGstin } from "../engine/gstin.js";
 import { BRANCH_DECISIONS, DEALER_DECISIONS, DEALER_STATUSES } from "../models/dealer.model.js";
 
-const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/;
 const personName = z.string().trim().min(2).max(80);
 const evidenceRef = z.string().trim().min(3).max(500);
 const reason = z.string().trim().min(3).max(300).nullable().default(null);
@@ -11,7 +11,11 @@ const reason = z.string().trim().min(3).max(300).nullable().default(null);
 /** POST /v1/dealer-applications */
 export const applicationBody = z.strictObject({
   businessName: z.string().trim().min(2).max(120),
-  gstin: z.string().trim().toUpperCase().regex(GSTIN, "must be a 15-character GSTIN"),
+  gstin: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine(isGstin, "isn't a GSTIN: check it for a typing mistake"),
   contactName: personName,
   /** A mobile or an office line. */
   contactPhone: z
@@ -60,15 +64,22 @@ export const applicationParams = z.object({ dealerId: z.uuid("must be an applica
 const version = z.number().int().positive();
 const needsReason = (body: { decision: string; reason: string | null }) =>
   body.decision === "approved" || body.reason !== null;
+/** Whoever approves says what they looked at: the activity log keeps it. */
+const checked = z.string().trim().min(10).max(300).nullable().default(null);
+const needsCheck = (body: { decision: string; checked: string | null }) =>
+  (body.decision === "approved") === (body.checked !== null);
+const CHECKED = { path: ["checked"], error: "when approving, and only then: how you checked it" };
 const REASON = { path: ["reason"], error: "say why: the dealer reads it" };
 /** POST /v1/admin/dealer-applications/:dealerId/decision */
 export const dealerDecisionBody = z
-  .strictObject({ decision: z.enum(DEALER_DECISIONS), reason, version })
-  .refine(needsReason, REASON);
+  .strictObject({ decision: z.enum(DEALER_DECISIONS), reason, checked, version })
+  .refine(needsReason, REASON)
+  .refine(needsCheck, CHECKED);
 /** POST /v1/admin/dealer-branches/:branchId/decision */
 export const branchDecisionBody = z
-  .strictObject({ decision: z.enum(BRANCH_DECISIONS), reason, version })
-  .refine(needsReason, REASON);
+  .strictObject({ decision: z.enum(BRANCH_DECISIONS), reason, checked, version })
+  .refine(needsReason, REASON)
+  .refine(needsCheck, CHECKED);
 
 /** The stored events, checked when they are read back. */
 export const dealerDecidedEvent = z.object({

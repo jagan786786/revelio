@@ -24,7 +24,7 @@ RESTORE_DATABASE_URL=… npm run db:verify-restore -- fairquote-2026-12-24.dump
 - `db:verify-restore` ends with an error and says what differs if the copy isn't the backup. A
   backup nobody has restored is a guess.
 - The file holds buyers' names and numbers: encrypt it, limit who can read it, and delete old
-  copies on the same schedule as `ENQUIRY_KEEP_DAYS`. Drop the restored database afterwards.
+  copies on the schedule you decided ([data-retention.md](data-retention.md)). Drop the restored database afterwards.
 
 ## Watching the API
 
@@ -138,7 +138,9 @@ today's prices.
 A new application waits on Admin, Dealers. It is not announced by email, so look there every day.
 
 1. Read the papers: is the GSTIN theirs (search it on the GST portal), and does the dealership agreement
-   name them? Approve, or reject and say why: they read it, and may apply again.
+   name them? Approve and write down how you checked (which page, which paper, whom you rang), or reject
+   and say why: they read that, and may apply again. How it was checked is only in the activity log,
+   with your name and the time. Write no private details of the person there.
 2. They then ask for their showrooms, one by one, each with its own proof. Ring the showroom on the
    number we have. Approving gives them the enquiries of that showroom, with names and numbers.
 3. Something wrong later: "Suspend" stops the dealer and all their people at once. "End" takes one

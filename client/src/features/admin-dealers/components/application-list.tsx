@@ -88,7 +88,10 @@ function Application({ application }: { application: DealerApplication }) {
                 ? ["approved"]
                 : []
         }
-        onDecide={(decision, reason) => decide.mutate({ decision, reason, version })}
+        howToCheck="GSTIN active on the GST portal, agreement names them"
+        onDecide={(decision, reason, checked) =>
+          decide.mutate({ decision, reason, checked, version })
+        }
       />
       {branches.length > 0 && (
         <ul className="space-y-3 border-l-2 pl-4">
@@ -130,10 +133,11 @@ function Branch({
           options={
             status === "pending" ? ["approved", "rejected"] : status === "approved" ? ["ended"] : []
           }
-          onDecide={(decision, reason) =>
+          howToCheck="Agreement seen, rang the showroom on the number we have"
+          onDecide={(decision, reason, checked) =>
             decide.mutate({
               decision: decision === "approved" ? "approved" : "rejected",
-              reason,
+              ...{ reason, checked },
               version,
             })
           }
