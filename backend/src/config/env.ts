@@ -7,6 +7,22 @@ import { z } from "zod";
 import { INCOMPLETE_ALLOWED, missingForProduction } from "./production.js";
 import type { Sender } from "../shared/email/brevo-email-sender.js";
 
+/**
+ * A site as browsers name it: they send "https://app.in", never "https://App.in:443/". It is compared
+ * letter by letter, so the slash of a copied address would have locked our own app out.
+ */
+const origin = z.string().transform((text, context) => {
+  const url = URL.canParse(text) ? new URL(text) : null;
+  const isSite =
+    url !== null &&
+    /^https?:$/.test(url.protocol) &&
+    !url.hostname.includes("*") &&
+    `${url.pathname}${url.search}${url.hash}${url.username}` === "/";
+  if (isSite) return url.origin;
+  context.addIssue(`must be a site like https://app.example.com, without a path: "${text}"`);
+  return z.NEVER;
+});
+
 const commaSeparated = z
   .string()
   .default("")
@@ -79,7 +95,7 @@ const schema = z.object({
   // A price this many percent above or below the usual one goes to a reviewer.
   MARKET_UNUSUAL_PERCENT: z.coerce.number().min(1).max(100).default(15),
 
-  CORS_ALLOWED_ORIGINS: commaSeparated.pipe(z.array(z.url())),
+  CORS_ALLOWED_ORIGINS: commaSeparated.pipe(z.array(origin)),
   TRUSTED_PROXY_HOPS: unsetIsUndefined(z.coerce.number().int().min(0).max(5)),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(60),
   // Optional: several API processes count requests together. Unset = each counts its own.
@@ -134,7 +150,7 @@ const schema = z.object({
     z.string().startsWith("sk_", "must be a Clerk secret key (sk_…)").optional(),
   ),
   CLERK_JWT_KEY: optionalSecret,
-  CLERK_AUTHORIZED_PARTIES: commaSeparated.pipe(z.array(z.url())),
+  CLERK_AUTHORIZED_PARTIES: commaSeparated.pipe(z.array(origin)),
 });
 
 export type Config = {

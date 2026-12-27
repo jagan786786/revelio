@@ -34,21 +34,28 @@ export const lockMarketSource = ({ sourceType, sourceId }: MarketSourceRef, clie
 const SQL_STALE = `
   UPDATE market_observations SET is_stale = true
    WHERE source_type = $1 AND source_id = $2 AND is_current AND (source_version < $3 OR $4)`;
-/** `day`: when it was quoted or bought. The dealer had asked for the showroom by then: certain. */
-const originSql = (
-  type: MarketSourceType,
-  table: string,
-  day: string,
-  agreedWith = "NULL::uuid",
-) => `
+// A correction is the same quote: where and whose it was is already written down with an earlier version.
+const SQL_INHERIT = `
+  WITH RECURSIVE versions AS (
+    SELECT id, replaces_id, 0 AS back FROM showroom_offers WHERE id = $1::bigint
+    UNION ALL
+    SELECT o.id, o.replaces_id, v.back + 1 FROM showroom_offers o JOIN versions v ON o.id = v.replaces_id
+  )
   INSERT INTO market_origins (source_type, source_id, rto_code, dealer_id, dealer_certain)
-  SELECT '${type}', x.id::text, p.rto_code, coalesce(a.dealer_id, b.dealer_id),
-         a.dealer_id IS NOT NULL
-           OR coalesce((b.created_at AT TIME ZONE 'Asia/Kolkata')::date <= ${day}, false)
-    FROM ${table} x
+  SELECT m.source_type, $1::text, m.rto_code, m.dealer_id, m.dealer_certain
+    FROM versions v JOIN market_origins m
+      ON m.source_type = 'showroom_offer' AND m.source_id = v.id::text
+   ORDER BY v.back LIMIT 1
+  ON CONFLICT (source_type, source_id) DO NOTHING`;
+/** `day`: when it was quoted or bought. The dealer had asked for the showroom by then: certain. */
+const hadIt = (day: string) =>
+  `coalesce((b.created_at AT TIME ZONE 'Asia/Kolkata')::date <= ${day}, false)`;
+const SQL_OFFER_ORIGIN = `
+  INSERT INTO market_origins (source_type, source_id, rto_code, dealer_id, dealer_certain)
+  SELECT 'showroom_offer', x.id::text, p.rto_code, b.dealer_id, ${hadIt("x.collected_on")}
+    FROM showroom_offers x
     JOIN showrooms s ON s.id = x.showroom_id
     JOIN pincodes p ON p.pincode = s.pincode
-    CROSS JOIN LATERAL (SELECT ${agreedWith} AS dealer_id) a
     LEFT JOIN (dealer_branches b JOIN dealers d ON d.id = b.dealer_id AND d.deleted_at IS NULL)
       ON b.showroom_id = x.showroom_id AND b.status = 'approved'
    WHERE x.id::text = $1
@@ -58,20 +65,32 @@ const acceptedFrom = (x: string) => `(SELECT c.dealer_id FROM quote_requests q
     JOIN request_branches t ON t.id = q.selected_id
     JOIN dealer_branches c ON c.id = t.branch_id WHERE q.id = ${x}.request_id)`;
 /**
- * SQL, for a purchase `x`: the dealer who sold the car and wrote the invoice. As it was accepted, else as
- * recorded when it was reviewed. Never reviewed, or nobody known then: whoever has the showroom now.
+ * SQL, for a purchase `x`: the dealer who sold the car and wrote the invoice. What its approval decided;
+ * before that, as it was accepted or first recorded. Nobody known by then: whoever has the showroom now.
  */
-export const sellerSql = (x: string) => `coalesce(${acceptedFrom(x)},
+export const sellerSql = (x: string) => `coalesce(${x}.seller_dealer_id, ${acceptedFrom(x)},
     (SELECT o.dealer_id FROM market_origins o
       WHERE o.source_type = 'purchase_report' AND o.source_id = ${x}.id::text),
-    (SELECT b.dealer_id FROM dealer_branches b
-      WHERE b.showroom_id = ${x}.showroom_id AND b.status = 'approved'))`;
-const SQL_ORIGIN: Readonly<Record<MarketSourceType, string>> = {
-  showroom_offer: originSql("showroom_offer", "showroom_offers", "x.collected_on"),
-  purchase_report: originSql(
-    ...(["purchase_report", "purchase_reports", "coalesce(x.invoice_date, x.bought_on)"] as const),
-    acceptedFrom("x"),
-  ),
+    (SELECT b.dealer_id FROM dealer_branches b JOIN dealers d ON d.id = b.dealer_id
+      WHERE b.showroom_id = ${x}.showroom_id AND b.status = 'approved' AND d.deleted_at IS NULL))`;
+// The seller of its approval, not a second look: the showroom may have changed hands in between.
+const SQL_PURCHASE_ORIGIN = `
+  INSERT INTO market_origins (source_type, source_id, rto_code, dealer_id, dealer_certain)
+  SELECT 'purchase_report', x.id::text, p.rto_code, a.dealer_id,
+         a.dealer_id IS NOT NULL
+           AND (a.dealer_id = ${acceptedFrom("x")} IS TRUE
+                OR EXISTS (SELECT 1 FROM dealer_branches b
+                            WHERE b.showroom_id = x.showroom_id AND b.dealer_id = a.dealer_id
+                              AND ${hadIt("coalesce(x.invoice_date, x.bought_on)")}))
+    FROM purchase_reports x
+    JOIN showrooms s ON s.id = x.showroom_id
+    JOIN pincodes p ON p.pincode = s.pincode
+    CROSS JOIN LATERAL (SELECT ${sellerSql("x")} AS dealer_id) a
+   WHERE x.id::text = $1
+  ON CONFLICT (source_type, source_id) DO NOTHING`;
+const SQL_ORIGIN: Readonly<Record<MarketSourceType, readonly string[]>> = {
+  showroom_offer: [SQL_INHERIT, SQL_OFFER_ORIGIN],
+  purchase_report: [SQL_PURCHASE_ORIGIN],
 };
 
 /**
@@ -87,7 +106,7 @@ export async function announceMarketSource(
 ): Promise<void> {
   await lockMarketSource({ sourceType, sourceId }, client);
   await client.query(SQL_STALE, [sourceType, sourceId, version, sameVersion]);
-  await client.query(SQL_ORIGIN[sourceType], [sourceId]);
+  for (const sql of SQL_ORIGIN[sourceType]) await client.query(sql, [sourceId]);
   await addToOutbox(client, {
     kind: MARKET_SOURCE_CHANGED,
     payload: { eventId: randomUUID(), sourceType, sourceId, version },

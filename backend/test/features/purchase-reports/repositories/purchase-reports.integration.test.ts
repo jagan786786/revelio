@@ -275,6 +275,42 @@ describe("which purchase it was", () => {
     expect((await approve(await at("metro-motors"))).body.code).toBe("invoice_counted");
   });
 
+  it("who wrote an invoice is decided once, and the database itself refuses it twice", async () => {
+    const { branches, dealerId } = await approvedDealer(api, "editor-token", [
+      ...["deccan-auto", "metro-motors"],
+    ]);
+    const { id } = (await send(purchase(await saveQuote()))).body;
+    expect((await decide(id, "approved", "admin-token", 1, { invoiceNo: "D-11" })).status).toBe(
+      204,
+    );
+    const ended = await api.call(
+      ...([
+        "admin-token",
+        "POST",
+        `/v1/admin/dealer-branches/${branches[0] ?? ""}/decision`,
+      ] as const),
+      { decision: "rejected", version: 2, reason: "sold to another dealer" },
+    );
+    expect(ended.status).toBe(204);
+    const { rows } = await api.pool.query(
+      `SELECT r.seller_dealer_id, o.dealer_id FROM purchase_reports r
+         JOIN market_origins o ON o.source_id = r.id::text`,
+    );
+    expect(rows).toEqual([{ seller_dealer_id: dealerId, dealer_id: dealerId }]);
+
+    // Past the comparison altogether: the index holds, over the dealer's other showroom.
+    const other = (await send(purchase(await saveQuote(), { showroomId: "metro-motors" }))).body.id;
+    await expect(
+      api.pool.query(
+        `UPDATE purchase_reports x
+            SET status = 'approved', invoice_key = y.invoice_key, invoice_date = y.invoice_date,
+                seller_dealer_id = y.seller_dealer_id, reviewed_by = 'x', reviewed_at = now()
+           FROM purchase_reports y WHERE x.id = $1 AND y.id = $2`,
+        [other, id],
+      ),
+    ).rejects.toMatchObject({ constraint: "purchase_reports_invoice_once_a_dealer_idx" });
+  });
+
   it("two reviewers at once can't count one invoice twice", async () => {
     const ids = [
       (await send(purchase(await saveQuote()))).body.id,

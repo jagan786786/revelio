@@ -27,10 +27,15 @@ const SQL_RECEIPT = `
   INSERT INTO market_event_receipts (event_id, source_type, source_id) VALUES ($1, $2, $3)
   ON CONFLICT (event_id) DO NOTHING`;
 
-const SQL_WINDOW = `${SQL_COUNTED}
+// What has changed since it was worked in says nothing about what is usual.
+const SQL_WINDOW = `${SQL_COUNTED} AND NOT o.is_stale
      AND o.city = $1 AND o.variant_id = $2
      AND o.observed_on >= $3::date AND o.observed_on < $4::date`;
 const SQL_ONE = `${SQL_COUNTED} AND o.source_type = $1 AND o.source_id = $2 AND o.source_version = $3`;
+// Behind their source, whatever became of the event that said so.
+const SQL_STALE = `
+  SELECT source_type AS "sourceType", source_id AS "sourceId" FROM market_observations
+   WHERE is_current AND is_stale ORDER BY source_type, source_id`;
 const SQL_FLAGGED = `
   SELECT source_id FROM market_reviews WHERE source_type = $1 AND source_id = ANY ($2::text[])`;
 const SQL_FLAG = `
@@ -129,6 +134,10 @@ export class PostgresObservationRepository implements ObservationRepository {
 
   listSources(sourceType: MarketSourceType, after: string | null, limit: number) {
     return this.sources[sourceType].list(this.pool, after, limit);
+  }
+
+  async listStale(): Promise<MarketSourceRef[]> {
+    return (await this.pool.query<MarketSourceRef>(SQL_STALE)).rows;
   }
 
   /** One read for the whole month; only what looks unusual is then looked at under its lock. */

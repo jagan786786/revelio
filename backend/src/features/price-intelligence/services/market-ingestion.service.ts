@@ -58,6 +58,11 @@ export class MarketIngestionService {
         if (ids.length < PAGE) break;
       }
     }
+    // Also one that waits for a reviewer again: it isn't among those that were decided on.
+    for (const [n, source] of (await this.observations.listStale()).entries()) {
+      if (n % PAGE === 0) await this.observations.stillReconciling(run);
+      if ((await this.record(source, null)) === "recorded") missed += 1;
+    }
     let drifted = 0;
     const { showroomIds, rtoCodes } = await this.observations.listRelabels();
     for (const id of showroomIds) drifted += await this.observations.linkShowroom(id);
