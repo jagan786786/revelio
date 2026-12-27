@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { IndianRupee, MapPin } from "lucide-react";
+import { IndianRupee, MapPin, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQueryState } from "nuqs";
@@ -12,7 +12,7 @@ import { InfoNote } from "@/components/shared/info-note";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { navItemFor, routes } from "@/config/navigation";
-import { PINCODE_PATTERN, placeQuery } from "@/services/fairquote";
+import { PINCODE_PATTERN, placeQuery, variantsQuery } from "@/services/fairquote";
 import { usePlace } from "../hooks/use-place";
 import { needsPlace, needsPrices } from "../lib/pages";
 import { PricedStates } from "./priced-states";
@@ -59,10 +59,27 @@ function WherePriced({
 }) {
   // A link can be about another place than their own.
   const [linked] = useQueryState("pincode");
+  const catalogue = useQuery(variantsQuery());
   const { data: place } = useQuery(
     placeQuery(linked && PINCODE_PATTERN.test(linked) ? linked : pincode),
   );
-  if (place?.carsPriced !== 0) return children;
+  if (place?.carsPriced !== 0) {
+    // Without the cars there is nothing to ask a price for: the page would wait for ever.
+    if (!needsPrices(pathname) || !catalogue.isError) return children;
+    return (
+      <>
+        <PageHeader title={navItemFor(pathname)?.label ?? "Prices"} />
+        <div role="alert">
+          <EmptyState
+            icon={RefreshCw}
+            title="Prices didn’t load"
+            description={catalogue.error.message}
+            action={<Button onClick={() => void catalogue.refetch()}>Try again</Button>}
+          />
+        </div>
+      </>
+    );
+  }
   if (!needsPrices(pathname)) {
     return (
       <>

@@ -25,7 +25,7 @@ const kondapur = place({
 });
 
 const state = vi.hoisted(() => ({ path: "/calculator", pincode: null as string | null }));
-const api = vi.hoisted(() => ({ search: vi.fn(), nearest: vi.fn(), save: vi.fn() }));
+const api = vi.hoisted(() => ({ search: vi.fn(), nearest: vi.fn(), save: vi.fn(), cars: vi.fn() }));
 vi.mock("next/navigation", () => ({ usePathname: () => state.path }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/features/account", () => ({
@@ -44,6 +44,7 @@ vi.mock("@/features/account", () => ({
 vi.mock("@/services/fairquote", () => ({
   PINCODE_PATTERN: /^\d{6}$/,
   findNearestPlace: api.nearest,
+  variantsQuery: () => ({ queryKey: ["variants"], queryFn: api.cars, retry: false }),
   statesQuery: () => ({
     queryKey: ["states"],
     queryFn: () => [
@@ -84,7 +85,10 @@ const located = (latitude: number, longitude: number) =>
     },
   });
 
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  api.cars.mockResolvedValue([]);
+});
 
 describe("before a place is chosen", () => {
   it("a page about buying asks for it, and nothing else does", () => {
@@ -159,4 +163,11 @@ describe("in a state without prices", () => {
     await waitFor(() => expect(screen.getByText("the page")).toBeInTheDocument());
     expect(screen.queryByText(/No prices in/)).not.toBeInTheDocument();
   });
+});
+
+it("says so when the cars don't load, instead of waiting for ever, and tries again", async () => {
+  api.cars.mockRejectedValueOnce(new Error("Check your connection."));
+  open("/compare", "500084");
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(screen.getByText("the page")).toBeInTheDocument());
 });
