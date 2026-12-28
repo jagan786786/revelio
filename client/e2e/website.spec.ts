@@ -127,66 +127,200 @@ test("staff fill in what buyers compare, and buyers see it", async ({ page, open
   await expect(page.getByText("From: Brochure, December 2026")).toBeVisible();
 });
 
-/** A picture of this size, as a file somebody chooses. */
-const picture = async (page: Page, width: number, height: number) => {
-  const data = await page.evaluate(
-    ([w, h]) => {
-      const canvas = document.createElement("canvas");
-      [canvas.width, canvas.height] = [w, h];
-      const paper = canvas.getContext("2d")!;
-      const sky = paper.createLinearGradient(0, 0, 0, h);
-      sky.addColorStop(0, "#9db8d8");
-      sky.addColorStop(1, "#4a5a48");
-      paper.fillStyle = sky;
-      paper.fillRect(0, 0, w, h);
-      return canvas.toDataURL("image/png").split(",")[1]!;
-    },
-    [width, height] as const,
+/** Pictures of this size, each with its number on it, as files somebody chooses. */
+const pictures = async (page: Page, count: number, width: number, height: number) => {
+  const all = await page.evaluate(
+    ([n, w, h]) =>
+      Array.from({ length: n }, (_, at) => {
+        const canvas = document.createElement("canvas");
+        [canvas.width, canvas.height] = [w, h];
+        const paper = canvas.getContext("2d")!;
+        paper.fillStyle = `hsl(${String((at * 360) / n)} 45% 45%)`;
+        paper.fillRect(0, 0, w, h);
+        paper.fillStyle = "#fff";
+        paper.font = `bold ${String(h / 2)}px sans-serif`;
+        paper.fillText(String(at + 1), w / 3, h / 1.5);
+        return canvas.toDataURL("image/png").split(",")[1]!;
+      }),
+    [count, width, height] as const,
   );
-  return { name: "thar.png", mimeType: "image/png", buffer: Buffer.from(data, "base64") };
+  return all.map((data, at) => ({
+    ...{ name: `photo ${String(at + 1)}.png`, mimeType: "image/png" },
+    buffer: Buffer.from(data, "base64"),
+  }));
 };
 
-test("staff add a real photo with its licence, buyers see it with its author, and it can go", async ({
+/** Two seconds of film that goes once through all colours, as a phone would record a walk. */
+const video = async (page: Page) => {
+  const data = await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [960, 540];
+    const paper = canvas.getContext("2d")!;
+    const recorder = new MediaRecorder(canvas.captureStream(25), { mimeType: "video/webm" });
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (event) => chunks.push(event.data);
+    const stopped = new Promise((done) => (recorder.onstop = done));
+    recorder.start();
+    const began = performance.now();
+    await new Promise<void>((done) => {
+      const draw = () => {
+        const part = (performance.now() - began) / 2000;
+        paper.fillStyle = `hsl(${String(part * 360)} 80% 50%)`;
+        paper.fillRect(0, 0, 960, 540);
+        if (part < 1) setTimeout(draw, 40);
+        else done();
+      };
+      draw();
+    });
+    recorder.stop();
+    await stopped;
+    const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
+    return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
+  });
+  return { name: "walk.webm", mimeType: "video/webm", buffer: Buffer.from(data, "base64") };
+};
+
+test("staff add photos and a 360° view, buyers look at all of the car, and photos can go", async ({
   page,
   openAs,
 }) => {
+  test.setTimeout(90_000);
   const admin = await openAs("admin");
   await admin.goto("/admin/catalogue");
-  const thar = admin.getByRole("listitem").filter({ hasText: "Mahindra Thar LX 4WD AT" });
+  const thar = admin.getByRole("listitem").filter({ hasText: "Mahindra Thar LX 4WD AT" }).first();
   await thar.getByRole("button", { name: "Edit" }).click();
-  const form = thar.getByRole("form", { name: "Photo of the Mahindra Thar" });
-  const file = form.getByLabel("Choose a photo");
-  await file.setInputFiles(await picture(admin, 300, 200));
+  const photos = thar.getByRole("region", { name: "Photos of the Mahindra Thar" });
+  const form = photos.getByRole("form", { name: "Add photos of the Mahindra Thar" });
+  const choose = form.getByLabel("Choose photos");
+  await choose.setInputFiles(await pictures(admin, 1, 300, 200));
   await expect(form.getByRole("alert")).toContainText("too small");
-  await file.setInputFiles(await picture(admin, 2400, 1500));
-  await expect(form.getByRole("img", { name: "The new photo of the Mahindra Thar" })).toBeVisible();
+  await choose.setInputFiles(await pictures(admin, 3, 2400, 1500));
+  await expect(form.getByRole("img", { name: "New photo 3" })).toBeVisible();
+  await expect(form.getByLabel("What new photo 1 shows")).toHaveValue("front");
+  await form.getByLabel("What new photo 3 shows").selectOption("Wheels");
 
   // Nothing is saved without whose it is, where it is from, and a look at the car.
-  await form.getByRole("button", { name: "Save photo" }).click();
+  await form.getByLabel("Why we may show it").click();
+  await admin.getByRole("option", { name: /CC BY-SA 4.0/ }).click();
+  await form.getByRole("button", { name: "Save photos" }).click();
   await expect(form.getByText(/Their name is shown/)).toBeVisible();
   await expect(form.getByText(/The page the photo and its licence are on/)).toBeVisible();
   await expect(form.getByText(/Look first/)).toBeVisible();
   await form.getByLabel("Who took it").fill("A. Photographer");
   await form.getByLabel("Its page").fill("https://commons.wikimedia.org/wiki/File:Thar.jpg");
   await form.getByLabel(/sold in India today/).check();
-  await form.getByRole("button", { name: "Save photo" }).click();
-  await expect(admin.getByText("Every Mahindra Thar shows this photo now.")).toBeVisible();
+  await form.getByRole("button", { name: "Save photos" }).click();
+  await expect(admin.getByText("3 photos added to every Mahindra Thar.")).toBeVisible();
+
+  await form.getByRole("radio", { name: "Interior", exact: true }).click();
+  await form.getByLabel("Choose photos").setInputFiles(await pictures(admin, 2, 1600, 1000));
+  await expect(form.getByLabel("What new photo 2 shows")).toHaveValue("steering");
+  await form.getByLabel(/sold in India today/).check();
+  await form.getByRole("button", { name: "Save photos" }).click();
+  await expect(admin.getByText("2 photos added to every Mahindra Thar.")).toBeVisible();
+
+  // A 360° view from a film, and one from photos.
+  await form.getByRole("radio", { name: "360° exterior" }).click();
+  await form.getByLabel("Choose a video or photos").setInputFiles(await video(admin));
+  await expect(form.getByRole("slider")).toHaveAttribute("max", "23", { timeout: 30_000 });
+  await form.getByLabel(/sold in India today/).check();
+  await form.getByRole("button", { name: "Save the 360° view" }).click();
+  await expect(admin.getByText("The Mahindra Thar can be turned now.")).toBeVisible();
+  await form.getByRole("radio", { name: "360° interior" }).click();
+  await form
+    .getByLabel("Choose a video or photos")
+    .setInputFiles(await pictures(admin, 12, 1600, 1000));
+  await expect(form.getByRole("slider")).toHaveAttribute("max", "11");
+  await form.getByLabel(/sold in India today/).check();
+  await form.getByRole("button", { name: "Save the 360° view" }).click();
+  await expect(photos.getByRole("heading", { name: "360° interior" })).toBeVisible();
 
   await page.goto("/cars/thar-lx-4wd-at");
-  const photo = page.getByRole("img", { name: "Mahindra Thar" });
-  await expect(photo).toBeVisible();
+  const gallery = page.getByRole("region", { name: "Photos of the Mahindra Thar" });
+  const front = gallery.getByRole("img", { name: "Mahindra Thar: Front" });
   // Loaded, and made smaller on the way.
   await expect
-    .poll(() => photo.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]))
+    .poll(() => front.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]))
     .toEqual([1280, 800]);
-  await expect(page.getByRole("link", { name: "A. Photographer" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "CC BY-SA 4.0" })).toBeVisible();
+  await expect(gallery.getByRole("link", { name: "A. Photographer" })).toBeVisible();
+  await expect(gallery.getByRole("link", { name: "CC BY-SA 4.0" })).toBeVisible();
+  await gallery.getByRole("button", { name: "Next photo" }).click();
+  await expect(gallery.getByText("2 of 3")).toBeVisible();
+  await gallery.getByRole("button", { name: /^Show Wheels/ }).click();
+  await expect(gallery.getByText("3 of 3")).toBeVisible();
+
+  // On the full screen it goes on where it was, and the keyboard leads back.
+  await gallery.getByRole("button", { name: "Show on the full screen" }).click();
+  const large = page.getByRole("dialog");
+  await expect(large.getByText("3 of 3")).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(large.getByText("2 of 3")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(large).toBeHidden();
+
+  await gallery.getByRole("button", { name: /^Interior/ }).click();
+  await expect(gallery.getByRole("img", { name: "Mahindra Thar: Dashboard" })).toBeVisible();
+  await gallery.getByRole("button", { name: "360° exterior" }).click();
+  await expect(gallery.getByText("Drag to turn")).toBeVisible();
+  const slider = gallery.getByRole("slider");
+  await expect(slider).toHaveValue("0");
+  const car = (await gallery
+    .getByRole("img", { name: "Mahindra Thar, exterior" })
+    .locator("..")
+    .boundingBox())!;
+  const middle = car.y + car.height / 2;
+  await page.mouse.move(car.x + car.width * 0.75, middle);
+  await page.mouse.down();
+  await page.mouse.move(car.x + car.width * 0.25, middle, { steps: 8 });
+  await page.mouse.up();
+  // Half across is half round.
+  await expect(slider).toHaveValue("12");
+  await slider.press("ArrowRight");
+  await expect(slider).toHaveValue("13");
+
   await page.goto("/cars");
   await expect(page.getByText("Photo: A. Photographer, CC BY-SA 4.0")).toBeVisible();
 
-  await form.getByRole("button", { name: "Take this photo down" }).click();
-  await expect(form.getByRole("button", { name: "Take this photo down" })).toBeHidden();
+  // Taken down, they are gone for buyers.
+  const down = photos.getByRole("button", { name: "Take down" });
+  for (let left = await down.count(); left > 0; left -= 1) {
+    await down.first().click();
+    await expect(down).toHaveCount(left - 1);
+  }
   await page.reload();
   await expect(page.getByRole("link", { name: /Thar/ })).toBeVisible();
   await expect(page.getByText(/A. Photographer/)).toHaveCount(0);
 });
+
+for (const [width, height] of [
+  [390, 844],
+  [1280, 900],
+] as const) {
+  test(`compared cars stand level, whatever their names, ${String(width)} wide`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    // One long name, one short.
+    await page.goto("/compare-cars?cars=nexon-ev-creative-45,creta-sx-o&pincode=500084");
+    const heads = page.getByRole("columnheader");
+    await expect(heads).toHaveCount(2);
+    for (const line of [
+      heads.getByRole("button", { name: /^Remove the/ }),
+      heads.getByRole("link"),
+      heads.getByLabel(/^Change the/),
+    ]) {
+      await expect(line).toHaveCount(2);
+      const tops = await line.evaluateAll((all) =>
+        all.map((one) => one.getBoundingClientRect().top),
+      );
+      expect(Math.abs(tops[0]! - tops[1]!)).toBeLessThan(1);
+    }
+    // A price stands under its car.
+    const left = (one: Element) => one.getBoundingClientRect().left;
+    const cells = page.getByRole("row").nth(1).getByRole("cell");
+    for (const at of [0, 1]) {
+      const [head, cell] = [await heads.nth(at).evaluate(left), await cells.nth(at).evaluate(left)];
+      expect(Math.abs(head - cell)).toBeLessThan(1);
+    }
+  });
+}

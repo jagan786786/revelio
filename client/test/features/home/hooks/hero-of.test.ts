@@ -8,6 +8,7 @@ import { aCar } from "../../cars/a-car";
 const car = (model: string, price: number) =>
   aCar({ id: model.toLowerCase(), brand: "Test", model, variant: "E", price });
 const photo: CarPhoto = {
+  ...{ view: "exterior", part: "front", frames: null },
   ...{ id: "p", width: 1200, height: 800, author: "A", licence: "own", sourceUrl: null },
 };
 

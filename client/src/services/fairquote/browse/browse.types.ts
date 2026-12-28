@@ -33,9 +33,28 @@ export const PHOTO_LICENCES = [
 ] as const;
 export type PhotoLicence = (typeof PHOTO_LICENCES)[number];
 
+/** What a photo can show, outside and inside; the API has the same list. */
+export const PHOTO_PARTS = {
+  exterior: ["front", "corner", "side", "rear", "lights", "wheel", "boot", "engine", "other"],
+  interior: [
+    ...(["dashboard", "steering", "screen", "controls", "front-seats", "rear-seats"] as const),
+    ...(["roof", "storage", "other"] as const),
+  ],
+} as const;
+export type PhotoPart = (typeof PHOTO_PARTS)[keyof typeof PHOTO_PARTS][number];
+/** "spin-…": a 360° view, one picture with many in it, SPIN_COLUMNS in a row. */
+export const PHOTO_VIEWS = ["exterior", "interior", "spin-exterior", "spin-interior"] as const;
+export type PhotoView = (typeof PHOTO_VIEWS)[number];
+export const SPIN_COLUMNS = 4;
+
 /** A photo of the model, with whom to name beside it. */
 export type CarPhoto = {
   id: string;
+  view: PhotoView;
+  /** Null for a 360° view: it shows everything. */
+  part: PhotoPart | null;
+  /** How many pictures a 360° view has in it; null for a photo. */
+  frames: number | null;
   width: number;
   height: number;
   author: string;
@@ -52,7 +71,7 @@ export type CarOnSale = {
   fairLow: number;
   fairHigh: number;
   details: CarDetails | null;
-  /** Null: we have none that we may show. */
+  /** The first of its model. Null: we have none that we may show. */
   photo: CarPhoto | null;
 };
 /** Cheapest first. */

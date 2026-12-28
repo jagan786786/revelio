@@ -1,7 +1,6 @@
 import { ArrowLeft, CarFront, RefreshCw } from "lucide-react";
 import Link from "next/link";
 
-import { CarPhoto } from "@/components/shared/car-photo";
 import { CardSkeleton } from "@/components/shared/card-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageGuide } from "@/components/shared/page-guide";
@@ -13,6 +12,7 @@ import { cn } from "@/lib/utils";
 import type { CarPageState } from "../hooks/use-car-page";
 import { carHref, compareHref, priceOf } from "../lib/cars";
 import { BeforeYouDecide } from "./before-you-decide";
+import { CarGallery } from "./car-gallery";
 import { CarFacts } from "./car-facts";
 import { WhoSellsIt } from "./who-sells-it";
 
@@ -48,6 +48,7 @@ export function CarView({ state }: { state: CarPageState }) {
   }
 
   const { variant } = car;
+  const pictured = state.photos.length > 0;
   return (
     <>
       <section className="band -mt-6 pb-10 pt-4 sm:-mt-10 sm:pb-12 sm:pt-6">
@@ -57,19 +58,11 @@ export function CarView({ state }: { state: CarPageState }) {
         >
           <ArrowLeft className="size-4" aria-hidden /> All cars
         </Link>
-        <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-12 [&>*]:min-w-0">
-          {car.photo && (
-            <CarPhoto
-              photo={car.photo}
-              name={`${variant.brand} ${variant.model}`}
-              model={variant.model}
-              links
-              first
-              className="rounded-xl"
-              creditClassName="text-xs"
-            />
+        <div className="grid items-start gap-8 lg:grid-cols-2 lg:gap-12 [&>*]:min-w-0">
+          {pictured && (
+            <CarGallery photos={state.photos} name={`${variant.brand} ${variant.model}`} />
           )}
-          <div className={cn(!car.photo && "contents")}>
+          <div className={cn(!pictured && "contents")}>
             <div className="space-y-5">
               <h1 className="font-display text-[2rem] leading-[1.08] sm:text-[2.6rem]">
                 {variant.brand} {variant.model}
@@ -77,7 +70,7 @@ export function CarView({ state }: { state: CarPageState }) {
               <Variants state={state} currentId={variant.id} />
               <PricePlate price={formatCarPrice(priceOf(car))} />
             </div>
-            <div className={cn("space-y-5", car.photo && "mt-5")}>
+            <div className={cn("space-y-5", pictured && "mt-5")}>
               <p className="max-w-prose">
                 A fair on-road price in {placeName} is{" "}
                 <strong className="font-semibold">

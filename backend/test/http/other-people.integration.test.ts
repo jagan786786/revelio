@@ -259,6 +259,7 @@ it("every address with an id is tried here or in dealer-access.integration.test.
       "GET /v1/showroom-offers/:offerId",
       "GET /v1/places/:pincode",
       "GET /v1/car-photos/:photoId",
+      "GET /v1/variants/:variantId/photos",
       "GET /v1/showrooms/:showroomId/prices",
     ],
   ];

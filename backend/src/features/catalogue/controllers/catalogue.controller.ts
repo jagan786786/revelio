@@ -161,17 +161,30 @@ export class CatalogueController {
     return ok(reply.type("image/jpeg"), image, cacheControl.publicFor(ONE_DAY));
   };
 
-  /** PUT /v1/admin/variants/:variantId/photo: for every variant of its model */
-  replacePhoto = async (request: FastifyRequest, reply: FastifyReply) => {
+  /** GET /v1/variants/:variantId/photos (public): all of its model, without the pictures */
+  listPhotos = async (request: FastifyRequest, reply: FastifyReply) => {
     const { variantId } = parseOrThrow(variantIdParams, request.params);
-    const body = parseOrThrow(carPhotoBody, request.body);
-    return ok(reply, await this.photos.replace(variantId, body, principalOf(request).userId));
+    return ok(reply, { data: await this.photos.list(variantId) });
   };
 
-  /** DELETE /v1/admin/variants/:variantId/photo: shown to nobody any more; the record stays */
-  removePhoto = async (request: FastifyRequest, reply: FastifyReply) => {
+  /** POST /v1/admin/variants/:variantId/photos: for every variant of its model */
+  addPhoto = async (request: FastifyRequest, reply: FastifyReply) => {
     const { variantId } = parseOrThrow(variantIdParams, request.params);
-    await this.photos.remove(variantId, principalOf(request).userId);
+    const body = parseOrThrow(carPhotoBody, request.body);
+    return created(reply, await this.photos.add(variantId, body, principalOf(request).userId));
+  };
+
+  /** PUT /v1/admin/car-photos/:photoId/first */
+  putPhotoFirst = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { photoId } = parseOrThrow(photoIdParams, request.params);
+    await this.photos.putFirst(photoId, principalOf(request).userId);
+    return noContent(reply);
+  };
+
+  /** DELETE /v1/admin/car-photos/:photoId: shown to nobody any more; the record stays */
+  removePhoto = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { photoId } = parseOrThrow(photoIdParams, request.params);
+    await this.photos.remove(photoId, principalOf(request).userId);
     return noContent(reply);
   };
 

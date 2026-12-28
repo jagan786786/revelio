@@ -4,7 +4,7 @@
  * two admins creating the same showroom at once get one row and one 409. A refused write is
  * rolled back whole, so a mistyped brand or model isn't left behind by a save that failed.
  */
-import { CAR_PHOTO, joinCarPhoto } from "../../../shared/database/car-photos.js";
+import { CAR_PHOTO, firstCarPhoto } from "../../../shared/database/car-photos.js";
 import { CAR_DETAILS, saveCarDetails } from "../../../shared/database/car-details.js";
 import type { Pool, PoolClient } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
@@ -113,7 +113,7 @@ const SQL_CARS = `
          CASE WHEN f.id IS NOT NULL THEN ${CAR_PHOTO} END AS photo
     FROM variants v
     LEFT JOIN car_details d ON d.variant_id = v.id
-    LEFT JOIN ${joinCarPhoto("v.model_id")}
+    LEFT JOIN ${firstCarPhoto("v.model_id")}
     JOIN models m ON m.id = v.model_id
     JOIN brands b ON b.id = m.brand_id
    ORDER BY b.name, m.name, v.name`;

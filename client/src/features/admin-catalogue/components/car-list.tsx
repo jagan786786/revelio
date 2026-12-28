@@ -10,7 +10,7 @@ import { Form } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { ListState } from "@/features/admin-shell";
 import type { AdminCar } from "@/services/fairquote";
-import { CarPhotoForm } from "./car-photo-form";
+import { CarPhotos } from "./car-photos";
 import { useCars, useEditCarForm } from "../hooks/use-cars";
 import { DETAIL_FIGURES } from "../lib/car-details";
 import { bodyOptions, fuelOptions, labelOf, transmissionOptions } from "../lib/options";
@@ -51,7 +51,7 @@ export function CarList() {
             {editingId === car.id && (
               <>
                 <EditCarForm car={car} state={state} />
-                <CarPhotoForm car={car} />
+                <CarPhotos car={car} />
               </>
             )}
           </li>

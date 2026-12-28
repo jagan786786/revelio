@@ -3,7 +3,7 @@
  * Plain data, no I/O.
  */
 import type { CarDetails } from "../../../shared/domain/car-details.js";
-import type { CarPhoto, PhotoLicence } from "../../../shared/domain/car-photo.js";
+import type { CarPhoto, PhotoLicence, PhotoView } from "../../../shared/domain/car-photo.js";
 export const FUELS = ["petrol", "diesel", "cng", "electric", "hybrid"] as const;
 export const TRANSMISSIONS = ["manual", "automatic"] as const;
 
@@ -50,7 +50,7 @@ export type CarChanges = {
 
 export type AdminCar = Omit<CarChanges, "details"> & {
   details: CarDetails | null;
-  /** The photo of its model: every variant shares it. */
+  /** The first photo of its model: every variant shares them. */
   photo: CarPhoto | null;
   brand: string;
   model: string;
@@ -71,6 +71,9 @@ export type NewVariant = {
 /** A photo as staff upload it, with why we may show it. */
 export type NewCarPhoto = {
   image: Buffer;
+  view: PhotoView;
+  part: string | null;
+  frames: number | null;
   author: string;
   licence: PhotoLicence;
   sourceUrl: string | null;

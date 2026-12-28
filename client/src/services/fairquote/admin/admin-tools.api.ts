@@ -199,12 +199,12 @@ export function createAdminToolsApi(request: ApiRequest) {
     listCars: async () => (await request<{ data: AdminCar[] }>("/v1/admin/variants")).data,
     updateCar: ({ id, ...car }: CarChanges) =>
       put<CarChanges>(`/v1/admin/variants/${encodeURIComponent(id)}`, car),
-    replaceCarPhoto: ({ carId, ...photo }: NewCarPhoto) =>
-      put<CarPhoto>(`/v1/admin/variants/${encodeURIComponent(carId)}/photo`, photo),
-    removeCarPhoto: (carId: string) =>
-      request<void>(`/v1/admin/variants/${encodeURIComponent(carId)}/photo`, undefined, {
-        method: "DELETE",
-      }),
+    addCarPhoto: ({ carId, ...photo }: NewCarPhoto) =>
+      request<CarPhoto>(`/v1/admin/variants/${encodeURIComponent(carId)}/photos`, photo),
+    putCarPhotoFirst: (photoId: string) =>
+      request<void>(`/v1/admin/car-photos/${photoId}/first`, undefined, { method: "PUT" }),
+    removeCarPhoto: (photoId: string) =>
+      request<void>(`/v1/admin/car-photos/${photoId}`, undefined, { method: "DELETE" }),
     listAreas: () => request<Areas>("/v1/admin/areas"),
     addRto: (rto: Omit<Rto, "stateCode">) => request<Rto>("/v1/admin/rtos", rto),
     updateRto: ({ code, name, district, city }: Omit<Rto, "stateCode">) =>

@@ -32,9 +32,11 @@
  *   GET  /v1/admin/variants              catalogue   admin: every car, offered or not
  *   POST /v1/admin/variants              catalogue   admin: add a car
  *   PUT  /v1/admin/variants/:variantId   catalogue   admin: edit or hide a car
- *   GET  /v1/car-photos/:photoId         catalogue   a car's photo
- *   PUT  /v1/admin/variants/:variantId/photo   catalogue   admin: the photo of its model, and its licence
- *   DELETE /v1/admin/variants/:variantId/photo   catalogue   admin: take it down
+ *   GET  /v1/variants/:variantId/photos  catalogue   every photo of a car's model
+ *   GET  /v1/car-photos/:photoId         catalogue   one of them, the picture
+ *   POST /v1/admin/variants/:variantId/photos   catalogue   admin: add a photo or a 360° view
+ *   PUT  /v1/admin/car-photos/:photoId/first   catalogue   admin: show it first
+ *   DELETE /v1/admin/car-photos/:photoId   catalogue   admin: take it down
  *   GET  /v1/admin/areas                 catalogue   admin: states, RTOs and pincodes
  *   POST /v1/admin/rtos                  catalogue   admin: add an RTO
  *   PUT  /v1/admin/rtos/:code            catalogue   admin: rename one, or set its city

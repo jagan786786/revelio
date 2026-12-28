@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { formatCarPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import type { CarOnSale } from "@/services/fairquote";
 import type { CompareCarsState } from "../hooks/use-compare-cars";
 import { anyPhoto, byModel, carHref, priceOf } from "../lib/cars";
 import { compareRows, inShort, MOST_CARS, splitRows, titleOf, type Row } from "../lib/compare";
@@ -108,111 +109,70 @@ function Start({ state }: { state: CompareCarsState }) {
   );
 }
 
-const COLUMNS = ["", "grid-cols-1", "grid-cols-2", "grid-cols-3"] as const;
+/** On a computer the names of the rows have a column of their own. */
+const COLUMNS = [
+  "",
+  "grid-cols-1 md:grid-cols-[20%_minmax(0,1fr)]",
+  "grid-cols-2 md:grid-cols-[20%_repeat(2,minmax(0,1fr))]",
+  "grid-cols-3 md:grid-cols-[20%_repeat(3,minmax(0,1fr))]",
+] as const;
 
 /**
- * On a computer an ordinary table. On a phone each row's name goes above its figures, so three cars fit
- * without scrolling sideways; the roles keep it a table for a screen reader there too.
+ * A table drawn as a grid, so that three cars fit on a phone without scrolling sideways: there each
+ * row's name goes above its figures. The roles keep it a table for a screen reader.
  */
 function Table({ state, rows }: { state: CompareCarsState; rows: Row[] }) {
-  const { compared, all } = state;
-  const ids = compared.map(({ car }) => car.variant.id);
+  const { compared, canAdd } = state;
   const photos = anyPhoto(compared.map(({ car }) => car));
-  const columns = compared.length + (state.canAdd ? 1 : 0);
-  const row = cn("grid md:table-row", COLUMNS[columns]);
-  const cell = "min-w-0 px-1.5 text-left align-top break-words md:table-cell md:px-4";
+  const row = cn("grid", COLUMNS[compared.length + (canAdd ? 1 : 0)]);
+  const cell = "min-w-0 break-words px-1.5 text-left md:px-4";
   return (
-    <table role="table" className="block w-full table-fixed md:table">
-      <thead role="rowgroup" className="block md:table-header-group">
-        <tr role="row" className={row}>
-          <td role="cell" className="hidden md:table-cell md:w-[20%]" />
+    <table role="table" className="block w-full">
+      <thead role="rowgroup" className="block">
+        <tr role="row" className={cn(row, "pb-4")}>
+          <td role="cell" className="hidden md:block" />
           {compared.map(({ car }) => (
             <th
               key={car.variant.id}
               role="columnheader"
               scope="col"
-              className={cn(cell, "pb-4 font-normal")}
+              // Its four lines are lines of the whole row: a long name in one column moves the buttons
+              // of all of them, so they stay level.
+              className={cn(cell, "row-span-4 grid grid-rows-subgrid font-normal")}
             >
-              {photos && (
-                <span className="mb-2 block max-w-64">
-                  <CarPhoto
-                    photo={car.photo}
-                    name={`${car.variant.brand} ${car.variant.model}`}
-                    model={car.variant.model}
-                    className="rounded-lg"
-                    creditClassName="px-0"
-                  />
-                </span>
-              )}
-              <span className="block text-sm text-muted-foreground">{car.variant.brand}</span>
-              <Link
-                href={state.link(carHref(car.variant.id))}
-                className="block font-bold leading-tight hover:text-primary hover:underline sm:text-xl"
-              >
-                {car.variant.model} {car.variant.variant}
-              </Link>
-              <span className="mt-2 flex flex-wrap items-center gap-1 sm:flex-nowrap">
-                <CarPicker
-                  label={`Change the ${car.variant.name}`}
-                  prompt="Change car"
-                  cars={all}
-                  without={ids}
-                  onPick={(next) => state.change(car.variant.id, next)}
-                  className="px-1 sm:max-w-40 sm:px-2"
-                />
-                <button
-                  type="button"
-                  aria-label={`Remove the ${car.variant.name}`}
-                  onClick={() => state.remove(car.variant.id)}
-                  className="flex h-11 w-full shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-ink sm:w-11"
-                >
-                  <X className="size-5" aria-hidden />
-                </button>
-              </span>
+              <CarHead car={car} state={state} photos={photos} />
             </th>
           ))}
-          {state.canAdd && (
-            <td role="cell" className={cn(cell, "pb-4")}>
-              <div className="flex h-full min-h-32 flex-col justify-center rounded-xl border-2 border-dashed p-1 sm:p-4">
-                <CarPicker
-                  label="Add a car"
-                  prompt="Add a car"
-                  cars={all}
-                  without={ids}
-                  onPick={state.add}
-                  className="px-0.5 sm:px-2"
-                />
-                <span className="mt-2 hidden text-center text-xs text-muted-foreground sm:block">
-                  Any brand, {MOST_CARS} at most
-                </span>
-              </div>
+          {canAdd && (
+            <td role="cell" className={cn(cell, "row-span-4")}>
+              <AddCar state={state} />
             </td>
           )}
         </tr>
       </thead>
-      <tbody role="rowgroup" className="block md:table-row-group">
+      <tbody role="rowgroup" className="block">
         {rows.map(({ label, hint, cells }, index) => (
-          <tr key={label} role="row" className={cn(row, "border-t py-2.5 md:py-0")}>
+          <tr key={label} role="row" className={cn(row, "border-t py-2.5 md:py-3.5")}>
             <th
               role="rowheader"
               scope="row"
-              className="col-span-full px-1.5 pb-0.5 text-left text-xs font-medium text-muted-foreground md:py-3.5 md:pl-0 md:text-base"
+              className="col-span-full px-1.5 pb-0.5 text-left text-xs font-medium text-muted-foreground md:col-span-1 md:p-0 md:text-base"
             >
               {label}
               {hint && <span className="ml-1 font-normal md:ml-0 md:block md:text-sm">{hint}</span>}
             </th>
             {cells.map(({ text, best }, position) => (
               <td
-                key={ids[position]}
+                key={compared[position]?.car.variant.id}
                 role="cell"
                 className={cn(
                   cell,
-                  "text-[15px] tabular-nums md:py-3.5 md:text-base",
+                  "text-[15px] tabular-nums md:text-base",
                   index === 0 && "font-bold md:text-xl",
                 )}
               >
                 {best ? (
-                  <mark className="bg-highlight px-1.5 py-0.5 font-bold text-ink [box-decoration-break:clone]">
+                  <mark className="bg-highlight py-0.5 font-bold text-ink [box-decoration-break:clone] [box-shadow:0.3em_0_0_var(--highlight),-0.3em_0_0_var(--highlight)]">
                     {text}
                     <span className="sr-only"> (best)</span>
                   </mark>
@@ -221,10 +181,81 @@ function Table({ state, rows }: { state: CompareCarsState; rows: Row[] }) {
                 )}
               </td>
             ))}
-            {state.canAdd && <td role="cell" className="hidden md:table-cell" />}
           </tr>
         ))}
       </tbody>
     </table>
+  );
+}
+
+/** Four lines: the photo, the brand with its cross, the name, and changing the car. */
+function CarHead({
+  car: { variant, photo },
+  state,
+  photos,
+}: {
+  car: CarOnSale;
+  state: CompareCarsState;
+  photos: boolean;
+}) {
+  return (
+    <>
+      <span className={cn("block max-w-64", photos && "pb-2")}>
+        {photos && (
+          <CarPhoto
+            photo={photo}
+            name={`${variant.brand} ${variant.model}`}
+            model={variant.model}
+            className="rounded-lg"
+            creditClassName="px-0"
+          />
+        )}
+      </span>
+      <span className="flex min-h-11 items-center justify-between gap-1 text-sm text-muted-foreground">
+        <span className="min-w-0">{variant.brand}</span>
+        <button
+          type="button"
+          aria-label={`Remove the ${variant.name}`}
+          onClick={() => state.remove(variant.id)}
+          className="-mr-2 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-muted hover:text-ink"
+        >
+          <X className="size-[18px]" aria-hidden />
+        </button>
+      </span>
+      <Link
+        href={state.link(carHref(variant.id))}
+        className="block font-bold leading-tight hover:text-primary hover:underline sm:text-xl"
+      >
+        {variant.model} {variant.variant}
+      </Link>
+      <span className="block pt-2.5">
+        <CarPicker
+          label={`Change the ${variant.name}`}
+          prompt="Change car"
+          cars={state.all}
+          without={state.compared.map(({ car }) => car.variant.id)}
+          onPick={(next) => state.change(variant.id, next)}
+          className="px-1 sm:max-w-48 sm:px-2"
+        />
+      </span>
+    </>
+  );
+}
+
+function AddCar({ state }: { state: CompareCarsState }) {
+  return (
+    <div className="flex h-full min-h-32 flex-col justify-center rounded-xl border-2 border-dashed p-1 sm:p-4">
+      <CarPicker
+        label="Add a car"
+        prompt="Add a car"
+        cars={state.all}
+        without={state.compared.map(({ car }) => car.variant.id)}
+        onPick={state.add}
+        className="px-0.5 sm:px-2"
+      />
+      <span className="mt-2 hidden text-center text-xs text-muted-foreground sm:block">
+        Any brand, {MOST_CARS} at most
+      </span>
+    </div>
   );
 }

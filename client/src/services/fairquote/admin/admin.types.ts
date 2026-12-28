@@ -273,8 +273,11 @@ export type AdminCar = {
   /** States with a price for it today. */
   pricedIn: string[];
 };
-/** A photo for the model of a car. */
-export type NewCarPhoto = Pick<CarPhoto, "author" | "licence" | "sourceUrl"> & {
+/** A photo, or a 360° view, for the model of a car. */
+export type NewCarPhoto = Pick<
+  CarPhoto,
+  "view" | "part" | "frames" | "author" | "licence" | "sourceUrl"
+> & {
   carId: string;
   /** JPEG, as base64. */
   image: string;

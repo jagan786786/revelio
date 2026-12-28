@@ -76,6 +76,12 @@ export function createBrowseApi(request: ApiRequest) {
       };
     },
 
+    /** Every photo of the car's model: outside, inside, then all round. */
+    async getCarPhotos(variantId: string): Promise<CarPhoto[]> {
+      const path = `/v1/variants/${encodeURIComponent(variantId)}/photos`;
+      return (await request<{ data: CarPhoto[] }>(path)).data;
+    },
+
     /** Showrooms around a pincode, in its state, nearest first. */
     async getNearbyShowrooms(pincode: string, radiusKm: number): Promise<NearbyShowroom[]> {
       const query = new URLSearchParams({ pincode, radiusKm: String(radiusKm) });

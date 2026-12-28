@@ -4,7 +4,7 @@
  */
 import { z } from "zod";
 import { BODY_TYPES } from "../../../shared/domain/car-details.js";
-import { PHOTO_LICENCES } from "../../../shared/domain/car-photo.js";
+import { PHOTO_LICENCES, PHOTO_PARTS } from "../../../shared/domain/car-photo.js";
 import { FUELS, TRANSMISSIONS } from "../models/catalogue.model.js";
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -173,22 +173,37 @@ function toTwoDecimals(degrees: number): number {
 /** GET /v1/car-photos/:photoId */
 export const photoIdParams = z.object({ photoId: z.uuid() });
 
-/** PUT /v1/admin/variants/:variantId/photo. The picture as base64, like everything else in JSON. */
+const why = {
+  author: z.string().trim().min(2).max(120),
+  licence: z.enum(PHOTO_LICENCES),
+  sourceUrl: z.preprocess(
+    blankToNull,
+    z
+      .url({ protocol: /^https$/, error: "must start with https://" })
+      .max(500)
+      .nullable()
+      .default(null),
+  ),
+  permission: optionalText(300),
+};
+const image = z.base64().transform((text) => Buffer.from(text, "base64"));
+const photoOf = <V extends "exterior" | "interior">(view: V) =>
+  z.strictObject({
+    ...{ image, ...why, view: z.literal(view), part: z.enum(PHOTO_PARTS[view]) },
+    frames: z.null().default(null),
+  });
+
+/** POST /v1/admin/variants/:variantId/photos. The picture as base64, like everything else in JSON. */
 export const carPhotoBody = z
-  .strictObject({
-    image: z.base64().transform((text) => Buffer.from(text, "base64")),
-    author: z.string().trim().min(2).max(120),
-    licence: z.enum(PHOTO_LICENCES),
-    sourceUrl: z.preprocess(
-      blankToNull,
-      z
-        .url({ protocol: /^https$/, error: "must start with https://" })
-        .max(500)
-        .nullable()
-        .default(null),
-    ),
-    permission: optionalText(300),
-  })
+  .discriminatedUnion("view", [
+    photoOf("exterior"),
+    photoOf("interior"),
+    z.strictObject({
+      ...{ image, ...why, view: z.enum(["spin-exterior", "spin-interior"]) },
+      part: z.null().default(null),
+      frames: z.number().int().min(12).max(36),
+    }),
+  ])
   .refine(({ licence, sourceUrl }) => /^(permission|own)$/.test(licence) || sourceUrl !== null, {
     path: ["sourceUrl"],
     error: "give the page the photo and its licence are on",

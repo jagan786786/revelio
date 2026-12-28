@@ -157,6 +157,11 @@ you add a page, or rename a button, look there too. The privacy policy and the t
 - **Pictures** of cars are real photos or none (`CarPhoto`): the author and the licence stand beside each, and
   a car without one shows its name. A list without any photo leaves no room for them (`anyPhoto`). Never a
   drawing, and never a photo of another car.
+- **All of a car** is in the gallery on its page (`CarGallery`): exterior, interior and 360° views, a tab only for
+  what there is. `SpinView` shows one picture of the many in a 360° view and moves behind its window; it turns by
+  dragging, and by a slider for keyboards and screen readers. It never turns by itself.
+- **Side by side** means level. The head of the comparison uses `subgrid`, so its lines (photo, brand, name, button)
+  are as high as the highest one in the row.
 
 ## Every window size
 

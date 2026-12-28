@@ -19,6 +19,13 @@ export const carsOnSaleQuery = ({ pincode, ownerType, payment }: Purchase) =>
     enabled: pincode !== "",
   });
 
+/** Every photo of a car's model. */
+export const carPhotosQuery = (variantId: string) =>
+  queryOptions({
+    queryKey: [...fairquoteKeys.carPhotos(), variantId] as const,
+    queryFn: () => liveApi.getCarPhotos(variantId),
+  });
+
 export const nearbyShowroomsQuery = (pincode: string) =>
   queryOptions({
     queryKey: [...fairquoteKeys.all, "nearby-showrooms", pincode] as const,

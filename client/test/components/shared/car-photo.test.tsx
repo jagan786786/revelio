@@ -5,6 +5,7 @@ import { CarPhoto } from "@/components/shared/car-photo";
 import type { CarPhoto as Photo } from "@/services/fairquote";
 
 const photo: Photo = {
+  ...{ view: "exterior", part: "front", frames: null },
   ...{ id: "p1", width: 1200, height: 800, author: "A. Person", licence: "cc-by-sa-4.0" },
   sourceUrl: "https://commons.wikimedia.org/wiki/File:Creta.jpg",
 };

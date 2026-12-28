@@ -31,7 +31,7 @@ export const pageGuides: Readonly<Record<string, PageGuide>> = {
   "/cars/[id]": {
     about: "One car: its fair price here, who sells it, and what the price is made of.",
     steps: [
-      "Choose the variant under the car’s name.",
+      "Look at the photos: “Exterior”, “Interior”, and “360°” where there is one.",
       "Press “See who sells it” to see each showroom’s price next to the fair one.",
       "Press “Ask for private offers” to let several showrooms compete.",
     ],
@@ -304,7 +304,7 @@ export const pageGuides: Readonly<Record<string, PageGuide>> = {
     about: "The showrooms buyers compare, and the cars we price.",
     steps: [
       "Add the pincode on Areas first.",
-      "Add the showroom, or the car.",
+      "Add the showroom, or the car. “Edit” at a car also takes its photos and 360° view.",
       "Then publish the car’s price and record the showroom’s quotes.",
     ],
     tip: "Enquiries go only to an email address or WhatsApp number that was confirmed.",

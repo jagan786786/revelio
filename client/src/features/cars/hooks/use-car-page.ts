@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { useKeepPurchase, useLinkedPurchase } from "@/features/purchase";
 import {
+  carPhotosQuery,
   carsOnSaleQuery,
   fairPriceQuery,
   NEARBY_KM,
@@ -26,10 +27,13 @@ export function useCarPage(variantId: string) {
     ...showroomComparisonQuery({ ...purchase, radiusKm: NEARBY_KM }),
     enabled: known,
   });
+  const photos = useQuery({ ...carPhotosQuery(variantId), enabled: known });
   const nearBrand = useBrandShowrooms(pincode);
 
   return {
     link,
+    /** Until all of them are here, the one from the list, so that the page doesn't jump. */
+    photos: photos.data ?? (car?.photo ? [car.photo] : []),
     purchase,
     /** Undefined while loading, null when we have no price for this car here. */
     car: cars.data ? car : undefined,

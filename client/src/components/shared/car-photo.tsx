@@ -73,7 +73,8 @@ export function CarPhoto({
   );
 }
 
-function LinkedCredit({ photo: { author, licence, sourceUrl } }: { photo: Photo }) {
+/** The author and the licence, each leading to its page. */
+export function LinkedCredit({ photo: { author, licence, sourceUrl } }: { photo: Photo }) {
   const { name, url } = LICENCES[licence];
   const free = url !== null;
   const link = "underline underline-offset-2 hover:text-primary";
