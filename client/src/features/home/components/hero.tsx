@@ -3,11 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
-import { CarArt } from "@/components/shared/car-art";
+import { CarPhoto } from "@/components/shared/car-photo";
 import { PricePlate } from "@/components/shared/price-plate";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
-import { isLow, priceOf } from "@/features/cars";
+import { priceOf } from "@/features/cars";
 import { PlaceChooser } from "@/features/place";
 import { formatCarPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -100,28 +100,44 @@ function SearchBox() {
   );
 }
 
-/** A real car at the visitor's place: what it costs there, and what the advert says. */
+/** A real car at the visitor's place: what the advert says, what comes on top, and what they pay. */
 function RealPrice({ state: { hero, placeName, status } }: { state: HomePageState }) {
   const [car] = hero?.cars ?? [];
   if (!hero || !car) {
     return (
       <div
         aria-hidden
-        className={cn("mx-auto w-full max-w-md", status === "loading" && "opacity-40")}
-      >
-        <CarArt model="FairQuote" />
-      </div>
+        className={cn("paper hidden h-72 border lg:block", status === "loading" && "animate-pulse")}
+      />
     );
   }
+  const price = priceOf(car);
+  const { brand, model, variant } = car.variant;
   return (
-    <div className="flex flex-col items-center text-center">
-      <CarArt model={hero.model} low={isLow(car)} className="max-w-[33rem]" />
-      <PricePlate price={formatCarPrice(priceOf(car))} className="mt-4" />
-      <p className="mt-3 text-[15px] text-muted-foreground">
-        {car.variant.name}, on the road in {placeName}.
-        <br />
-        The advert says {formatCarPrice(car.exShowroom)}.
-      </p>
+    <div className="paper mx-auto w-full max-w-[34rem] overflow-hidden border">
+      {car.photo && <CarPhoto photo={car.photo} name={`${brand} ${model}`} model={model} first />}
+      <div className="p-5 sm:p-7">
+        <p className="text-sm text-muted-foreground">On the road in {placeName}</p>
+        <h2 className="text-xl font-bold leading-snug">
+          {brand} {model} {variant}
+        </h2>
+        <dl className="mt-3">
+          <div className="flex justify-between gap-4 border-b py-2.5">
+            <dt>The advert says</dt>
+            <dd className="font-semibold tabular-nums">{formatCarPrice(car.exShowroom)}</dd>
+          </div>
+          <div className="flex justify-between gap-4 border-b py-2.5">
+            <dt>Tax, registration, insurance</dt>
+            <dd className="shrink-0 font-semibold tabular-nums">
+              + {formatCarPrice(price - car.exShowroom)}
+            </dd>
+          </div>
+        </dl>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+          <p className="font-semibold">You pay about</p>
+          <PricePlate price={formatCarPrice(price)} />
+        </div>
+      </div>
     </div>
   );
 }

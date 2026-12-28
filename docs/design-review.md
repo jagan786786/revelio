@@ -428,7 +428,11 @@ worked in, the showroom as it is now stays the best we can say.
 | Details left out of an update stay as they are                                                                                     | An old file without the new columns would have emptied them                                                             |
 | The better figure is marked only where it is better: not for equal figures, and not petrol mileage against an electric car's range | A mark that means nothing teaches people to ignore the others                                                           |
 | A visitor's pincode stays in the browser until they sign in                                                                        | They would have to choose it again on every visit. It is an area, not an address, and it leaves the browser at sign-in  |
-| Cars are drawn, not photographed                                                                                                   | We have no right to use the makers' photos yet                                                                          |
+| Cars have real photos or none, one for a model (`car_photos`)                                                                      | A drawing looks like a toy, and says nothing about the car                                                              |
+| A photo can't be stored without its author, licence and page. Licences without business use, or without changes, can't be chosen   | Copying a photo from a car website is somebody else's work, and whoever uploads it may not know                         |
+| Photos are in Postgres, at most 400 KB, made small in the uploader's browser                                                       | Some thirty models need no file store of their own. Drawn again, a photo also loses where it was taken                  |
+| The API reads the size from the bytes, and takes JPEG only                                                                         | What a file says about itself proves nothing                                                                            |
+| Browsers keep a photo for a day, not for ever                                                                                      | One that has to be taken down must disappear                                                                            |
 
 ## Checklist for new backend code
 

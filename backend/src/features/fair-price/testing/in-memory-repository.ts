@@ -1,3 +1,4 @@
+import type { CarPhoto } from "../../../shared/domain/car-photo.js";
 import type { CarDetails } from "../../../shared/domain/car-details.js";
 import { paise } from "../../../shared/utils/money.js";
 import type {
@@ -76,6 +77,9 @@ export class InMemoryFairPriceRepository implements FairPriceRepository {
   carDetails = new Map<string, CarDetails>();
   listCarDetails(): Promise<Map<string, CarDetails>> {
     return Promise.resolve(this.carDetails);
+  }
+  listCarPhotos(): Promise<Map<string, CarPhoto>> {
+    return Promise.resolve(new Map<string, CarPhoto>());
   }
 
   listTaxRules(_location: Location, asOf: IsoDate): Promise<TaxRule[]> {

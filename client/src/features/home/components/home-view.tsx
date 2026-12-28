@@ -78,7 +78,11 @@ function OnSale({ state }: { state: HomePageState }) {
         <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {shown.map((model) => (
             <li key={model.key} className="grid min-w-0">
-              <CarCard model={model} showrooms={sayShowrooms(state.nearBrand(model.brand))} />
+              <CarCard
+                model={model}
+                showrooms={sayShowrooms(state.nearBrand(model.brand))}
+                photos={state.photos}
+              />
             </li>
           ))}
         </ul>

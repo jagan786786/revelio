@@ -47,12 +47,13 @@ export function toCarsJson({ asOf, location, cars }: CarsOnSale) {
   return {
     asOf,
     location,
-    data: cars.map(({ variant, exShowroom, onRoad, priceFrom, details }) => ({
+    data: cars.map(({ variant, exShowroom, onRoad, priceFrom, details, photo }) => ({
       variant: toVariantJson(variant),
       exShowroomPaise: exShowroom,
       onRoad: { lowPaise: onRoad.low, highPaise: onRoad.high },
       priceFrom,
       details,
+      photo,
     })),
   };
 }

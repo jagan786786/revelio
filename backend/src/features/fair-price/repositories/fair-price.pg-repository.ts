@@ -1,5 +1,7 @@
 import type { Pool } from "pg";
+import { CAR_PHOTO, joinCarPhoto } from "../../../shared/database/car-photos.js";
 import { CAR_DETAILS } from "../../../shared/database/car-details.js";
+import type { CarPhoto } from "../../../shared/domain/car-photo.js";
 import type { CarDetails } from "../../../shared/domain/car-details.js";
 import { basisPoints, paise } from "../../../shared/utils/money.js";
 import type {
@@ -22,6 +24,9 @@ import {
 } from "../../../shared/database/pricing-rows.js";
 
 const SQL_CAR_DETAILS = `SELECT d.variant_id AS id, ${CAR_DETAILS} AS details FROM car_details d`;
+const SQL_CAR_PHOTOS = `
+  SELECT v.id, ${CAR_PHOTO} AS photo FROM variants v JOIN ${joinCarPhoto("v.model_id")}
+   WHERE v.is_active`;
 const SQL_LOCATION = `${SELECT_LOCATION} WHERE p.pincode = $1`;
 
 const SQL_TAX_RULES = `${SELECT_TAX_RULE}
@@ -78,6 +83,11 @@ export class PostgresFairPriceRepository implements FairPriceRepository {
     return row
       ? { amount: paise(row.amount_paise), source: row.source, validFrom: row.valid_from }
       : null;
+  }
+
+  async listCarPhotos(): Promise<Map<string, CarPhoto>> {
+    const { rows } = await this.pool.query<{ id: string; photo: CarPhoto }>(SQL_CAR_PHOTOS);
+    return new Map(rows.map(({ id, photo }) => [id, photo]));
   }
 
   async listCarDetails(): Promise<Map<string, CarDetails>> {

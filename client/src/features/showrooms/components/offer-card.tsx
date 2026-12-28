@@ -2,13 +2,13 @@ import { CalendarClock } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { CarArt } from "@/components/shared/car-art";
+import { CarPhoto } from "@/components/shared/car-photo";
 import { ConfidenceBadge } from "@/components/shared/confidence-badge";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
 import { useAccount } from "@/features/account";
 import { signInHref } from "@/features/auth";
-import { carHref, isLow } from "@/features/cars";
+import { carHref } from "@/features/cars";
 import { ContactShowroom } from "@/features/enquiries";
 import { fuelLabel } from "@/lib/car-labels";
 import { formatDay } from "@/lib/dates";
@@ -32,11 +32,13 @@ export function OfferCard({
   offer: { car, price },
   showroom,
   purchase,
+  photos,
   link,
 }: {
   offer: ShowroomPageState["offers"][number];
   showroom: ShowroomProfile;
   purchase: Purchase;
+  photos: boolean;
   link: ShowroomPageState["link"];
 }) {
   const { variant } = car;
@@ -49,9 +51,13 @@ export function OfferCard({
   return (
     <article className="flex flex-col overflow-hidden rounded-xl border bg-card">
       <Link href={link(carHref(variant.id))} className="group focus-visible:outline-offset-[-3px]">
-        <span className="block bg-background px-10 pb-2 pt-5">
-          <CarArt model={variant.model} low={isLow(car)} />
-        </span>
+        {photos && (
+          <CarPhoto
+            photo={car.photo}
+            name={`${variant.brand} ${variant.model}`}
+            model={variant.model}
+          />
+        )}
         <span className="block px-5 pt-4 text-lg font-bold leading-snug group-hover:text-primary">
           {variant.model} {variant.variant}
           {variant.fuel && (

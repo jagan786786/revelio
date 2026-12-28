@@ -6,6 +6,7 @@ import type { ShowroomConfidence } from "../showrooms/showrooms.types";
 import type {
   CarDetails,
   CarOnSale,
+  CarPhoto,
   CarsOnSale,
   NearbyShowroom,
   ShowroomPrices,
@@ -21,6 +22,7 @@ type ApiCars = {
     exShowroomPaise: number;
     onRoad: ApiRange;
     details: CarDetails | null;
+    photo: CarPhoto | null;
   }[];
 };
 type ApiShowroomPrices = {
@@ -57,7 +59,7 @@ export function createBrowseApi(request: ApiRequest) {
       return {
         asOf,
         locality: location.locality,
-        cars: data.map(({ variant, exShowroomPaise, onRoad, details }) => {
+        cars: data.map(({ variant, exShowroomPaise, onRoad, details, photo }) => {
           const exShowroom = toRupees(exShowroomPaise);
           return {
             variant: {
@@ -68,6 +70,7 @@ export function createBrowseApi(request: ApiRequest) {
             fairLow: toRupees(onRoad.lowPaise),
             fairHigh: toRupees(onRoad.highPaise),
             details,
+            photo,
           };
         }),
       };

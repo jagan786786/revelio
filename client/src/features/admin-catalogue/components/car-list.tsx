@@ -10,6 +10,7 @@ import { Form } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { ListState } from "@/features/admin-shell";
 import type { AdminCar } from "@/services/fairquote";
+import { CarPhotoForm } from "./car-photo-form";
 import { useCars, useEditCarForm } from "../hooks/use-cars";
 import { DETAIL_FIGURES } from "../lib/car-details";
 import { bodyOptions, fuelOptions, labelOf, transmissionOptions } from "../lib/options";
@@ -47,7 +48,12 @@ export function CarList() {
         {cars.map((car) => (
           <li key={car.id} className="space-y-3 px-5 py-3 sm:px-6">
             <CarRow car={car} state={state} />
-            {editingId === car.id && <EditCarForm car={car} state={state} />}
+            {editingId === car.id && (
+              <>
+                <EditCarForm car={car} state={state} />
+                <CarPhotoForm car={car} />
+              </>
+            )}
           </li>
         ))}
       </ul>
@@ -68,7 +74,8 @@ function CarRow({ car, state }: { car: AdminCar; state: CarsState }) {
         <p className="text-xs text-muted-foreground">
           {car.id} ·{" "}
           {car.pricedIn.length === 0 ? "no price" : `price in ${car.pricedIn.join(", ")}`} ·{" "}
-          {car.details ? "details filled in" : "no details yet"}
+          {car.details ? "details filled in" : "no details yet"} ·{" "}
+          {car.photo ? "photo" : "no photo"}
         </p>
       </div>
       <div className="flex items-center gap-2">

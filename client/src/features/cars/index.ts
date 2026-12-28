@@ -8,5 +8,13 @@ export { CompareCarsPage } from "./compare-cars-page";
 export { CarCard, CarCardsSkeleton } from "./components/car-card";
 export { sayShowrooms, useBrandShowrooms } from "./hooks/use-brand-showrooms";
 export type { CarModel } from "./lib/cars";
-export { byModel, carHref, compareHref, filterCars, isLow, NO_FILTERS, priceOf } from "./lib/cars";
+export {
+  byModel,
+  carHref,
+  compareHref,
+  filterCars,
+  anyPhoto,
+  NO_FILTERS,
+  priceOf,
+} from "./lib/cars";
 export { titleOf } from "./lib/compare";

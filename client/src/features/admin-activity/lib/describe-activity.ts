@@ -34,6 +34,8 @@ const ACTION: Record<string, string> = {
   "showroom.updated": "Changed a showroom",
   "car.added": "Added a car",
   "car.updated": "Changed a car",
+  "car.photo_added": "Added a car’s photo",
+  "car.photo_removed": "Took down a car’s photo",
   "enquiry.sent": "Passed an enquiry to its showroom",
   "enquiry.email_failed": "An enquiry email to a showroom didn’t arrive",
   "enquiry.closed": "Closed an enquiry",

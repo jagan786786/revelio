@@ -24,7 +24,7 @@ describe("looking around", () => {
     const { api, fetchMock } = answering({
       asOf: "2026-12-28",
       location: { locality: "Kondapur" },
-      data: [{ variant, exShowroomPaise: 112_000_000, onRoad: range, details: null }],
+      data: [{ variant, exShowroomPaise: 112_000_000, onRoad: range, details: null, photo: null }],
     });
     const { locality, cars } = await api.getCarsOnSale(purchase);
     expect(String((fetchMock.mock.calls as unknown[][])[0]?.[0])).toBe(

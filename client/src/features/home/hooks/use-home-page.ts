@@ -3,7 +3,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { byModel, filterCars, NO_FILTERS, useBrandShowrooms, type CarModel } from "@/features/cars";
+import {
+  anyPhoto,
+  byModel,
+  filterCars,
+  NO_FILTERS,
+  useBrandShowrooms,
+  type CarModel,
+} from "@/features/cars";
 import { usePlace } from "@/features/place";
 import { usePurchase } from "@/features/purchase";
 import { carsOnSaleQuery, isNotCovered } from "@/services/fairquote";
@@ -20,6 +27,16 @@ export function threeToCompare(models: readonly CarModel[]): CarModel[] {
   const first = models.filter(({ brand }) => !brands.has(brand) && brands.add(brand));
   const rest = models.filter((model) => !first.includes(model));
   return [...first, ...rest].slice(0, BESIDE);
+}
+
+/**
+ * The car at the top of the page: from the middle, so neither the cheapest nor the dearest, and one we
+ * can show if there is any.
+ */
+export function heroOf(models: readonly CarModel[]): CarModel | null {
+  const pictured = models.filter(({ cars }) => anyPhoto(cars));
+  const from = pictured.length > 0 ? pictured : models;
+  return from[Math.floor(from.length / 2)] ?? null;
 }
 
 /** The front page: what there is near the buyer, once we know where they are. */
@@ -52,8 +69,8 @@ export function useHomePage() {
     setBudget,
     shown: shown.slice(0, SHOWN),
     more: shown.length - SHOWN,
-    /** The car at the top of the page: one from the middle, so neither the cheapest nor the dearest. */
-    hero: models[Math.floor(models.length / 2)] ?? null,
+    photos: anyPhoto(all),
+    hero: heroOf(models),
     beside: threeToCompare(models),
     nearBrand,
   };

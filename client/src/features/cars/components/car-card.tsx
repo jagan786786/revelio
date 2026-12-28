@@ -1,19 +1,22 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { CarArt } from "@/components/shared/car-art";
+import { CarPhoto } from "@/components/shared/car-photo";
 import { formatCarPrice } from "@/lib/format";
-import { carHref, isLow, priceOf, type CarModel } from "../lib/cars";
+import { carHref, priceOf, type CarModel } from "../lib/cars";
 
 /** One model: what it costs from, and how many showrooms near the buyer sell it. */
 export function CarCard({
   model: { brand, model, cars },
   showrooms,
+  photos,
   link = (href) => href,
   action,
 }: {
   model: CarModel;
   showrooms: string;
+  /** Whether this list has photos; a car without one then has its name in the frame. */
+  photos: boolean;
   /** Adds to the link what the page itself was opened with. */
   link?: (href: string) => string;
   /** Under the card, beside its link and not in it. */
@@ -27,9 +30,15 @@ export function CarCard({
         href={link(carHref(cheapest.variant.id))}
         className="group flex flex-1 flex-col focus-visible:outline-offset-[-3px]"
       >
-        <span className="bg-background px-8 pb-2 pt-6">
-          <CarArt model={model} low={isLow(cheapest)} />
-        </span>
+        {photos && (
+          <CarPhoto
+            photo={cheapest.photo}
+            name={`${brand} ${model}`}
+            model={model}
+            // On a phone an empty frame would push the next car off the screen.
+            className={cheapest.photo ? undefined : "max-sm:aspect-[4/1]"}
+          />
+        )}
         <span className="flex flex-1 flex-col gap-2.5 p-4 sm:p-5">
           <span>
             <span className="block text-sm text-muted-foreground">{brand}</span>

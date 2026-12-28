@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageGuide } from "@/components/shared/page-guide";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
-import { compareHref } from "@/features/cars";
+import { anyPhoto, compareHref } from "@/features/cars";
 import type { ShowroomProfile } from "@/services/fairquote";
 import type { ShowroomPageState } from "../hooks/use-showroom-page";
 import { directionsHref } from "../lib/directions";
@@ -24,6 +24,7 @@ const PinsMap = dynamic(() => import("@/components/shared/pins-map"), {
 /** One showroom: where it is, how to reach it, and its price for each car next to the fair one. */
 export function ShowroomView({ state }: { state: ShowroomPageState }) {
   const { showroom, distanceKm, offers, purchase } = state;
+  const photos = anyPhoto(offers.map(({ car }) => car));
   if (state.unknown) {
     return (
       <EmptyState
@@ -101,6 +102,7 @@ export function ShowroomView({ state }: { state: ShowroomPageState }) {
                     offer={offer}
                     showroom={showroom}
                     purchase={purchase}
+                    photos={photos}
                     link={state.link}
                   />
                 </li>

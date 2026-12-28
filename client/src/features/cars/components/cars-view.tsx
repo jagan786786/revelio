@@ -60,6 +60,7 @@ export function CarsView({ state }: { state: CarsPageState }) {
                     <CarCard
                       model={model}
                       showrooms={sayShowrooms(state.nearBrand(model.brand))}
+                      photos={state.photos}
                       link={state.link}
                       action={<Pick model={model} state={state} />}
                     />

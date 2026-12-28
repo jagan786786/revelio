@@ -4,6 +4,7 @@ import type { ComparisonParams } from "./showrooms/showrooms.queries";
 export const fairquoteKeys = {
   all: ["fairquote"] as const,
   variants: () => [...fairquoteKeys.all, "variants"] as const,
+  carsOnSale: () => [...fairquoteKeys.all, "cars-on-sale"] as const,
   comparison: (params: ComparisonParams) => [...fairquoteKeys.all, "comparison", params] as const,
   quoteTemplate: (input: FairPriceInput) =>
     [...fairquoteKeys.all, "quote-template", input] as const,

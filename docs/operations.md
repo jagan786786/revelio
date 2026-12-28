@@ -136,6 +136,19 @@ in the admin pages every working day; the buyer sees the status and is told when
 Quotes that buyers saved keep the amounts of the day they were saved. They can check one again at
 today's prices.
 
+## Photos of cars
+
+Showrooms and cars, "Edit" at a car, "Choose a photo". One photo is shown for every variant of the model.
+
+- **Where from.** Wikimedia Commons (search the model; the file's page names the author and the licence), a
+  photo we took, or one a maker or a showroom allowed in writing. Never CarWale, CarDekho, or a maker's
+  site without permission.
+- **Which licence.** CC0, CC BY and CC BY-SA are fine. One with **NC** or **ND** is not. Copy the author's
+  name and the address of the file's page exactly.
+- **Which car.** The one sold in India today: after a facelift, the old photo is of another car.
+- **Somebody complains?** "Take this photo down" at once, and look at it afterwards. A browser that has
+  shown it may keep it for up to a day.
+
 ## Dealers
 
 A new application waits on Admin, Dealers. It is not announced by email, so look there every day.

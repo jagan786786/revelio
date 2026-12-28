@@ -72,11 +72,16 @@ export class FairPriceService {
 
   /** Every car with a price here, cheapest first, with what else a buyer compares. */
   async listCars(request: CarsRequest): Promise<CarsOnSale> {
-    const [{ asOf, location, priced }, details] = await Promise.all([
+    const [{ asOf, location, priced }, details, photos] = await Promise.all([
       this.priceEveryCar(request),
       this.repository.listCarDetails(),
+      this.repository.listCarPhotos(),
     ]);
-    const cars = priced.map((car) => ({ ...car, details: details.get(car.variant.id) ?? null }));
+    const cars = priced.map((car) => ({
+      ...car,
+      details: details.get(car.variant.id) ?? null,
+      photo: photos.get(car.variant.id) ?? null,
+    }));
     return { asOf, location, cars };
   }
 
@@ -107,7 +112,7 @@ export class FairPriceService {
       this.repository.findInsuranceBand(location.stateCode, asOf),
     ]);
     if (insurance === null) throw new InsuranceBandMissingError(location.stateCode, asOf);
-    const priced: Omit<CarOnSale, "details">[] = [];
+    const priced: Omit<CarOnSale, "details" | "photo">[] = [];
     for (const variant of variants) {
       const price = prices.get(variant.id);
       if (!price) continue;

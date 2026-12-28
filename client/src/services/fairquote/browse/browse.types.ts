@@ -19,6 +19,31 @@ export type CarDetails = {
   source: string;
 };
 
+/** Why we may show a photo; the API has the same list. */
+export const PHOTO_LICENCES = [
+  "cc0",
+  "cc-by-2.0",
+  "cc-by-3.0",
+  "cc-by-4.0",
+  "cc-by-sa-2.0",
+  "cc-by-sa-3.0",
+  "cc-by-sa-4.0",
+  "permission",
+  "own",
+] as const;
+export type PhotoLicence = (typeof PHOTO_LICENCES)[number];
+
+/** A photo of the model, with whom to name beside it. */
+export type CarPhoto = {
+  id: string;
+  width: number;
+  height: number;
+  author: string;
+  licence: PhotoLicence;
+  /** The page it comes from. */
+  sourceUrl: string | null;
+};
+
 /** A car with its price at one place, in rupees. */
 export type CarOnSale = {
   variant: CarVariant & { transmission?: (typeof TRANSMISSIONS)[number] };
@@ -27,6 +52,8 @@ export type CarOnSale = {
   fairLow: number;
   fairHigh: number;
   details: CarDetails | null;
+  /** Null: we have none that we may show. */
+  photo: CarPhoto | null;
 };
 /** Cheapest first. */
 export type CarsOnSale = { asOf: string; locality: string; cars: CarOnSale[] };

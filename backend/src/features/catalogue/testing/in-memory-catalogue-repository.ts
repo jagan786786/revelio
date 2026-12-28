@@ -54,6 +54,7 @@ export class InMemoryCatalogueRepository implements CatalogueRepository {
       [...this.variants.values()].map((car) => ({
         ...car,
         details: car.details ?? null,
+        photo: null,
         isActive: true,
         pricedIn: [],
       })),

@@ -1,3 +1,4 @@
+import type { CarPhoto } from "../../../shared/domain/car-photo.js";
 import type { CarDetails } from "../../../shared/domain/car-details.js";
 import type { Paise } from "../../../shared/utils/money.js";
 import type { OwnerType, PaymentMode } from "../../../shared/domain/purchase.js";
@@ -71,6 +72,8 @@ export type CarOnSale = {
   priceFrom: IsoDate;
   /** Null: nobody has filled them in yet. */
   details: CarDetails | null;
+  /** Null: none we may show. */
+  photo: CarPhoto | null;
 };
 export type CarsOnSale = { asOf: IsoDate; location: Location; cars: CarOnSale[] };
 export type BudgetMatch = {

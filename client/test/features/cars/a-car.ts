@@ -29,4 +29,5 @@ export const aCar = ({ price, details, ...variant }: Given): CarOnSale => ({
   fairLow: price - 10_000,
   fairHigh: price + 10_000,
   details: details ? { ...noDetails, ...details } : null,
+  photo: null,
 });

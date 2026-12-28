@@ -1,7 +1,7 @@
 import { ArrowLeft, CarFront, RefreshCw } from "lucide-react";
 import Link from "next/link";
 
-import { CarArt } from "@/components/shared/car-art";
+import { CarPhoto } from "@/components/shared/car-photo";
 import { CardSkeleton } from "@/components/shared/card-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageGuide } from "@/components/shared/page-guide";
@@ -11,7 +11,7 @@ import { routes } from "@/config/navigation";
 import { formatCarPrice, formatFair, formatRupees } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { CarPageState } from "../hooks/use-car-page";
-import { carHref, compareHref, isLow, priceOf } from "../lib/cars";
+import { carHref, compareHref, priceOf } from "../lib/cars";
 import { BeforeYouDecide } from "./before-you-decide";
 import { CarFacts } from "./car-facts";
 import { WhoSellsIt } from "./who-sells-it";
@@ -58,36 +58,45 @@ export function CarView({ state }: { state: CarPageState }) {
           <ArrowLeft className="size-4" aria-hidden /> All cars
         </Link>
         <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-12 [&>*]:min-w-0">
-          <div className="mx-auto w-full max-w-xs sm:max-w-md lg:max-w-none">
-            <CarArt model={variant.model} low={isLow(car)} />
-            <p className="mt-2 text-center text-xs text-muted-foreground">
-              A drawing, not a photo of this car
-            </p>
-          </div>
-          <div className="space-y-5">
-            <h1 className="font-display text-[2rem] leading-[1.08] sm:text-[2.6rem]">
-              {variant.brand} {variant.model}
-            </h1>
-            <Variants state={state} currentId={variant.id} />
-            <PricePlate price={formatCarPrice(priceOf(car))} />
-            <p className="max-w-prose">
-              A fair on-road price in {placeName} is{" "}
-              <strong className="font-semibold">
-                {formatRupees(car.fairLow)} to {formatRupees(car.fairHigh)}
-              </strong>
-              , depending on the insurance you choose.
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <Button asChild className="h-12 px-6 text-base font-bold">
-                <a href="#showrooms">See who sells it</a>
-              </Button>
-              <Button
-                asChild
-                variant="outline"
-                className="h-12 border-2 border-ink px-6 text-base font-bold"
-              >
-                <Link href={state.link(compareHref([variant.id]))}>Compare with others</Link>
-              </Button>
+          {car.photo && (
+            <CarPhoto
+              photo={car.photo}
+              name={`${variant.brand} ${variant.model}`}
+              model={variant.model}
+              links
+              first
+              className="rounded-xl"
+              creditClassName="text-xs"
+            />
+          )}
+          <div className={cn(!car.photo && "contents")}>
+            <div className="space-y-5">
+              <h1 className="font-display text-[2rem] leading-[1.08] sm:text-[2.6rem]">
+                {variant.brand} {variant.model}
+              </h1>
+              <Variants state={state} currentId={variant.id} />
+              <PricePlate price={formatCarPrice(priceOf(car))} />
+            </div>
+            <div className={cn("space-y-5", car.photo && "mt-5")}>
+              <p className="max-w-prose">
+                A fair on-road price in {placeName} is{" "}
+                <strong className="font-semibold">
+                  {formatRupees(car.fairLow)} to {formatRupees(car.fairHigh)}
+                </strong>
+                , depending on the insurance you choose.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <Button asChild className="h-12 px-6 text-base font-bold">
+                  <a href="#showrooms">See who sells it</a>
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  className="h-12 border-2 border-ink px-6 text-base font-bold"
+                >
+                  <Link href={state.link(compareHref([variant.id]))}>Compare with others</Link>
+                </Button>
+              </div>
             </div>
           </div>
         </div>

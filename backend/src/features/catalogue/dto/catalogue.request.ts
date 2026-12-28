@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import { BODY_TYPES } from "../../../shared/domain/car-details.js";
+import { PHOTO_LICENCES } from "../../../shared/domain/car-photo.js";
 import { FUELS, TRANSMISSIONS } from "../models/catalogue.model.js";
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -168,3 +169,31 @@ export const pointBody = z.strictObject({
 function toTwoDecimals(degrees: number): number {
   return Math.round(degrees * 100) / 100;
 }
+
+/** GET /v1/car-photos/:photoId */
+export const photoIdParams = z.object({ photoId: z.uuid() });
+
+/** PUT /v1/admin/variants/:variantId/photo. The picture as base64, like everything else in JSON. */
+export const carPhotoBody = z
+  .strictObject({
+    image: z.base64().transform((text) => Buffer.from(text, "base64")),
+    author: z.string().trim().min(2).max(120),
+    licence: z.enum(PHOTO_LICENCES),
+    sourceUrl: z.preprocess(
+      blankToNull,
+      z
+        .url({ protocol: /^https$/, error: "must start with https://" })
+        .max(500)
+        .nullable()
+        .default(null),
+    ),
+    permission: optionalText(300),
+  })
+  .refine(({ licence, sourceUrl }) => /^(permission|own)$/.test(licence) || sourceUrl !== null, {
+    path: ["sourceUrl"],
+    error: "give the page the photo and its licence are on",
+  })
+  .refine(({ licence, permission }) => licence !== "permission" || permission !== null, {
+    path: ["permission"],
+    error: "say who allowed it, and when",
+  });

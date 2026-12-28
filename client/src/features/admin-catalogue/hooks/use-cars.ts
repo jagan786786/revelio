@@ -27,7 +27,7 @@ export function useCars() {
 
   const update = useAdminMutation((car: CarChanges) => adminTools().updateCar(car), {
     success: (car) => `Saved ${car.name}${car.isActive ? "" : ". Buyers don’t see it now."}`,
-    changes: [adminKeys.cars, fairquoteKeys.variants()],
+    changes: [adminKeys.cars, fairquoteKeys.variants(), fairquoteKeys.carsOnSale()],
     onSuccess: () => {
       forgetCachedVariants();
       setEditingId(null);

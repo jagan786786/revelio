@@ -104,6 +104,8 @@ export const AUTHORED_TABLES = Object.freeze({
   dealer_invitations: `id, branch_id, role, created_at`,
   demo_cars: `id, branch_id, variant_id, label, created_at`,
   test_drive_slots: `id, branch_id, starts_at, created_at`,
+  car_details: `variant_id, source, updated_at`,
+  car_photos: `id, model_id, author, licence, source_url, permission, created_at, removed_at`,
   admin_activity: `id, action, entity_type, entity_id, details, created_at`,
 } as const);
 

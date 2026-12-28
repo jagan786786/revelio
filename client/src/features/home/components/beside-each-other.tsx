@@ -1,9 +1,8 @@
 import Link from "next/link";
 
-import { CarArt } from "@/components/shared/car-art";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
-import { compareHref, isLow, priceOf, titleOf, type CarModel } from "@/features/cars";
+import { compareHref, priceOf, titleOf, type CarModel } from "@/features/cars";
 import { formatCarPrice } from "@/lib/format";
 
 /** Three cars of different brands, and the page that compares them. */
@@ -42,11 +41,13 @@ export function BesideEachOther({ models }: { models: CarModel[] }) {
           {cars.map((car) => (
             <li
               key={car.variant.id}
-              className="min-w-0 rounded-[10px] bg-white/10 px-2 py-4 text-center sm:px-3"
+              className="min-w-0 rounded-[10px] bg-white/10 px-2 py-5 text-center sm:px-3 sm:py-7"
             >
-              <CarArt model={car.variant.model} low={isLow(car)} />
-              <span className="mt-2 block font-bold">{car.variant.model}</span>
-              <span className="text-[13px] text-white/80 sm:text-sm">
+              <span className="block text-[13px] text-white/70">{car.variant.brand}</span>
+              <span className="font-display mt-1 block break-words sm:text-xl">
+                {car.variant.model}
+              </span>
+              <span className="mt-2 block text-[13px] text-white/80 sm:text-base">
                 {formatCarPrice(priceOf(car))}
               </span>
             </li>

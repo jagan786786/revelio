@@ -14,6 +14,7 @@ CREATE TABLE car_details (
   airbags      smallint CHECK (airbags BETWEEN 0 AND 20),
   -- Where it was read.
   source       text NOT NULL CHECK (source <> ''),
-  updated_by   text NOT NULL,
+  -- Who filled it in last.
+  created_by   text NOT NULL,
   updated_at   timestamptz NOT NULL DEFAULT now()
 );

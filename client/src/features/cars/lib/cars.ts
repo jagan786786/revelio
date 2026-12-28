@@ -5,9 +5,8 @@ import type { CarOnSale } from "@/services/fairquote";
 export const priceOf = ({ fairLow, fairHigh }: Pick<CarOnSale, "fairLow" | "fairHigh">) =>
   Math.round((fairLow + fairHigh) / 2);
 
-/** Drawn low: hatchbacks and saloons. */
-export const isLow = ({ details }: CarOnSale) =>
-  details?.bodyType === "hatchback" || details?.bodyType === "sedan";
+/** Whether to leave room for photos: with none at all, a list reads better without empty frames. */
+export const anyPhoto = (cars: readonly CarOnSale[]) => cars.some(({ photo }) => photo !== null);
 
 export const carHref = (variantId: string) => `${routes.cars}/${encodeURIComponent(variantId)}`;
 export const compareHref = (variantIds: readonly string[]) =>

@@ -1,14 +1,15 @@
 import { RefreshCw, Share2, X } from "lucide-react";
 import Link from "next/link";
 
-import { CarArt } from "@/components/shared/car-art";
+import { CarPhoto } from "@/components/shared/car-photo";
 import { CardSkeleton } from "@/components/shared/card-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
+import { formatCarPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { CompareCarsState } from "../hooks/use-compare-cars";
-import { byModel, carHref, isLow } from "../lib/cars";
+import { anyPhoto, byModel, carHref, priceOf } from "../lib/cars";
 import { compareRows, inShort, MOST_CARS, splitRows, titleOf, type Row } from "../lib/compare";
 import { CarPicker } from "./car-picker";
 
@@ -92,9 +93,13 @@ function Start({ state }: { state: CompareCarsState }) {
                 onClick={() => car && state.add(car.variant.id)}
                 className="block w-full cursor-pointer rounded-xl border bg-card p-4 text-left hover:border-primary"
               >
-                <CarArt model={model} low={car && isLow(car)} />
-                <span className="mt-2 block text-xs text-muted-foreground">{brand}</span>
+                <span className="block text-xs text-muted-foreground">{brand}</span>
                 <span className="block font-bold">{model}</span>
+                {car && (
+                  <span className="mt-1 block text-sm tabular-nums text-muted-foreground">
+                    {formatCarPrice(priceOf(car))}
+                  </span>
+                )}
               </button>
             </li>
           ))}
@@ -112,6 +117,7 @@ const COLUMNS = ["", "grid-cols-1", "grid-cols-2", "grid-cols-3"] as const;
 function Table({ state, rows }: { state: CompareCarsState; rows: Row[] }) {
   const { compared, all } = state;
   const ids = compared.map(({ car }) => car.variant.id);
+  const photos = anyPhoto(compared.map(({ car }) => car));
   const columns = compared.length + (state.canAdd ? 1 : 0);
   const row = cn("grid md:table-row", COLUMNS[columns]);
   const cell = "min-w-0 px-1.5 text-left align-top break-words md:table-cell md:px-4";
@@ -127,8 +133,18 @@ function Table({ state, rows }: { state: CompareCarsState; rows: Row[] }) {
               scope="col"
               className={cn(cell, "pb-4 font-normal")}
             >
-              <CarArt model={car.variant.model} low={isLow(car)} className="max-w-56" />
-              <span className="mt-2 block text-sm text-muted-foreground">{car.variant.brand}</span>
+              {photos && (
+                <span className="mb-2 block max-w-64">
+                  <CarPhoto
+                    photo={car.photo}
+                    name={`${car.variant.brand} ${car.variant.model}`}
+                    model={car.variant.model}
+                    className="rounded-lg"
+                    creditClassName="px-0"
+                  />
+                </span>
+              )}
+              <span className="block text-sm text-muted-foreground">{car.variant.brand}</span>
               <Link
                 href={state.link(carHref(car.variant.id))}
                 className="block font-bold leading-tight hover:text-primary hover:underline sm:text-xl"

@@ -7,7 +7,7 @@ import { startTransition } from "react";
 import { usePlace } from "@/features/place";
 import { useKeepPurchase, useLinkedPurchase } from "@/features/purchase";
 import { carsOnSaleQuery } from "@/services/fairquote";
-import { byModel, distinct, filterCars, type CarFilters } from "../lib/cars";
+import { anyPhoto, byModel, distinct, filterCars, type CarFilters } from "../lib/cars";
 import { MOST_CARS } from "../lib/compare";
 import { useBrandShowrooms } from "./use-brand-showrooms";
 
@@ -48,6 +48,7 @@ export function useCarsPage() {
     fuels: distinct(all.map(({ variant }) => variant.fuel)),
     models: byModel(shown),
     count: shown.length,
+    photos: anyPhoto(all),
     nearBrand,
     picked,
     full: picked.length >= MOST_CARS,

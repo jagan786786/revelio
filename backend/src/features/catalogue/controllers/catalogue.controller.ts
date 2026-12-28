@@ -5,12 +5,14 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { NEARBY_RADIUS_KM } from "../../../shared/domain/nearby.js";
 import { importBody } from "../../../shared/database/import-rows.js";
 import { cacheControl } from "../../../shared/http/cache.js";
-import { created, ok } from "../../../shared/http/reply.js";
+import { created, noContent, ok } from "../../../shared/http/reply.js";
 import { principalOf } from "../../../shared/middleware/auth.js";
 import { systemClock, todayInIndia, type Clock } from "../../../shared/utils/time.js";
 import { parseOrThrow } from "../../../shared/validation/parse.js";
 import {
   carBody,
+  carPhotoBody,
+  photoIdParams,
   emailCodeBody,
   pointBody,
   newPincodeBody,
@@ -32,9 +34,11 @@ import { PlaceNotFoundError } from "../errors/catalogue.errors.js";
 import type { CatalogueImporter, ImportKind } from "../repositories/catalogue-import.repository.js";
 import type { AreaRepository } from "../repositories/area.repository.js";
 import type { ContactCheckService } from "../services/contact-check.service.js";
+import type { CarPhotoService } from "../services/car-photo.service.js";
 import type { CatalogueService } from "../services/catalogue.service.js";
 
 const PLACES_AT_ONCE = 20;
+const ONE_DAY = 24 * 60 * 60;
 
 export class CatalogueController {
   constructor(
@@ -42,6 +46,7 @@ export class CatalogueController {
     private readonly areas: AreaRepository,
     private readonly importer: CatalogueImporter,
     private readonly contactCheck: ContactCheckService,
+    private readonly photos: CarPhotoService,
     private readonly clock: Clock = systemClock,
   ) {}
 
@@ -144,6 +149,30 @@ export class CatalogueController {
     const body = parseOrThrow(carBody, request.body);
     const { userId } = principalOf(request);
     return ok(reply, await this.service.updateCar({ ...body, id: variantId }, userId));
+  };
+
+  /**
+   * GET /v1/car-photos/:photoId (public): the picture. Kept for a day, not for ever: one that has to be
+   * taken down must disappear.
+   */
+  photo = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { photoId } = parseOrThrow(photoIdParams, request.params);
+    const image = await this.photos.image(photoId);
+    return ok(reply.type("image/jpeg"), image, cacheControl.publicFor(ONE_DAY));
+  };
+
+  /** PUT /v1/admin/variants/:variantId/photo: for every variant of its model */
+  replacePhoto = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { variantId } = parseOrThrow(variantIdParams, request.params);
+    const body = parseOrThrow(carPhotoBody, request.body);
+    return ok(reply, await this.photos.replace(variantId, body, principalOf(request).userId));
+  };
+
+  /** DELETE /v1/admin/variants/:variantId/photo: shown to nobody any more; the record stays */
+  removePhoto = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { variantId } = parseOrThrow(variantIdParams, request.params);
+    await this.photos.remove(variantId, principalOf(request).userId);
+    return noContent(reply);
   };
 
   /** POST /v1/admin/imports/{cars,showrooms,pincodes} { rows, save } */

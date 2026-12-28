@@ -154,7 +154,9 @@ you add a page, or rename a button, look there too. The privacy policy and the t
   the car's page. A showroom's price is judged with `fairVerdict()`, which never calls an incomplete
   quote fair.
 - **Not known** is an answer. A detail we haven't checked says so, and is never guessed or left as 0.
-- **Pictures** of cars are drawn (`CarArt`) until we may use the makers' photos, and the car's page says so.
+- **Pictures** of cars are real photos or none (`CarPhoto`): the author and the licence stand beside each, and
+  a car without one shows its name. A list without any photo leaves no room for them (`anyPhoto`). Never a
+  drawing, and never a photo of another car.
 
 ## Every window size
 
