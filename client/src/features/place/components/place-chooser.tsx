@@ -49,7 +49,7 @@ export function PlaceChooser({
     <SectionCard
       icon={MapPin}
       title="Your location"
-      description="Saved to your account. You can change it at any time."
+      description="Prices, road tax and showrooms are for this place. You can change it at any time."
     >
       <Button
         type="button"

@@ -4,6 +4,7 @@
  * same purchase. Links carry it with `purchaseHref` (lib/purchase-link).
  */
 export { canBePriced, usePurchase } from "./hooks/use-purchase";
+export { useLinkedPurchase } from "./hooks/use-linked-purchase";
 export { usePurchaseParams } from "./hooks/use-purchase-params";
 export { useNearbyShowrooms, type NearbyShowrooms } from "./hooks/use-nearby-showrooms";
 export { PincodeField } from "./components/pincode-field";

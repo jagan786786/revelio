@@ -27,6 +27,6 @@ export function useSignOut() {
     workspaceActions.clear();
     queryClient.clear();
     setStorageOwner(null);
-    await signOut({ redirectUrl: siteConfig.websiteUrl ?? authRoutes.signIn });
+    await signOut({ redirectUrl: siteConfig.websiteUrl ?? authRoutes.afterAuth });
   }, [clearQuoteCheck, queryClient, signOut]);
 }

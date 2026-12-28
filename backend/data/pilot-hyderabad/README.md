@@ -12,6 +12,9 @@ first" before buyers see it.
 | `prices.csv`          | Publish prices                                         | Ex-showroom prices, each with its page            |
 | `quotes-template.csv` | Showroom quotes                                        | Only the header: fill it from real proformas      |
 
+`cars.csv` may also have the columns `body_type`, `seats`, `boot_litres`, `engine_cc`, `power_bhp`, `mileage`,
+`range_km`, `airbags` and `details_source`: what buyers compare. Without them, comparing says "Not known yet".
+
 Upload them in that order. The price page asks you to confirm each one, because a first price has
 nothing to be compared with: that is the moment to look at the manufacturer's own list.
 

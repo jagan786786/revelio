@@ -93,7 +93,7 @@ backend/src/
 │   ├── insurance/           replace and undo insurance bands
 │   ├── account/              GET /v1/me, /v1/me/data (export, erase)   PERSONAL_DATA_TABLES: every user_id table
 │   ├── quote-audit/          POST /v1/quote-audits   engine/ (Strategy per line kind), models/ (FairPriceSource port)
-│   ├── showrooms/            GET /v1/showrooms(/:id), admin quotes, reviews and import   engine/ (offer evaluator + reason rules, ranking strategies, offer visibility)
+│   ├── showrooms/            GET /v1/showrooms(/:id, /:id/prices), /v1/nearby-showrooms, admin quotes, reviews and import   engine/ (offer evaluator + reason rules, ranking strategies, offer visibility)
 │   ├── enquiries/            POST/GET /v1/enquiries, admin inbox, notes   status STATE MACHINE, notifiers/ (Observer + Composite), alerts/ (email), data retention
 │   ├── catalogue/            admin showrooms, cars and areas (RTOs, pincodes)
 │   ├── activity/             GET /v1/admin/activity: who changed what
@@ -273,7 +273,7 @@ flowchart LR
 | Layer           | Where                                                                                      | Does                                                                                        |
 | --------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
 | **Routing**     | `src/app/**/page.tsx`, `layout.tsx`                                                        | URL → feature page, metadata. No logic                                                      |
-| **Route guard** | `src/proxy.ts`                                                                             | Sends signed-out visitors to `/sign-in`                                                     |
+| **Route guard** | `src/proxy.ts`                                                                             | Sends signed-out visitors to `/sign-in`, except from the pages open to everybody            |
 | **Screen**      | `features/<f>/<f>-page.tsx`                                                                | Composes one page from its components, hooks and data                                       |
 | **Components**  | `features/<f>/components/`                                                                 | UI used only by that feature                                                                |
 | **Hooks**       | `features/<f>/hooks/`                                                                      | State and effects for that feature (`useAccount`, `useFinishAuth`, `useSignOut`)            |
@@ -293,12 +293,17 @@ client/src/
 ├── proxy.ts                      route protection (Clerk)
 ├── app/                          routing only
 │   ├── layout.tsx                ClerkProvider + providers
-│   ├── (app)/                    signed-in shell: sidebar, top bar, mobile nav
-│   │   ├── page.tsx              → features/dashboard
+│   ├── (app)/                    the website: header, footer, bottom bar on phones
+│   │   ├── page.tsx              → features/home
+│   │   ├── cars/ (all, one)  compare-cars/  showrooms/ (near you, one)   open to everybody
+│   │   ├── my-purchase/          → features/dashboard
 │   │   ├── calculator/ compare/ quote-checker/ negotiation-pack/ settings/ how-we-calculate/
 │   │   ├── saved-quotes/ quote-comparison/ price-reports/ wishlist/ costs/ budget/ market/ purchases/
-│   │   ├── quote-requests/ test-drives/  dealer/ (home, requests, leads, appointments, inventory, team)
-│   │   ├── notifications/  admin/ (home, dealers, prices, offers, price-reports, market, purchases, enquiries, catalogue, areas, rules, team, activity)
+│   │   ├── quote-requests/ test-drives/
+│   │   └── notifications/  location/
+│   ├── (work)/                   sidebar and top bar, for staff and dealers
+│   │   ├── dealer/ (home, requests, leads, appointments, inventory, team)
+│   │   └── admin/ (home, dealers, prices, offers, price-reports, market, purchases, enquiries, catalogue, areas, rules, team, activity)
 │   └── (auth)/                   sign-in, sign-up, reset, sso-callback
 ├── features/
 │   ├── <feature>/
@@ -306,6 +311,7 @@ client/src/
 │   │   ├── components/
 │   │   ├── hooks/
 │   │   └── lib/
+│   ├── home/  cars/ (all cars, one car, side by side)  showrooms/ (near you, one)  place/ (where the buyer is)
 │   ├── auth/  account/  purchase/ (what is being bought, showrooms near it)  dashboard/  calculator/  compare/  quote-checker/
 │   ├── negotiation-pack/  settings/  how-we-calculate/  enquiries/  notifications/  legal/
 │   ├── saved-quotes/  quote-comparison/  price-reports/  wishlist/  costs/ (loan, five years)  budget/
@@ -315,12 +321,13 @@ client/src/
 │       admin-enquiries/  admin-catalogue/  admin-areas/  admin-rules/  admin-team/  admin-activity/  admin-price-reports/  admin-dealers/  admin-market/  admin-purchases/
 ├── services/fairquote/           data layer (import only from "@/services/fairquote")
 │   ├── pricing/                  pricing.api.ts, pricing.mapper.ts, pricing.service.ts, pricing.queries.ts, pricing.types.ts, index.ts
+│   ├── browse/                   every car, showrooms near by, one showroom: what needs no account
 │   ├── quote-audit/  showrooms/  enquiries/  account/  notifications/  catalogue/  admin/  price-checks/
 │   ├── saved-quotes/  quote-comparison/  price-reports/  wishlist/  costs/
 │   ├── dealers/  inventory/  quote-requests/  test-drives/  market/  purchase-reports/
 │   ├── http/                     transport, bearer tokens, errors, currency helpers
 │   ├── config.ts  session.ts  live-api.ts  query-keys.ts  index.ts
-│   └── demo/                     demo-data.ts  demo-pricing.ts  telangana-rules.ts
+│   └── testing/                  made-up data, for tests only
 ├── providers/                    stores and context (workspace, quote check, price history)
 ├── components/                   ui/  shared/  layout/
 ├── hooks/                        generic hooks (useCountUp, useCopyToClipboard)

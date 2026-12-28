@@ -65,7 +65,7 @@ Reference implementations:
 - **Compound components / slots:** `SectionCard` (`aside` slot, children), `StatGrid` + `StatTile`,
   `PageHeader` (`actions` slot). Prefer a slot or children over a new boolean prop.
 
-Pages that stay fully client, on purpose: dashboard (its header greets the signed-in user),
+Pages that stay fully client, on purpose: my purchase (its header greets the signed-in user),
 quote checker (the header follows the current step) and settings (waits for the account).
 
 ## Permissions in the UI
@@ -89,7 +89,7 @@ The API decides; the UI only shows what the API will accept, so the two can't di
 Anyone who uses this browser next can read localStorage and sessionStorage, so:
 
 - Store through `userLocalStorage` / `userSessionStorage` (`lib/user-storage.ts`) only. Keys
-  are per user (a fingerprint, never the raw id); nothing is stored before sign-in; another
+  are per user (a fingerprint, never the raw id); nothing but the chosen pincode is stored before sign-in; another
   user signing in, or signing out, wipes the previous user's keys and the query cache
   (`StorageOwnerSync`, `useSignOut`).
 - Never store tokens (Clerk keeps the session in httpOnly cookies; API tokens stay in memory)
@@ -139,11 +139,28 @@ Anyone who uses this browser next can read localStorage and sessionStorage, so:
 too long, or a button in “quotes” that isn't on any screen fails `test/components/shared/page-guide.test.tsx`. So when
 you add a page, or rename a button, look there too. The privacy policy and the terms have none.
 
+## The website and the work side
+
+- **Buyers** get a website: `SiteHeader`, `SiteMain`, `SiteFooter` and, on phones, `SiteTabs`. Looking
+  around (home, cars, comparing, showrooms, the tools) needs no account. A page of the buyer's own is
+  in `myNav` (`config/navigation.ts`), which puts it in the row under the header, and needs a sign-in.
+- **Open or not** is decided in `src/proxy.ts`, page by page, and closed is the default. On an open page
+  `useAccount().account` is null for a visitor: offer `signInHref(pathname)` where an account is needed,
+  and never wait for one.
+- **The place** of a visitor is one pincode in this browser (`features/place/lib/guest-place.ts`). It
+  moves into the account at sign-in and leaves the browser. This is the one thing kept before sign-in.
+- **Staff and dealers** work beside the sidebar (`app/(work)`).
+- **A price for a car** is the middle of its fair range (`priceOf`), the same everywhere; the range is on
+  the car's page. A showroom's price is judged with `fairVerdict()`, which never calls an incomplete
+  quote fair.
+- **Not known** is an answer. A detail we haven't checked says so, and is never guessed or left as 0.
+- **Pictures** of cars are drawn (`CarArt`) until we may use the makers' photos, and the car's page says so.
+
 ## Every window size
 
 - **The sidebar** has three shapes (`components/layout/app-sidebar.tsx`). From 1280 px (`xl`) it stands
   beside the page, open or folded by choice. From 768 px it is icons, and opens over the page. On a
-  phone it is hidden until **Menu** in the bottom bar opens it. CSS decides which, so the first paint
+  phone it is hidden until **Menu** in the top bar opens it. CSS decides which, so the first paint
   is right; `use-menu.ts` looks after focus, Escape and scrolling while it is open.
 - **Room, not window.** A block's room depends on the sidebar too. Let rows wrap (`PageHeader`) or use
   container widths (`@container`, `@lg:`) as the carousel does, rather than `sm:`/`lg:`, when a block

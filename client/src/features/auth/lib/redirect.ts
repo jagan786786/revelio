@@ -1,5 +1,11 @@
 import { authRoutes } from "@/config/clerk";
 
+/** To sign in and come back to where they were. */
+export const signInHref = (path: string): string =>
+  path === authRoutes.afterAuth
+    ? authRoutes.signIn
+    : `${authRoutes.signIn}?${new URLSearchParams({ redirect_url: path }).toString()}`;
+
 /**
  * Where to go after signing in. Clerk adds `redirect_url` when it sends a visitor to
  * /sign-in; only a path on this same site is followed, so a crafted link can't use the sign-in

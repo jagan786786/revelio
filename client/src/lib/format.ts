@@ -14,6 +14,15 @@ export function formatLakhs(value: number, decimals = 1) {
   return `₹${lakhs.toFixed(lakhs % 1 === 0 ? 0 : decimals)} L`;
 }
 
+/** "3.4 km"; next door is not "0 km". */
+export const sayDistance = (km: number) => (km < 1 ? "Less than 1 km" : `${String(km)} km`);
+
+/** ₹13.60 lakh, ₹1.02 crore: how a car's price is said. */
+export function formatCarPrice(value: number) {
+  const [amount, unit] = value < 9_995_000 ? [value / 100_000, "lakh"] : [value / 1e7, "crore"];
+  return `₹${amount.toFixed(2)} ${unit}`;
+}
+
 /**
  * ₹18.2 L – ₹18.3 L. When one decimal would show the same figure twice (₹18.5 L – ₹18.5 L),
  * it uses two, so a range always looks like a range.

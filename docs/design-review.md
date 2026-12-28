@@ -416,6 +416,20 @@ worked in, the showroom as it is now stays the best we can say.
 | The chosen place wins over the place of the last price check                            | Somebody who moves changes it once                                                                                |
 | Old demo rows are withdrawn (`db:retire-demo`), not deleted                             | We never delete                                                                                                   |
 
+### 21. A website for buyers (December 2026)
+
+| Decision                                                                                                                           | Why                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Buyers get a website, staff and dealers keep the sidebar                                                                           | It looked like a tool for work. Somebody who wants to buy a car wants to see cars first                                 |
+| Cars, prices and showrooms are open without an account                                                                             | Nobody signs up to look into a shop window. An account is asked for where something is kept, or a showroom is contacted |
+| Showrooms' prices are public                                                                                                       | The owner's decision. Private offers, customers and stock stay with the showroom they belong to                         |
+| One request gives every car with its price, another the showrooms near by, a third one showroom's prices                           | The page would otherwise ask once for each car                                                                          |
+| What buyers compare besides the price is a table of its own (`car_details`), each row with its source                              | Most cars have none at first, and a figure nobody can check is worth nothing                                            |
+| Details left out of an update stay as they are                                                                                     | An old file without the new columns would have emptied them                                                             |
+| The better figure is marked only where it is better: not for equal figures, and not petrol mileage against an electric car's range | A mark that means nothing teaches people to ignore the others                                                           |
+| A visitor's pincode stays in the browser until they sign in                                                                        | They would have to choose it again on every visit. It is an area, not an address, and it leaves the browser at sign-in  |
+| Cars are drawn, not photographed                                                                                                   | We have no right to use the makers' photos yet                                                                          |
+
 ## Checklist for new backend code
 
 Ask these before opening a PR:

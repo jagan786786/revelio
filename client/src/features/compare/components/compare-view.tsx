@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useMemo } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { InfoNote } from "@/components/shared/info-note";
@@ -34,6 +35,7 @@ import { CoverageNote, PriceProblem } from "@/features/purchase";
 import { formatLakhs, formatRupees } from "@/lib/format";
 import { purchaseHref } from "@/lib/purchase-link";
 import { cn } from "@/lib/utils";
+import type { Showroom } from "@/services/fairquote";
 import { AlertNotice } from "./alert-notice";
 import { BoardSkeleton } from "./board-skeleton";
 import { CompareFilters } from "./compare-filters";
@@ -43,10 +45,12 @@ import { DEFAULT_RADIUS_KM } from "../hooks/use-compare-filters";
 import type { ComparePageState } from "../hooks/use-compare-page";
 
 /** With its library, only for those who open the map; it needs a browser to draw in. */
-const ShowroomMap = dynamic(() => import("./showroom-map"), {
+const PinsMap = dynamic(() => import("@/components/shared/pins-map"), {
   ssr: false,
   loading: () => <p className="p-6 text-sm text-muted-foreground">Loading the map…</p>,
 });
+
+const NONE: Showroom[] = [];
 
 /**
  * The compare screen, presentational half: renders what useComparePage() worked out and
@@ -54,16 +58,23 @@ const ShowroomMap = dynamic(() => import("./showroom-map"), {
  */
 export function CompareView({ state }: { state: ComparePageState }) {
   const { filters, data, summary, problem, refreshing, retry, expanded, toggle } = state;
-  const showrooms = data?.showrooms ?? [];
+  const showrooms = data?.showrooms ?? NONE;
   const { range, verifiedCount, nearest, notListed } = summary;
   const { purchase } = filters;
-  const mapped = showrooms.some((showroom) => showroom.location);
+  const pins = useMemo(
+    () =>
+      showrooms.flatMap(({ id, name, price, location }) =>
+        location ? [{ id, label: `${name}, ${formatLakhs(price)}`, ...location }] : [],
+      ),
+    [showrooms],
+  );
+  const mapped = pins.length > 0;
   const onMap = mapped && filters.view === "map";
 
   return (
     <>
       <PageHeader
-        title="Showrooms"
+        title="Showrooms for one car"
         description={`On-road prices for the same car at dealers near ${purchase.pincode}. Verified quotes and estimates are always labelled.`}
         actions={
           <div className="flex flex-wrap gap-2">
@@ -181,7 +192,9 @@ export function CompareView({ state }: { state: ComparePageState }) {
             }
             bodyClassName="p-0 sm:p-0"
           >
-            {onMap && <ShowroomMap showrooms={showrooms} onOpen={state.openInList} />}
+            {onMap && (
+              <PinsMap title="Map of the showrooms" pins={pins} onOpen={state.openInList} />
+            )}
             <ol className="divide-y" hidden={onMap}>
               {showrooms.map((showroom, index) => (
                 <ShowroomRow

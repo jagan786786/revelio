@@ -1,4 +1,5 @@
 import type { OwnerType, TaxRule, RuleCharge } from "../pricing/pricing.types";
+import type { CarDetails } from "../browse/browse.types";
 import type { FUELS, TRANSMISSIONS } from "../catalogue/catalogue.types";
 import type { AdminEnquiry, EnquiryStatus } from "../enquiries/enquiries.types";
 import type { InsuranceDetails } from "../market/market.types";
@@ -265,10 +266,15 @@ export type AdminCar = {
   fuel: (typeof FUELS)[number];
   transmission: (typeof TRANSMISSIONS)[number];
   isActive: boolean;
+  /** Null until somebody has filled them in. */
+  details: CarDetails | null;
   /** States with a price for it today. */
   pricedIn: string[];
 };
-export type CarChanges = Pick<AdminCar, "id" | "name" | "fuel" | "transmission" | "isActive">;
+export type CarChanges = Pick<AdminCar, "id" | "name" | "fuel" | "transmission" | "isActive"> & {
+  /** Left out: what is stored stays. */
+  details?: CarDetails;
+};
 
 export type Rto = {
   code: string;

@@ -4,19 +4,22 @@ import {
   Briefcase,
   CalendarClock,
   Calculator,
+  CarFront,
+  CircleUser,
   FileCheck2,
   Flag,
   FolderHeart,
   Gauge,
+  Globe,
   Handshake,
   Heart,
   History,
   IndianRupee,
   Landmark,
-  LayoutDashboard,
   MapPinned,
   MessagesSquare,
   Receipt,
+  Scale,
   Settings,
   Store,
   TrendingUp,
@@ -65,6 +68,11 @@ export const routes = {
   testDrives: "/test-drives",
   notifications: "/notifications",
   home: "/",
+  cars: "/cars",
+  compareCars: "/compare-cars",
+  showrooms: "/showrooms",
+  /** Where a buyer stands: what the dashboard used to be. */
+  myPurchase: "/my-purchase",
   /** Where the buyer is; leads here from the top bar. */
   location: "/location",
   quoteChecker: "/quote-checker",
@@ -85,26 +93,49 @@ export const routes = {
   terms: "/terms",
 } as const;
 
-/** The buying workflow, in the order a buyer moves through it. */
-export const workspaceNav: NavItem[] = [
-  { href: routes.home, label: "Dashboard", shortLabel: "Home", icon: LayoutDashboard },
-  { href: routes.calculator, label: "Fair price", shortLabel: "Price", icon: IndianRupee },
-  { href: routes.quoteChecker, label: "Quote audit", shortLabel: "Audit", icon: FileCheck2 },
-  { href: routes.compare, label: "Showrooms", shortLabel: "Showrooms", icon: Store },
-  { href: routes.market, label: "Price trends", shortLabel: "Trends", icon: TrendingUp },
-  { href: routes.negotiationPack, label: "Negotiation pack", shortLabel: "Pack", icon: Handshake },
-  {
-    href: routes.quoteRequests,
-    label: "Private offers",
-    shortLabel: "Offers",
-    icon: MessagesSquare,
-  },
-  { href: routes.testDrives, label: "Test drives", shortLabel: "Drives", icon: CalendarClock },
-  { href: routes.savedQuotes, label: "Saved quotes", shortLabel: "Saved", icon: FolderHeart },
-  { href: routes.purchases, label: "What I paid", shortLabel: "Paid", icon: Receipt },
-  { href: routes.wishlist, label: "Shortlist", shortLabel: "Shortlist", icon: Heart },
-  { href: routes.budget, label: "Cars in my budget", shortLabel: "Budget", icon: Wallet },
-  { href: routes.costs, label: "Loan and running cost", shortLabel: "Costs", icon: Calculator },
+const item = (href: string, label: string, shortLabel: string, icon: LucideIcon): NavItem => ({
+  ...{ href, label, shortLabel, icon },
+});
+
+/** The website's main links, in its header. */
+export const siteNav: NavItem[] = [
+  item(routes.cars, "New cars", "Cars", CarFront),
+  item(routes.compareCars, "Compare cars", "Compare", Scale),
+  item(routes.showrooms, "Showrooms", "Showrooms", Store),
+  item(routes.quoteChecker, "Check a quote", "My quote", FileCheck2),
+];
+
+/** What is this buyer's own. Needs a sign-in. */
+export const myNav: NavItem[] = [
+  item(routes.myPurchase, "My purchase", "Mine", CircleUser),
+  item(routes.wishlist, "Shortlist", "Shortlist", Heart),
+  item(routes.savedQuotes, "Saved quotes", "Saved", FolderHeart),
+  item(routes.quoteRequests, "Private offers", "Offers", MessagesSquare),
+  item(routes.testDrives, "Test drives", "Drives", CalendarClock),
+  item(routes.negotiationPack, "Negotiation pack", "Pack", Handshake),
+  item(routes.purchases, "What I paid", "Paid", Receipt),
+  item(routes.priceReports, "Reported prices", "Reports", Flag),
+  item(routes.settings, "Settings", "Settings", Settings),
+];
+
+/** A phone's bottom bar. */
+export const siteTabs: NavItem[] = [...siteNav, myNav[0]!];
+
+const toolNav: NavItem[] = [
+  item(routes.calculator, "Fair price", "Price", IndianRupee),
+  item(routes.compare, "Showrooms for one car", "Prices", Store),
+  item(routes.budget, "Cars in my budget", "Budget", Wallet),
+  item(routes.costs, "Loan and running cost", "Costs", Calculator),
+  item(routes.market, "Price trends", "Trends", TrendingUp),
+  item(routes.howWeCalculate, "How we calculate", "Method", BookOpenCheck),
+];
+const forDealers = item(routes.dealer, "For dealers", "Dealer", Briefcase);
+
+/** The footer has every page a buyer may want. */
+export const footerNav: { title: string; items: NavItem[] }[] = [
+  { title: "Buying a car", items: siteNav },
+  { title: "Tools", items: toolNav },
+  { title: "Yours", items: [...myNav.slice(0, 5), forDealers] },
 ];
 
 /** Shown to staff, each item only with its permission (roles: backend permissions.ts). */
@@ -202,28 +233,20 @@ export const adminNav: NavItem[] = [
   },
 ];
 
-export const supportNav: NavItem[] = [
-  { href: routes.howWeCalculate, label: "Methodology", shortLabel: "Method", icon: BookOpenCheck },
-  { href: routes.priceReports, label: "Reported prices", shortLabel: "Reports", icon: Flag },
-  { href: routes.dealer, label: "For dealers", shortLabel: "Dealer", icon: Briefcase },
-  { href: routes.settings, label: "Settings", shortLabel: "Settings", icon: Settings },
+/** Under the staff's pages in the sidebar. */
+export const workNav: NavItem[] = [
+  forDealers,
+  item(routes.settings, "Settings", "Settings", Settings),
+  item(routes.home, "Back to the website", "Website", Globe),
 ];
 
-/** Five fit a phone's bottom bar: these four, and a Menu button that opens the whole list. */
-export const mobileNav: NavItem[] = [
-  workspaceNav[0]!,
-  workspaceNav[1]!,
-  workspaceNav[2]!,
-  workspaceNav[3]!,
-];
-
-const allNav = [...workspaceNav, ...supportNav, ...adminNav];
+const allNav = [...siteNav, ...myNav, ...toolNav, forDealers, ...adminNav];
 
 export function isActiveRoute(pathname: string, href: string) {
-  // Other pages live under these two, so only the page itself counts.
-  return href === routes.home || href === routes.adminHome
-    ? pathname === href
-    : pathname.startsWith(href);
+  // Other pages live under the admin's home, so only the page itself counts.
+  const under =
+    href !== routes.home && href !== routes.adminHome && pathname.startsWith(`${href}/`);
+  return pathname === href || under;
 }
 
 /** The nav item for the current page, for the top bar's title. */

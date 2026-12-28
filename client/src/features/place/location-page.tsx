@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 
 import { PageHeader } from "@/components/shared/page-header";
-import { routes } from "@/config/navigation";
 import { PlaceChooser } from "./components/place-chooser";
+import { backFrom } from "./lib/back";
 import { usePlace } from "./hooks/use-place";
 
 /** Changing where you are. */
@@ -25,7 +25,7 @@ export function LocationPage() {
         current={pincode}
         onChoose={async (next) => {
           await choose(next);
-          router.push(routes.home);
+          router.push(backFrom(window.location.search, window.location.origin));
         }}
       />
     </>

@@ -9,7 +9,8 @@ const api = () => {
 // The same question always has the same answer.
 const pure = { staleTime: Infinity, retry: false } as const;
 
-const loanQuery = (input: LoanInput) =>
+/** The monthly instalment of one loan. */
+export const loanQuery = (input: LoanInput) =>
   queryOptions({
     queryKey: [...fairquoteKeys.all, "loan", input] as const,
     queryFn: () => api().estimateLoan(input),

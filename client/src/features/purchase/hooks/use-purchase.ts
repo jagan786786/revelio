@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { useAccount } from "@/features/account";
+import { usePlace } from "@/features/place";
 import { useLatestCheck } from "@/providers/price-history";
 import { variantsQuery, type FairPriceInput } from "@/services/fairquote";
 
@@ -17,16 +18,17 @@ export function usePurchase(): FairPriceInput {
   const latest = useLatestCheck();
   const { account } = useAccount();
   const buying = account?.preferences.buying;
+  const { pincode } = usePlace();
   const { data: variants } = useQuery(variantsQuery());
 
   return useMemo(
     () => ({
       variantId: latest?.variantId ?? variants?.[0]?.id ?? "",
-      pincode: buying?.pincode ?? latest?.pincode ?? "",
+      pincode: pincode ?? latest?.pincode ?? "",
       ownerType: latest?.ownerType ?? buying?.ownerType ?? "individual",
       payment: latest?.payment ?? buying?.payment ?? "cash",
     }),
-    [latest, buying, variants],
+    [latest, buying, variants, pincode],
   );
 }
 

@@ -5,7 +5,7 @@ import { IndianRupee, MapPin, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQueryState } from "nuqs";
-import { Suspense, type ReactNode } from "react";
+import { Suspense, useEffect, type ReactNode } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { InfoNote } from "@/components/shared/info-note";
@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { navItemFor, routes } from "@/config/navigation";
 import { PINCODE_PATTERN, placeQuery, variantsQuery } from "@/services/fairquote";
 import { usePlace } from "../hooks/use-place";
+import { setGuestPlace } from "../lib/guest-place";
 import { needsPlace, needsPrices } from "../lib/pages";
 import { PricedStates } from "./priced-states";
 import { PlaceChooser } from "./place-chooser";
@@ -27,6 +28,35 @@ export function PlaceGate({ children }: { children: ReactNode }) {
   const { isLoaded, pincode, choose } = usePlace();
   if (!isLoaded || !needsPlace(pathname)) return children;
 
+  return (
+    <Suspense fallback={children}>
+      <AtThePlace pathname={pathname} chosen={pincode} onChoose={choose}>
+        {children}
+      </AtThePlace>
+    </Suspense>
+  );
+}
+
+/** Asks where they are, unless they have said so or the link they opened is about a place. */
+function AtThePlace({
+  pathname,
+  chosen,
+  onChoose,
+  children,
+}: {
+  pathname: string;
+  chosen: string | null;
+  onChoose: (pincode: string) => Promise<void>;
+  children: ReactNode;
+}) {
+  // A link can be about another place than their own.
+  const [linked] = useQueryState("pincode");
+  const place = linked && PINCODE_PATTERN.test(linked) ? linked : null;
+  const pincode = place ?? chosen;
+  // Somebody new, brought by a link: they stay at its place, and can change it at the top of the page.
+  useEffect(() => {
+    if (chosen === null && place !== null) setGuestPlace(place);
+  }, [chosen, place]);
   if (pincode === null) {
     return (
       <>
@@ -34,16 +64,14 @@ export function PlaceGate({ children }: { children: ReactNode }) {
           title="Where are you buying your car?"
           description="Road tax, fees and showrooms are different in every place, so this comes first."
         />
-        <PlaceChooser onChoose={choose} />
+        <PlaceChooser onChoose={onChoose} />
       </>
     );
   }
   return (
-    <Suspense fallback={children}>
-      <WherePriced pathname={pathname} pincode={pincode}>
-        {children}
-      </WherePriced>
-    </Suspense>
+    <WherePriced pathname={pathname} pincode={pincode}>
+      {children}
+    </WherePriced>
   );
 }
 
@@ -57,12 +85,8 @@ function WherePriced({
   pincode: string;
   children: ReactNode;
 }) {
-  // A link can be about another place than their own.
-  const [linked] = useQueryState("pincode");
   const catalogue = useQuery(variantsQuery());
-  const { data: place } = useQuery(
-    placeQuery(linked && PINCODE_PATTERN.test(linked) ? linked : pincode),
-  );
+  const { data: place } = useQuery(placeQuery(pincode));
   if (place?.carsPriced !== 0) {
     // Without the cars there is nothing to ask a price for: the page would wait for ever.
     if (!needsPrices(pathname) || !catalogue.isError) return children;

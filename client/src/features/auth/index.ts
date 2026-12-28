@@ -7,4 +7,5 @@ export { SignInForm } from "./components/sign-in-form";
 export { SignUpForm } from "./components/sign-up-form";
 export { SsoCallback } from "./components/sso-callback";
 export { useSignOut } from "./hooks/use-sign-out";
+export { signInHref } from "./lib/redirect";
 export { fullNameSchema } from "./lib/validation";

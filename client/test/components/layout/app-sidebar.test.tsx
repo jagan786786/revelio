@@ -3,17 +3,19 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AppSidebar } from "@/components/layout/app-sidebar";
-import { MobileNav } from "@/components/layout/mobile-nav";
+import { WorkTopbar } from "@/components/layout/work-topbar";
 import { closeMenu } from "@/providers/ui-store";
 
-let pathname = "/";
+let pathname = "/dealer";
 vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
+vi.mock("@/features/notifications", () => ({ NotificationBell: () => null }));
+vi.mock("@/components/layout/user-menu", () => ({ UserMenu: () => null }));
 vi.mock("@/features/account", () => ({ usePermissions: () => ({ can: () => false }) }));
 
 const app = () => (
   <QueryClientProvider client={new QueryClient()}>
     <AppSidebar />
-    <MobileNav />
+    <WorkTopbar />
   </QueryClientProvider>
 );
 const openMenu = () => fireEvent.click(screen.getByRole("button", { name: "Menu" }));
@@ -21,11 +23,11 @@ const closeButtons = () => screen.queryAllByRole("button", { name: "Close menu" 
 
 afterEach(() => {
   act(closeMenu);
-  pathname = "/";
+  pathname = "/dealer";
 });
 
 describe("the menu over the page (phones and tablets)", () => {
-  it("opens from the bottom bar, and takes the focus and the scrolling", () => {
+  it("opens from the top bar, and takes the focus and the scrolling", () => {
     render(app());
     expect(closeButtons()).toHaveLength(0);
 
@@ -51,7 +53,7 @@ describe("the menu over the page (phones and tablets)", () => {
     const { rerender } = render(app());
     openMenu();
 
-    pathname = "/wishlist";
+    pathname = "/dealer/leads";
     rerender(app());
 
     expect(closeButtons()).toHaveLength(0);
@@ -61,14 +63,14 @@ describe("the menu over the page (phones and tablets)", () => {
     render(app());
     openMenu();
 
-    fireEvent.click(screen.getByRole("link", { name: "Dashboard" }));
+    fireEvent.click(screen.getByRole("link", { name: "For dealers" }));
 
     expect(closeButtons()).toHaveLength(0);
   });
 
-  it("leads to the pages the bottom bar has no room for", () => {
+  it("leads to the dealers’ side, the settings and back to the website", () => {
     render(app());
-    for (const name of ["Private offers", "Test drives", "Saved quotes", "Shortlist", "Settings"]) {
+    for (const name of ["For dealers", "Settings", "Back to the website"]) {
       expect(screen.getByRole("link", { name })).toBeInTheDocument();
     }
   });

@@ -8,12 +8,11 @@ import { toast } from "sonner";
 import {
   fairquoteKeys,
   sendEnquiry,
-  type CarVariant,
   type ContactChannel,
   type EnquiryReceipt,
-  type Showroom,
 } from "@/services/fairquote";
 import type { EnquiryOutput } from "../lib/schema";
+import type { ContactShowroomProps } from "../components/contact-showroom";
 import { useBuyerContact } from "./use-buyer-contact";
 
 /** A fresh key per enquiry: retries and double clicks reuse it, so the API stores one. */
@@ -24,7 +23,7 @@ const newKey = () => crypto.randomUUID();
  * phone live only in this form's memory and the request; nothing is written to browser
  * storage, and the form is cleared once sent.
  */
-export function useContactShowroom(showroom: Showroom, variant: CarVariant) {
+export function useContactShowroom({ showroom, variant }: ContactShowroomProps) {
   const { sessionId } = useAuth();
   const queryClient = useQueryClient();
   const [idempotencyKey, setIdempotencyKey] = useState(newKey);

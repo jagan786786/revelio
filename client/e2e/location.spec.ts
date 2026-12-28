@@ -2,7 +2,7 @@ import { expect, test } from "./fixtures";
 
 test.use({ place: null });
 
-test("a new buyer says where they are first, and the app is then about that place", async ({
+test("a new buyer says where they are first, and prices are then for that place", async ({
   page,
 }) => {
   await page.goto("/calculator");
@@ -21,8 +21,8 @@ test("a new buyer says where they are first, and the app is then about that plac
   await page.getByRole("link", { name: /Your location/ }).click();
   await page.getByLabel("City, area or pincode").fill("751001");
   await page.getByRole("button", { name: /751001/ }).click();
-  await expect(page.getByText(/no checked prices in Odisha yet/)).toBeVisible();
-  await page.goto("/calculator");
+  // Back where they were, now for the new place.
+  await expect(page).toHaveURL(/\/calculator$/);
   await expect(page.getByText("No prices in Odisha yet")).toBeVisible();
 });
 
@@ -31,7 +31,7 @@ test("one press finds the place", async ({ page, context }) => {
   await context.setGeolocation({ latitude: 12.9352, longitude: 77.6245 }); // Koramangala
   await page.goto("/");
   await page.getByRole("button", { name: "Use my current location" }).click();
-  await expect(page.getByText(/no checked prices in Karnataka yet/)).toBeVisible();
+  await expect(page.getByText(/No checked prices in Karnataka yet/)).toBeVisible();
 });
 
 test("a refused location leads to typing the pincode", async ({ page }) => {
