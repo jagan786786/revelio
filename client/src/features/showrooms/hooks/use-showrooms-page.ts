@@ -5,12 +5,13 @@ import { parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
 import { startTransition } from "react";
 
 import { usePlace } from "@/features/place";
-import { useLinkedPurchase } from "@/features/purchase";
+import { useKeepPurchase, useLinkedPurchase } from "@/features/purchase";
 import { NEARBY_KM, nearbyShowroomsQuery } from "@/services/fairquote";
 
 /** Showrooms near the buyer, of every brand or of one. */
 export function useShowroomsPage() {
   const { pincode } = useLinkedPurchase();
+  const link = useKeepPurchase();
   const { place } = usePlace();
   const { data, error, refetch } = useQuery(nearbyShowroomsQuery(pincode));
   const [{ brand, view }, setParams] = useQueryStates(
@@ -22,6 +23,7 @@ export function useShowroomsPage() {
   );
   const all = data ?? [];
   return {
+    link,
     loading: !data && !error,
     error: data ? null : error,
     retry: () => void refetch(),

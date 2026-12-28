@@ -72,7 +72,7 @@ export function ShowroomsView({ state }: { state: ShowroomsPageState }) {
           description="We add showrooms one by one, with an address we have checked."
           action={
             <Button asChild variant="outline">
-              <Link href={routes.cars}>See all cars</Link>
+              <Link href={state.link(routes.cars)}>See all cars</Link>
             </Button>
           }
         />
@@ -111,7 +111,7 @@ export function ShowroomsView({ state }: { state: ShowroomsPageState }) {
         <PinsMap
           title="Map of the showrooms"
           pins={pins}
-          onOpen={(id) => router.push(showroomHref(id))}
+          onOpen={(id) => router.push(state.link(showroomHref(id)))}
           className="rounded-xl border"
         />
       )}
@@ -119,7 +119,7 @@ export function ShowroomsView({ state }: { state: ShowroomsPageState }) {
         <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {showrooms.map((one) => (
             <li key={one.showroom.id} className="grid min-w-0">
-              <ShowroomCard nearby={one} />
+              <ShowroomCard nearby={one} href={state.link(showroomHref(one.showroom.id))} />
             </li>
           ))}
         </ol>
@@ -130,13 +130,15 @@ export function ShowroomsView({ state }: { state: ShowroomsPageState }) {
 
 function ShowroomCard({
   nearby: { showroom, distanceKm, variantIds },
+  href,
 }: {
   nearby: NearbyShowroom;
+  href: string;
 }) {
   const cars = variantIds.length;
   return (
     <Link
-      href={showroomHref(showroom.id)}
+      href={href}
       className="group flex flex-col gap-3 rounded-xl border bg-card p-5 transition-shadow hover:shadow-[0_14px_30px_-16px_rgba(16,34,61,0.45)]"
     >
       <span className="flex items-baseline justify-between gap-3 text-sm">

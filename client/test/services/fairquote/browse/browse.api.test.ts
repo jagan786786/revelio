@@ -9,6 +9,12 @@ const answering = (body: object) => {
 };
 const range = { lowPaise: 137_890_000, highPaise: 140_130_000 };
 
+const benefits = [
+  { kind: "cash_discount", description: "Cash discount", conditions: null },
+  { kind: "accessory", description: "Mats", conditions: null },
+  { kind: "exchange_bonus", description: "Exchange bonus", conditions: "When you trade in a car" },
+];
+
 describe("looking around", () => {
   it("asks for every car at a place, and gives the prices in rupees", async () => {
     const variant = {
@@ -35,7 +41,7 @@ describe("looking around", () => {
     const quote = (confidence: string) => ({
       offer: {
         ...{ id: 7, variantId: "nexon", validUntil: null, waitingDays: 21 },
-        ...{ collectedOn: "2026-12-24", benefits: [{ kind: "accessory", description: "Mats" }] },
+        ...{ collectedOn: "2026-12-24", benefits },
       },
       pricing: { payablePaise: 139_000_000 },
       ...{ complete: true, missingCharges: [], confidence, daysSinceCollected: 4, fair: range },
@@ -48,7 +54,7 @@ describe("looking around", () => {
     expect(distanceKm).toBe(2.3);
     expect(prices[0]).toMatchObject({
       ...{ offerId: 7, price: 1_390_000, fairLow: 1_378_900, waitingDays: 21 },
-      ...{ verifiedDaysAgo: 4, extras: ["Mats"] },
+      ...{ verifiedDaysAgo: 4, extras: ["Mats", "Exchange bonus: When you trade in a car"] },
     });
     expect(prices[1]).not.toHaveProperty("verifiedDaysAgo");
   });

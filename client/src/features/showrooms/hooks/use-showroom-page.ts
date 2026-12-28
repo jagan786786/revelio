@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 
-import { useLinkedPurchase } from "@/features/purchase";
+import { useKeepPurchase, useLinkedPurchase } from "@/features/purchase";
 import {
   carsOnSaleQuery,
   FairQuoteApiError,
@@ -14,6 +14,7 @@ import {
 /** One showroom, and what it charges the buyer for each car. */
 export function useShowroomPage(showroomId: string) {
   const { pincode, ownerType, payment } = useLinkedPurchase();
+  const link = useKeepPurchase();
   const purchase = { pincode, ownerType, payment };
   const { data, error, refetch } = useQuery({
     ...showroomPricesQuery(showroomId, purchase),
@@ -28,6 +29,7 @@ export function useShowroomPage(showroomId: string) {
     },
   );
   return {
+    link,
     purchase,
     loading: !error && (!data || (cars.isPending && !cars.isError)),
     /** There is no such showroom, or it is closed. */

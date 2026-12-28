@@ -40,7 +40,7 @@ export function CarView({ state }: { state: CarPageState }) {
         description="It may be new, no longer sold, or not checked yet for your state."
         action={
           <Button asChild>
-            <Link href={routes.cars}>See all cars</Link>
+            <Link href={state.link(routes.cars)}>See all cars</Link>
           </Button>
         }
       />
@@ -52,7 +52,7 @@ export function CarView({ state }: { state: CarPageState }) {
     <>
       <section className="band -mt-6 pb-10 pt-4 sm:-mt-10 sm:pb-12 sm:pt-6">
         <Link
-          href={routes.cars}
+          href={state.link(routes.cars)}
           className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
         >
           <ArrowLeft className="size-4" aria-hidden /> All cars
@@ -86,7 +86,7 @@ export function CarView({ state }: { state: CarPageState }) {
                 variant="outline"
                 className="h-12 border-2 border-ink px-6 text-base font-bold"
               >
-                <Link href={compareHref([variant.id])}>Compare with others</Link>
+                <Link href={state.link(compareHref([variant.id]))}>Compare with others</Link>
               </Button>
             </div>
           </div>
@@ -116,7 +116,7 @@ export function CarView({ state }: { state: CarPageState }) {
           </p>
           <CarFacts car={car} />
         </section>
-        <BeforeYouDecide purchase={state.purchase} />
+        <BeforeYouDecide purchase={state.purchase} link={state.link} />
       </div>
     </>
   );
@@ -131,7 +131,7 @@ function Variants({ state, currentId }: { state: CarPageState; currentId: string
           return (
             <li key={variant.id}>
               <Link
-                href={carHref(variant.id)}
+                href={state.link(carHref(variant.id))}
                 scroll={false}
                 // All of it beforehand, so that changing the variant changes the page at once.
                 prefetch

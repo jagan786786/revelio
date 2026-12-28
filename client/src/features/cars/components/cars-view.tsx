@@ -60,6 +60,7 @@ export function CarsView({ state }: { state: CarsPageState }) {
                     <CarCard
                       model={model}
                       showrooms={sayShowrooms(state.nearBrand(model.brand))}
+                      link={state.link}
                       action={<Pick model={model} state={state} />}
                     />
                   </li>
@@ -69,7 +70,7 @@ export function CarsView({ state }: { state: CarsPageState }) {
           )}
         </div>
       </div>
-      <CompareTray picked={picked} onClear={state.clearPicked} />
+      <CompareTray picked={picked} link={state.link} onClear={state.clearPicked} />
     </div>
   );
 }

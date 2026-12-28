@@ -5,7 +5,7 @@ import { parseAsArrayOf, parseAsInteger, parseAsString, useQueryStates } from "n
 import { startTransition } from "react";
 
 import { usePlace } from "@/features/place";
-import { useLinkedPurchase } from "@/features/purchase";
+import { useKeepPurchase, useLinkedPurchase } from "@/features/purchase";
 import { carsOnSaleQuery } from "@/services/fairquote";
 import { byModel, distinct, filterCars, type CarFilters } from "../lib/cars";
 import { MOST_CARS } from "../lib/compare";
@@ -14,6 +14,7 @@ import { useBrandShowrooms } from "./use-brand-showrooms";
 /** Every car near the buyer. The filters and the cars picked to compare are in the address. */
 export function useCarsPage() {
   const purchase = useLinkedPurchase();
+  const link = useKeepPurchase();
   const { place } = usePlace();
   const { data, error, refetch } = useQuery(carsOnSaleQuery(purchase));
   const nearBrand = useBrandShowrooms(purchase.pincode);
@@ -34,6 +35,7 @@ export function useCarsPage() {
   const picked = all.filter(({ variant }) => compare.includes(variant.id)).slice(0, MOST_CARS);
 
   return {
+    link,
     loading: !data && !error,
     error: data ? null : error,
     retry: () => void refetch(),

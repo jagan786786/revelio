@@ -5,7 +5,15 @@ import { compareHref } from "../lib/cars";
 import type { CarOnSale } from "@/services/fairquote";
 
 /** The cars picked to compare, at the bottom of the window (on a phone above the bottom bar). */
-export function CompareTray({ picked, onClear }: { picked: CarOnSale[]; onClear: () => void }) {
+export function CompareTray({
+  picked,
+  link,
+  onClear,
+}: {
+  picked: CarOnSale[];
+  link: (href: string) => string;
+  onClear: () => void;
+}) {
   if (picked.length === 0) return null;
   return (
     <section
@@ -26,7 +34,7 @@ export function CompareTray({ picked, onClear }: { picked: CarOnSale[]; onClear:
               asChild
               className="h-11 bg-highlight font-bold text-ink hover:bg-highlight/90 focus-visible:outline-white"
             >
-              <Link href={compareHref(picked.map(({ variant }) => variant.id))}>
+              <Link href={link(compareHref(picked.map(({ variant }) => variant.id)))}>
                 Compare these cars
               </Link>
             </Button>

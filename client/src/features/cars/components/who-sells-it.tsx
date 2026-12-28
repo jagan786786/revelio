@@ -45,7 +45,11 @@ export function WhoSellsIt({ state }: { state: CarPageState }) {
               near &&
               near.count > 0 && (
                 <Button asChild variant="outline">
-                  <Link href={`${routes.showrooms}?brand=${encodeURIComponent(variant.brand)}`}>
+                  <Link
+                    href={state.link(
+                      `${routes.showrooms}?brand=${encodeURIComponent(variant.brand)}`,
+                    )}
+                  >
                     {near.count} {variant.brand} {near.count === 1 ? "showroom" : "showrooms"} near
                     you
                   </Link>
@@ -62,7 +66,7 @@ export function WhoSellsIt({ state }: { state: CarPageState }) {
           </p>
           <ol className="mt-5 space-y-3">
             {showrooms.map((showroom) => (
-              <Seller key={showroom.id} showroom={showroom} car={car} />
+              <Seller key={showroom.id} showroom={showroom} car={car} link={state.link} />
             ))}
           </ol>
         </>
@@ -82,10 +86,18 @@ export function WhoSellsIt({ state }: { state: CarPageState }) {
   );
 }
 
-function Seller({ showroom, car }: { showroom: Showroom; car: CarOnSale }) {
+function Seller({
+  showroom,
+  car,
+  link,
+}: {
+  showroom: Showroom;
+  car: CarOnSale;
+  link: CarPageState["link"];
+}) {
   const verdict = fairVerdict({ ...showroom, fairLow: car.fairLow, fairHigh: car.fairHigh });
   const lowest = showroom.badges.includes("lowest_price");
-  const href = `${routes.showrooms}/${encodeURIComponent(showroom.id)}`;
+  const href = link(`${routes.showrooms}/${encodeURIComponent(showroom.id)}`);
   return (
     <li
       className={cn(

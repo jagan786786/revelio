@@ -11,7 +11,13 @@ import { purchaseHref } from "@/lib/purchase-link";
 import type { FairPriceInput } from "@/services/fairquote";
 
 /** The questions that come after the price, each with the page that answers it for this car. */
-export function BeforeYouDecide({ purchase }: { purchase: FairPriceInput }) {
+export function BeforeYouDecide({
+  purchase,
+  link,
+}: {
+  purchase: FairPriceInput;
+  link: (href: string) => string;
+}) {
   const pathname = usePathname() ?? routes.cars;
   const { isLoaded, account } = useAccount();
   const next = [
@@ -41,7 +47,7 @@ export function BeforeYouDecide({ purchase }: { purchase: FairPriceInput }) {
         ))}
         {isLoaded && !account && (
           <li>
-            <Link href={signInHref(pathname)} className={box}>
+            <Link href={signInHref(link(pathname))} className={box}>
               <span className="block font-bold text-primary">Tell me when the price drops</span>
               <span className="text-sm text-muted-foreground">
                 Sign in, and we save the car and send you an alert

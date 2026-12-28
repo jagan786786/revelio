@@ -9,10 +9,13 @@ import { carHref, isLow, priceOf, type CarModel } from "../lib/cars";
 export function CarCard({
   model: { brand, model, cars },
   showrooms,
+  link = (href) => href,
   action,
 }: {
   model: CarModel;
   showrooms: string;
+  /** Adds to the link what the page itself was opened with. */
+  link?: (href: string) => string;
   /** Under the card, beside its link and not in it. */
   action?: ReactNode;
 }) {
@@ -21,7 +24,7 @@ export function CarCard({
   return (
     <article className="flex flex-col overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-[0_14px_30px_-16px_rgba(16,34,61,0.45)]">
       <Link
-        href={carHref(cheapest.variant.id)}
+        href={link(carHref(cheapest.variant.id))}
         className="group flex flex-1 flex-col focus-visible:outline-offset-[-3px]"
       >
         <span className="bg-background px-8 pb-2 pt-6">

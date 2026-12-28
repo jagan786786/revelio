@@ -75,6 +75,21 @@ test.describe("without an account", () => {
     await expect(page).toHaveURL(/\/sign-in\?redirect_url=%2Fshowrooms%2F/);
   });
 
+  test("a link for another kind of buyer stays about that buyer from page to page", async ({
+    page,
+  }) => {
+    await page.goto("/cars?pincode=500084&buyer=company&payment=loan");
+    const same = /pincode=500084&buyer=company&payment=loan/;
+    await page.getByRole("link", { name: /Thar/ }).click();
+    await expect(page).toHaveURL(/\/cars\/thar/);
+    await expect(page).toHaveURL(same);
+    await page.getByRole("link", { name: "Lakshmi Motors", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lakshmi Motors");
+    await expect(page).toHaveURL(same);
+    await page.getByRole("link", { name: "Compare brands" }).click();
+    await expect(page).toHaveURL(/cars=thar-lx-4wd-at&pincode=500084&buyer=company&payment=loan/);
+  });
+
   test("what isn't there says so", async ({ page }) => {
     await page.goto("/showrooms/nowhere?pincode=500084");
     await expect(page.getByText("We don’t list this showroom")).toBeVisible();

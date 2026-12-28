@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 
-import { useLinkedPurchase } from "@/features/purchase";
+import { useKeepPurchase, useLinkedPurchase } from "@/features/purchase";
 import {
   carsOnSaleQuery,
   fairPriceQuery,
@@ -16,6 +16,7 @@ import { useBrandShowrooms } from "./use-brand-showrooms";
 /** One car: its price, the other variants of the model, and who sells it near the buyer. */
 export function useCarPage(variantId: string) {
   const { pincode, ownerType, payment } = useLinkedPurchase();
+  const link = useKeepPurchase();
   const purchase: FairPriceInput = { variantId, pincode, ownerType, payment };
   const cars = useQuery(carsOnSaleQuery(purchase));
   const car = cars.data?.cars.find(({ variant }) => variant.id === variantId) ?? null;
@@ -28,6 +29,7 @@ export function useCarPage(variantId: string) {
   const nearBrand = useBrandShowrooms(pincode);
 
   return {
+    link,
     purchase,
     /** Undefined while loading, null when we have no price for this car here. */
     car: cars.data ? car : undefined,

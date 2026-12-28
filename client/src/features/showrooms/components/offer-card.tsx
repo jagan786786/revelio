@@ -32,10 +32,12 @@ export function OfferCard({
   offer: { car, price },
   showroom,
   purchase,
+  link,
 }: {
   offer: ShowroomPageState["offers"][number];
   showroom: ShowroomProfile;
   purchase: Purchase;
+  link: ShowroomPageState["link"];
 }) {
   const { variant } = car;
   const verdict = fairVerdict(price);
@@ -46,7 +48,7 @@ export function OfferCard({
   ].filter(Boolean);
   return (
     <article className="flex flex-col overflow-hidden rounded-xl border bg-card">
-      <Link href={carHref(variant.id)} className="group focus-visible:outline-offset-[-3px]">
+      <Link href={link(carHref(variant.id))} className="group focus-visible:outline-offset-[-3px]">
         <span className="block bg-background px-10 pb-2 pt-5">
           <CarArt model={variant.model} low={isLow(car)} />
         </span>
@@ -73,7 +75,7 @@ export function OfferCard({
           </ul>
         )}
         <div className="mt-auto flex flex-col items-start gap-2 pt-1">
-          <Contact showroom={showroom} variantId={variant.id} offerId={price.offerId} />
+          <Contact showroom={showroom} variantId={variant.id} offerId={price.offerId} link={link} />
           <Button asChild variant="ghost" size="sm" className="-ml-3 text-primary">
             <Link href={purchaseHref(routes.testDrives, { ...purchase, variantId: variant.id })}>
               <CalendarClock aria-hidden /> Book a test drive
@@ -89,17 +91,19 @@ function Contact({
   showroom,
   variantId,
   offerId,
+  link,
 }: {
   showroom: ShowroomProfile;
   variantId: string;
   offerId: number;
+  link: ShowroomPageState["link"];
 }) {
   const { isLoaded, account } = useAccount();
   const pathname = usePathname() ?? routes.showrooms;
   if (isLoaded && !account) {
     return (
       <Button asChild variant="outline" size="sm">
-        <Link href={signInHref(pathname)}>Sign in to ask about it</Link>
+        <Link href={signInHref(link(pathname))}>Sign in to ask about it</Link>
       </Button>
     );
   }

@@ -130,7 +130,7 @@ function Table({ state, rows }: { state: CompareCarsState; rows: Row[] }) {
               <CarArt model={car.variant.model} low={isLow(car)} className="max-w-56" />
               <span className="mt-2 block text-sm text-muted-foreground">{car.variant.brand}</span>
               <Link
-                href={carHref(car.variant.id)}
+                href={state.link(carHref(car.variant.id))}
                 className="block font-bold leading-tight hover:text-primary hover:underline sm:text-xl"
               >
                 {car.variant.model} {car.variant.variant}

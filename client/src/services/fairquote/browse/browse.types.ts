@@ -67,6 +67,7 @@ export type ShowroomPrice = {
   waitingDays: number | null;
   validUntil: string | null;
   collectedOn: string;
+  /** What comes with it; one that not everybody gets says for whom. */
   extras: string[];
 };
 export type ShowroomPrices = {

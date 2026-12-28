@@ -32,7 +32,7 @@ export function ShowroomView({ state }: { state: ShowroomPageState }) {
         description="It may have closed, or the address of this page is wrong."
         action={
           <Button asChild>
-            <Link href={routes.showrooms}>See showrooms near you</Link>
+            <Link href={state.link(routes.showrooms)}>See showrooms near you</Link>
           </Button>
         }
       />
@@ -56,7 +56,7 @@ export function ShowroomView({ state }: { state: ShowroomPageState }) {
     <>
       <section className="band -mt-6 pb-10 pt-4 sm:-mt-10 sm:pb-12 sm:pt-6">
         <Link
-          href={routes.showrooms}
+          href={state.link(routes.showrooms)}
           className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
         >
           <ArrowLeft className="size-4" aria-hidden /> All showrooms
@@ -80,7 +80,9 @@ export function ShowroomView({ state }: { state: ShowroomPageState }) {
               description="Look up the fair price of a car first, then ask them for a quote."
               action={
                 <Button asChild variant="outline">
-                  <Link href={`${routes.cars}?brand=${encodeURIComponent(showroom.brand)}`}>
+                  <Link
+                    href={state.link(`${routes.cars}?brand=${encodeURIComponent(showroom.brand)}`)}
+                  >
                     {showroom.brand} cars
                   </Link>
                 </Button>
@@ -95,7 +97,12 @@ export function ShowroomView({ state }: { state: ShowroomPageState }) {
             <ul className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {offers.map((offer) => (
                 <li key={offer.price.offerId} className="grid min-w-0">
-                  <OfferCard offer={offer} showroom={showroom} purchase={purchase} />
+                  <OfferCard
+                    offer={offer}
+                    showroom={showroom}
+                    purchase={purchase}
+                    link={state.link}
+                  />
                 </li>
               ))}
             </ul>
@@ -109,7 +116,11 @@ export function ShowroomView({ state }: { state: ShowroomPageState }) {
           car.
         </p>
         <Button asChild className="h-12 px-6 text-base font-bold">
-          <Link href={offers[0] ? compareHref([offers[0].car.variant.id]) : routes.compareCars}>
+          <Link
+            href={state.link(
+              offers[0] ? compareHref([offers[0].car.variant.id]) : routes.compareCars,
+            )}
+          >
             Compare brands
           </Link>
         </Button>

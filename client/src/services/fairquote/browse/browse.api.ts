@@ -34,7 +34,7 @@ type ApiShowroomPrices = {
       validUntil: string | null;
       waitingDays: number | null;
       collectedOn: string;
-      benefits: { kind: string; description: string }[];
+      benefits: { kind: string; description: string; conditions: string | null }[];
     };
     pricing: { payablePaise: number };
     complete: boolean;
@@ -101,7 +101,12 @@ export function createBrowseApi(request: ApiRequest) {
           waitingDays: offer.waitingDays,
           validUntil: offer.validUntil,
           collectedOn: offer.collectedOn,
-          extras: offer.benefits.map(({ description }) => description),
+          extras: offer.benefits
+            // Everybody's discount is in the price already.
+            .filter(({ kind, conditions }) => kind !== "cash_discount" || conditions !== null)
+            .map(({ description, conditions }) =>
+              conditions === null ? description : `${description}: ${conditions}`,
+            ),
         })),
       };
     },

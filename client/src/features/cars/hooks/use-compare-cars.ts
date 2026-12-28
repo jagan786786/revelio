@@ -5,7 +5,8 @@ import { parseAsArrayOf, parseAsString, useQueryState } from "nuqs";
 import { startTransition } from "react";
 import { toast } from "sonner";
 
-import { useLinkedPurchase } from "@/features/purchase";
+import { useKeepPurchase, useLinkedPurchase } from "@/features/purchase";
+import { withPurchase } from "@/lib/purchase-link";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import {
   carsOnSaleQuery,
@@ -28,6 +29,7 @@ const loanFor = (car: CarOnSale) => {
 /** Up to three cars of any brand, side by side. Which ones is in the address, so it can be shared. */
 export function useCompareCars() {
   const { pincode, ownerType, payment } = useLinkedPurchase();
+  const link = useKeepPurchase();
   const purchase = { pincode, ownerType, payment };
   const { data, error, refetch } = useQuery(carsOnSaleQuery(purchase));
   const nearBrand = useBrandShowrooms(pincode);
@@ -58,8 +60,8 @@ export function useCompareCars() {
   }));
 
   const share = async (title: string) => {
-    // The place too: whoever opens it sees the same prices.
-    const url = `${window.location.origin}${compareHref(ids)}&pincode=${pincode}`;
+    // With the place, the buyer and the payment: whoever opens it sees the same prices.
+    const url = `${window.location.origin}${withPurchase(compareHref(ids), purchase)}`;
     if (typeof navigator.share !== "function") {
       await copy(url, "Link copied");
       return;
@@ -73,6 +75,7 @@ export function useCompareCars() {
   };
 
   return {
+    link,
     loading: !data && !error,
     error: data ? null : error,
     retry: () => void refetch(),
