@@ -14,6 +14,7 @@ import type {
   Ranking,
   Showroom,
   ShowroomContact,
+  ShowroomNearby,
   ShowroomOffer,
 } from "../models/showroom.model.js";
 
@@ -40,6 +41,13 @@ export interface ShowroomRepository {
     /** What the buyer pays differently, counted into every amount this returns. */
     differences: ChargeDifference[];
   }): Promise<{ offers: NearbyOffer[]; total: number; extremes: Extremes }>;
+  /** Every open showroom within `radiusKm`, in the buyer's own state, the nearest first. */
+  findNearby(query: {
+    origin: Origin;
+    radiusKm: number;
+    asOf: IsoDate;
+    limit: number;
+  }): Promise<ShowroomNearby[]>;
   findShowroom(showroomId: string): Promise<Showroom | null>;
   /** Every offer valid on `asOf` at one showroom, for any car. */
   findCurrentOffers(showroomId: string, asOf: IsoDate): Promise<ShowroomOffer[]>;

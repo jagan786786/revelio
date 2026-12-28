@@ -10,8 +10,10 @@ import { Form } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { ListState } from "@/features/admin-shell";
 import type { AdminCar } from "@/services/fairquote";
+import { CarPhotos } from "./car-photos";
 import { useCars, useEditCarForm } from "../hooks/use-cars";
-import { fuelOptions, labelOf, transmissionOptions } from "../lib/options";
+import { DETAIL_FIGURES } from "../lib/car-details";
+import { bodyOptions, fuelOptions, labelOf, transmissionOptions } from "../lib/options";
 
 type CarsState = ReturnType<typeof useCars>;
 
@@ -46,7 +48,12 @@ export function CarList() {
         {cars.map((car) => (
           <li key={car.id} className="space-y-3 px-5 py-3 sm:px-6">
             <CarRow car={car} state={state} />
-            {editingId === car.id && <EditCarForm car={car} state={state} />}
+            {editingId === car.id && (
+              <>
+                <EditCarForm car={car} state={state} />
+                <CarPhotos car={car} />
+              </>
+            )}
           </li>
         ))}
       </ul>
@@ -66,7 +73,9 @@ function CarRow({ car, state }: { car: AdminCar; state: CarsState }) {
         </p>
         <p className="text-xs text-muted-foreground">
           {car.id} ·{" "}
-          {car.pricedIn.length === 0 ? "no price" : `price in ${car.pricedIn.join(", ")}`}
+          {car.pricedIn.length === 0 ? "no price" : `price in ${car.pricedIn.join(", ")}`} ·{" "}
+          {car.details ? "details filled in" : "no details yet"} ·{" "}
+          {car.photo ? "photo" : "no photo"}
         </p>
       </div>
       <div className="flex items-center gap-2">
@@ -107,6 +116,30 @@ function EditCarForm({ car, state }: { car: AdminCar; state: CarsState }) {
           name="transmission"
           label="Gearbox"
           options={transmissionOptions}
+        />
+        <div className="border-t pt-4 sm:col-span-3">
+          <h3 className="text-sm font-semibold">What buyers compare</h3>
+          <p className="text-xs text-muted-foreground">
+            From the maker’s brochure. Leave empty what you don’t know: buyers then see “Not known
+            yet”.
+          </p>
+        </div>
+        <SelectField control={control} name="bodyType" label="Kind of car" options={bodyOptions} />
+        {DETAIL_FIGURES.map(({ name, label, unit }) => (
+          <TextField
+            key={name}
+            control={control}
+            name={name}
+            label={unit ? `${label} (${unit})` : label}
+            inputMode={name === "mileage" ? "decimal" : "numeric"}
+          />
+        ))}
+        <TextField
+          control={control}
+          name="source"
+          label="Where you read it"
+          placeholder="Maker’s brochure, December 2026"
+          className="sm:col-span-2"
         />
         <div className="flex gap-2 sm:col-span-3">
           <Button type="submit" size="sm" disabled={state.saving}>

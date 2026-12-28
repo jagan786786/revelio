@@ -24,20 +24,26 @@ const kondapur = place({
   carsPriced: 13,
 });
 
-const state = vi.hoisted(() => ({ path: "/calculator", pincode: null as string | null }));
+const state = vi.hoisted(() => ({
+  path: "/calculator",
+  pincode: null as string | null,
+  signedIn: true,
+}));
 const api = vi.hoisted(() => ({ search: vi.fn(), nearest: vi.fn(), save: vi.fn(), cars: vi.fn() }));
 vi.mock("next/navigation", () => ({ usePathname: () => state.path }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/features/account", () => ({
   useAccount: () => ({
     isLoaded: true,
-    account: {
-      preferences: {
-        buying: {
-          ...{ pincode: state.pincode, ownerType: "company", payment: "cash", budgetLakh: 9 },
-        },
-      },
-    },
+    account: state.signedIn
+      ? {
+          preferences: {
+            buying: {
+              ...{ pincode: state.pincode, ownerType: "company", payment: "cash", budgetLakh: 9 },
+            },
+          },
+        }
+      : null,
     savePreferences: api.save,
   }),
 }));
@@ -64,7 +70,8 @@ vi.mock("@/services/fairquote", () => ({
   }),
 }));
 
-import { PlaceGate } from "@/features/place";
+import { PlaceGate, useKeepGuestPlace } from "@/features/place";
+import { forgetGuestPlaceForTests } from "@/features/place/lib/guest-place";
 
 const open = (path: string, pincode: string | null, searchParams = "") => {
   Object.assign(state, { path, pincode });
@@ -87,6 +94,9 @@ const located = (latitude: number, longitude: number) =>
 
 beforeEach(() => {
   vi.resetAllMocks();
+  window.localStorage.clear();
+  forgetGuestPlaceForTests();
+  state.signedIn = true;
   api.cars.mockResolvedValue([]);
 });
 
@@ -108,7 +118,7 @@ describe("before a place is chosen", () => {
   it("is found with one press, and saved without touching the other preferences", async () => {
     located(20.2961, 85.8245);
     api.nearest.mockResolvedValue(place({}));
-    open("/", null);
+    open("/my-purchase", null);
     fireEvent.click(screen.getByRole("button", { name: "Use my current location" }));
     await waitFor(() =>
       expect(api.save).toHaveBeenCalledWith({
@@ -120,7 +130,7 @@ describe("before a place is chosen", () => {
 
   it("can be searched for in one state", async () => {
     api.search.mockResolvedValue([place({})]);
-    open("/", null);
+    open("/my-purchase", null);
     fireEvent.click(await screen.findByRole("button", { name: "Odisha" }));
     fireEvent.change(screen.getByLabelText("City, area or pincode"), {
       target: { value: "bhubaneswar" },
@@ -134,7 +144,7 @@ describe("before a place is chosen", () => {
     located(28.6, 104);
     api.nearest.mockResolvedValue(null);
     api.search.mockResolvedValue([]);
-    open("/", null);
+    open("/my-purchase", null);
     fireEvent.click(screen.getByRole("button", { name: "Use my current location" }));
     expect(await screen.findByText(/don’t know a pincode near you/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("City, area or pincode"), { target: { value: "zzz" } });
@@ -153,7 +163,7 @@ describe("in a state without prices", () => {
   });
 
   it("the dashboard still opens, with a note", async () => {
-    open("/", "751001");
+    open("/my-purchase", "751001");
     expect(await screen.findByText(/no checked prices in Odisha yet/)).toBeInTheDocument();
     expect(screen.getByText("the page")).toBeInTheDocument();
   });
@@ -170,4 +180,54 @@ it("says so when the cars don't load, instead of waiting for ever, and tries aga
   open("/compare", "500084");
   fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
   await waitFor(() => expect(screen.getByText("the page")).toBeInTheDocument());
+});
+
+describe("without signing in", () => {
+  const Keep = () => {
+    useKeepGuestPlace();
+    return null;
+  };
+  const signIn = (pincode: string | null) => {
+    Object.assign(state, { signedIn: true, pincode });
+    forgetGuestPlaceForTests();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Keep />
+      </QueryClientProvider>,
+    );
+  };
+  const kept = () => window.localStorage.getItem("fairquote:guest-place");
+
+  it("the place is kept in this browser, and moves into the account at the first sign-in", async () => {
+    state.signedIn = false;
+    located(17.46, 78.36);
+    api.nearest.mockResolvedValue(kondapur);
+    open("/cars", null);
+    fireEvent.click(screen.getByRole("button", { name: "Use my current location" }));
+    expect(await screen.findByText("the page")).toBeInTheDocument();
+    expect(kept()).toBe("500084");
+    expect(api.save).not.toHaveBeenCalled();
+
+    api.save.mockResolvedValue(undefined);
+    signIn(null);
+    await waitFor(() => expect(kept()).toBeNull());
+    expect(api.save).toHaveBeenCalledWith({
+      buying: { pincode: "500084", ownerType: "company", payment: "cash", budgetLakh: 9 },
+    });
+  });
+
+  it("the account's own place wins, and nothing stays for the next person", async () => {
+    window.localStorage.setItem("fairquote:guest-place", "751001");
+    signIn("500084");
+    await waitFor(() => expect(kept()).toBeNull());
+    expect(api.save).not.toHaveBeenCalled();
+  });
+
+  it("a shared link opens at its own place, without asking", async () => {
+    state.signedIn = false;
+    open("/compare-cars", null, "?cars=a,b&pincode=500084");
+    expect(await screen.findByText("the page")).toBeInTheDocument();
+    // And the next page is about that place too.
+    await waitFor(() => expect(kept()).toBe("500084"));
+  });
 });

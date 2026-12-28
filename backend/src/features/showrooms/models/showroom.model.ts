@@ -226,3 +226,19 @@ export type LineAuditor<Fair> = (charges: OfferCharge[], fair: Fair) => LineAudi
 /** Stored when a quote is first approved, and announced to buyers afterwards (outbox event). */
 export const OFFER_PUBLISHED = "showroom.offer_published";
 export type OfferPublished = { offerId: number; showroomId: string; variantId: string };
+
+export type PricesRequest = Omit<PricedPurchase, "variantId" | "asOf">;
+/** One showroom's quotes, for this buyer: one per car, the cheapest car first. */
+export type ShowroomPrices = {
+  showroom: Showroom;
+  /** From the buyer; null when we have no position for their pincode. */
+  distanceKm: number | null;
+  asOf: IsoDate;
+  prices: (Omit<RankedOffer, "badges" | "history" | "distanceKm"> & {
+    /** What is fair for the car, to put the price beside. */
+    fair: { low: Paise; high: Paise };
+  })[];
+};
+
+/** A showroom near a buyer, and the cars it has a quote for that buyers can see. */
+export type ShowroomNearby = { showroom: Showroom; distanceKm: number; variantIds: string[] };

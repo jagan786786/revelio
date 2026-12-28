@@ -21,7 +21,7 @@ export default function ContactForm({
   closed: (reopen: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(true);
-  const { form, channels, sending, receipt, onSubmit } = useContactShowroom(showroom, variant);
+  const { form, channels, sending, receipt, onSubmit } = useContactShowroom({ showroom, variant });
 
   if (receipt) {
     return (

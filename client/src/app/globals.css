@@ -232,6 +232,13 @@
   }
 }
 
+/* The desk's colour from edge to edge behind something in the page's column, without widening it. */
+@utility band {
+  background: var(--background);
+  box-shadow: 0 0 0 100vmax var(--background);
+  clip-path: inset(0 -100vmax);
+}
+
 /* Wide, heavy Archivo for headlines — the road-sign voice. */
 @utility font-display {
   font-weight: 800;

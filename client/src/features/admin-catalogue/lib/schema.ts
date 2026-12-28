@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { carDetailsShape, hasSource } from "./car-details";
 import { FUELS, TRANSMISSIONS, type AdminShowroom, type ShowroomInput } from "@/services/fairquote";
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -126,7 +127,10 @@ export const carSchema = z.object({
   fuel: z.enum(FUELS),
   transmission: z.enum(TRANSMISSIONS),
 });
-/** What can change about a car already added. */
-export const carChangesSchema = carSchema.pick({ name: true, fuel: true, transmission: true });
+/** What can change about a car already added, and what buyers compare about it. */
+export const carChangesSchema = carSchema
+  .pick({ name: true, fuel: true, transmission: true })
+  .extend(carDetailsShape)
+  .refine(hasSource, { path: ["source"], error: "Where did you read these? A brochure, a page" });
 export type CarChangesValues = z.infer<typeof carChangesSchema>;
 export type CarValues = z.infer<typeof carSchema>;

@@ -1,4 +1,5 @@
 import type { OwnerType, TaxRule, RuleCharge } from "../pricing/pricing.types";
+import type { CarDetails, CarPhoto } from "../browse/browse.types";
 import type { FUELS, TRANSMISSIONS } from "../catalogue/catalogue.types";
 import type { AdminEnquiry, EnquiryStatus } from "../enquiries/enquiries.types";
 import type { InsuranceDetails } from "../market/market.types";
@@ -265,10 +266,28 @@ export type AdminCar = {
   fuel: (typeof FUELS)[number];
   transmission: (typeof TRANSMISSIONS)[number];
   isActive: boolean;
+  /** Null until somebody has filled them in. */
+  details: CarDetails | null;
+  /** The photo of its model: every variant shows it. */
+  photo: CarPhoto | null;
   /** States with a price for it today. */
   pricedIn: string[];
 };
-export type CarChanges = Pick<AdminCar, "id" | "name" | "fuel" | "transmission" | "isActive">;
+/** A photo, or a 360° view, for the model of a car. */
+export type NewCarPhoto = Pick<
+  CarPhoto,
+  "view" | "part" | "frames" | "author" | "licence" | "sourceUrl"
+> & {
+  carId: string;
+  /** JPEG, as base64. */
+  image: string;
+  /** Who allowed it, and when. For us, never shown to buyers. */
+  permission: string | null;
+};
+export type CarChanges = Pick<AdminCar, "id" | "name" | "fuel" | "transmission" | "isActive"> & {
+  /** Left out: what is stored stays. */
+  details?: CarDetails;
+};
 
 export type Rto = {
   code: string;

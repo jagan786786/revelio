@@ -2,6 +2,8 @@
  * ROUTES:
  *   GET  /v1/showrooms                   public          compare showrooms for a car near a pincode
  *   GET  /v1/showrooms/:showroomId       public          one showroom: contact, hours, current offers
+ *   GET  /v1/showrooms/:showroomId/prices  public        its quotes for this buyer, beside fair
+ *   GET  /v1/nearby-showrooms            public          every showroom near a pincode
  *   GET  /v1/showroom-offers/:offerId    public          can a quote still be had? (from an alert)
  *   GET  /v1/admin/showroom-offers/:offerId/reviews    offers:review (admin network) + evidence
  *   POST /v1/admin/showroom-offers/:offerId/reviews    offers:review (admin network) decide
@@ -22,6 +24,13 @@ export function showroomRoutes(
   const { controller } = options;
   app.get("/v1/showrooms", { config: { access: PUBLIC } }, controller.compare);
   app.get("/v1/showrooms/:showroomId", { config: { access: PUBLIC } }, controller.getShowroom);
+  // Prices every car of a showroom, so fewer of these than of one comparison.
+  app.get(
+    "/v1/showrooms/:showroomId/prices",
+    { config: { access: PUBLIC, rateLimit: { max: 60, timeWindow: "1 minute" } } },
+    controller.getPrices,
+  );
+  app.get("/v1/nearby-showrooms", { config: { access: PUBLIC } }, controller.listNearby);
 
   app.get(
     "/v1/showroom-offers/:offerId",

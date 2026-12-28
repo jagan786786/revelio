@@ -10,6 +10,7 @@
  *   GET  /v1/me/data                     account     a copy of everything held about me
  *   DELETE /v1/me                        account     close my account (soft delete + lock sign-in)
  *   GET  /v1/variants                    fair-price  cars we can price
+ *   GET  /v1/cars                        fair-price  every car with a price here
  *   GET  /v1/fair-price                  fair-price  fair on-road breakdown
  *   POST /v1/admin/ex-showroom-prices    price-management  admin: publish a price
  *   GET  /v1/admin/ex-showroom-prices    price-management  admin: every published price
@@ -18,6 +19,8 @@
  *   POST /v1/quote-audits                quote-audit check a dealer quote line by line
  *   GET  /v1/showrooms                   showrooms   compare showrooms for a car near a pincode
  *   GET  /v1/showrooms/:showroomId       showrooms   one showroom: contact, hours, offers
+ *   GET  /v1/showrooms/:showroomId/prices  showrooms  its quotes for one buyer, beside fair
+ *   GET  /v1/nearby-showrooms            showrooms   every showroom near a pincode
  *   GET  /v1/showroom-offers/:offerId    showrooms   can the quote in an alert still be had?
  *   GET  /v1/coverage                    catalogue   where we have prices, for which cars
  *   GET  /v1/admin/showrooms             catalogue   admin: every showroom, active or not
@@ -29,6 +32,11 @@
  *   GET  /v1/admin/variants              catalogue   admin: every car, offered or not
  *   POST /v1/admin/variants              catalogue   admin: add a car
  *   PUT  /v1/admin/variants/:variantId   catalogue   admin: edit or hide a car
+ *   GET  /v1/variants/:variantId/photos  catalogue   every photo of a car's model
+ *   GET  /v1/car-photos/:photoId         catalogue   one of them, the picture
+ *   POST /v1/admin/variants/:variantId/photos   catalogue   admin: add a photo or a 360° view
+ *   PUT  /v1/admin/car-photos/:photoId/first   catalogue   admin: show it first
+ *   DELETE /v1/admin/car-photos/:photoId   catalogue   admin: take it down
  *   GET  /v1/admin/areas                 catalogue   admin: states, RTOs and pincodes
  *   POST /v1/admin/rtos                  catalogue   admin: add an RTO
  *   PUT  /v1/admin/rtos/:code            catalogue   admin: rename one, or set its city

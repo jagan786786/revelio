@@ -5,15 +5,15 @@
   ESLint config. Shared repo-wide files stay at the root (`README.md`, `AGENTS.md`, `docs/`,
   `scripts/`, `.nvmrc`, `.github/`). Paths in this section are relative to `client/`, and all
   of its npm commands run from inside `client/`.
-- This is the app, not the marketing site: no hero or landing sections here. Product marketing lives in the separate fairquote-app repo; link to it with `siteConfig.websiteUrl`.
+- The app has two sides. Buyers get a website (`app/(app)`: header, footer, a bottom bar on phones), where looking at cars, prices and showrooms needs no account; staff and dealers get the sidebar (`app/(work)`: `/admin`, `/dealer`). What FairQuote is as a company lives in the separate fairquote-app repo; link to it with `siteConfig.websiteUrl`.
 - Next.js App Router. `src/app/<route>/page.tsx` stays thin and renders a page from `src/features/<feature>/`.
 - Structure is described in `docs/architecture.md`; keep it true when you move things.
 - Frontend patterns and the checklist for new client code are in `docs/frontend-guide.md`: features used only through their `index.ts` (ESLint-enforced), server data via TanStack Query (`services/fairquote/<domain>/<domain>.queries.ts`, never a `useEffect` fetch), shareable state in the URL (nuqs), and a hook + props-only view for screens. The compare screen is the reference.
 - Every feature folder is `src/features/<feature>/` with `<feature>-page.tsx`, `components/`, `hooks/` and `lib/` (pure logic and Zod schemas). A feature has only the folders it uses.
-- The data layer lives in `src/services/fairquote/<domain>/` with `*.types.ts`, `*.api.ts`, `*.mapper.ts`, `*.service.ts` (live or demo), `*.queries.ts` and `index.ts` as needed. Shared transport lives in `http/`, keys in `query-keys.ts`, offline data in `demo/` and `NEXT_PUBLIC_FAIRQUOTE_API_URL` in `config.ts`. Import only through `@/services/fairquote`.
+- The data layer lives in `src/services/fairquote/<domain>/` with `*.types.ts`, `*.api.ts`, `*.mapper.ts`, `*.service.ts`, `*.queries.ts` and `index.ts` as needed. Shared transport lives in `http/`, keys in `query-keys.ts`, made-up data for tests in `testing/` and `NEXT_PUBLIC_FAIRQUOTE_API_URL` in `config.ts`. Import only through `@/services/fairquote`.
 - Tests live in `client/test/`, which mirrors `src/`: the test for `src/lib/format.ts` is `test/lib/format.test.ts`, and for `src/features/compare/compare-page.tsx` it is `test/features/compare/compare-page.test.tsx`. Import the subject through `@/…`, not a relative path. Shared setup is `test/setup.ts`; fixtures stay inside `src/` in a `testing/` folder next to what they stand in for.
 - Reusable UI goes in `src/components/shared`; shadcn primitives in `src/components/ui`; feature-only components in `src/features/<feature>/components`.
-- Auth is Clerk (Core 3). Every page outside `(auth)` is protected by `src/proxy.ts`. Read the signed-in buyer through `useAccount()` (`features/account/hooks`), never Clerk's `useUser` in pages; auth forms live in `features/auth`. See `docs/auth.md`.
+- Auth is Clerk (Core 3). `src/proxy.ts` lists the pages open to everybody; every other page needs a session, so a page must not expect one just because it renders. Read the signed-in buyer through `useAccount()` (`features/account/hooks`), never Clerk's `useUser` in pages; auth forms live in `features/auth`. See `docs/auth.md`.
 - Format money with `@/lib/format`; link with `routes` from `@/config/navigation`.
 - Run `npm run check` (typecheck, lint, tests) and `npm run build` before committing.
 - npm is the primary package manager: `client/package-lock.json` is this package's only committed lockfile (`backend/` has its own). Bun also works (`bun install` reads the npm lockfile); do not commit `bun.lock`.

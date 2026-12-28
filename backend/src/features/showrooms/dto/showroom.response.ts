@@ -3,11 +3,15 @@
  */
 import type { OfferRecordWithState } from "../services/offer-record.service.js";
 import type {
+  OfferAdjustment,
   OfferBenefit,
+  OfferEvaluation,
   RankedOffer,
   Showroom,
   ShowroomComparison,
+  ShowroomNearby,
   ShowroomOffer,
+  ShowroomPrices,
 } from "../models/showroom.model.js";
 
 export function toShowroomJson(showroom: Showroom) {
@@ -71,45 +75,69 @@ export function toOfferRecordJson(record: OfferRecordWithState) {
   };
 }
 
+const toPricingJson = (e: OfferEvaluation) => ({
+  pricing: {
+    quotedPaise: e.quoted,
+    cashDiscountPaise: e.cashDiscount,
+    payablePaise: e.payable,
+    includedValuePaise: e.includedValue,
+    valuePricePaise: e.valuePrice,
+    overchargePaise: e.overcharge,
+    refusablePaise: e.refusable,
+  },
+  conditionalSavings: e.conditionalSavings.map(toBenefitJson),
+  reasons: e.reasons,
+  complete: e.complete,
+  missingCharges: e.missingCharges,
+  confidence: e.confidence,
+  daysSinceCollected: e.daysSinceCollected,
+});
+
+/** The quote was for another kind of buyer: what `pricing` has instead of `offer.charges`. */
+const toAdjustmentJson = (adjustment: OfferAdjustment | null) =>
+  adjustment && {
+    quotedFor: adjustment.quotedFor,
+    lines: adjustment.lines.map((line) => ({
+      code: line.code,
+      label: line.label,
+      quotedPaise: line.quoted,
+      amountPaise: line.amount,
+    })),
+  };
+
 function toRankedJson(entry: RankedOffer, rank: number) {
-  const e = entry.evaluation;
   return {
     rank,
     badges: entry.badges,
     showroom: toShowroomJson(entry.showroom),
     distanceKm: entry.distanceKm,
     offer: toOfferJson(entry.offer),
-    /** The quote was for another kind of buyer: what `pricing` has instead of `offer.charges`. */
-    adjustment: entry.adjustment && {
-      quotedFor: entry.adjustment.quotedFor,
-      lines: entry.adjustment.lines.map((line) => ({
-        code: line.code,
-        label: line.label,
-        quotedPaise: line.quoted,
-        amountPaise: line.amount,
-      })),
-    },
-    pricing: {
-      quotedPaise: e.quoted,
-      cashDiscountPaise: e.cashDiscount,
-      payablePaise: e.payable,
-      includedValuePaise: e.includedValue,
-      valuePricePaise: e.valuePrice,
-      overchargePaise: e.overcharge,
-      refusablePaise: e.refusable,
-    },
-    conditionalSavings: e.conditionalSavings.map(toBenefitJson),
-    reasons: e.reasons,
-    complete: e.complete,
-    missingCharges: e.missingCharges,
-    confidence: e.confidence,
-    daysSinceCollected: e.daysSinceCollected,
+    adjustment: toAdjustmentJson(entry.adjustment),
+    ...toPricingJson(entry.evaluation),
     history: entry.history.map((point) => ({
       validFrom: point.validFrom,
       payablePaise: point.payable,
     })),
   };
 }
+
+export function toPricesJson({ showroom, distanceKm, asOf, prices }: ShowroomPrices) {
+  return {
+    asOf,
+    showroom: toShowroomJson(showroom),
+    distanceKm,
+    data: prices.map(({ offer, adjustment, evaluation, fair }) => ({
+      offer: toOfferJson(offer),
+      adjustment: toAdjustmentJson(adjustment),
+      ...toPricingJson(evaluation),
+      fair: { lowPaise: fair.low, highPaise: fair.high },
+    })),
+  };
+}
+
+export const toNearbyJson = (nearby: ShowroomNearby[]) => ({
+  data: nearby.map(({ showroom, ...entry }) => ({ showroom: toShowroomJson(showroom), ...entry })),
+});
 
 export function toComparisonJson(comparison: ShowroomComparison) {
   return {

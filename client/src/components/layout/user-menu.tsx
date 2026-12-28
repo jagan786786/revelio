@@ -1,12 +1,21 @@
 "use client";
 
-import { Briefcase, ArrowUpRight, ChevronDown, Gauge, LogOut, Settings } from "lucide-react";
+import {
+  Briefcase,
+  ArrowUpRight,
+  ChevronDown,
+  CircleUser,
+  Gauge,
+  LogOut,
+  Settings,
+} from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { routes } from "@/config/navigation";
 import { siteConfig } from "@/config/site";
-import { useSignOut } from "@/features/auth";
+import { signInHref, useSignOut } from "@/features/auth";
 import { cn } from "@/lib/utils";
 import { initialsOf } from "@/features/account";
 import { useAccount, usePermissions } from "@/features/account";
@@ -16,7 +25,8 @@ const itemClass =
 
 /** The avatar in the top bar: who's signed in, settings, and sign out. */
 export function UserMenu() {
-  const { account } = useAccount();
+  const { isLoaded, account } = useAccount();
+  const pathname = usePathname() ?? routes.home;
   const { can } = usePermissions();
   const signOut = useSignOut();
   const [open, setOpen] = useState(false);
@@ -39,6 +49,16 @@ export function UserMenu() {
     };
   }, [open]);
 
+  if (isLoaded && !account) {
+    return (
+      <Link
+        href={signInHref(pathname)}
+        className="flex h-9 shrink-0 items-center rounded-md px-2 text-sm font-semibold hover:text-primary sm:px-3"
+      >
+        Sign in
+      </Link>
+    );
+  }
   if (!account) {
     return <span aria-hidden className="size-9 animate-pulse rounded-full bg-muted" />;
   }
@@ -83,6 +103,15 @@ export function UserMenu() {
             <p className="truncate text-xs text-muted-foreground">{email}</p>
           </div>
           <div className="my-1 h-px bg-border" />
+          <Link
+            role="menuitem"
+            href={routes.myPurchase}
+            onClick={() => setOpen(false)}
+            className={itemClass}
+          >
+            <CircleUser className="size-4 text-muted-foreground" aria-hidden />
+            My purchase
+          </Link>
           {can("overview:read") && (
             <Link
               role="menuitem"

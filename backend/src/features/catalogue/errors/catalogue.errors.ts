@@ -135,3 +135,16 @@ export class PlaceNotFoundError extends DomainError {
     super(`We don't know pincode ${pincode} yet.`);
   }
 }
+
+export class PhotoRefusedError extends DomainError {
+  readonly code = "photo_refused";
+  readonly status = 422;
+}
+
+export class NoPhotoError extends DomainError {
+  readonly code = "photo_not_found";
+  readonly status = 404;
+  constructor() {
+    super("There is no such photo.");
+  }
+}

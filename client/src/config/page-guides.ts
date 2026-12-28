@@ -11,7 +11,58 @@ export type PageGuide = { about: string; steps: readonly string[]; tip?: string 
 export const pageGuides: Readonly<Record<string, PageGuide>> = {
   // ---- buyers
   [routes.home]: {
-    about: "Your starting point: where you are in buying your car, and what to do next.",
+    about: "Find what a new car really costs near you, and who sells it for less.",
+    steps: [
+      "Say where you are: road tax and showrooms are different in every place.",
+      "Type a car or a brand and press “Show prices”, or choose a budget.",
+      "Open a car to see its fair price and the showrooms that sell it.",
+    ],
+    tip: "You can look at everything without an account.",
+  },
+  [routes.cars]: {
+    about: "Every car with a checked price near you, the lowest price first.",
+    steps: [
+      "Narrow the list by brand, fuel or price.",
+      "Tick “Compare” under up to three cars, then press “Compare these cars”.",
+      "Open a car to see who sells it.",
+    ],
+    tip: "The price is on the road: tax, registration and insurance are already in it.",
+  },
+  "/cars/[id]": {
+    about: "One car: its fair price here, who sells it, and what the price is made of.",
+    steps: [
+      "Look at the photos: “Exterior”, “Interior”, and “360°” where there is one.",
+      "Press “See who sells it” to see each showroom’s price next to the fair one.",
+      "Press “Ask for private offers” to let several showrooms compete.",
+    ],
+  },
+  [routes.compareCars]: {
+    about: "Up to three cars side by side, of any brand.",
+    steps: [
+      "Choose a car, then “Add a car” for the next one.",
+      "Look for yellow: it marks the better figure in a row.",
+      "Press “Share” to send the comparison to your family.",
+    ],
+    tip: "“Not known yet” means we haven’t checked that detail. We never guess.",
+  },
+  [routes.showrooms]: {
+    about: "Showrooms of every brand near you, nearest first.",
+    steps: [
+      "Choose a brand, or look at all of them.",
+      "Press “Map” to see where they are.",
+      "Open a showroom to see its price for each car.",
+    ],
+  },
+  "/showrooms/[id]": {
+    about: "One showroom: how to reach it, and what it charges for each car.",
+    steps: [
+      "Compare each price with the fair price, written under it.",
+      "Press “Contact this showroom” to ask about a car. You need to sign in for that.",
+      "Press “Compare brands” to put a car from here next to another one.",
+    ],
+  },
+  [routes.myPurchase]: {
+    about: "Where you are in buying your car, and what to do next.",
     steps: [
       "Work out the fair price of your car.",
       "Check the dealer’s quote against it.",
@@ -253,7 +304,7 @@ export const pageGuides: Readonly<Record<string, PageGuide>> = {
     about: "The showrooms buyers compare, and the cars we price.",
     steps: [
       "Add the pincode on Areas first.",
-      "Add the showroom, or the car.",
+      "Add the showroom, or the car. “Edit” at a car also takes its photos and 360° view.",
       "Then publish the car’s price and record the showroom’s quotes.",
     ],
     tip: "Enquiries go only to an email address or WhatsApp number that was confirmed.",

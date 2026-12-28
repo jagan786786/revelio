@@ -13,6 +13,8 @@
  * so a pincode just added works at once. An EDITED pincode may take up to `ttlMs` to show.
  */
 import { TtlCache } from "../../../shared/cache/ttl-cache.js";
+import type { CarPhoto } from "../../../shared/domain/car-photo.js";
+import type { CarDetails } from "../../../shared/domain/car-details.js";
 import type {
   ExShowroomPrice,
   InsuranceBand,
@@ -70,6 +72,14 @@ export class CachedFairPriceRepository implements FairPriceRepository {
 
   listExShowroomPrices(stateCode: string, asOf: IsoDate): Promise<Map<string, ExShowroomPrice>> {
     return this.inner.listExShowroomPrices(stateCode, asOf);
+  }
+
+  listCarDetails(): Promise<Map<string, CarDetails>> {
+    return this.inner.listCarDetails();
+  }
+
+  listCarPhotos(): Promise<Map<string, CarPhoto>> {
+    return this.inner.listCarPhotos();
   }
 
   findExShowroomPrice(

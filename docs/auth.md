@@ -58,7 +58,7 @@ sequenceDiagram
   App->>Clerk: verifications.verifyEmailCode({ code })
   App->>Clerk: finalize({ navigate })
   Clerk-->>App: session cookie
-  App->>App: go to redirect_url (same site only) or the dashboard
+  App->>App: go to redirect_url (same site only) or the home page
 ```
 
 ### Continue with Google
@@ -110,7 +110,8 @@ client/src/
 │   │   ├── sign-in/              # page, reset-password/, continue/, tasks/
 │   │   ├── sign-up/
 │   │   └── sso-callback/
-│   └── (app)/                    # sidebar shell; every product page
+│   ├── (app)/                    # the website: open pages, and the buyer's own (proxy.ts tells them apart)
+│   └── (work)/                   # sidebar shell: admin/, dealer/
 ├── features/
 │   ├── auth/
 │   │   ├── components/           # sign-up, sign-in, reset, continue, sso-callback, session-tasks

@@ -5,14 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 import { useRef, type MouseEvent } from "react";
 
-import {
-  adminNav,
-  isActiveRoute,
-  routes,
-  supportNav,
-  workspaceNav,
-  type NavItem,
-} from "@/config/navigation";
+import { adminNav, isActiveRoute, routes, workNav, type NavItem } from "@/config/navigation";
 import { usePermissions } from "@/features/account";
 import { siteConfig } from "@/config/site";
 import { cn } from "@/lib/utils";
@@ -119,11 +112,11 @@ function NavGroup({
 }
 
 /**
- * The way to every page: a dark rail that's always distinct from the page.
+ * The way to every page of the staff's and the dealers' side: a dark rail beside the page.
  *
  * - 1280 px and wider: open, or collapsed to icons by choice; the page moves over to make room.
  * - Tablets and small laptops: icons, so the page keeps its width. Opened, it lies over the page.
- * - Phone: hidden until the bottom bar's Menu button opens it, over the page too.
+ * - Phone: hidden until the top bar's Menu button opens it, over the page too.
  */
 export function AppSidebar() {
   const pathname = usePathname() ?? routes.home;
@@ -160,7 +153,7 @@ export function AppSidebar() {
         <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4">
           <IntentLink
             href={routes.home}
-            aria-label={`${siteConfig.name} dashboard`}
+            aria-label={`${siteConfig.name} website`}
             className="flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white/60"
           >
             <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-black tracking-tight shadow-[inset_0_-2px_0_rgb(0_0_0/0.2)]">
@@ -191,7 +184,6 @@ export function AppSidebar() {
           aria-label="Main"
           className="on-ink flex flex-1 flex-col gap-6 overflow-y-auto overflow-x-hidden overscroll-contain px-3 py-5"
         >
-          <NavGroup label="Buying" items={workspaceNav} pathname={pathname} hidden={hidden} />
           {allowedAdminNav.length > 0 && (
             <NavGroup
               label="Admin"
@@ -201,7 +193,7 @@ export function AppSidebar() {
               hidden={hidden}
             />
           )}
-          <NavGroup label="Help" items={supportNav} pathname={pathname} hidden={hidden} />
+          <NavGroup label="Also" items={workNav} pathname={pathname} hidden={hidden} />
         </nav>
 
         <div className="shrink-0 border-t border-white/10 p-3">

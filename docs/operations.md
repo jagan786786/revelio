@@ -136,6 +136,32 @@ in the admin pages every working day; the buyer sees the status and is told when
 Quotes that buyers saved keep the amounts of the day they were saved. They can check one again at
 today's prices.
 
+## Photos of cars
+
+Showrooms and cars, "Edit" at a car. The photos are shown for every variant of the model, 40 at most. "Still
+missing" says which parts nobody has photographed yet.
+
+**In one visit to a showroom, about 20 minutes a model.** Ask the manager first. Hold the phone sideways, choose
+a clean car in daylight, and keep people, number plates and other cars out of the picture.
+
+1. Exterior: front, front and side, side, rear, lights, wheels, boot open, engine.
+2. Interior: dashboard, steering wheel, screen, gear lever and controls, front seats, rear seats, roof, storage.
+3. 360° exterior: film one slow walk around the car, about 30 seconds, always at the same distance, and stop where
+   you began. The browser takes 24 pictures out of the film. 12 to 36 photos taken all round work too.
+4. 360° interior: sit in the middle of the car and film while you turn once around, slowly.
+
+Choose many files at once. Each photo is taken for the next missing part: correct that before you save. The first
+exterior photo stands for the car in every list, and "Show first" moves another one there. A new 360° view takes
+the place of the one before.
+
+- **Where else from.** Wikimedia Commons (search the model; the file's page names the author and the licence), or
+  photos a maker or a showroom allowed in writing. Never CarWale, CarDekho, or a maker's site without permission.
+- **Which licence.** CC0, CC BY and CC BY-SA are fine. One with **NC** or **ND** is not. Copy the author's
+  name and the address of the file's page exactly.
+- **Which car.** The one sold in India today: after a facelift, the old photo is of another car.
+- **Somebody complains?** "Take down" at once, and look at it afterwards. A browser that has shown it may keep it
+  for up to a day.
+
 ## Dealers
 
 A new application waits on Admin, Dealers. It is not announced by email, so look there every day.

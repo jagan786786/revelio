@@ -10,7 +10,7 @@ const WIDE = "(min-width: 80rem)";
 /**
  * Whether the menu is open over the page, and what that takes: focus goes into it and comes back
  * after, Escape closes it, the page behind doesn't scroll, and it closes on going to a page or when
- * the window grows wide enough not to need it. (AppFrame and MobileNav make the page behind inert.)
+ * the window grows wide enough not to need it. (WorkFrame makes the page behind inert.)
  */
 export function useMenu(menu: RefObject<HTMLElement | null>, pathname: string): boolean {
   const open = useMenuOpen();

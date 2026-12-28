@@ -13,8 +13,8 @@ import { paise } from "../../../shared/utils/money.js";
 import { secondsLeftInIndiaDay, systemClock, type Clock } from "../../../shared/utils/time.js";
 import { parseOrThrow } from "../../../shared/validation/parse.js";
 import { toVariantJson } from "../../../shared/http/variant.response.js";
-import { toBudgetJson, toFairPriceJson } from "../dto/fair-price.response.js";
-import { budgetQuery, fairPriceQuery } from "../dto/fair-price.request.js";
+import { toBudgetJson, toCarsJson, toFairPriceJson } from "../dto/fair-price.response.js";
+import { budgetQuery, carsQuery, fairPriceQuery } from "../dto/fair-price.request.js";
 import type { FairPriceService } from "../services/fair-price.service.js";
 
 export class FairPriceController {
@@ -46,6 +46,12 @@ export class FairPriceController {
           )
         : cacheControl.public;
     return ok(reply, toFairPriceJson(result), cache);
+  };
+
+  /** GET /v1/cars */
+  listCars = async (request: FastifyRequest, reply: FastifyReply) => {
+    const found = await this.service.listCars(parseOrThrow(carsQuery, request.query));
+    return ok(reply, toCarsJson(found), cacheControl.noStore);
   };
 
   /** GET /v1/budget-matches */

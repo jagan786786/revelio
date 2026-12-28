@@ -68,8 +68,10 @@ import { PostgresInsuranceRepository, InsuranceService } from "./features/insura
 import { ActivityService, PostgresActivityRepository } from "./features/activity/index.js";
 import { AccountService, PostgresPersonalDataStore } from "./features/account/index.js";
 import {
+  CarPhotoService,
   CatalogueService,
   PostgresAreaRepository,
+  PostgresCarPhotoRepository,
   PostgresCatalogueImporter,
   PostgresCatalogueRepository,
   PostgresContactCheckRepository,
@@ -679,6 +681,7 @@ export function createContainer(
       new PostgresCatalogueRepository(database.pool, findRuleProblems),
       clock,
     ),
+    carPhotos: new CarPhotoService(new PostgresCarPhotoRepository(database.pool)),
     contactCheck: new ContactCheckService(
       new PostgresContactCheckRepository(database.pool, config.secondPerson),
       sender,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PURCHASE_PARAMS, purchaseHref } from "@/lib/purchase-link";
+import { PURCHASE_PARAMS, purchaseHref, withPurchase } from "@/lib/purchase-link";
 import type { FairPriceInput } from "@/services/fairquote";
 
 const purchase: FairPriceInput = {
@@ -40,5 +40,15 @@ describe("purchaseHref", () => {
     const params = new URL(purchaseHref("/compare", purchase), "https://app.test").searchParams;
 
     expect([...params.keys()]).toEqual(Object.values(PURCHASE_PARAMS));
+  });
+});
+
+describe("a link to a page that names its cars itself", () => {
+  it("adds only what was given, after what is there", () => {
+    expect(withPurchase("/cars/creta", {})).toBe("/cars/creta");
+    expect(withPurchase("/cars/creta", { pincode: "500084" })).toBe("/cars/creta?pincode=500084");
+    expect(withPurchase("/compare-cars?cars=a,b", { ownerType: "company", payment: "loan" })).toBe(
+      "/compare-cars?cars=a,b&buyer=company&payment=loan",
+    );
   });
 });

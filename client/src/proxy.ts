@@ -5,9 +5,10 @@ import { ADMIN_PATH_PATTERNS, isStaff, roleFromClaims } from "@/lib/roles";
 
 /**
  * Runs before every page (Next.js 16's renamed middleware). Clerk refreshes the session
- * cookie here, and every page except the sign-in flow and the legal pages needs a signed-in user:
- * anyone else is redirected to /sign-in, then sent back where they were going.
- * Admin pages also need a staff role in the session; anyone else is sent to the dashboard
+ * cookie here. Looking at cars, prices and showrooms needs no account, as in any shop. A page that
+ * keeps something for the buyer (their quotes, offers, settings) does, and so do the dealers' and the
+ * staff's pages: anyone else is redirected to /sign-in, then sent back where they were going.
+ * Admin pages also need a staff role in the session; anyone else is sent to the home page
  * before any admin page code runs. (The API checks permissions again on every request.)
  */
 const isPublicRoute = createRouteMatcher([
@@ -16,6 +17,18 @@ const isPublicRoute = createRouteMatcher([
   "/sso-callback(.*)",
   "/privacy",
   "/terms",
+  "/",
+  "/cars(.*)",
+  "/compare-cars",
+  "/showrooms(.*)",
+  "/compare",
+  "/location",
+  "/calculator",
+  "/quote-checker",
+  "/budget",
+  "/costs",
+  "/market",
+  "/how-we-calculate",
 ]);
 
 const isAdminRoute = createRouteMatcher(ADMIN_PATH_PATTERNS);

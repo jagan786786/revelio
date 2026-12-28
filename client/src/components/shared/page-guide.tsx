@@ -12,14 +12,23 @@ import { cn } from "@/lib/utils";
 const { privacy, terms, ...pages } = routes;
 /** The privacy policy and the terms are read, not used: they have none. */
 export const WITHOUT_GUIDE: readonly string[] = [privacy, terms];
-const withGuide = new Set<string>([...Object.values(pages), authRoutes.signIn, authRoutes.signUp]);
+/** One car, one showroom: one guide for all of them. */
+export const DYNAMIC_PAGES = ["/cars/[id]", "/showrooms/[id]"] as const;
+const withGuide = new Set<string>([
+  ...Object.values(pages),
+  ...DYNAMIC_PAGES,
+  authRoutes.signIn,
+  authRoutes.signUp,
+]);
+
+const ONE_OF_THEM = /^(\/cars|\/showrooms)\/[^/]+$/;
 
 /**
  * "How this page works": one closed line under a page's title, for whoever wants it. The texts of all
  * pages are fetched when the first one is opened, so nobody waits for them (config/page-guides.ts).
  */
 export function PageGuide({ className }: { className?: string }) {
-  const path = usePathname();
+  const path = usePathname()?.replace(ONE_OF_THEM, "$1/[id]");
   const [guides, setGuides] = useState<Readonly<Record<string, Guide>> | "failed" | null>(null);
   if (!path || !withGuide.has(path)) return null;
 

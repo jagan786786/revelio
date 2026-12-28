@@ -2,7 +2,10 @@ import { routes } from "@/config/navigation";
 
 /** Pages that are about buying near somebody: they start with where that is. */
 const NEED_A_PLACE: readonly string[] = [
-  routes.home,
+  routes.cars,
+  routes.compareCars,
+  routes.showrooms,
+  routes.myPurchase,
   routes.calculator,
   routes.quoteChecker,
   routes.compare,
@@ -15,6 +18,8 @@ const NEED_A_PLACE: readonly string[] = [
 
 /** Of those, the ones with nothing to show in a state we have no prices for. */
 const NEED_PRICES: readonly string[] = [
+  routes.cars,
+  routes.compareCars,
   routes.calculator,
   routes.quoteChecker,
   routes.compare,
@@ -22,5 +27,9 @@ const NEED_PRICES: readonly string[] = [
   routes.costs,
 ];
 
-export const needsPlace = (pathname: string) => NEED_A_PLACE.includes(pathname);
-export const needsPrices = (pathname: string) => NEED_PRICES.includes(pathname);
+/** One car or one showroom counts as its list. */
+const among = (pages: readonly string[], pathname: string) =>
+  pages.some((page) => pathname === page || pathname.startsWith(`${page}/`));
+
+export const needsPlace = (pathname: string) => among(NEED_A_PLACE, pathname);
+export const needsPrices = (pathname: string) => among(NEED_PRICES, pathname);

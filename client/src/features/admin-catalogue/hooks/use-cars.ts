@@ -15,6 +15,7 @@ import {
   type AdminCar,
   type CarChanges,
 } from "@/services/fairquote";
+import { toDetails, toDetailValues } from "../lib/car-details";
 import { matches } from "../lib/search";
 import { carChangesSchema, type CarChangesValues } from "../lib/schema";
 
@@ -26,7 +27,7 @@ export function useCars() {
 
   const update = useAdminMutation((car: CarChanges) => adminTools().updateCar(car), {
     success: (car) => `Saved ${car.name}${car.isActive ? "" : ". Buyers don’t see it now."}`,
-    changes: [adminKeys.cars, fairquoteKeys.variants()],
+    changes: [adminKeys.cars, fairquoteKeys.variants(), fairquoteKeys.carsOnSale()],
     onSuccess: () => {
       forgetCachedVariants();
       setEditingId(null);
@@ -50,16 +51,21 @@ export function useCars() {
   };
 }
 
-/** The form for one car's name, fuel and gearbox. */
+/** The form for one car: its name, fuel and gearbox, and what buyers compare. */
 export function useEditCarForm(car: AdminCar, save: (changes: CarChanges) => void) {
   const form = useForm<CarChangesValues>({
     resolver: zodResolver(carChangesSchema),
-    defaultValues: { name: car.name, fuel: car.fuel, transmission: car.transmission },
+    defaultValues: {
+      ...{ name: car.name, fuel: car.fuel, transmission: car.transmission },
+      ...toDetailValues(car.details),
+    },
   });
   return {
     form,
-    onSubmit: form.handleSubmit((values) =>
-      save({ ...values, id: car.id, isActive: car.isActive }),
-    ),
+    onSubmit: form.handleSubmit(({ name, fuel, transmission, ...values }) => {
+      const details = toDetails(values);
+      const { id, isActive } = car;
+      save({ id, isActive, name, fuel, transmission, ...(details && { details }) });
+    }),
   };
 }

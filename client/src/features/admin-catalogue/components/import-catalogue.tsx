@@ -21,7 +21,7 @@ export function ImportCatalogue() {
         noun="cars"
         columns={CAR_COLUMNS}
         max={200}
-        hint="Fuel: petrol, diesel, cng, electric or hybrid. Gearbox: manual or automatic."
+        hint="Fuel: petrol, diesel, cng, electric or hybrid. Gearbox: manual or automatic. The columns from body_type on are for comparing cars: leave out what you don’t know, and say in details_source where you read the rest."
         parse={carsFromCsv}
         send={(rows, step) => adminTools().importRows("cars", rows, step)}
         changes={[adminKeys.cars, fairquoteKeys.variants()]}

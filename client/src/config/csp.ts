@@ -68,7 +68,16 @@ export function buildCsp({ clerkPublishableKey, apiUrl, isDev }: CspOptions): st
       `${protect}:*`,
       "https://clerk-telemetry.com",
     ],
-    "img-src": ["'self'", "data:", "blob:", "https://img.clerk.com", MAP_TILES],
+    "img-src": [
+      "'self'",
+      "data:",
+      "blob:",
+      "https://img.clerk.com",
+      MAP_TILES,
+      ...(api ? [api] : []),
+    ],
+    // A film chosen for a 360° view, read in the browser of whoever chose it.
+    "media-src": ["blob:"],
     "style-src": ["'self'", "'unsafe-inline'"],
     "font-src": ["'self'", "data:"],
     "frame-src": [captcha, protect, ...clerk],

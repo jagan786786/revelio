@@ -18,12 +18,12 @@ export const fairPriceQuery = z.strictObject({
   asOf: isoDate.optional(),
 });
 
+/** GET /v1/cars?pincode=&ownerType=&paymentMode= */
+export const carsQuery = fairPriceQuery.pick({ pincode: true, ownerType: true, paymentMode: true });
+
 /** GET /v1/budget-matches?budgetPaise=&pincode=&ownerType=&paymentMode= */
-export const budgetQuery = z.strictObject({
+export const budgetQuery = carsQuery.extend({
   budgetPaise: z.coerce.number().pipe(amountPaise.min(1)),
-  pincode: fairPriceQuery.shape.pincode,
-  ownerType: fairPriceQuery.shape.ownerType,
-  paymentMode: fairPriceQuery.shape.paymentMode,
 });
 
 export type FairPriceQuery = z.output<typeof fairPriceQuery>;

@@ -108,6 +108,7 @@ export async function createTestApp(
     teamService: needsDatabase("teamService"),
     activityService: needsDatabase("activityService"),
     contactCheck: needsDatabase("contactCheck"),
+    carPhotos: needsDatabase("carPhotos"),
     savedQuoteService: needsDatabase("savedQuoteService"),
     quoteComparisonService: needsDatabase("quoteComparisonService"),
     priceReportService: needsDatabase("priceReportService"),

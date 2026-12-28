@@ -1,3 +1,4 @@
+import { createBrowseApi } from "./browse/browse.api";
 import { createDealersApi } from "./dealers/dealers.api";
 import { createInventoryApi } from "./inventory/inventory.api";
 import { createQuoteRequestsApi } from "./quote-requests/quote-requests.api";
@@ -24,6 +25,7 @@ import { createShowroomsApi } from "./showrooms/showrooms.api";
 export function createLiveApi(baseUrl: string, fetchImpl?: typeof fetch, getToken?: TokenProvider) {
   const request = createRequest(baseUrl, fetchImpl, getToken);
   return {
+    ...createBrowseApi(request),
     ...createPricingApi(request),
     ...createQuoteAuditApi(request),
     ...createShowroomsApi(request),

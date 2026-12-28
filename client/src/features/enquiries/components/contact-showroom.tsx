@@ -9,7 +9,10 @@ import { Button } from "@/components/ui/button";
 import { RequirePermission } from "@/features/account";
 import type { CarVariant, Showroom } from "@/services/fairquote";
 
-export type ContactShowroomProps = { showroom: Showroom; variant: CarVariant };
+export type ContactShowroomProps = {
+  showroom: Pick<Showroom, "id" | "name" | "offerId" | "contact">;
+  variant: Pick<CarVariant, "id">;
+};
 
 /** With the form libraries, only for those who open it. */
 const ContactForm = dynamic(() => import("./contact-form"), {

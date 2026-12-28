@@ -5,32 +5,41 @@ import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { useEffect, useEffectEvent, useRef } from "react";
 
-import { formatLakhs } from "@/lib/format";
-import type { Showroom } from "@/services/fairquote";
+import { cn } from "@/lib/utils";
 
 const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
 
-type ShowroomMapProps = {
-  /** The same showrooms, in the same order, as the list. */
-  showrooms: Showroom[];
-  onOpen: (showroomId: string) => void;
+export type Pin = {
+  id: string;
+  /** What it is, on hover and for a screen reader. */
+  label: string;
+  latitude: number;
+  longitude: number;
+};
+type PinsMapProps = {
+  /** What the map shows. */
+  title: string;
+  /** In the same order as the list beside it: each pin has its number there. */
+  pins: Pin[];
+  onOpen?: (id: string) => void;
+  className?: string;
 };
 
-/** The showrooms of the list on a map, each with its place in the list. Loaded only when opened. */
-export default function ShowroomMap({ showrooms, onOpen }: ShowroomMapProps) {
+/** Places on a map, each with its number in the list. Load it with `dynamic`: its library is large. */
+export default function PinsMap({ title, pins, onOpen, className }: PinsMapProps) {
   const element = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
-  const pins = useRef<L.LayerGroup | null>(null);
-  const open = useEffectEvent(onOpen);
+  const layer = useRef<L.LayerGroup | null>(null);
+  const open = useEffectEvent((id: string) => onOpen?.(id));
 
   useEffect(() => {
     if (!element.current) return;
     const created = L.map(element.current, { scrollWheelZoom: false });
     L.tileLayer(TILES, { attribution: ATTRIBUTION, maxZoom: 19 }).addTo(created);
     map.current = created;
-    pins.current = L.layerGroup().addTo(created);
+    layer.current = L.layerGroup().addTo(created);
     return () => {
       created.remove();
       map.current = null;
@@ -38,14 +47,13 @@ export default function ShowroomMap({ showrooms, onOpen }: ShowroomMapProps) {
   }, []);
 
   useEffect(() => {
-    if (!map.current || !pins.current) return;
-    pins.current.clearLayers();
+    if (!map.current || !layer.current) return;
+    layer.current.clearLayers();
     const points: L.LatLngTuple[] = [];
-    showrooms.forEach(({ id, name, price, location }, index) => {
-      if (!location) return;
-      const point: L.LatLngTuple = [location.latitude, location.longitude];
+    pins.forEach(({ id, label: name, latitude, longitude }, index) => {
+      const point: L.LatLngTuple = [latitude, longitude];
       points.push(point);
-      const label = `${String(index + 1)}. ${name}, ${formatLakhs(price)}`;
+      const label = `${String(index + 1)}. ${name}`;
       // An element, not HTML text: a showroom's name is never read as markup.
       const pin = document.createElement("span");
       pin.textContent = String(index + 1);
@@ -68,20 +76,20 @@ export default function ShowroomMap({ showrooms, onOpen }: ShowroomMapProps) {
       });
       // Leaflet names only pictures; to a screen reader this pin would be just "1".
       marker.on("add", () => marker.getElement()?.setAttribute("aria-label", label));
-      marker.addTo(pins.current!);
+      marker.addTo(layer.current!);
     });
     if (points.length > 0) {
       map.current.fitBounds(L.latLngBounds(points), { padding: [48, 48], maxZoom: 14 });
     }
-  }, [showrooms]);
+  }, [pins]);
 
   return (
     <div
       ref={element}
       role="region"
-      aria-label="Map of the showrooms"
+      aria-label={title}
       // Leaflet's own layers go up to 1000: kept below the page's header and dialogs.
-      className="isolate z-0 h-[28rem] w-full"
+      className={cn("isolate z-0 h-[28rem] w-full", className)}
     />
   );
 }

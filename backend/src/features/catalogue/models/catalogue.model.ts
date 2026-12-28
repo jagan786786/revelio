@@ -2,6 +2,8 @@
  * MODEL: what admins manage in the catalogue: showrooms and the cars we price.
  * Plain data, no I/O.
  */
+import type { CarDetails } from "../../../shared/domain/car-details.js";
+import type { CarPhoto, PhotoLicence, PhotoView } from "../../../shared/domain/car-photo.js";
 export const FUELS = ["petrol", "diesel", "cng", "electric", "hybrid"] as const;
 export const TRANSMISSIONS = ["manual", "automatic"] as const;
 
@@ -42,9 +44,14 @@ export type CarChanges = {
   fuel: (typeof FUELS)[number];
   transmission: (typeof TRANSMISSIONS)[number];
   isActive: boolean;
+  /** Left out: stays as it is. */
+  details?: CarDetails | undefined;
 };
 
-export type AdminCar = CarChanges & {
+export type AdminCar = Omit<CarChanges, "details"> & {
+  details: CarDetails | null;
+  /** The first photo of its model: every variant shares them. */
+  photo: CarPhoto | null;
   brand: string;
   model: string;
   /** States with a price for it today; empty = buyers can't price it. */
@@ -58,6 +65,20 @@ export type NewVariant = {
   name: string;
   fuel: (typeof FUELS)[number];
   transmission: (typeof TRANSMISSIONS)[number];
+  details?: CarDetails | undefined;
+};
+
+/** A photo as staff upload it, with why we may show it. */
+export type NewCarPhoto = {
+  image: Buffer;
+  view: PhotoView;
+  part: string | null;
+  frames: number | null;
+  author: string;
+  licence: PhotoLicence;
+  sourceUrl: string | null;
+  /** Who allowed it, and when. For us, never shown to buyers. */
+  permission: string | null;
 };
 
 /** URL-safe id from free text: "Metro Motors, Miyapur" → "metro-motors-miyapur". */

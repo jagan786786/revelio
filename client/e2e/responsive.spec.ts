@@ -4,6 +4,13 @@ import { expect, test } from "./fixtures";
 
 const BUYER_PAGES = [
   "/",
+  "/cars",
+  "/cars/thar-lx-4wd-at",
+  "/compare-cars",
+  "/compare-cars?cars=thar-lx-4wd-at,creta-sx-o,nexon-creative-plus",
+  "/showrooms",
+  "/showrooms?view=map",
+  "/my-purchase",
   "/location",
   "/calculator",
   "/quote-checker",
@@ -98,33 +105,46 @@ test.describe("every window size", () => {
 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 375, height: 740 } });
-  test("the menu leads to every page, and is out of the way until then", async ({ page }) => {
+  test("the bottom bar leads around the website, and to what is the buyer's own", async ({
+    page,
+  }) => {
     await page.goto("/");
-    const offers = page.getByRole("link", { name: "Private offers" });
-    await expect(offers).toBeHidden();
-
-    await page.getByRole("button", { name: "Menu", exact: true }).click();
-    await expect(offers).toBeInViewport();
-    await page.keyboard.press("Escape");
-    await expect(offers).toBeHidden();
-    await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeFocused();
-
-    // The page they are on already: out of the way all the same.
-    await page.getByRole("button", { name: "Menu", exact: true }).click();
-    await page.getByRole("link", { name: "Dashboard", exact: true }).click();
-    await expect(offers).toBeHidden();
-
-    await page.getByRole("button", { name: "Menu", exact: true }).click();
-    await offers.click();
+    const bar = page.getByRole("navigation", { name: "Bottom" });
+    await bar.getByRole("link", { name: "Cars" }).click();
+    await expect(page).toHaveURL(/\/cars$/);
+    await expect(bar.getByRole("link", { name: "Cars" })).toHaveAttribute("aria-current", "page");
+    await bar.getByRole("link", { name: "Mine" }).click();
+    await page
+      .getByRole("navigation", { name: "My purchase" })
+      .getByRole("link", { name: "Private offers" })
+      .click();
     await expect(page).toHaveURL(/\/quote-requests/);
-    await expect(offers).toBeHidden();
+  });
+
+  test("the staff's menu is out of the way until it is asked for", async ({ page, openAs }) => {
+    await page.close();
+    const admin = await openAs("admin");
+    await admin.setViewportSize({ width: 375, height: 740 });
+    await admin.goto("/admin");
+    const menu = admin.getByRole("button", { name: "Menu", exact: true });
+    const team = admin.locator("#app-menu").getByRole("link", { name: "Team" });
+    await expect(team).toBeHidden();
+    await menu.click();
+    await expect(team).toBeInViewport();
+    await admin.keyboard.press("Escape");
+    await expect(team).toBeHidden();
+    await expect(menu).toBeFocused();
+    await menu.click();
+    await team.click();
+    await expect(admin).toHaveURL(/\/admin\/team/);
+    await expect(team).toBeHidden();
   });
 });
 
 test.describe("on a tablet", () => {
-  test.use({ viewport: { width: 768, height: 1024 } });
-  test("the menu opens over the page, which keeps its width", async ({ page }) => {
-    await page.goto("/");
+  test.use({ viewport: { width: 768, height: 1024 }, role: "admin" });
+  test("the staff's menu opens over the page, which keeps its width", async ({ page }) => {
+    await page.goto("/admin");
     const width = async () => (await page.locator("main").boundingBox())?.width;
     await expect.poll(width).toBe(768 - 72);
     await page.getByRole("button", { name: "Open menu" }).click();
@@ -134,13 +154,13 @@ test.describe("on a tablet", () => {
   });
 });
 
-test("the dashboard's slider stays on its slide when the sidebar folds", async ({ page }) => {
-  await page.goto("/");
+test("the slider stays on its slide when the window gets narrower", async ({ page }) => {
+  await page.goto("/my-purchase");
   const slider = page.getByRole("region", { name: "What you can do" });
   await slider.getByRole("button", { name: "Go to slide 2" }).click();
   const second = slider.getByRole("group", { name: "2 of 3" });
   await expect(second).toBeInViewport({ ratio: 0.95 });
-  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await page.setViewportSize({ width: 900, height: 800 });
   await page.waitForTimeout(400);
   await expect(second).toBeInViewport({ ratio: 0.95 });
 });

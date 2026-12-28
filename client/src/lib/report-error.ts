@@ -34,7 +34,8 @@ export function reportError(error: unknown): void {
 
     const digest = (error as { digest?: unknown } | null)?.digest;
     const reactCode = /^Minified React error #(\d+)/.exec(message)?.[1];
-    const page = window.location.pathname;
+    // One car or one showroom counts as its list: the API knows pages, not cars.
+    const page = window.location.pathname.replace(/^(\/cars|\/showrooms)\/.+/, "$1");
     void fetch(`${apiBaseUrl}/v1/app-errors`, {
       method: "POST",
       headers: { "content-type": "application/json" },

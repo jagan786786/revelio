@@ -22,6 +22,16 @@ export const comparisonQuery = z.strictObject({
   asOf: isoDate.optional(),
 });
 
+/** GET /v1/showrooms/:showroomId/prices */
+export const pricesQuery = comparisonQuery.pick({
+  pincode: true,
+  ownerType: true,
+  paymentMode: true,
+});
+
+/** GET /v1/nearby-showrooms */
+export const nearbyQuery = comparisonQuery.pick({ pincode: true, radiusKm: true });
+
 /** GET /v1/showrooms/:showroomId */
 export const showroomParams = z.strictObject({ showroomId: slug("showroom") });
 export const showroomQuery = z.strictObject({ asOf: isoDate.optional() });
