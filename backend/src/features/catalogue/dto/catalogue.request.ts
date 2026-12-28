@@ -3,6 +3,7 @@
  * constraints, so a bad value is a 400 with the field named, not a database error.
  */
 import { z } from "zod";
+import { BODY_TYPES } from "../../../shared/domain/car-details.js";
 import { FUELS, TRANSMISSIONS } from "../models/catalogue.model.js";
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -85,12 +86,28 @@ export const variantIdParams = z.object({
   variantId: z.string().regex(SLUG, "must be a car id"),
 });
 
+const whole = (min: number, max: number) =>
+  z.number().int().min(min).max(max).nullable().default(null);
+/** What buyers compare besides the price. A field left out is saved as "not known". */
+const carDetails = z.strictObject({
+  bodyType: z.enum(BODY_TYPES).nullable().default(null),
+  seats: whole(2, 12),
+  bootLitres: whole(1, 3000),
+  engineCc: whole(500, 9000),
+  powerBhp: whole(20, 2000),
+  mileage: z.number().min(1).max(200).multipleOf(0.1).nullable().default(null),
+  rangeKm: whole(50, 2000),
+  airbags: whole(0, 20),
+  source: z.string().trim().min(3).max(300),
+});
+
 /** PUT /v1/admin/variants/:variantId */
 export const carBody = z.strictObject({
   name: z.string().trim().min(1).max(80),
   fuel: z.enum(FUELS),
   transmission: z.enum(TRANSMISSIONS),
   isActive: z.boolean(),
+  details: carDetails.optional(),
 });
 
 const pincode = z.string().regex(/^[1-9][0-9]{5}$/, "must be a 6-digit pincode");
@@ -131,6 +148,7 @@ export const newVariantBody = z.strictObject({
   name: z.string().trim().min(1).max(80),
   fuel: z.enum(FUELS),
   transmission: z.enum(TRANSMISSIONS),
+  details: carDetails.optional(),
 });
 
 /** GET /v1/places */

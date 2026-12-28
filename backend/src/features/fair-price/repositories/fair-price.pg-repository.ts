@@ -1,4 +1,6 @@
 import type { Pool } from "pg";
+import { CAR_DETAILS } from "../../../shared/database/car-details.js";
+import type { CarDetails } from "../../../shared/domain/car-details.js";
 import { basisPoints, paise } from "../../../shared/utils/money.js";
 import type {
   ExShowroomPrice,
@@ -19,6 +21,7 @@ import {
   type TaxRuleRow,
 } from "../../../shared/database/pricing-rows.js";
 
+const SQL_CAR_DETAILS = `SELECT d.variant_id AS id, ${CAR_DETAILS} AS details FROM car_details d`;
 const SQL_LOCATION = `${SELECT_LOCATION} WHERE p.pincode = $1`;
 
 const SQL_TAX_RULES = `${SELECT_TAX_RULE}
@@ -75,6 +78,11 @@ export class PostgresFairPriceRepository implements FairPriceRepository {
     return row
       ? { amount: paise(row.amount_paise), source: row.source, validFrom: row.valid_from }
       : null;
+  }
+
+  async listCarDetails(): Promise<Map<string, CarDetails>> {
+    const { rows } = await this.pool.query<{ id: string; details: CarDetails }>(SQL_CAR_DETAILS);
+    return new Map(rows.map(({ id, details }) => [id, details]));
   }
 
   async listExShowroomPrices(

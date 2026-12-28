@@ -2,6 +2,7 @@
  * A ShowroomRepository in memory, for service and HTTP tests. Same interface and the same
  * rules as the Postgres one (distance by haversine, one open offer per showroom and car).
  */
+import { distanceKm } from "../engine/distance.js";
 import { paise, rupees } from "../../../shared/utils/money.js";
 import type { IsoDate } from "../../../shared/utils/types.js";
 import {
@@ -25,6 +26,7 @@ import type {
   PublishedOffer,
   Showroom,
   ShowroomContact,
+  ShowroomNearby,
   ShowroomOffer,
 } from "../models/showroom.model.js";
 import type { ShowroomRepository } from "../repositories/showroom.repository.js";
@@ -120,16 +122,6 @@ export function sampleShowrooms(): { showrooms: Showroom[]; offers: ShowroomOffe
   return { showrooms, offers };
 }
 
-function distanceKm(a: GeoPoint, b: GeoPoint): number {
-  const rad = (degrees: number) => (degrees * Math.PI) / 180;
-  const h =
-    Math.sin(rad(b.latitude - a.latitude) / 2) ** 2 +
-    Math.cos(rad(a.latitude)) *
-      Math.cos(rad(b.latitude)) *
-      Math.sin(rad(b.longitude - a.longitude) / 2) ** 2;
-  return 2 * 6371 * Math.asin(Math.sqrt(h));
-}
-
 const covers = (offer: ShowroomOffer, date: IsoDate) =>
   offer.validFrom <= date && (offer.validUntil === null || date < offer.validUntil);
 
@@ -223,6 +215,25 @@ export class InMemoryShowroomRepository implements ShowroomRepository {
       total: found.length,
       extremes: extremesWithin(found, query.required, query.differences),
     });
+  }
+
+  findNearby(query: {
+    origin: Origin;
+    radiusKm: number;
+    asOf: IsoDate;
+    limit: number;
+  }): Promise<ShowroomNearby[]> {
+    const near = this.showrooms
+      .map((showroom) => ({
+        showroom,
+        distanceKm: distanceKm(query.origin, showroom.location),
+        variantIds: this.offers
+          .filter((o) => o.showroomId === showroom.id && covers(o, query.asOf))
+          .map((o) => o.variantId),
+      }))
+      .filter((entry) => entry.distanceKm <= query.radiusKm)
+      .sort((a, b) => a.distanceKm - b.distanceKm);
+    return Promise.resolve(near.slice(0, query.limit));
   }
 
   findShowroom(showroomId: string): Promise<Showroom | null> {

@@ -255,7 +255,11 @@ it("every address with an id is tried here or in dealer-access.integration.test.
     .filter((route) => !/ \/v1\/(admin|dealer\/branches)\//.test(route));
   const forEveryone = [
     "GET /v1/showrooms/:showroomId",
-    ...["GET /v1/showroom-offers/:offerId", "GET /v1/places/:pincode"],
+    ...[
+      "GET /v1/showroom-offers/:offerId",
+      "GET /v1/places/:pincode",
+      "GET /v1/showrooms/:showroomId/prices",
+    ],
   ];
   // By car: each person has their own list, and the list is checked above.
   const byCar = ["GET", "PUT", "DELETE"].map((method) => `${method} /v1/wishlist/:variantId`);

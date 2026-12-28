@@ -11,9 +11,11 @@ import {
   comparisonQuery,
   correctOfferBody,
   importBody,
+  nearbyQuery,
   newOfferBody,
   offerIdParams,
   offerListQuery,
+  pricesQuery,
   reviewBody,
   showroomParams,
   showroomQuery,
@@ -22,8 +24,10 @@ import {
 import { toLines } from "../../../shared/validation/quotation.js";
 import {
   toComparisonJson,
+  toNearbyJson,
   toOfferJson,
   toOfferRecordJson,
+  toPricesJson,
   toShowroomJson,
 } from "../dto/showroom.response.js";
 import type { ImportRow, OfferRecordService } from "../services/offer-record.service.js";
@@ -69,6 +73,23 @@ export class ShowroomController {
       },
       cacheControl.publicFor(OFFER_CACHE_SECONDS),
     );
+  };
+
+  /** GET /v1/showrooms/:showroomId/prices: its quotes, for this buyer */
+  getPrices = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { showroomId } = parseOrThrow(showroomParams, request.params);
+    const query = parseOrThrow(pricesQuery, request.query);
+    return ok(
+      reply,
+      toPricesJson(await this.service.getPrices(showroomId, query)),
+      cacheControl.noStore,
+    );
+  };
+
+  /** GET /v1/nearby-showrooms */
+  listNearby = async (request: FastifyRequest, reply: FastifyReply) => {
+    const query = parseOrThrow(nearbyQuery, request.query);
+    return ok(reply, toNearbyJson(await this.service.listNearby(query)), cacheControl.noStore);
   };
 
   /** GET /v1/showroom-offers/:offerId: can the quote an alert was about still be had? */

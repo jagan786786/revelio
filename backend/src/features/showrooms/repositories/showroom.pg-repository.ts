@@ -24,6 +24,7 @@ import {
   type PublishedOffer,
   type Showroom,
   type ShowroomContact,
+  type ShowroomNearby,
   type Ranking,
   type ShowroomOffer,
 } from "../models/showroom.model.js";
@@ -156,6 +157,18 @@ const SQL_OFFER_STATUS = `
     FROM showroom_offers o JOIN showrooms s ON s.id = o.showroom_id
    WHERE o.id = $1 AND EXISTS (SELECT 1 FROM offer_reviews r
                                 WHERE r.offer_id = o.id AND r.decision = 'approved')`;
+
+const SQL_NEARBY = `
+  SELECT ${SHOWROOM_COLUMNS}, round(d.km::numeric, 1)::float8 AS km,
+         ARRAY(SELECT DISTINCT o.variant_id FROM showroom_offers o
+                WHERE o.showroom_id = s.id AND ${visibleOffer("$1", "$5")}
+                ORDER BY o.variant_id) AS "variantIds"
+    FROM showrooms s
+    JOIN brands b ON b.id = s.brand_id
+    CROSS JOIN LATERAL (SELECT ${DISTANCE_KM} AS km) d
+   WHERE s.is_active AND d.km <= $4
+     AND EXISTS (SELECT 1 FROM pincodes sp WHERE sp.pincode = s.pincode AND sp.state_code = $6)
+   ORDER BY d.km, s.id COLLATE "C" LIMIT $7`;
 
 const SQL_SHOWROOM = `
   SELECT ${SHOWROOM_COLUMNS}
@@ -330,6 +343,27 @@ export class PostgresShowroomRepository implements ShowroomRepository {
       }
       throw error;
     }
+  }
+
+  async findNearby(query: {
+    origin: Origin;
+    radiusKm: number;
+    asOf: IsoDate;
+    limit: number;
+  }): Promise<ShowroomNearby[]> {
+    const { latitude, longitude, stateCode } = query.origin;
+    const { rows } = await this.pool.query<ShowroomRow & { km: number; variantIds: string[] }>(
+      SQL_NEARBY,
+      [
+        ...[query.asOf, latitude, longitude, query.radiusKm],
+        ...[this.hideQuotesAfterDays, stateCode, query.limit],
+      ],
+    );
+    return rows.map((row) => ({
+      showroom: toShowroom(row),
+      distanceKm: row.km,
+      variantIds: row.variantIds,
+    }));
   }
 
   private async history(

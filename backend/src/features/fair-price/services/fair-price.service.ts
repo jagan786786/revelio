@@ -5,6 +5,9 @@ import type {
   BudgetMatch,
   BudgetMatches,
   BudgetRequest,
+  CarOnSale,
+  CarsOnSale,
+  CarsRequest,
   FairPrice,
   FairPriceRequest,
   IsoDate,
@@ -67,14 +70,36 @@ export class FairPriceService {
     return prices;
   }
 
+  /** Every car with a price here, cheapest first, with what else a buyer compares. */
+  async listCars(request: CarsRequest): Promise<CarsOnSale> {
+    const [{ asOf, location, priced }, details] = await Promise.all([
+      this.priceEveryCar(request),
+      this.repository.listCarDetails(),
+    ]);
+    const cars = priced.map((car) => ({ ...car, details: details.get(car.variant.id) ?? null }));
+    return { asOf, location, cars };
+  }
+
+  /** Cars whose on-road price here is, or may be, within a budget; cheapest first. */
+  async matchBudget({ budget, ...request }: BudgetRequest): Promise<BudgetMatches> {
+    const { asOf, priced } = await this.priceEveryCar(request);
+    const matches: BudgetMatch[] = priced
+      .filter(({ onRoad }) => onRoad.low <= budget)
+      .map(({ variant, onRoad, priceFrom }) => {
+        const fit = onRoad.high <= budget ? "full" : "partial";
+        return { variant, onRoad, fit, priceFrom };
+      });
+    return { asOf, matches };
+  }
+
   /**
-   * Cars whose on-road price here is, or may be, within a budget; cheapest first. Rules, insurance
-   * and all prices are read once, however many cars there are. A car we can't price is left out.
+   * Rules, insurance and all prices are read once, however many cars there are. A car we can't
+   * price is left out.
    */
-  async matchBudget(request: BudgetRequest): Promise<BudgetMatches> {
+  private async priceEveryCar({ pincode, ownerType, paymentMode }: CarsRequest) {
     const asOf = todayInIndia(this.clock());
-    const location = await this.repository.findLocation(request.pincode);
-    if (location === null) throw new PincodeNotServedError(request.pincode);
+    const location = await this.repository.findLocation(pincode);
+    if (location === null) throw new PincodeNotServedError(pincode);
     const [variants, prices, rules, insurance] = await Promise.all([
       this.repository.listActiveVariants(),
       this.repository.listExShowroomPrices(location.stateCode, asOf),
@@ -82,19 +107,17 @@ export class FairPriceService {
       this.repository.findInsuranceBand(location.stateCode, asOf),
     ]);
     if (insurance === null) throw new InsuranceBandMissingError(location.stateCode, asOf);
-    const { budget, ownerType, paymentMode } = request;
-    const matches: BudgetMatch[] = [];
+    const priced: Omit<CarOnSale, "details">[] = [];
     for (const variant of variants) {
-      const exShowroom = prices.get(variant.id);
-      if (!exShowroom) continue;
+      const price = prices.get(variant.id);
+      if (!price) continue;
       const common = { variant, location, ownerType, paymentMode, asOf, rules, insurance };
-      const onRoad = priceOrNull(() => calculateFairPrice({ ...common, exShowroom }).onRoad);
-      if (onRoad === null || onRoad.low > budget) continue;
-      const fit = onRoad.high <= budget ? "full" : "partial";
-      matches.push({ variant, onRoad, fit, priceFrom: exShowroom.validFrom });
+      const onRoad = priceOrNull(() => calculateFairPrice({ ...common, exShowroom: price }).onRoad);
+      if (onRoad === null) continue;
+      priced.push({ variant, exShowroom: price.amount, onRoad, priceFrom: price.validFrom });
     }
-    matches.sort((a, b) => a.onRoad.low - b.onRoad.low);
-    return { asOf, matches };
+    priced.sort((a, b) => a.onRoad.low - b.onRoad.low);
+    return { asOf, location, priced };
   }
 
   private async load(request: Request) {

@@ -2,6 +2,7 @@
  * MODEL: what admins manage in the catalogue: showrooms and the cars we price.
  * Plain data, no I/O.
  */
+import type { CarDetails } from "../../../shared/domain/car-details.js";
 export const FUELS = ["petrol", "diesel", "cng", "electric", "hybrid"] as const;
 export const TRANSMISSIONS = ["manual", "automatic"] as const;
 
@@ -42,9 +43,12 @@ export type CarChanges = {
   fuel: (typeof FUELS)[number];
   transmission: (typeof TRANSMISSIONS)[number];
   isActive: boolean;
+  /** Left out: stays as it is. */
+  details?: CarDetails | undefined;
 };
 
-export type AdminCar = CarChanges & {
+export type AdminCar = Omit<CarChanges, "details"> & {
+  details: CarDetails | null;
   brand: string;
   model: string;
   /** States with a price for it today; empty = buyers can't price it. */
@@ -58,6 +62,7 @@ export type NewVariant = {
   name: string;
   fuel: (typeof FUELS)[number];
   transmission: (typeof TRANSMISSIONS)[number];
+  details?: CarDetails | undefined;
 };
 
 /** URL-safe id from free text: "Metro Motors, Miyapur" → "metro-motors-miyapur". */

@@ -51,7 +51,12 @@ export class InMemoryCatalogueRepository implements CatalogueRepository {
 
   listCars(): Promise<AdminCar[]> {
     return Promise.resolve(
-      [...this.variants.values()].map((car) => ({ ...car, isActive: true, pricedIn: [] })),
+      [...this.variants.values()].map((car) => ({
+        ...car,
+        details: car.details ?? null,
+        isActive: true,
+        pricedIn: [],
+      })),
     );
   }
 

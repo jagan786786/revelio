@@ -4,6 +4,7 @@
  * two admins creating the same showroom at once get one row and one 409. A refused write is
  * rolled back whole, so a mistyped brand or model isn't left behind by a save that failed.
  */
+import { CAR_DETAILS, saveCarDetails } from "../../../shared/database/car-details.js";
 import type { Pool, PoolClient } from "pg";
 import { recordActivity } from "../../../shared/activity/record-activity.js";
 import { announceOffersChanged } from "../../../shared/domain/offers-changed.js";
@@ -106,8 +107,10 @@ const SQL_CARS = `
          ARRAY(SELECT p.state_code::text FROM ex_showroom_prices p
                 WHERE p.variant_id = v.id AND p.withdrawn_at IS NULL
                   AND p.valid_during @> $1::date
-                ORDER BY p.state_code) AS "pricedIn"
+                ORDER BY p.state_code) AS "pricedIn",
+         CASE WHEN d.variant_id IS NOT NULL THEN ${CAR_DETAILS} END AS details
     FROM variants v
+    LEFT JOIN car_details d ON d.variant_id = v.id
     JOIN models m ON m.id = v.model_id
     JOIN brands b ON b.id = m.brand_id
    ORDER BY b.name, m.name, v.name`;
@@ -187,6 +190,7 @@ export class PostgresCatalogueRepository implements CatalogueRepository {
           car.isActive,
         ]);
         if (!rowCount) return "not_found";
+        if (car.details) await saveCarDetails(client, car.id, car.details, by);
         await assertPriceable(client, this.findRuleProblems, car.id);
         const { id, ...details } = car;
         await recordActivity(client, {
@@ -237,12 +241,13 @@ export async function upsertCar(
   by: string,
 ): Promise<void> {
   if (await insertCar(client, variant, by)) return;
-  const { id, brand, model, name, fuel, transmission } = variant;
+  const { id, brand, model, name, fuel, transmission, details } = variant;
   try {
     const values = [id, name, fuel, transmission, brand, model];
     const { rows } = await client.query<{ changed: boolean }>(SQL_REIMPORT_CAR, values);
     if (!rows[0]) throw new VariantExistsError(id);
-    if (!rows[0].changed) return;
+    const detailed = details !== undefined && (await saveCarDetails(client, id, details, by));
+    if (!rows[0].changed && !detailed) return;
   } catch (error) {
     if ((error as { code?: unknown } | null)?.code === PG_UNIQUE_VIOLATION) {
       throw new VariantExistsError(id);
@@ -255,7 +260,7 @@ export async function upsertCar(
     action: "car.updated",
     entity: "car",
     entityId: id,
-    details: { name, fuel, transmission },
+    details: { name, fuel, transmission, ...(details && { details }) },
   });
 }
 
@@ -275,6 +280,7 @@ export async function insertCar(
     variant.transmission,
   ]);
   if (rows.length === 0) return false;
+  if (variant.details) await saveCarDetails(client, variant.id, variant.details, by);
   const { id, ...details } = variant;
   await recordActivity(client, { by, action: "car.added", entity: "car", entityId: id, details });
   return true;

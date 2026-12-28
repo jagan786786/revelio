@@ -1,3 +1,4 @@
+import type { CarDetails } from "../../../shared/domain/car-details.js";
 import type { Paise } from "../../../shared/utils/money.js";
 import type { OwnerType, PaymentMode } from "../../../shared/domain/purchase.js";
 import type { IsoDate } from "../../../shared/utils/types.js";
@@ -56,12 +57,22 @@ export type FairPrice = {
   onRoad: { low: Paise; high: Paise };
 };
 
-export type BudgetRequest = {
-  budget: Paise;
+export type CarsRequest = {
   pincode: string;
   ownerType: OwnerType;
   paymentMode: PaymentMode;
 };
+export type BudgetRequest = CarsRequest & { budget: Paise };
+/** One car on sale in a place. */
+export type CarOnSale = {
+  variant: Variant;
+  exShowroom: Paise;
+  onRoad: { low: Paise; high: Paise };
+  priceFrom: IsoDate;
+  /** Null: nobody has filled them in yet. */
+  details: CarDetails | null;
+};
+export type CarsOnSale = { asOf: IsoDate; location: Location; cars: CarOnSale[] };
 export type BudgetMatch = {
   variant: Variant;
   onRoad: { low: Paise; high: Paise };
