@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
 import { formatCarPrice, formatFair, formatRupees } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import type { CarOnSale } from "@/services/fairquote";
 import type { CarPageState } from "../hooks/use-car-page";
 import { carHref, compareHref, priceOf } from "../lib/cars";
 import { BeforeYouDecide } from "./before-you-decide";
@@ -18,7 +19,7 @@ import { WhoSellsIt } from "./who-sells-it";
 
 /** One car: what it costs on the road here, who sells it, and what the price is made of. */
 export function CarView({ state }: { state: CarPageState }) {
-  const { car, placeName } = state;
+  const { car } = state;
   if (state.error) {
     return (
       <div role="alert">
@@ -62,36 +63,18 @@ export function CarView({ state }: { state: CarPageState }) {
           {pictured && (
             <CarGallery photos={state.photos} name={`${variant.brand} ${variant.model}`} />
           )}
-          <div className={cn(!pictured && "contents")}>
-            <div className="space-y-5">
-              <h1 className="font-display text-[2rem] leading-[1.08] sm:text-[2.6rem]">
-                {variant.brand} {variant.model}
-              </h1>
-              <Variants state={state} currentId={variant.id} />
-              <PricePlate price={formatCarPrice(priceOf(car))} />
-            </div>
-            <div className={cn("space-y-5", pictured && "mt-5")}>
-              <p className="max-w-prose">
-                A fair on-road price in {placeName} is{" "}
-                <strong className="font-semibold">
-                  {formatRupees(car.fairLow)} to {formatRupees(car.fairHigh)}
-                </strong>
-                , depending on the insurance you choose.
-              </p>
-              <div className="flex flex-wrap gap-3">
-                <Button asChild className="h-12 px-6 text-base font-bold">
-                  <a href="#showrooms">See who sells it</a>
-                </Button>
-                <Button
-                  asChild
-                  variant="outline"
-                  className="h-12 border-2 border-ink px-6 text-base font-bold"
-                >
-                  <Link href={state.link(compareHref([variant.id]))}>Compare with others</Link>
-                </Button>
-              </div>
-            </div>
+          <div className="space-y-5">
+            <h1 className="font-display text-[2rem] leading-[1.08] sm:text-[2.6rem]">
+              {variant.brand} {variant.model}
+            </h1>
+            <Variants state={state} currentId={variant.id} />
+            {pictured && <PriceHere state={state} car={car} />}
           </div>
+          {!pictured && (
+            <div className="rounded-2xl border bg-card p-5 shadow-sm sm:p-7">
+              <PriceHere state={state} car={car} />
+            </div>
+          )}
         </div>
       </section>
 
@@ -121,6 +104,34 @@ export function CarView({ state }: { state: CarPageState }) {
         <BeforeYouDecide purchase={state.purchase} link={state.link} />
       </div>
     </>
+  );
+}
+
+/** The figure, what it can vary by, and the two ways on. */
+function PriceHere({ state, car }: { state: CarPageState; car: CarOnSale }) {
+  return (
+    <div className="space-y-5">
+      <PricePlate price={formatCarPrice(priceOf(car))} />
+      <p className="max-w-prose">
+        A fair on-road price in {state.placeName} is{" "}
+        <strong className="font-semibold">
+          {formatRupees(car.fairLow)} to {formatRupees(car.fairHigh)}
+        </strong>
+        , depending on the insurance you choose.
+      </p>
+      <div className="flex flex-wrap gap-3">
+        <Button asChild className="h-12 px-6 text-base font-bold">
+          <a href="#showrooms">See who sells it</a>
+        </Button>
+        <Button
+          asChild
+          variant="outline"
+          className="h-12 border-2 border-ink px-6 text-base font-bold"
+        >
+          <Link href={state.link(compareHref([car.variant.id]))}>Compare with others</Link>
+        </Button>
+      </div>
+    </div>
   );
 }
 

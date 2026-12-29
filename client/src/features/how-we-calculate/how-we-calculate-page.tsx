@@ -105,9 +105,9 @@ export function HowWeCalculatePage() {
           })}
         </section>
 
-        <section className="grid gap-8 md:grid-cols-[1fr_0.9fr]">
-          <div>
-            <h2 className="text-lg font-bold">What the labels mean</h2>
+        <section className="grid gap-4 md:grid-cols-2">
+          <div className="rounded-xl border bg-card p-6">
+            <h2 className="font-bold">What the labels mean</h2>
             <dl className="mt-4 space-y-4">
               {labels.map(({ badge, variant, icon: Icon, meaning }) => (
                 <div key={badge} className="grid grid-cols-[110px_1fr] items-start gap-3">

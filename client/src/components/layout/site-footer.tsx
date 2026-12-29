@@ -7,7 +7,7 @@ import { siteConfig } from "@/config/site";
 /** The way to everything that isn't in the header, and what our prices are worth. */
 export function SiteFooter() {
   return (
-    <footer className="border-t bg-background pb-20 md:pb-0 print:hidden">
+    <footer className="on-ink bg-ink pb-20 text-white md:pb-0 print:hidden">
       <div className="container-page py-10">
         <nav aria-label="All pages" className="grid grid-cols-2 gap-8 sm:grid-cols-3">
           {footerNav.map(({ title, items }) => (
@@ -18,7 +18,7 @@ export function SiteFooter() {
                   <li key={href}>
                     <Link
                       href={href}
-                      className="inline-block py-1.5 text-sm text-muted-foreground hover:text-primary"
+                      className="inline-block py-1.5 text-sm text-white/75 hover:text-white hover:underline"
                     >
                       {label}
                     </Link>
@@ -28,7 +28,7 @@ export function SiteFooter() {
             </div>
           ))}
         </nav>
-        <p className="mt-8 border-t pt-5 text-xs text-muted-foreground">
+        <p className="mt-8 border-t border-white/15 pt-5 text-xs text-white/75 [&_a]:text-white [&_a]:underline">
           {siteConfig.name}: prices are estimates from checked rates. Confirm the final proforma
           with your dealer. <LegalLinks className="whitespace-nowrap" />
         </p>

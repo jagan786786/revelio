@@ -222,7 +222,8 @@
 @utility container-page {
   margin-inline: auto;
   width: 100%;
-  max-width: 76rem;
+  /* Most of a laptop's screen; on a larger one the lines would get too long to read. */
+  max-width: 86rem;
   padding-inline: 1rem;
   @media (width >= 40rem) {
     padding-inline: 1.5rem;

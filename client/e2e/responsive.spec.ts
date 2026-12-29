@@ -114,6 +114,7 @@ test.describe("on a phone", () => {
     await expect(page).toHaveURL(/\/cars$/);
     await expect(bar.getByRole("link", { name: "Cars" })).toHaveAttribute("aria-current", "page");
     await bar.getByRole("link", { name: "Mine" }).click();
+    await page.getByText("Your pages").click();
     await page
       .getByRole("navigation", { name: "My purchase" })
       .getByRole("link", { name: "Private offers" })

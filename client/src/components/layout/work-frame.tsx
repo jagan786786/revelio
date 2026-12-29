@@ -32,13 +32,13 @@ export function WorkFrame({ children }: { children: ReactNode }) {
       <main id="main" className="flex-1">
         <div
           key={pathname}
-          className="mx-auto w-full max-w-6xl px-4 pb-8 pt-6 duration-300 ease-out animate-in fade-in slide-in-from-bottom-2 motion-reduce:animate-none sm:px-6 sm:pt-8 md:pb-10 lg:px-8"
+          className="mx-auto w-full max-w-[86rem] px-4 pb-8 pt-6 duration-300 ease-out animate-in fade-in slide-in-from-bottom-2 motion-reduce:animate-none sm:px-6 sm:pt-8 md:pb-10 lg:px-8"
         >
           {children}
         </div>
       </main>
       <footer className="border-t bg-card/60 print:hidden">
-        <p className="mx-auto w-full max-w-6xl px-4 py-4 text-xs text-muted-foreground sm:px-6 lg:px-8">
+        <p className="mx-auto w-full max-w-[86rem] px-4 py-4 text-xs text-muted-foreground sm:px-6 lg:px-8">
           <LegalLinks className="whitespace-nowrap" />
         </p>
       </footer>
