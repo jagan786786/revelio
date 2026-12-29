@@ -7,11 +7,15 @@ import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
 import { CarCard, CarCardsSkeleton, sayShowrooms } from "@/features/cars";
 import { PricedStates } from "@/features/place";
+import { cn } from "@/lib/utils";
 import type { HomePageState } from "../hooks/use-home-page";
-import { headingFor } from "../lib/budgets";
+import { BUDGETS, headingFor } from "../lib/budgets";
+import { AdvertPrice } from "./advert-price";
 import { BesideEachOther } from "./beside-each-other";
+import { Brands } from "./brands";
 import { Hero } from "./hero";
 import { MarkedQuote } from "./marked-quote";
+import { NearShowrooms } from "./near-showrooms";
 
 /** The front page: find a car and what it really costs, compare it, or have a quote checked. */
 export function HomeView({ state }: { state: HomePageState }) {
@@ -20,7 +24,10 @@ export function HomeView({ state }: { state: HomePageState }) {
       <Hero state={state} />
       <div className="container-page">
         <PageGuide className="pt-6" />
+        <Brands state={state} />
         <OnSale state={state} />
+        <NearShowrooms state={state} />
+        <AdvertPrice state={state} />
         <BesideEachOther models={state.beside} />
         <MarkedQuote />
       </div>
@@ -32,7 +39,7 @@ function OnSale({ state }: { state: HomePageState }) {
   const { status, shown, placeName } = state;
   if (status === "no-place") return null;
   return (
-    <section aria-labelledby="on-sale" className="pt-8 sm:pt-12">
+    <section aria-labelledby="on-sale" className="pt-12 sm:pt-16">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <h2 id="on-sale" className="font-display text-2xl sm:text-[1.9rem]">
           {status === "ready" ? headingFor(state.budget, placeName) : "On sale near you"}
@@ -46,6 +53,28 @@ function OnSale({ state }: { state: HomePageState }) {
           </Link>
         )}
       </div>
+      {status === "ready" && (
+        <div
+          role="group"
+          aria-label="Budget"
+          className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
+        >
+          {BUDGETS.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={state.budget === id}
+              onClick={() => state.setBudget(id)}
+              className={cn(
+                "h-11 shrink-0 cursor-pointer rounded-full border bg-card px-4 text-sm font-semibold hover:border-ink focus-visible:outline-offset-[-2px]",
+                state.budget === id && "border-ink bg-ink text-white",
+              )}
+            >
+              {id === "any" ? "Any price" : label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="mt-5">
         {status === "loading" && <CarCardsSkeleton count={4} />}
         {status === "failed" && (

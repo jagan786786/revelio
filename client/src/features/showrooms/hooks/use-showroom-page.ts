@@ -6,10 +6,15 @@ import { useKeepPurchase, useLinkedPurchase } from "@/features/purchase";
 import {
   carsOnSaleQuery,
   FairQuoteApiError,
+  nearbyShowroomsQuery,
   showroomPricesQuery,
   type CarOnSale,
   type ShowroomPrice,
 } from "@/services/fairquote";
+import { modelsAt } from "../lib/showroom";
+
+/** Others to look at, under this one. */
+const OTHERS = 3;
 
 /** One showroom, and what it charges the buyer for each car. */
 export function useShowroomPage(showroomId: string) {
@@ -21,6 +26,7 @@ export function useShowroomPage(showroomId: string) {
     retry: (failures, problem) => failures < 3 && !isUnknown(problem),
   });
   const cars = useQuery(carsOnSaleQuery(purchase));
+  const nearby = useQuery(nearbyShowroomsQuery(pincode));
 
   const offers = (data?.prices ?? []).flatMap(
     (price): { price: ShowroomPrice; car: CarOnSale }[] => {
@@ -43,6 +49,11 @@ export function useShowroomPage(showroomId: string) {
     showroom: data?.showroom,
     distanceKm: data?.distanceKm ?? null,
     offers,
+    /** Of the same brand, nearest first. */
+    others: (nearby.data ?? [])
+      .filter(({ showroom: { id, brand } }) => id !== showroomId && brand === data?.showroom.brand)
+      .slice(0, OTHERS)
+      .map((one) => ({ nearby: one, cars: modelsAt(one, cars.data?.cars ?? []) })),
   };
 }
 export type ShowroomPageState = ReturnType<typeof useShowroomPage>;

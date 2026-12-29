@@ -14,7 +14,7 @@ export const pageGuides: Readonly<Record<string, PageGuide>> = {
     about: "Find what a new car really costs near you, and who sells it for less.",
     steps: [
       "Say where you are: road tax and showrooms are different in every place.",
-      "Type a car or a brand and press “Show prices”, or choose a budget.",
+      "Choose a brand or a budget, or type a car, and press “Show cars”.",
       "Open a car to see its fair price and the showrooms that sell it.",
     ],
     tip: "You can look at everything without an account.",
@@ -32,8 +32,8 @@ export const pageGuides: Readonly<Record<string, PageGuide>> = {
     about: "One car: its fair price here, who sells it, and what the price is made of.",
     steps: [
       "Look at the photos: “Exterior”, “Interior”, and “360°” where there is one.",
-      "Press “See who sells it” to see each showroom’s price next to the fair one.",
-      "Press “Ask for private offers” to let several showrooms compete.",
+      "Press “Buy this car” for the ways to buy it: an offer, a showroom, or a test drive.",
+      "Further down, compare each showroom’s price with the fair one.",
     ],
   },
   [routes.compareCars]: {
@@ -50,7 +50,7 @@ export const pageGuides: Readonly<Record<string, PageGuide>> = {
     steps: [
       "Choose a brand, or look at all of them.",
       "Press “Map” to see where they are.",
-      "Open a showroom to see its price for each car.",
+      "Press “Call” or “Directions”, or “See prices” for its price for each car.",
     ],
   },
   "/showrooms/[id]": {
@@ -64,9 +64,9 @@ export const pageGuides: Readonly<Record<string, PageGuide>> = {
   [routes.myPurchase]: {
     about: "Where you are in buying your car, and what to do next.",
     steps: [
-      "Work out the fair price of your car.",
-      "Check the dealer’s quote against it.",
-      "Compare showrooms, then take your negotiation pack along.",
+      "Follow the road: the yellow stone is your next stop.",
+      "Press “Ask for offers” to let several showrooms compete.",
+      "Paid at the showroom? Press “I bought this car”.",
     ],
   },
   [routes.location]: {
