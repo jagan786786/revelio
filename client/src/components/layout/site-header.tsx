@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { isActiveRoute, routes, siteNav } from "@/config/navigation";
+import { aboutItem, isActiveRoute, routes, siteNav } from "@/config/navigation";
 import { NotificationBell } from "@/features/notifications";
 import { PlaceLink } from "@/features/place";
 import { cn } from "@/lib/utils";
@@ -19,10 +19,10 @@ export function SiteHeader() {
         <Logo />
         <nav aria-label="Main" className="hidden flex-1 md:block">
           <ul className="flex gap-1 lg:gap-3">
-            {siteNav.map(({ href, label }) => {
+            {[...siteNav, aboutItem].map(({ href, label }) => {
               const active = isActiveRoute(pathname, href);
               return (
-                <li key={href}>
+                <li key={href} className={href === aboutItem.href ? "max-lg:hidden" : undefined}>
                   <Link
                     href={href}
                     aria-current={active ? "page" : undefined}

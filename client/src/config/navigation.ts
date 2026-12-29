@@ -14,6 +14,7 @@ import {
   Heart,
   History,
   IndianRupee,
+  Info,
   Landmark,
   MapPinned,
   MessagesSquare,
@@ -88,6 +89,7 @@ export const routes = {
   market: "/market",
   purchases: "/purchases",
   howWeCalculate: "/how-we-calculate",
+  about: "/about",
   privacy: "/privacy",
   terms: "/terms",
 } as const;
@@ -103,6 +105,9 @@ export const siteNav: NavItem[] = [
   item(routes.showrooms, "Showrooms", "Showrooms", Store),
   item(routes.quoteChecker, "Check a quote", "My quote", FileCheck2),
 ];
+
+/** Beside them where there is room. */
+export const aboutItem = item(routes.about, "About us", "About", Info);
 
 /** What is this buyer's own. Needs a sign-in. */
 export const myNav: NavItem[] = [
@@ -126,15 +131,16 @@ const toolNav: NavItem[] = [
   item(routes.budget, "Cars in my budget", "Budget", Wallet),
   item(routes.costs, "Loan and running cost", "Costs", Calculator),
   item(routes.market, "Price trends", "Trends", TrendingUp),
-  item(routes.howWeCalculate, "How we calculate", "Method", BookOpenCheck),
 ];
+const methodItem = item(routes.howWeCalculate, "How we calculate", "Method", BookOpenCheck);
 const forDealers = item(routes.dealer, "For dealers", "Dealer", Briefcase);
 
 /** The footer has every page a buyer may want. */
 export const footerNav: { title: string; items: NavItem[] }[] = [
   { title: "Buying a car", items: siteNav },
   { title: "Tools", items: toolNav },
-  { title: "Yours", items: [...myNav.slice(0, 5), forDealers] },
+  { title: "Yours", items: myNav.slice(0, 5) },
+  { title: "FairQuote", items: [aboutItem, methodItem, forDealers] },
 ];
 
 /** Shown to staff, each item only with its permission (roles: backend permissions.ts). */
@@ -235,7 +241,7 @@ export const adminNav: NavItem[] = [
 /** Under the staff's pages in their list. */
 export const workNav: NavItem[] = [forDealers];
 
-const allNav = [...siteNav, ...myNav, ...toolNav, forDealers, ...adminNav];
+const allNav = [...siteNav, aboutItem, ...myNav, ...toolNav, methodItem, forDealers, ...adminNav];
 
 export function isActiveRoute(pathname: string, href: string) {
   // Other pages live under the admin's home, so only the page itself counts.

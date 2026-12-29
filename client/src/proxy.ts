@@ -29,6 +29,7 @@ const isPublicRoute = createRouteMatcher([
   "/costs",
   "/market",
   "/how-we-calculate",
+  "/about",
 ]);
 
 const isAdminRoute = createRouteMatcher(ADMIN_PATH_PATTERNS);

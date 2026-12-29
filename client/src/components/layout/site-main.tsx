@@ -11,12 +11,15 @@ import { cn } from "@/lib/utils";
 /** Looking around is on white paper; working something out is on the desk. */
 const BROWSE: readonly string[] = [routes.cars, routes.compareCars, routes.showrooms];
 
-/** The page itself. The home page runs edge to edge; every other one sits in the page's column. */
+/** These run edge to edge, and set their own column. */
+const EDGE_TO_EDGE: readonly string[] = [routes.home, routes.about];
+
+/** The page itself: in the page's column, except for those that run edge to edge. */
 export function SiteMain({ children }: { children: ReactNode }) {
   useKeepPermissionsFresh();
   useKeepGuestPlace();
   const pathname = usePathname() ?? routes.home;
-  if (pathname === routes.home) {
+  if (EDGE_TO_EDGE.includes(pathname)) {
     return (
       <main id="main" className="flex-1 bg-card">
         {children}

@@ -9,9 +9,9 @@ import { routes } from "@/config/navigation";
 import type { PageGuide as Guide } from "@/config/page-guides";
 import { cn } from "@/lib/utils";
 
-const { privacy, terms, ...pages } = routes;
-/** The privacy policy and the terms are read, not used: they have none. */
-export const WITHOUT_GUIDE: readonly string[] = [privacy, terms];
+const { privacy, terms, about, ...pages } = routes;
+/** These are read, not used: they have none. */
+export const WITHOUT_GUIDE: readonly string[] = [privacy, terms, about];
 /** One car, one showroom: one guide for all of them. */
 export const DYNAMIC_PAGES = ["/cars/[id]", "/showrooms/[id]"] as const;
 const withGuide = new Set<string>([

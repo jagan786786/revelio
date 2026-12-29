@@ -18,6 +18,7 @@ const BUYER_PAGES = [
   "/compare?view=map",
   "/negotiation-pack",
   "/how-we-calculate",
+  "/about",
   "/quote-requests",
   "/test-drives",
   "/saved-quotes",

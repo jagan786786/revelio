@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageGuide } from "@/components/shared/page-guide";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
+import { ClosingSign, HowItWorks, InNumbers, OurPromise, Questions } from "@/features/about";
 import { CarCard, CarCardsSkeleton, sayShowrooms } from "@/features/cars";
 import { PricedStates } from "@/features/place";
 import { cn } from "@/lib/utils";
@@ -17,7 +18,7 @@ import { Hero } from "./hero";
 import { MarkedQuote } from "./marked-quote";
 import { NearShowrooms } from "./near-showrooms";
 
-/** The front page: find a car and what it really costs, compare it, or have a quote checked. */
+/** The front page: find a car, see who sells it, and why to trust the price we show. */
 export function HomeView({ state }: { state: HomePageState }) {
   return (
     <>
@@ -27,10 +28,15 @@ export function HomeView({ state }: { state: HomePageState }) {
         <Brands state={state} />
         <OnSale state={state} />
         <NearShowrooms state={state} />
+        <OurPromise />
+        <InNumbers />
         <AdvertPrice state={state} />
+        <HowItWorks />
         <BesideEachOther models={state.beside} />
         <MarkedQuote />
+        <Questions />
       </div>
+      <ClosingSign />
     </>
   );
 }
