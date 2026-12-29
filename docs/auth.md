@@ -111,7 +111,7 @@ client/src/
 │   │   ├── sign-up/
 │   │   └── sso-callback/
 │   ├── (app)/                    # the website: open pages, and the buyer's own (proxy.ts tells them apart)
-│   └── (work)/                   # sidebar shell: admin/, dealer/
+│   └── (work)/                   # staff and dealers: admin/, dealer/
 ├── features/
 │   ├── auth/
 │   │   ├── components/           # sign-up, sign-in, reset, continue, sso-callback, session-tasks

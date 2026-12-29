@@ -4,7 +4,8 @@ import Link from "next/link";
 import { CarPhoto } from "@/components/shared/car-photo";
 import { CardSkeleton } from "@/components/shared/card-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
-import { PageHeader } from "@/components/shared/page-header";
+import { NamePlate } from "@/components/shared/name-plate";
+import { SignHeader } from "@/components/shared/sign-header";
 import { Button } from "@/components/ui/button";
 import { formatCarPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -23,7 +24,7 @@ export function CompareCarsView({ state }: { state: CompareCarsState }) {
   const { shown, unknown } = splitRows(compareRows(compared));
   return (
     <>
-      <PageHeader
+      <SignHeader
         title={title}
         description={
           cars.length === 0
@@ -92,15 +93,17 @@ function Start({ state }: { state: CompareCarsState }) {
               <button
                 type="button"
                 onClick={() => car && state.add(car.variant.id)}
-                className="block w-full cursor-pointer rounded-xl border bg-card p-4 text-left hover:border-primary"
+                className="group flex size-full cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-left hover:border-primary focus-visible:outline-offset-2"
               >
-                <span className="block text-xs text-muted-foreground">{brand}</span>
-                <span className="block font-bold">{model}</span>
-                {car && (
-                  <span className="mt-1 block text-sm tabular-nums text-muted-foreground">
-                    {formatCarPrice(priceOf(car))}
-                  </span>
-                )}
+                <NamePlate
+                  {...{ brand, model }}
+                  electric={car?.variant.fuel === "electric"}
+                  className="w-full flex-1"
+                />
+                <span className="flex w-full flex-wrap justify-between gap-x-3 px-4 py-3 text-sm font-semibold sm:px-5">
+                  {car && <span className="tabular-nums">{formatCarPrice(priceOf(car))}</span>}
+                  <span className="text-primary group-hover:underline">Add</span>
+                </span>
               </button>
             </li>
           ))}

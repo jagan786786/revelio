@@ -48,6 +48,7 @@ export function PlaceChooser({
   return (
     <SectionCard
       icon={MapPin}
+      className="max-w-3xl"
       title="Your location"
       description="Prices, road tax and showrooms are for this place. You can change it at any time."
     >

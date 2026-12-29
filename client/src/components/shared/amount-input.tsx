@@ -7,14 +7,21 @@ const toAmount = (text: string) => Math.max(Number(text) || 0, 0);
 type AmountInputProps = Omit<ComponentProps<typeof Input>, "value" | "onChange"> & {
   amount: number;
   onAmountChange: (amount: number) => void;
+  /** Nothing in the box until something is typed, instead of a 0. */
+  startEmpty?: boolean;
 };
 
 /**
  * Rupees, as typed. An emptied box counts as ₹0 but stays empty, so the next digit starts a new
  * number instead of following a 0 that nobody typed.
  */
-export function AmountInput({ amount, onAmountChange, ...props }: AmountInputProps) {
-  const [text, setText] = useState(String(amount));
+export function AmountInput({
+  amount,
+  onAmountChange,
+  startEmpty = false,
+  ...props
+}: AmountInputProps) {
+  const [text, setText] = useState(startEmpty && amount === 0 ? "" : String(amount));
   return (
     <Input
       {...props}

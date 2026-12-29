@@ -420,7 +420,7 @@ worked in, the showroom as it is now stays the best we can say.
 
 | Decision                                                                                                                           | Why                                                                                                                                                                   |
 | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Buyers get a website, staff and dealers keep the sidebar                                                                           | It looked like a tool for work. Somebody who wants to buy a car wants to see cars first                                                                               |
+| Buyers get a website, staff and dealers work under its header                                                                      | It looked like a tool for work. Somebody who wants to buy a car wants to see cars first                                                                               |
 | Cars, prices and showrooms are open without an account                                                                             | Nobody signs up to look into a shop window. An account is asked for where something is kept, or a showroom is contacted                                               |
 | Showrooms' prices are public                                                                                                       | The owner's decision. Private offers, customers and stock stay with the showroom they belong to                                                                       |
 | One request gives every car with its price, another the showrooms near by, a third one showroom's prices                           | The page would otherwise ask once for each car                                                                                                                        |
@@ -436,6 +436,19 @@ worked in, the showroom as it is now stays the best we can say.
 | Photos are in Postgres, at most 400 KB (a 360° view 1.5 MB), made small in the uploader's browser                                  | A pilot needs no file store of its own: 30 models with 20 photos are about 200 MB. Beyond that they belong in one. Drawn again, a photo also loses where it was taken |
 | The API reads the size from the bytes, and takes JPEG only                                                                         | What a file says about itself proves nothing                                                                                                                          |
 | Browsers keep a photo for a day, not for ever                                                                                      | One that has to be taken down must disappear                                                                                                                          |
+
+### 22. One look, and our own story (December 2026)
+
+| Decision                                                                                              | Why                                                                                                         |
+| ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| The look comes from Indian roads: sign boards, number plates, kilometre stones                        | The logo is a number plate already, and no other car site looks like it                                     |
+| One header, no second row of links                                                                    | The owner's decision: no other site has one, and it looked out of place                                     |
+| "Buy this car" offers three ways on, and says that the showroom is paid                               | Buyers looked for a button to buy with. We take no payments yet                                             |
+| "My purchase" is a road with four stops, worked out from offers, enquiries, test drives and purchases | It says how far somebody is. Writing to a showroom is not choosing it, and a booked drive is not a done one |
+| "Open now" only where the opening hours leave no doubt                                                | A wrong "open" sends somebody there for nothing                                                             |
+| No ratings, reviews or customer numbers                                                               | We have none yet, and made-up ones would mislead                                                            |
+| An unknown address is "not found" instead of a sign-in                                                | A visitor with a typing mistake was asked for a password. Only plainly written addresses count as unknown   |
+| A lost request for somebody's rights is sent twice more, then offers "Try again"                      | An admin was told "No access" when the connection had dropped                                               |
 
 ## Checklist for new backend code
 

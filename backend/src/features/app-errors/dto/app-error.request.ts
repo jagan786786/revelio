@@ -33,6 +33,7 @@ const PLACE = /^_next\/static\/chunks\/[0-4][\da-z_~-]{12}\.js:\d{1,5}:\d{1,7}$/
 /** The app's pages (client/src/app). Any other address is "other": it could hold anything. */
 const PAGES = [
   "/",
+  "/about",
   "/admin",
   "/admin/activity",
   "/admin/areas",

@@ -144,7 +144,7 @@ describe.each([
 it("makes no pack from a sample quote: it asks for the buyer's own", () => {
   buyer.quoteCheck = null;
   show(<NegotiationPackPage />);
-  expect(screen.getByRole("link", { name: "Audit your quote" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Check your quote" })).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: /WhatsApp/ })).not.toBeInTheDocument();
   expect(api.compare).not.toHaveBeenCalled();
   noSampleDealer();
@@ -153,7 +153,7 @@ it("makes no pack from a sample quote: it asks for the buyer's own", () => {
 it("links to the audit with the whole purchase", () => {
   api.compare.mockResolvedValue({ showrooms: [] });
   show(<DashboardPage />);
-  expect(screen.getByRole("link", { name: "Audit a quote for this car" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Check a quote for this car" })).toHaveAttribute(
     "href",
     "/quote-checker?car=xuv700-ax7&pincode=500032&buyer=individual_additional&payment=cash",
   );

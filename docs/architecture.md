@@ -270,21 +270,21 @@ flowchart LR
   comps --> ui["components/ui · shared · layout"]
 ```
 
-| Layer           | Where                                                                                      | Does                                                                                        |
-| --------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| **Routing**     | `src/app/**/page.tsx`, `layout.tsx`                                                        | URL → feature page, metadata. No logic                                                      |
-| **Route guard** | `src/proxy.ts`                                                                             | Sends signed-out visitors to `/sign-in`, except from the pages open to everybody            |
-| **Screen**      | `features/<f>/<f>-page.tsx`                                                                | Composes one page from its components, hooks and data                                       |
-| **Components**  | `features/<f>/components/`                                                                 | UI used only by that feature                                                                |
-| **Hooks**       | `features/<f>/hooks/`                                                                      | State and effects for that feature (`useAccount`, `useFinishAuth`, `useSignOut`)            |
-| **Logic**       | `features/<f>/lib/`                                                                        | Pure functions and Zod schemas, unit-tested                                                 |
-| **Service**     | `services/fairquote/<domain>/<domain>.service.ts`                                          | What the pages call; more than one request where needed                                     |
-| **API client**  | `services/fairquote/<domain>/<domain>.api.ts`                                              | Sends requests through `http/request.ts`, which handles session tokens and errors           |
-| **Models**      | `services/fairquote/<domain>/<domain>.types.ts`                                            | Types every page works with (`FairPrice`, `Showroom`, …)                                    |
-| **Mappers**     | `services/fairquote/<domain>/<domain>.mapper.ts`                                           | API JSON (paise) → models (rupees); contact links allow-listed                              |
-| **Test data**   | `services/fairquote/testing/`                                                              | Made-up cars and quotes for unit tests. The app can't import it (`eslint.config.js`)        |
-| **State**       | `providers/`                                                                               | Workspace store and quote check (per-user browser storage, `lib/user-storage.ts`), UI store |
-| **Shared UI**   | `components/ui` (primitives), `components/shared` (app parts), `components/layout` (shell) | Reused across features                                                                      |
+| Layer           | Where                                                                                      | Does                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| **Routing**     | `src/app/**/page.tsx`, `layout.tsx`                                                        | URL → feature page, metadata. No logic                                               |
+| **Route guard** | `src/proxy.ts`                                                                             | Sends signed-out visitors to `/sign-in`, except from the pages open to everybody     |
+| **Screen**      | `features/<f>/<f>-page.tsx`                                                                | Composes one page from its components, hooks and data                                |
+| **Components**  | `features/<f>/components/`                                                                 | UI used only by that feature                                                         |
+| **Hooks**       | `features/<f>/hooks/`                                                                      | State and effects for that feature (`useAccount`, `useFinishAuth`, `useSignOut`)     |
+| **Logic**       | `features/<f>/lib/`                                                                        | Pure functions and Zod schemas, unit-tested                                          |
+| **Service**     | `services/fairquote/<domain>/<domain>.service.ts`                                          | What the pages call; more than one request where needed                              |
+| **API client**  | `services/fairquote/<domain>/<domain>.api.ts`                                              | Sends requests through `http/request.ts`, which handles session tokens and errors    |
+| **Models**      | `services/fairquote/<domain>/<domain>.types.ts`                                            | Types every page works with (`FairPrice`, `Showroom`, …)                             |
+| **Mappers**     | `services/fairquote/<domain>/<domain>.mapper.ts`                                           | API JSON (paise) → models (rupees); contact links allow-listed                       |
+| **Test data**   | `services/fairquote/testing/`                                                              | Made-up cars and quotes for unit tests. The app can't import it (`eslint.config.js`) |
+| **State**       | `providers/`                                                                               | Workspace store and quote check (per-user browser storage, `lib/user-storage.ts`)    |
+| **Shared UI**   | `components/ui` (primitives), `components/shared` (app parts), `components/layout` (shell) | Reused across features                                                               |
 
 ### Folder
 
@@ -300,8 +300,8 @@ client/src/
 │   │   ├── calculator/ compare/ quote-checker/ negotiation-pack/ settings/ how-we-calculate/
 │   │   ├── saved-quotes/ quote-comparison/ price-reports/ wishlist/ costs/ budget/ market/ purchases/
 │   │   ├── quote-requests/ test-drives/
-│   │   └── notifications/  location/
-│   ├── (work)/                   sidebar and top bar, for staff and dealers
+│   │   └── notifications/  location/  about/
+│   ├── (work)/                   the same header and a list of pages, for staff and dealers
 │   │   ├── dealer/ (home, requests, leads, appointments, inventory, team)
 │   │   └── admin/ (home, dealers, prices, offers, price-reports, market, purchases, enquiries, catalogue, areas, rules, team, activity)
 │   └── (auth)/                   sign-in, sign-up, reset, sso-callback
@@ -311,6 +311,7 @@ client/src/
 │   │   ├── components/
 │   │   ├── hooks/
 │   │   └── lib/
+│   ├── about/ (who we are, our promise, how it works)
 │   ├── home/  cars/ (all cars, one car, side by side)  showrooms/ (near you, one)  place/ (where the buyer is)
 │   ├── auth/  account/  purchase/ (what is being bought, showrooms near it)  dashboard/  calculator/  compare/  quote-checker/
 │   ├── negotiation-pack/  settings/  how-we-calculate/  enquiries/  notifications/  legal/

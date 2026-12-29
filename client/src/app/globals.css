@@ -78,6 +78,8 @@
 
   --color-ink: var(--ink);
   --color-highlight: var(--highlight);
+  --color-sign: var(--sign);
+  --color-stone: var(--stone);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-success-foreground: var(--success-foreground);
@@ -115,6 +117,10 @@
   --secondary: oklch(1 0 0);
   --secondary-foreground: var(--ink);
   --ring: oklch(0.484 0.207 264.3);
+
+  /* The road: a highway sign's green, and the yellow cap of a kilometre stone */
+  --sign: oklch(0.415 0.087 160); /* #0A5A3C */
+  --stone: oklch(0.872 0.166 90.5); /* #FFCF33 */
 
   /* The desk kit */
   --highlight: oklch(0.916 0.14 96); /* highlighter #FFE36E */
@@ -222,7 +228,8 @@
 @utility container-page {
   margin-inline: auto;
   width: 100%;
-  max-width: 76rem;
+  /* Most of a laptop's screen; on a larger one the lines would get too long to read. */
+  max-width: 86rem;
   padding-inline: 1rem;
   @media (width >= 40rem) {
     padding-inline: 1.5rem;
@@ -237,6 +244,35 @@
   background: var(--background);
   box-shadow: 0 0 0 100vmax var(--background);
   clip-path: inset(0 -100vmax);
+}
+
+/* A highway sign from edge to edge behind something in the page's column, with its white line. */
+@utility sign-band {
+  position: relative;
+  color: white;
+  background: var(--sign);
+  box-shadow: 0 0 0 100vmax var(--sign);
+  clip-path: inset(0 -100vmax);
+}
+
+/* A list that is one row to swipe on a phone, the next card showing, and a grid from there up. */
+@utility rail {
+  @media (width < 40rem) {
+    /* Holds what is absolute in the cards (text for screen readers), which else widens the page. */
+    position: relative;
+    display: flex;
+    gap: 0.875rem;
+    margin-inline: -1rem;
+    padding: 0.25rem 1rem 0.75rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 1rem;
+    scrollbar-width: none;
+    & > li {
+      flex: 0 0 84%;
+      scroll-snap-align: start;
+    }
+  }
 }
 
 /* Wide, heavy Archivo for headlines — the road-sign voice. */

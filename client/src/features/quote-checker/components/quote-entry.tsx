@@ -230,7 +230,7 @@ export function QuoteEntry({
               onClick={onConfirm}
               disabled={confirming}
             >
-              See the full audit
+              See the result
               <ArrowRight />
             </Button>
           </SectionCard>

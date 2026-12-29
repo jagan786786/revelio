@@ -1,6 +1,7 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
+import { mayBeAPage } from "@/config/navigation";
 import { ADMIN_PATH_PATTERNS, isStaff, roleFromClaims } from "@/lib/roles";
 
 /**
@@ -29,12 +30,15 @@ const isPublicRoute = createRouteMatcher([
   "/costs",
   "/market",
   "/how-we-calculate",
+  "/about",
 ]);
 
 const isAdminRoute = createRouteMatcher(ADMIN_PATH_PATTERNS);
 
 export default clerkMiddleware(async (auth, request) => {
   if (isPublicRoute(request)) return;
+  // Nothing to protect, and "page not found" says more than a sign-in form.
+  if (!mayBeAPage(request.nextUrl.pathname)) return;
   const { sessionClaims } = await auth.protect();
   if (isAdminRoute(request) && !isStaff(roleFromClaims(sessionClaims))) {
     return NextResponse.redirect(new URL("/", request.url));

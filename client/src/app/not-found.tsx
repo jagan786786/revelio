@@ -1,21 +1,30 @@
 import Link from "next/link";
 
+import { SiteFooter } from "@/components/layout/site-footer";
+import { SiteHeader } from "@/components/layout/site-header";
+import { SiteTabs } from "@/components/layout/site-tabs";
+import { SIGN_BUTTON, SignPage } from "@/components/shared/sign-page";
+import { routes } from "@/config/navigation";
+
 export default function NotFound() {
   return (
-    <div className="flex min-h-[60vh] items-center justify-center px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          The page you&apos;re looking for doesn&apos;t exist or has been moved.
-        </p>
-        <Link
-          href="/"
-          className="mt-6 inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+    <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
+      <SiteHeader />
+      <main id="main" className="flex flex-1 flex-col">
+        <SignPage
+          title="This road ends here"
+          text="We found no page at this address. It may have moved, or there is a typing mistake in it."
         >
-          Go home
-        </Link>
-      </div>
+          <Link href={routes.home} className={SIGN_BUTTON.main}>
+            Go home
+          </Link>
+          <Link href={routes.cars} className={SIGN_BUTTON.other}>
+            See all cars
+          </Link>
+        </SignPage>
+      </main>
+      <SiteFooter />
+      <SiteTabs />
     </div>
   );
 }

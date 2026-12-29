@@ -39,7 +39,7 @@ export function useNearbyShowrooms(purchase: FairPriceInput | null): NearbyShowr
   const asked = waitsForCars ? cars : query;
   const retry = () => void asked.refetch();
   if (!purchase) {
-    return { status: "off", showrooms: [], lowest: null, note: "Audit a quote to see", retry };
+    return { status: "off", showrooms: [], lowest: null, note: "Check a quote to see", retry };
   }
   if (query.data) {
     const { showrooms } = query.data;

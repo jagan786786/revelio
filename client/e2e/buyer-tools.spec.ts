@@ -7,7 +7,7 @@ const CAR = "car=thar-lx-4wd-at&pincode=500084&buyer=individual&payment=cash";
 async function saveQuote(page: Page, name: string, handling: string, untick?: RegExp) {
   await page.goto(`/quote-checker?${CAR}`);
   await page.getByLabel(/Handling \/ logistics/).fill(handling);
-  await page.getByRole("button", { name: "See the full audit" }).click();
+  await page.getByRole("button", { name: "See the result" }).click();
   await page.getByRole("button", { name: "Save quote" }).click();
   const form = page.getByRole("form", { name: "Save this quote" });
   await form.getByLabel("Name", { exact: true }).fill(name);
@@ -44,7 +44,7 @@ test("two dealers' quotes: saved, reopened on another device, compared, and take
   const handling = phone.getByRole("spinbutton", { name: /Handling \/ logistics/ });
   await expect(handling).toHaveValue("12000");
   await handling.fill("3000");
-  await phone.getByRole("button", { name: "See the full audit" }).click();
+  await phone.getByRole("button", { name: "See the result" }).click();
   await phone.getByRole("button", { name: "Save new version" }).click();
   await phone.getByRole("combobox", { name: "Version" }).click();
   await expect(phone.getByRole("option")).toHaveCount(2);
@@ -80,12 +80,12 @@ test("a change on another device never replaces what is being typed", async ({ p
   };
   await typeHere(page, "7000");
   await typeHere(phone, "3000");
-  await phone.getByRole("button", { name: "See the full audit" }).click();
+  await phone.getByRole("button", { name: "See the result" }).click();
   await phone.getByRole("button", { name: "Save new version" }).click();
   await expect(phone.getByRole("combobox", { name: "Version" })).toBeVisible();
 
   // The laptop finds out when it saves: refused, told, and nothing typed is lost.
-  await page.getByRole("button", { name: "See the full audit" }).click();
+  await page.getByRole("button", { name: "See the result" }).click();
   await page.getByRole("button", { name: "Save new version" }).click();
   await expect(page.getByText("was changed somewhere else")).toBeVisible();
   await expect(page.getByText("+₹7,000")).toBeVisible();

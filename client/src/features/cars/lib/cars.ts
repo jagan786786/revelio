@@ -1,4 +1,5 @@
 import { routes } from "@/config/navigation";
+import { bodyLabel, fuelLabel, gearboxLabel } from "@/lib/car-labels";
 import type { CarOnSale } from "@/services/fairquote";
 
 /** One figure for a car: the middle of its fair range. The page about the car shows the range. */
@@ -26,6 +27,18 @@ export function byModel(cars: readonly CarOnSale[]): CarModel[] {
     else models.set(key, { key, brand, model, cars: [car] });
   }
   return [...models.values()];
+}
+
+/** What kind of car it is, in a few words: "SUV, diesel, automatic", or "petrol or CNG". */
+export function factsOf(cars: readonly CarOnSale[]): string {
+  const either = (labels: (string | null | undefined)[]) =>
+    distinct(labels.map((label) => label ?? undefined)).join(" or ");
+  const words = [
+    either(cars.map(({ details }) => details?.bodyType && bodyLabel[details.bodyType])),
+    either(cars.map(({ variant: { fuel } }) => fuel && fuelLabel[fuel])),
+    either(cars.map(({ variant: { transmission: gears } }) => gears && gearboxLabel[gears])),
+  ].filter(Boolean);
+  return words.join(", ");
 }
 
 export type CarFilters = {

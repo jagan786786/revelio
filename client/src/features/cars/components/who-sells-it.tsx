@@ -1,12 +1,13 @@
-import { MessagesSquare, Store } from "lucide-react";
+import { MessagesSquare, Phone, Store } from "lucide-react";
 import Link from "next/link";
 
 import { ConfidenceBadge } from "@/components/shared/confidence-badge";
 import { EmptyState } from "@/components/shared/empty-state";
+import { KmStone } from "@/components/shared/km-stone";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
 import { fairVerdict, verdictColour } from "@/lib/fair-verdict";
-import { formatRupees, sayDistance } from "@/lib/format";
+import { formatRupees } from "@/lib/format";
 import { purchaseHref } from "@/lib/purchase-link";
 import { cn } from "@/lib/utils";
 import type { CarOnSale, Showroom } from "@/services/fairquote";
@@ -101,19 +102,18 @@ function Seller({
   return (
     <li
       className={cn(
-        "flex flex-wrap items-center gap-x-8 gap-y-3 rounded-xl border bg-card p-5 sm:px-6",
+        "flex flex-wrap items-center gap-x-6 gap-y-4 rounded-xl border bg-card p-5 sm:px-6",
         lowest && "border-success bg-success-soft/50",
       )}
     >
-      <div className="min-w-0 flex-[2_1_15rem]">
+      <KmStone km={showroom.distanceKm} />
+      <div className="min-w-0 flex-[2_1_13rem]">
         <h3 className="text-lg font-bold">
           <Link href={href} className="hover:text-primary hover:underline">
             {showroom.name}
           </Link>
         </h3>
-        <p className="text-sm text-muted-foreground">
-          {showroom.area}, {sayDistance(showroom.distanceKm).toLowerCase()} away
-        </p>
+        <p className="text-sm text-muted-foreground">{showroom.area}</p>
         <div className="mt-2">
           <ConfidenceBadge showroom={showroom} />
         </div>
@@ -130,15 +130,29 @@ function Seller({
             <li key={label}>{label}</li>
           ))}
       </ul>
-      <Button
-        asChild
-        variant="outline"
-        className="h-11 border-2 border-primary px-5 font-bold text-primary"
-      >
-        <Link href={href}>
-          View offer<span className="sr-only"> of {showroom.name}</span>
-        </Link>
-      </Button>
+      <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
+        {showroom.contact && (
+          <Button asChild variant="outline" className="h-11 px-5 font-bold">
+            <a href={`tel:${showroom.contact.phone}`}>
+              <Phone aria-hidden />
+              <span>
+                Call<span className="sr-only"> {showroom.name}</span>
+              </span>
+            </a>
+          </Button>
+        )}
+        <Button
+          asChild
+          variant="outline"
+          className="h-11 border-2 border-primary px-5 font-bold text-primary"
+        >
+          <Link href={href}>
+            <span>
+              View offer<span className="sr-only"> of {showroom.name}</span>
+            </span>
+          </Link>
+        </Button>
+      </div>
     </li>
   );
 }

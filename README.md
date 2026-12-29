@@ -58,37 +58,38 @@ FairQuote splits every quote into three buckets:
 
 ## Features
 
-| Route                          | Feature               | What it does                                                                                                                                       |
-| ------------------------------ | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                            | **Home**              | Search, budgets and cars near you with their on-road price; no account needed                                                                      |
-| `/cars`, `/cars/:id`           | **Cars**              | Every car, by brand, fuel and price; one car with its fair price, the showrooms that sell it, and what the price is made of                        |
-| `/compare-cars`                | **Compare cars**      | Up to three cars of any brand side by side, the better figure marked; a link to share                                                              |
-| `/showrooms`, `/showrooms/:id` | **Showrooms**         | Every brand near you, as a list or a map; one showroom with its price for each car next to the fair one                                            |
-| `/my-purchase`                 | My purchase           | Greeting, four summary tiles (fair price, budget, above fair, best showroom), buying plan, recent checks, nearby showrooms                         |
-| `/quote-checker`               | **Quote audit**       | Enter the dealer’s amounts grouped by charge type with a live check → tiles, price split and line-by-line table                                    |
-| `/calculator`                  | Fair price            | Tiles, a "where your money goes" bar and one card per charge type, from your saved preferences                                                     |
-| `/compare`                     | Showroom comparison   | Nearby showrooms sorted by price, as a list or on a map, verified vs estimated labels, price history                                               |
-| `/negotiation-pack`            | Negotiation pack      | Script and summary built from **your** checked quote; print, save as PDF, or share on WhatsApp                                                     |
-| `/quote-requests`              | Private offers        | Ask up to five showrooms for a price without saying who you are; choose one, and only that one gets your number                                    |
-| `/test-drives`                 | Test drives           | Book a free time at a showroom near you, move it or cancel it                                                                                      |
-| `/dealer`                      | For dealers           | Apply, link showrooms, invite people; answer requests, follow up enquiries, keep stock and test drives                                             |
-| `/saved-quotes`                | Saved quotes          | Keep dealers' quotes under a name, with every version; reopen, change, download or take one to the negotiation pack                                |
-| `/quote-comparison`            | Compare quotes        | Two to four saved versions side by side: every charge, discounts, what each leaves out, and which is lowest                                        |
-| `/wishlist`                    | Shortlist             | Cars you're thinking about, each for a pincode, with alerts for a lower price if you want them                                                     |
-| `/budget`                      | Cars in my budget     | Cars whose on-road price fits, all of the range or only its low end                                                                                |
-| `/costs`                       | Loan and running cost | Monthly instalment, and what the car costs over five years, with your own figures                                                                  |
-| `/price-reports`               | Reported prices       | Amounts you told us are wrong, and what we found                                                                                                   |
-| `/market`                      | Price trends          | What showrooms quoted and buyers paid, month by month, only with enough dealers behind it; insurance ranges; how close invoices were to quotes     |
-| `/purchases`                   | What I paid           | Share the final price of your car after buying, follow the check, or take it back                                                                  |
-| `/sign-up`, `/sign-in`         | **Sign up / sign in** | Name, email, password and confirm password with an email code, or Continue with Google; forgot password; two-step codes (Clerk)                    |
-| `/settings`                    | Settings              | Account card with Sign out; Profile, Sign-in and security (Clerk), Buying preferences, Notifications, Privacy and data (`/profile` redirects here) |
-| `/privacy`, `/terms`           | Legal                 | Privacy policy and terms, open to everyone. They exist once the business details are set (`client/.env.example`)                                   |
-| `/how-we-calculate`            | How we calculate      | The three buckets, label meanings and data sources                                                                                                 |
+| Route                          | Feature               | What it does                                                                                                                                               |
+| ------------------------------ | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                            | **Home**              | Search by brand and budget, cars and showrooms near you, what an advert leaves out, our promise; no account needed                                         |
+| `/cars`, `/cars/:id`           | **Cars**              | Every car, by brand, fuel and price; one car with its fair price, the showrooms that sell it, and what the price is made of                                |
+| `/compare-cars`                | **Compare cars**      | Up to three cars of any brand side by side, the better figure marked; a link to share                                                                      |
+| `/showrooms`, `/showrooms/:id` | **Showrooms**         | Every brand near you, as a list or a map, with distance, opening hours, call and directions; one showroom with its price for each car next to the fair one |
+| `/my-purchase`                 | My purchase           | How far you are (price, showroom, test drive, bought), your showroom, the figures, recent checks, nearby showrooms                                         |
+| `/quote-checker`               | **Check a quote**     | Enter the dealer’s amounts grouped by charge type with a live check → tiles, price split and line-by-line table                                            |
+| `/calculator`                  | Fair price            | Tiles, a "where your money goes" bar and one card per charge type, from your saved preferences                                                             |
+| `/compare`                     | Showroom comparison   | Nearby showrooms sorted by price, as a list or on a map, verified vs estimated labels, price history                                                       |
+| `/negotiation-pack`            | Negotiation pack      | Script and summary built from **your** checked quote; print, save as PDF, or share on WhatsApp                                                             |
+| `/quote-requests`              | Private offers        | Ask up to five showrooms for a price without saying who you are; choose one, and only that one gets your number                                            |
+| `/test-drives`                 | Test drives           | Book a free time at a showroom near you, move it or cancel it                                                                                              |
+| `/dealer`                      | For dealers           | Apply, link showrooms, invite people; answer requests, follow up enquiries, keep stock and test drives                                                     |
+| `/saved-quotes`                | Saved quotes          | Keep dealers' quotes under a name, with every version; reopen, change, download or take one to the negotiation pack                                        |
+| `/quote-comparison`            | Compare quotes        | Two to four saved versions side by side: every charge, discounts, what each leaves out, and which is lowest                                                |
+| `/wishlist`                    | Shortlist             | Cars you're thinking about, each for a pincode, with alerts for a lower price if you want them                                                             |
+| `/budget`                      | Cars in my budget     | Cars whose on-road price fits, all of the range or only its low end                                                                                        |
+| `/costs`                       | Loan and running cost | Monthly instalment, and what the car costs over five years, with your own figures                                                                          |
+| `/price-reports`               | Reported prices       | Amounts you told us are wrong, and what we found                                                                                                           |
+| `/market`                      | Price trends          | What showrooms quoted and buyers paid, month by month, only with enough dealers behind it; insurance ranges; how close invoices were to quotes             |
+| `/purchases`                   | What I paid           | Share the final price of your car after buying, follow the check, or take it back                                                                          |
+| `/sign-up`, `/sign-in`         | **Sign up / sign in** | Name, email, password and confirm password with an email code, or Continue with Google; forgot password; two-step codes (Clerk)                            |
+| `/settings`                    | Settings              | Account card with Sign out; Profile, Sign-in and security (Clerk), Buying preferences, Notifications, Privacy and data (`/profile` redirects here)         |
+| `/privacy`, `/terms`           | Legal                 | Privacy policy and terms, open to everyone. They exist once the business details are set (`client/.env.example`)                                           |
+| `/about`                       | **About us**          | Why we made this, what buyers can count on, what we do and don't do                                                                                        |
+| `/how-we-calculate`            | How we calculate      | The three buckets, label meanings and data sources                                                                                                         |
 
 Across the app:
 
-- Buyers get a website with a header, a footer and a bottom bar on phones; staff and dealers a dark collapsible sidebar
-- "My purchase" has two carousels: a banner cycling through the three tools and a swipeable "Before you sign" checklist
+- Buyers get a website with a header, a footer and a bottom bar on phones; staff and dealers the same header with a list of their pages
+- "My purchase" has a road with four stops and a swipeable "Before you sign" checklist
 - Every page opens with summary tiles and groups its content into titled section cards
 - Sign-in with [Clerk](https://clerk.com): looking at cars, prices and showrooms needs no account, keeping something does; preferences are saved to it and follow you across devices. See [`docs/auth.md`](docs/auth.md) for the design, security controls and setup
 - Account menu on the avatar (Profile and settings, Sign out)
@@ -140,8 +141,8 @@ sharp friend would with a pen.
 
 Type is **Archivo**, whose variable width axis makes headlines wide like road signage
 (`font-display`), plus **Kalam**, an Indian handwriting face, for pen notes (`font-hand`).
-Tokens live in [`client/src/app/globals.css`](client/src/app/globals.css). The pen-and-stamp hero moved to the product
-website with the rest of the marketing pages.
+Tokens live in [`client/src/app/globals.css`](client/src/app/globals.css). Signs, number plates and
+kilometre stones carry the rest of the look (`docs/frontend-guide.md`).
 
 ## Performance and responsiveness
 
@@ -286,7 +287,7 @@ src/
 ├── proxy.ts                    # Which pages are open; from the others, visitors go to /sign-in
 ├── app/                        # Routing only: layouts, pages, metadata, error and 404
 │   ├── (app)/                  # The website for buyers: header, footer, bottom bar on phones
-│   ├── (work)/                 # Staff and dealers: sidebar and top bar
+│   ├── (work)/                 # Staff and dealers: the same header, a list of pages
 │   └── (auth)/                 # Sign-in, sign-up, reset password, Google callback
 │
 ├── features/                   # One folder per product area, each laid out the same way:
@@ -402,14 +403,15 @@ Paths below are relative to `client/test/`, which mirrors `client/src/`.
 | `features/auth/components/auth-forms.test.tsx`                | Sign-up and sign-in flows, Google, two-step, error messages                                                |
 | `features/auth/lib/auth-lib.test.ts`                          | Password rules, name split, safe redirects, Clerk errors                                                   |
 | `components/shared/carousel.test.tsx`                         | Carousel labels, start state, dot navigation, autoplay pausing, reduced motion                             |
-| `features/dashboard/lib/journey.test.ts`                      | Buying plan: one "next" step, pack done only after the others                                              |
+| `features/dashboard/lib/road.test.ts`                         | How far a buyer is: from what they did, about one car, with the showroom they chose                        |
 | `features/calculator/lib/schema.test.ts`                      | Calculator validation (zod/mini)                                                                           |
 | `features/compare/compare-page.test.tsx`                      | Server-rendered list on first render, singular count                                                       |
 | `features/quote-checker/quote-checker-page.test.tsx`          | Amount entry (no upload), typed amounts reach the result, edit keeps them                                  |
 | `lib/permissions.test.ts`                                     | Demo role table: buyers, editors, support and admins see exactly their own screens                         |
 | `lib/purchase-link.test.ts`                                   | A link carries the car, place, buyer and payment to the next page, escaped and back again                  |
 | `lib/owner-type.test.ts`                                      | A label and a sentence for every buyer the API accepts                                                     |
-| `providers/ui-store.test.ts`                                  | Sidebar choice: remembered, shared between screens, and kept when storage is refused                       |
+| `config/navigation.test.ts`                                   | Every page is known to the sign-in guard; only plainly wrong addresses are "not found"                     |
+| `lib/opening-hours.test.ts`                                   | Open or closed now, and nothing where the hours leave a doubt                                              |
 | `services/fairquote/http/money.test.ts`                       | Rupees and paise round-trip, with no fraction of a paisa                                                   |
 | `services/fairquote/quote-audit/quote-audit.mapper.test.ts`   | The audit's own fair price wins, typed amounts stay, charges that appeared or lapsed since the page loaded |
 | `services/fairquote/catalogue/catalogue.mapper.test.ts`       | The API's variant as the app's car, with no price until one is known                                       |

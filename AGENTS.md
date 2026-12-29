@@ -5,7 +5,7 @@
   ESLint config. Shared repo-wide files stay at the root (`README.md`, `AGENTS.md`, `docs/`,
   `scripts/`, `.nvmrc`, `.github/`). Paths in this section are relative to `client/`, and all
   of its npm commands run from inside `client/`.
-- The app has two sides. Buyers get a website (`app/(app)`: header, footer, a bottom bar on phones), where looking at cars, prices and showrooms needs no account; staff and dealers get the sidebar (`app/(work)`: `/admin`, `/dealer`). What FairQuote is as a company lives in the separate fairquote-app repo; link to it with `siteConfig.websiteUrl`.
+- The app has two sides. Buyers get a website (`app/(app)`: header, footer, a bottom bar on phones), where looking at cars, prices and showrooms needs no account; staff and dealers work under the same header with a list of their pages (`app/(work)`: `/admin`, `/dealer`). Who we are and what we promise is in `features/about`; the separate fairquote-app repo is linked with `siteConfig.websiteUrl`.
 - Next.js App Router. `src/app/<route>/page.tsx` stays thin and renders a page from `src/features/<feature>/`.
 - Structure is described in `docs/architecture.md`; keep it true when you move things.
 - Frontend patterns and the checklist for new client code are in `docs/frontend-guide.md`: features used only through their `index.ts` (ESLint-enforced), server data via TanStack Query (`services/fairquote/<domain>/<domain>.queries.ts`, never a `useEffect` fetch), shareable state in the URL (nuqs), and a hook + props-only view for screens. The compare screen is the reference.

@@ -8,21 +8,20 @@ import { useMemo } from "react";
 
 import { CardSkeleton } from "@/components/shared/card-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
-import { PageHeader } from "@/components/shared/page-header";
+import { SignHeader } from "@/components/shared/sign-header";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
-import { sayDistance } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { NearbyShowroom } from "@/services/fairquote";
 import type { ShowroomsPageState } from "../hooks/use-showrooms-page";
+import { showroomHref } from "../lib/showroom";
+import { ShowroomCard } from "./showroom-card";
 
 /** With its library, only for those who open the map. */
 const PinsMap = dynamic(() => import("@/components/shared/pins-map"), {
   ssr: false,
   loading: () => <CardSkeleton label="Loading the map…" />,
 });
-const showroomHref = (id: string) => `${routes.showrooms}/${encodeURIComponent(id)}`;
 
 /** The showrooms of every brand around the buyer, nearest first. */
 export function ShowroomsView({ state }: { state: ShowroomsPageState }) {
@@ -30,15 +29,18 @@ export function ShowroomsView({ state }: { state: ShowroomsPageState }) {
   const router = useRouter();
   const pins = useMemo(
     () =>
-      showrooms.map(({ showroom: { id, name, location } }) => ({ id, label: name, ...location })),
+      showrooms.map(({ nearby: { showroom } }) => ({
+        ...{ id: showroom.id, label: showroom.name },
+        ...showroom.location,
+      })),
     [showrooms],
   );
   const every = brands.length > 0;
   return (
     <>
-      <PageHeader
+      <SignHeader
         title={placeName ? `Showrooms near ${placeName}` : "Showrooms near you"}
-        description={`Every brand within ${String(state.radiusKm)} km, nearest first. Open one to see what it charges for each car.`}
+        description={`Every brand within ${String(state.radiusKm)} km, nearest first, with when it is open and how to reach it. Open one to see its price for each car.`}
         actions={
           every && (
             <SegmentedControl
@@ -72,25 +74,25 @@ export function ShowroomsView({ state }: { state: ShowroomsPageState }) {
           description="We add showrooms one by one, with an address we have checked."
           action={
             <Button asChild variant="outline">
-              <Link href={state.link(routes.cars)}>See all cars</Link>
+              <Link href={routes.location}>Change location</Link>
             </Button>
           }
         />
       )}
       {every && (
         <div role="group" aria-label="Brand" className="mb-6 flex flex-wrap gap-2">
-          {[null, ...brands].map((one) => (
+          {[{ name: null, count: state.count }, ...brands].map(({ name, count }) => (
             <button
-              key={one ?? "every"}
+              key={name ?? "every"}
               type="button"
-              aria-pressed={brand === one}
-              onClick={() => state.setBrand(one)}
+              aria-pressed={brand === name}
+              onClick={() => state.setBrand(name)}
               className={cn(
                 "h-11 cursor-pointer rounded-full border bg-card px-4 text-sm font-semibold hover:border-ink",
-                brand === one && "border-ink bg-ink text-white",
+                brand === name && "border-ink bg-ink text-white",
               )}
             >
-              {one ?? "Every brand"}
+              {name ?? "Every brand"} <span className="font-normal opacity-75">{count}</span>
             </button>
           ))}
         </div>
@@ -116,52 +118,14 @@ export function ShowroomsView({ state }: { state: ShowroomsPageState }) {
         />
       )}
       {state.view === "list" && (
-        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {showrooms.map((one) => (
-            <li key={one.showroom.id} className="grid min-w-0">
-              <ShowroomCard nearby={one} href={state.link(showroomHref(one.showroom.id))} />
+        <ol className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {showrooms.map(({ nearby, cars }) => (
+            <li key={nearby.showroom.id} className="grid min-w-0">
+              <ShowroomCard nearby={nearby} cars={cars} link={state.link} />
             </li>
           ))}
         </ol>
       )}
     </>
-  );
-}
-
-function ShowroomCard({
-  nearby: { showroom, distanceKm, variantIds },
-  href,
-}: {
-  nearby: NearbyShowroom;
-  href: string;
-}) {
-  const cars = variantIds.length;
-  return (
-    <Link
-      href={href}
-      className="group flex flex-col gap-3 rounded-xl border bg-card p-5 transition-shadow hover:shadow-[0_14px_30px_-16px_rgba(16,34,61,0.45)]"
-    >
-      <span className="flex items-baseline justify-between gap-3 text-sm">
-        <span className="text-muted-foreground">{showroom.brand}</span>
-        <span className="font-semibold tabular-nums">{sayDistance(distanceKm)}</span>
-      </span>
-      <span className="text-lg font-bold leading-snug group-hover:text-primary">
-        {showroom.name}
-      </span>
-      <span className="text-sm text-muted-foreground">
-        {showroom.area}
-        {showroom.openingHours && (
-          <>
-            <br />
-            {showroom.openingHours}
-          </>
-        )}
-      </span>
-      <span className={cn("mt-auto text-sm font-semibold", cars > 0 && "text-success")}>
-        {cars === 0 && "No checked price yet"}
-        {cars === 1 && "Price for 1 car"}
-        {cars > 1 && `Prices for ${String(cars)} cars`}
-      </span>
-    </Link>
   );
 }

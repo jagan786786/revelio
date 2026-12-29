@@ -2,8 +2,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { CarPhoto } from "@/components/shared/car-photo";
+import { NamePlate } from "@/components/shared/name-plate";
+import { PricePlate } from "@/components/shared/price-plate";
 import { formatCarPrice } from "@/lib/format";
-import { carHref, priceOf, type CarModel } from "../lib/cars";
+import { carHref, factsOf, priceOf, type CarModel } from "../lib/cars";
 
 /** One model: what it costs from, and how many showrooms near the buyer sell it. */
 export function CarCard({
@@ -24,39 +26,43 @@ export function CarCard({
 }) {
   const [cheapest] = cars;
   if (!cheapest) return null;
+  const electric = cheapest.variant.fuel === "electric";
+  const facts = factsOf(cars);
   return (
     <article className="flex flex-col overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-[0_14px_30px_-16px_rgba(16,34,61,0.45)]">
       <Link
         href={link(carHref(cheapest.variant.id))}
         className="group flex flex-1 flex-col focus-visible:outline-offset-[-3px]"
       >
-        {photos && (
-          <CarPhoto
-            photo={cheapest.photo}
-            name={`${brand} ${model}`}
-            model={model}
-            // On a phone an empty frame would push the next car off the screen.
-            className={cheapest.photo ? undefined : "max-sm:aspect-[4/1]"}
+        {cheapest.photo ? (
+          <CarPhoto photo={cheapest.photo} name={`${brand} ${model}`} model={model} />
+        ) : (
+          <NamePlate
+            {...{ brand, model, electric }}
+            // As tall as the photos beside it; on a phone nothing is beside it.
+            className={photos ? "sm:aspect-[16/10]" : "min-h-32"}
           />
         )}
-        <span className="flex flex-1 flex-col gap-2.5 p-4 sm:p-5">
-          <span>
-            <span className="block text-sm text-muted-foreground">{brand}</span>
-            <span className="block text-lg font-bold leading-snug group-hover:text-primary">
-              {model}
+        <span className="flex flex-1 flex-col items-start gap-3 p-4 sm:p-5">
+          {cheapest.photo && (
+            <span>
+              <span className="block text-sm text-muted-foreground">{brand}</span>
+              <span className="block text-lg font-bold leading-snug group-hover:text-primary">
+                {model}
+              </span>
             </span>
-          </span>
-          <span className="flex flex-wrap items-baseline gap-x-2">
-            <span className="font-display text-[1.375rem] tabular-nums">
-              {formatCarPrice(priceOf(cheapest))}
-            </span>
-            <span className="text-[13px] text-muted-foreground">
+          )}
+          <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <PricePlate small price={formatCarPrice(priceOf(cheapest))} electric={electric} />
+            <span className="text-sm text-muted-foreground">
               {cars.length > 1 ? "on-road, from" : "on-road"}
             </span>
           </span>
           <span className="mt-auto text-sm text-muted-foreground">
-            {cars.length === 1 ? cheapest.variant.variant : `${String(cars.length)} variants`}
-            <br />
+            <span className="block font-semibold text-foreground">
+              {facts}
+              {cars.length > 1 && `, ${String(cars.length)} variants`}
+            </span>
             {showrooms}
           </span>
         </span>

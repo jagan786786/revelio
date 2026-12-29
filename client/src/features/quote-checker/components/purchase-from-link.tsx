@@ -6,7 +6,7 @@ import { usePurchaseParams } from "@/features/purchase";
 import type { FairPriceInput } from "@/services/fairquote";
 
 /**
- * Reports the purchase named in the address, once ("Audit a quote for this car"). It draws
+ * Reports the purchase named in the address, once ("Check a quote for this car"). It draws
  * nothing: reading the address needs a <Suspense>, and this keeps the page itself out of it.
  */
 export function PurchaseFromLink({

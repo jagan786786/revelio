@@ -12,7 +12,9 @@ const auth = vi.hoisted(() => ({
 const query = vi.hoisted(() => ({
   data: undefined as { permissions: string[] } | undefined,
   isPending: false,
+  isError: false,
   error: null as Error | null,
+  refetch: vi.fn(),
 }));
 const asked = vi.hoisted(() => ({ options: {} as Record<string, unknown> }));
 
@@ -25,6 +27,7 @@ vi.mock("@tanstack/react-query", () => ({
 }));
 vi.mock("@/services/fairquote", async () => ({
   ...(await import("@/services/fairquote/http/request")),
+  isRefusal: (await import("@/services/fairquote/account/account.queries")).isRefusal,
   apiMeQuery: (sessionId: string) => ({ queryKey: ["me", sessionId] }),
 }));
 
@@ -35,6 +38,7 @@ describe("usePermissions", () => {
     auth.sessionClaims = { metadata: { role: "admin" } };
     query.data = undefined;
     query.isPending = false;
+    query.isError = false;
     query.error = null;
   });
 
@@ -54,6 +58,18 @@ describe("usePermissions", () => {
 
     query.isPending = false; // errored: no data
     expect(renderHook(() => usePermissions()).result.current.permissions).toEqual([]);
+  });
+
+  it("tells a question that got lost from a no", () => {
+    query.isError = true;
+    query.error = new FairQuoteApiError("Check your connection.", 0, undefined);
+    const lost = renderHook(() => usePermissions()).result.current;
+    expect(lost).toMatchObject({ failed: true, permissions: [] });
+    lost.retry();
+    expect(query.refetch).toHaveBeenCalledOnce();
+
+    query.error = new FairQuoteApiError("No", 403, undefined);
+    expect(renderHook(() => usePermissions()).result.current.failed).toBe(false);
   });
 
   it("takes everything away when a refresh is refused", () => {

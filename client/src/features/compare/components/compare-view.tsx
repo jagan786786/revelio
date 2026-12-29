@@ -152,9 +152,13 @@ export function CompareView({ state }: { state: ComparePageState }) {
                 : `We have no current showroom quote for ${data.variant.name} within ${String(filters.radiusKm)} km of ${purchase.pincode}.`
             }
             action={
-              filters.radiusKm < DEFAULT_RADIUS_KM && (
+              filters.radiusKm < DEFAULT_RADIUS_KM ? (
                 <Button variant="outline" onClick={() => filters.setRadiusKm(DEFAULT_RADIUS_KM)}>
                   Show within {DEFAULT_RADIUS_KM} km
+                </Button>
+              ) : (
+                <Button asChild variant="outline">
+                  <Link href={routes.showrooms}>Showrooms near you</Link>
                 </Button>
               )
             }

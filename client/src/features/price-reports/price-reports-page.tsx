@@ -41,6 +41,11 @@ export function PriceReportsPage() {
           icon={Flag}
           title="Nothing reported"
           description="See a wrong amount? Use “Is one of our amounts wrong?” right where it is shown."
+          action={
+            <Button asChild variant="outline">
+              <Link href={routes.calculator}>Check a fair price</Link>
+            </Button>
+          }
         />
       )}
       {reports && reports.length > 0 && (

@@ -5,11 +5,14 @@ import { useQuery } from "@tanstack/react-query";
 import { CarFront } from "lucide-react";
 import { useState } from "react";
 
+import { NoneHere } from "@/components/shared/none-here";
 import { SectionCard } from "@/components/shared/section-card";
+import { routes } from "@/config/navigation";
 import { BuyerContactForm, useBuyerContact } from "@/features/enquiries";
 import { CarAndPlace, usePurchase, usePurchaseParams } from "@/features/purchase";
 import { useRetryKey } from "@/hooks/use-retry-key";
 import { formatMoment } from "@/lib/dates";
+import { purchaseHref } from "@/lib/purchase-link";
 import {
   testDrives,
   testDriveSlotsQuery,
@@ -39,9 +42,10 @@ export function BookTestDrive() {
           </p>
         )}
         {data?.length === 0 && (
-          <p className="text-muted-foreground">
-            No showroom near this pincode has free times for this car now.
-          </p>
+          <NoneHere href={purchaseHref(routes.compare, purchase)} action="Showrooms with this car">
+            No showroom near this pincode has free times for this car now. You can still ring one
+            and ask for a drive.
+          </NoneHere>
         )}
         {data?.map((branch) => (
           <Branch key={branch.branchId} branch={branch} />

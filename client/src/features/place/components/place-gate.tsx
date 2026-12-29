@@ -9,7 +9,7 @@ import { Suspense, useEffect, type ReactNode } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { InfoNote } from "@/components/shared/info-note";
-import { PageHeader } from "@/components/shared/page-header";
+import { SignHeader } from "@/components/shared/sign-header";
 import { Button } from "@/components/ui/button";
 import { navItemFor, routes } from "@/config/navigation";
 import { PINCODE_PATTERN, placeQuery, variantsQuery } from "@/services/fairquote";
@@ -60,7 +60,7 @@ function AtThePlace({
   if (pincode === null) {
     return (
       <>
-        <PageHeader
+        <SignHeader
           title="Where are you buying your car?"
           description="Road tax, fees and showrooms are different in every place, so this comes first."
         />
@@ -92,7 +92,7 @@ function WherePriced({
     if (!needsPrices(pathname) || !catalogue.isError) return children;
     return (
       <>
-        <PageHeader title={navItemFor(pathname)?.label ?? "Prices"} />
+        <SignHeader title={navItemFor(pathname)?.label ?? "Prices"} />
         <div role="alert">
           <EmptyState
             icon={RefreshCw}
@@ -117,7 +117,7 @@ function WherePriced({
   }
   return (
     <>
-      <PageHeader title={navItemFor(pathname)?.label ?? "Prices"} />
+      <SignHeader title={navItemFor(pathname)?.label ?? "Prices"} />
       <EmptyState
         icon={IndianRupee}
         title={`No prices in ${place.stateName} yet`}

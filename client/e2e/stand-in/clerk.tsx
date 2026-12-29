@@ -92,8 +92,10 @@ export function useUser() {
 const nothing = () => ({});
 export const useClerk = nothing;
 export const useSession = nothing;
-export const useSignIn = nothing;
-export const useSignUp = nothing;
+/** Enough to show the forms. Nobody signs in through them here: the session is a cookie. */
+const form = { errors: { fields: {}, global: null }, fetchStatus: "idle" };
+export const useSignIn = () => ({ ...form, signIn: { status: null } });
+export const useSignUp = () => ({ ...form, signUp: { status: null } });
 
 const Nothing = () => null;
 export const HandleSSOCallback = Nothing;

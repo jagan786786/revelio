@@ -143,19 +143,32 @@ you add a page, or rename a button, look there too. The privacy policy and the t
 
 - **Buyers** get a website: `SiteHeader`, `SiteMain`, `SiteFooter` and, on phones, `SiteTabs`. Looking
   around (home, cars, comparing, showrooms, the tools) needs no account. A page of the buyer's own is
-  in `myNav` (`config/navigation.ts`), which puts it in the row under the header, and needs a sign-in.
+  in `myNav` (`config/navigation.ts`), which puts it in the account menu, and needs a sign-in. There is one header and never a
+  second row of links under it.
 - **Open or not** is decided in `src/proxy.ts`, page by page, and closed is the default. On an open page
   `useAccount().account` is null for a visitor: offer `signInHref(pathname)` where an account is needed,
   and never wait for one.
 - **The place** of a visitor is one pincode in this browser (`features/place/lib/guest-place.ts`). It
   moves into the account at sign-in and leaves the browser. This is the one thing kept before sign-in.
-- **Staff and dealers** work beside the sidebar (`app/(work)`).
+- **An unknown address** is answered with "page not found", signed in or not (`mayBeAPage`). A new page must be in
+  `routes`, or it would count as unknown; `test/config/navigation.test.ts` compares them with the folders.
+- **Staff and dealers** work under the same header, with the list of their pages (`PageMenu`) at the left, or in one
+  line that opens below 1024 px (`app/(work)`).
+- **The look is the road's.** The top of a page for looking around is a highway sign (`SignHeader`); a price is on a
+  number plate (`PricePlate`), green for an electric car as in India; a distance is a kilometre stone
+  (`KmStone`); steps are stones along a road (`RoadStone`, `RoadPiece`). Tool pages keep the quiet `PageHeader`.
+- **What we say about ourselves** is in `features/about` and must be true today: no ratings, customers or numbers we
+  can't count. Its four promises (free for buyers, no paid places, no selling of numbers, no payments) are the
+  owner's word. Change them there when they change.
+- **A dead end** says what to do instead: an `action` in `EmptyState`, or `NoneHere` inside a form.
+- **"Couldn't ask" is not "no".** `usePermissions().failed` tells a lost request from a refusal; admin pages offer
+  "Try again" (`RequirePermission failed`).
 - **A price for a car** is the middle of its fair range (`priceOf`), the same everywhere; the range is on
   the car's page. A showroom's price is judged with `fairVerdict()`, which never calls an incomplete
   quote fair.
 - **Not known** is an answer. A detail we haven't checked says so, and is never guessed or left as 0.
 - **Pictures** of cars are real photos or none (`CarPhoto`): the author and the licence stand beside each, and
-  a car without one shows its name. A list without any photo leaves no room for them (`anyPhoto`). Never a
+  a car without one shows its name, large, on a `NamePlate`. Never a
   drawing, and never a photo of another car.
 - **All of a car** is in the gallery on its page (`CarGallery`): exterior, interior and 360° views, a tab only for
   what there is. `SpinView` shows one picture of the many in a 360° view and moves behind its window; it turns by
@@ -165,13 +178,9 @@ you add a page, or rename a button, look there too. The privacy policy and the t
 
 ## Every window size
 
-- **The sidebar** has three shapes (`components/layout/app-sidebar.tsx`). From 1280 px (`xl`) it stands
-  beside the page, open or folded by choice. From 768 px it is icons, and opens over the page. On a
-  phone it is hidden until **Menu** in the top bar opens it. CSS decides which, so the first paint
-  is right; `use-menu.ts` looks after focus, Escape and scrolling while it is open.
-- **Room, not window.** A block's room depends on the sidebar too. Let rows wrap (`PageHeader`) or use
-  container widths (`@container`, `@lg:`) as the carousel does, rather than `sm:`/`lg:`, when a block
-  must fit where it is put.
+- **Room, not window.** Let rows wrap (`PageHeader`) or use container widths (`@container`, `@lg:`) as the carousel
+  does, rather than `sm:`/`lg:`, when a block must fit where it is put.
+- **Rows to swipe.** A long list of cards on a phone is one row (`rail`), a grid from 640 px.
 - **Test:** `e2e/responsive.spec.ts` opens every page at nine sizes from 320 to 2560 px and fails if
   anything sticks out. A new page goes in its list.
 

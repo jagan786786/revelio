@@ -16,3 +16,23 @@ export const headingFor = (id: BudgetId, placeName: string) =>
     middle: "Cars from ₹10 to 15 lakh, on the road",
     high: "Cars over ₹15 lakh, on the road",
   })[id];
+
+/** The part of the cars page's address that asks for these: "?brand=Tata&to=1000000". */
+export function searchHref({
+  brand,
+  budget,
+  name,
+}: {
+  brand: string;
+  budget: BudgetId;
+  name: string;
+}): string {
+  const { from, to } = BUDGETS.find(({ id }) => id === budget) ?? BUDGETS[0];
+  const params = new URLSearchParams({
+    ...(brand && { brand }),
+    ...(from !== null && { from: String(from) }),
+    ...(to !== null && { to: String(to) }),
+    ...(name.trim() && { q: name.trim() }),
+  }).toString();
+  return params && `?${params}`;
+}

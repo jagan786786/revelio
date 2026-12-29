@@ -44,8 +44,11 @@ export function OverviewScreen() {
           once the problem is over; if this stays, tell a developer.
         </p>
       )}
-      <ToCheck overview={data} />
-      <ToFix overview={data} />
+      {/* Columns, not rows: a long list leaves no hole beside it. */}
+      <div className="gap-6 md:columns-2 xl:columns-3 [&>*]:mb-6 [&>*]:break-inside-avoid">
+        <ToCheck overview={data} />
+        <ToFix overview={data} />
+      </div>
       <Tools />
     </>
   );
@@ -104,7 +107,7 @@ function ToFix({ overview }: { overview: AdminOverview }) {
   const { showroomsWithoutQuote, carsWithoutPrice } = overview;
   if (!can("offers:publish")) return null;
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-3">
+    <>
       <FixList icon={Clock} title="Collect new quotes" total={quoteTotal} shown={quotes.length}>
         {quotes.map((quote) => (
           <FixItem key={quote.id} href={quoteHref(quote)} title={quote.showroomName}>
@@ -136,7 +139,7 @@ function ToFix({ overview }: { overview: AdminOverview }) {
           </FixItem>
         ))}
       </FixList>
-    </div>
+    </>
   );
 }
 
@@ -146,7 +149,7 @@ function ToCheck({ overview }: { overview: AdminOverview }) {
   const { quotesToReview, unreviewedRules, casesWithoutRule } = overview;
   if (!can("offers:review") && !can("rules:manage")) return null;
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-3">
+    <>
       <FixList
         icon={ClipboardCheck}
         title="Quotes to review"
@@ -195,7 +198,7 @@ function ToCheck({ overview }: { overview: AdminOverview }) {
           </FixItem>
         ))}
       </FixList>
-    </div>
+    </>
   );
 }
 

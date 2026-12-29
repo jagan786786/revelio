@@ -71,10 +71,10 @@ export function QuoteList() {
         <EmptyState
           icon={FolderHeart}
           title="No saved quotes yet"
-          description="Audit a dealer’s quote, then press “Save quote” under the result."
+          description="Check a dealer’s quote, then press “Save quote” under the result."
           action={
             <Button asChild>
-              <Link href={routes.quoteChecker}>Audit a quote</Link>
+              <Link href={routes.quoteChecker}>Check a quote</Link>
             </Button>
           }
         />
