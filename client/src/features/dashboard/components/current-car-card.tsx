@@ -59,7 +59,7 @@ export function CurrentCarCard({ latest }: { latest: PriceCheckRecord | undefine
       </div>
       <div className="mt-6 flex flex-col gap-2 sm:flex-row">
         <Button asChild>
-          <Link href={purchaseHref(routes.quoteChecker, latest)}>Audit a quote for this car</Link>
+          <Link href={purchaseHref(routes.quoteChecker, latest)}>Check a quote for this car</Link>
         </Button>
         <Button asChild variant="outline">
           <Link href={routes.calculator}>Change car</Link>

@@ -53,7 +53,7 @@ export function CarView({ state }: { state: CarPageState }) {
   const pictured = state.photos.length > 0;
   return (
     <>
-      <section className="band -mt-6 pb-10 pt-4 sm:-mt-10 sm:pb-12 sm:pt-6">
+      <section className="band pb-10 pt-4 first:-mt-6 sm:pb-12 sm:pt-6 sm:first:-mt-10">
         <Link
           href={state.link(routes.cars)}
           className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline"

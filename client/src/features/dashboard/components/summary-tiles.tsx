@@ -63,7 +63,7 @@ export function SummaryTiles({ latest, quoteCheck, budgetLakh, nearby }: Summary
         label="Above fair on your quote"
         value={audit ? formatRupees(audit.overcharge) : "—"}
         hint={
-          audit ? `${String(audit.flaggedLines.length)} lines to question` : "Audit a quote to see"
+          audit ? `${String(audit.flaggedLines.length)} lines to question` : "Check a quote to see"
         }
       />
       <StatTile

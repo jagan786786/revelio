@@ -18,13 +18,23 @@ test.describe("without an account", () => {
     await expect(page.getByRole("heading", { name: "On sale near Kondapur" })).toBeVisible();
 
     // The budget narrows the cars where they are.
+    const onSale = page.getByRole("region", { name: /On sale near|Cars over/ });
+    await expect(onSale.getByRole("article")).toHaveCount(4);
     await page.getByRole("button", { name: "Over ₹15 lakh" }).click();
-    await expect(page.getByRole("heading", { name: "Nexon", exact: true })).toHaveCount(0);
+    await expect(onSale.getByRole("article")).toHaveCount(2);
 
-    await page.getByLabel("Car or brand").fill("thar");
-    await page.getByRole("button", { name: "Show prices" }).click();
+    // What is behind an advert's price, for the car they press.
+    const advert = page.getByRole("region", { name: "The advert price is not what you pay" });
+    await advert.getByRole("button", { name: "Nexon EV" }).click();
+    await expect(advert.getByRole("heading", { name: /Tata Nexon EV/ })).toBeVisible();
+
+    await page.getByLabel("Brand", { exact: true }).selectOption("Mahindra");
+    await page.getByLabel("On-road budget").selectOption({ label: "Over ₹15 lakh" });
+    await page.getByLabel("Car name").fill("thar");
+    await page.getByRole("button", { name: "Show cars" }).click();
+    await expect(page).toHaveURL(/\/cars\?brand=Mahindra&from=1500000&q=thar/);
     await expect(page.getByText("1 car", { exact: true })).toBeVisible();
-    await page.getByRole("link", { name: /Thar/ }).click();
+    await page.getByRole("article").getByRole("link", { name: /Thar/ }).click();
 
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mahindra Thar");
     // It opens at the top.
@@ -69,10 +79,22 @@ test.describe("without an account", () => {
     page,
   }) => {
     await page.goto("/showrooms?pincode=500084");
-    await page.getByRole("link", { name: /Lakshmi Motors/ }).click();
+    const card = page.getByRole("article").filter({ hasText: "Lakshmi Motors" });
+    await expect(card).toContainText("2.3 km from you");
+    await expect(card).toContainText(/(Open now, until|Closed now, opens)/);
+    await expect(card.getByRole("link", { name: "Call Lakshmi Motors" })).toHaveAttribute(
+      "href",
+      "tel:+914023456706",
+    );
+    await card.getByRole("link", { name: "See prices Lakshmi Motors" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lakshmi Motors");
-    await expect(page.getByText(/2.3 km from you/)).toBeVisible();
-    await expect(page.getByRole("article")).toHaveCount(1);
+    await expect(page.getByText("+91 40 2345 6706")).toBeVisible();
+    const prices = page.getByRole("region", { name: "Cars with a price here" });
+    await expect(prices.getByRole("article")).toHaveCount(1);
+    // Others of the brand, and not this one again.
+    const others = page.getByRole("region", { name: "Other Mahindra showrooms near you" });
+    await expect(others.getByRole("article")).toHaveCount(3);
+    await expect(others.getByText("Lakshmi Motors")).toHaveCount(0);
     await page.getByRole("link", { name: "Sign in to ask about it" }).click();
     await expect(page).toHaveURL(/\/sign-in\?redirect_url=%2Fshowrooms%2F/);
   });
@@ -92,6 +114,54 @@ test.describe("without an account", () => {
     await expect(page).toHaveURL(/cars=thar-lx-4wd-at&pincode=500084&buyer=company&payment=loan/);
   });
 
+  test("“Buy this car” leads to showrooms, offers and test drives, and stays in reach on a phone", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/cars/thar-lx-4wd-at?pincode=500084");
+    await page.getByRole("button", { name: "Buy this car" }).click();
+    const ways = page.getByRole("dialog", { name: "How do you want to buy the Thar?" });
+    await expect(ways.getByRole("link", { name: /Get the best price/ })).toHaveAttribute(
+      "href",
+      /^\/quote-requests\?car=thar-lx-4wd-at&pincode=500084/,
+    );
+    await expect(ways.getByRole("link", { name: /Book a test drive/ })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(ways).toBeHidden();
+
+    const bar = page.getByRole("complementary", { name: "Buy this car" });
+    await expect(bar).toHaveCount(0);
+    await page.getByRole("button", { name: "Buy this car" }).click();
+    await ways.getByRole("link", { name: /Contact a showroom/ }).click();
+    await expect(ways).toBeHidden();
+    await expect(
+      page.getByRole("heading", { name: /^Showrooms selling the Thar/ }),
+    ).toBeInViewport();
+    await bar.getByRole("button", { name: "Buy this car" }).click();
+    await expect(ways).toBeVisible();
+  });
+
+  test("who we are is open to everybody, and a wrong address says so", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("link", { name: "About us" }).first().click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("On your side of the desk.");
+    const answer = await page.goto("/no-such-page");
+    expect(answer?.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("This road ends here");
+    await page.getByRole("link", { name: "See all cars" }).click();
+    await expect(page).toHaveURL(/\/cars$/);
+  });
+
+  test("where there are no prices yet, that is said above the showrooms, not behind their title", async ({
+    page,
+  }) => {
+    await page.goto("/showrooms?pincode=751001");
+    const note = page.getByText(/We have no checked prices in Odisha yet/);
+    const title = page.getByRole("heading", { name: "Showrooms near Bhubaneswar" });
+    const [above, below] = [await note.boundingBox(), await title.locator("../..").boundingBox()];
+    expect(above!.y + above!.height).toBeLessThanOrEqual(below!.y);
+  });
+
   test("what isn't there says so", async ({ page }) => {
     await page.goto("/showrooms/nowhere?pincode=500084");
     await expect(page.getByText("We don’t list this showroom")).toBeVisible();
@@ -106,7 +176,7 @@ test.describe("without an account", () => {
 
 test("a buyer asks a showroom about a car from its page", async ({ page }) => {
   await page.goto("/showrooms");
-  await page.getByRole("link", { name: /Lakshmi Motors/ }).click();
+  await page.getByRole("link", { name: "Lakshmi Motors", exact: true }).click();
   await page.getByRole("button", { name: "Contact this showroom" }).click();
   await expect(page.getByRole("button", { name: "Send to Lakshmi Motors" })).toBeVisible();
 });

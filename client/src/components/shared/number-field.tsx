@@ -15,10 +15,20 @@ type NumberFieldProps = {
   hint?: string;
   /** Why the value can't be used. */
   problem?: string | null;
+  /** Shown in a box that starts empty. */
+  placeholder?: string;
 };
 
 /** A labelled number with its unit. */
-export function NumberField({ label, value, onChange, unit, hint, problem }: NumberFieldProps) {
+export function NumberField({
+  label,
+  value,
+  onChange,
+  unit,
+  hint,
+  problem,
+  placeholder,
+}: NumberFieldProps) {
   const id = useId();
   const note = problem ?? hint;
   const before = unit === "₹";
@@ -40,6 +50,8 @@ export function NumberField({ label, value, onChange, unit, hint, problem }: Num
           amount={value}
           onAmountChange={onChange}
           step="any"
+          placeholder={placeholder}
+          startEmpty={placeholder !== undefined}
           aria-invalid={Boolean(problem)}
           aria-describedby={note ? `${id}-note` : undefined}
           className={cn("h-10 tabular-nums", before ? "pl-7" : "pr-20")}

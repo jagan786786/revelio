@@ -77,7 +77,7 @@ export function HowWeCalculatePage() {
   return (
     <>
       <PageHeader
-        title="Methodology"
+        title="How we calculate"
         description="How a fair price is built: three kinds of charge, each from a named source. No mystery charges."
         actions={
           <Button asChild variant="outline">

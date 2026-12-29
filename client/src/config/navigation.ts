@@ -243,6 +243,22 @@ export const workNav: NavItem[] = [forDealers];
 
 const allNav = [...siteNav, aboutItem, ...myNav, ...toolNav, methodItem, forDealers, ...adminNav];
 
+const withPages = Object.values(routes).filter((route) => route !== routes.home);
+/** Signing in and the old profile address, which leads to Settings. */
+const OTHERS = ["/sign-in", "/sign-up", "/sso-callback", "/profile"];
+
+/**
+ * Whether there can be a page of ours at this address. Only a plainly written one can be "no": anything
+ * else (coded letters, double slashes, "..") may still lead to a page, and counts as one.
+ */
+export function mayBeAPage(pathname: string): boolean {
+  if (!/^(\/(?!\.+(\/|$))[a-z\d._~-]+)+\/?$/i.test(pathname)) return true;
+  const path = pathname.toLowerCase();
+  return [...withPages, ...OTHERS].some(
+    (page) => path === page || path.startsWith(`${page}/`) || path === `${page}/`,
+  );
+}
+
 export function isActiveRoute(pathname: string, href: string) {
   // Other pages live under the admin's home, so only the page itself counts.
   const under =

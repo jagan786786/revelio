@@ -2,12 +2,15 @@
 
 import { MessagesSquare } from "lucide-react";
 
+import { NoneHere } from "@/components/shared/none-here";
 import { OwnerTypeField } from "@/components/shared/owner-type-field";
 import { SectionCard } from "@/components/shared/section-card";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { routes } from "@/config/navigation";
 import { CarAndPlace } from "@/features/purchase";
+import { purchaseHref } from "@/lib/purchase-link";
 import type { EligibleBranch } from "@/services/fairquote";
 import { MAX_SHOWROOMS, useAskForm, type AskFormState } from "../hooks/use-ask-form";
 import { DEADLINES, describeAvailability } from "../lib/state";
@@ -65,10 +68,13 @@ export function AskFormView({ state }: { state: AskFormState }) {
             </p>
           )}
           {showrooms.found?.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              No showroom near this pincode answers private requests for this car yet. The Showrooms
-              page has the prices we collected.
-            </p>
+            <NoneHere
+              href={purchaseHref(routes.compare, purchase)}
+              action="See the prices we collected"
+            >
+              No showroom near this pincode answers private requests for this car yet. You can
+              compare their prices and ring them yourself.
+            </NoneHere>
           )}
           <ul className="divide-y rounded-lg border empty:hidden">
             {showrooms.found?.map((branch) => (

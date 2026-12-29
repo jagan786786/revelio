@@ -44,11 +44,11 @@ export function NegotiationPackScreen() {
     return (
       <EmptyState
         icon={FileCheck2}
-        title="Audit your quote first"
+        title="Check your quote first"
         description="Your pack is made from your own dealer’s quote: what is fair, what to question and what to say."
         action={
           <Button asChild>
-            <Link href={routes.quoteChecker}>Audit your quote</Link>
+            <Link href={routes.quoteChecker}>Check your quote</Link>
           </Button>
         }
       />

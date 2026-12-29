@@ -19,7 +19,7 @@ export function AccountCard({ account }: { account: Account }) {
 
   const facts = [
     { label: "Price checks", value: String(history.length) },
-    { label: "Quotes audited", value: quoteCheck ? "1" : "0" },
+    { label: "Quotes checked", value: quoteCheck ? "1" : "0" },
     {
       label: "Member since",
       value: account.createdAt ? memberSinceFormat.format(account.createdAt) : "—",

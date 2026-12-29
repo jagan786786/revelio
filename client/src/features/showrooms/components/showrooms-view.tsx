@@ -74,7 +74,7 @@ export function ShowroomsView({ state }: { state: ShowroomsPageState }) {
           description="We add showrooms one by one, with an address we have checked."
           action={
             <Button asChild variant="outline">
-              <Link href={state.link(routes.cars)}>See all cars</Link>
+              <Link href={routes.location}>Change location</Link>
             </Button>
           }
         />

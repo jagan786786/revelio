@@ -116,7 +116,7 @@ export const pageGuides: Readonly<Record<string, PageGuide>> = {
   [routes.negotiationPack]: {
     about: "Your target price and what to say, on one page to take to the showroom.",
     steps: [
-      "Audit your quote first: the pack is made from it.",
+      "Check your quote first: the pack is made from it.",
       "Read the lines to question.",
       "Print it, or share it on WhatsApp.",
     ],
@@ -141,7 +141,7 @@ export const pageGuides: Readonly<Record<string, PageGuide>> = {
   [routes.savedQuotes]: {
     about: "Keeps your dealers’ quotes together. Only you can see them.",
     steps: [
-      "Audit a quote, then press “Save quote” under the result.",
+      "Check a quote, then press “Save quote” under the result.",
       "Open one to check it again, or to save a new version after talking.",
       "Tick two to four to compare them.",
     ],

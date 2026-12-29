@@ -91,9 +91,11 @@ test.describe("every window size", () => {
         await page.goto(path);
         await expect(page.locator("h1").first()).toBeVisible();
         await page.waitForLoadState("networkidle");
-        // Its guide too, opened.
-        await page.getByText("How this page works").click();
-        await expect(page.locator("main details[open] ol").first()).toBeVisible();
+        // Its guide too, opened. Who we are is read, and has none.
+        if (path !== "/about") {
+          await page.getByText("How this page works").click();
+          await expect(page.locator("main details[open] ol").first()).toBeVisible();
+        }
         for (const [width, height] of WINDOWS) {
           await page.setViewportSize({ width, height });
           await page.waitForTimeout(320); // the sidebar's own movement
@@ -115,54 +117,37 @@ test.describe("on a phone", () => {
     await expect(page).toHaveURL(/\/cars$/);
     await expect(bar.getByRole("link", { name: "Cars" })).toHaveAttribute("aria-current", "page");
     await bar.getByRole("link", { name: "Mine" }).click();
-    await page.getByText("Your pages").click();
-    await page
-      .getByRole("navigation", { name: "My purchase" })
-      .getByRole("link", { name: "Private offers" })
-      .click();
+    await page.getByRole("button", { name: /account/i }).click();
+    await page.getByRole("menuitem", { name: "Private offers" }).click();
     await expect(page).toHaveURL(/\/quote-requests/);
   });
 
-  test("the staff's menu is out of the way until it is asked for", async ({ page, openAs }) => {
+  test("the staff's pages are one line until they are asked for", async ({ page, openAs }) => {
     await page.close();
     const admin = await openAs("admin");
     await admin.setViewportSize({ width: 375, height: 740 });
     await admin.goto("/admin");
-    const menu = admin.getByRole("button", { name: "Menu", exact: true });
-    const team = admin.locator("#app-menu").getByRole("link", { name: "Team" });
+    const team = admin
+      .getByRole("navigation", { name: "Admin", exact: true })
+      .getByRole("link", { name: "Team" });
     await expect(team).toBeHidden();
-    await menu.click();
-    await expect(team).toBeInViewport();
-    await admin.keyboard.press("Escape");
-    await expect(team).toBeHidden();
-    await expect(menu).toBeFocused();
-    await menu.click();
+    await admin.getByText("Admin menu").click();
     await team.click();
     await expect(admin).toHaveURL(/\/admin\/team/);
     await expect(team).toBeHidden();
   });
 });
 
-test.describe("on a tablet", () => {
-  test.use({ viewport: { width: 768, height: 1024 }, role: "admin" });
-  test("the staff's menu opens over the page, which keeps its width", async ({ page }) => {
-    await page.goto("/admin");
-    const width = async () => (await page.locator("main").boundingBox())?.width;
-    await expect.poll(width).toBe(768 - 72);
-    await page.getByRole("button", { name: "Open menu" }).click();
-    await expect.poll(width).toBe(768 - 72);
-    await page.mouse.click(700, 500); // beside the menu
-    await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
-  });
-});
-
 test("the slider stays on its slide when the window gets narrower", async ({ page }) => {
   await page.goto("/my-purchase");
-  const slider = page.getByRole("region", { name: "What you can do" });
-  await slider.getByRole("button", { name: "Go to slide 2" }).click();
-  const second = slider.getByRole("group", { name: "2 of 3" });
-  await expect(second).toBeInViewport({ ratio: 0.95 });
+  const slider = page.getByRole("region", { name: "Before you sign" });
+  await slider.getByRole("button", { name: "Next slide" }).click();
+  // Three fit side by side, so the next one is the fourth.
+  const fourth = slider.getByRole("group", { name: "4 of 7" });
+  await slider.scrollIntoViewIfNeeded(); // up or down only
+  await expect(fourth).toBeInViewport({ ratio: 0.95 });
   await page.setViewportSize({ width: 900, height: 800 });
   await page.waitForTimeout(400);
-  await expect(second).toBeInViewport({ ratio: 0.95 });
+  await slider.scrollIntoViewIfNeeded(); // up or down only
+  await expect(fourth).toBeInViewport({ ratio: 0.95 });
 });

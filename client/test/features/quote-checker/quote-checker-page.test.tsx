@@ -52,7 +52,7 @@ describe("QuoteCheckerPage", () => {
     fireEvent.change(await screen.findByLabelText(/Handling \/ logistics/), {
       target: { value: "12000" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "See the full audit" }));
+    fireEvent.click(screen.getByRole("button", { name: "See the result" }));
 
     expect(await screen.findByText("To question on this quote")).toBeInTheDocument();
     expect(screen.getByText("+₹12,000")).toBeInTheDocument();
@@ -73,7 +73,7 @@ describe("QuoteCheckerPage", () => {
     fireEvent.change(await screen.findByLabelText(/Handling \/ logistics/), {
       target: { value: "12000" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "See the full audit" }));
+    fireEvent.click(screen.getByRole("button", { name: "See the result" }));
     fireEvent.click(await screen.findByRole("button", { name: "Edit amounts" }));
 
     expect(screen.getByLabelText(/Handling \/ logistics/)).toHaveValue(12000);
@@ -109,7 +109,7 @@ describe("QuoteCheckerPage", () => {
     const fee = await screen.findByLabelText(/Hypothecation/i);
     expect(fee).toHaveValue(0);
     fireEvent.change(fee, { target: { value: "3000" } });
-    fireEvent.click(screen.getByRole("button", { name: "See the full audit" }));
+    fireEvent.click(screen.getByRole("button", { name: "See the result" }));
     expect(await screen.findByText("+₹3,000")).toBeInTheDocument();
   });
 

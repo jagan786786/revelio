@@ -15,12 +15,12 @@ import { useRevising } from "./hooks/use-revising";
 
 const copy = {
   entry: {
-    title: "Quote audit",
+    title: "Check a quote",
     description:
       "Step 1 of 2 · Copy in the amounts from your dealer’s proforma. Lines above fair turn red as you type.",
   },
   result: {
-    title: "Your quote, audited",
+    title: "Your quote, checked",
     description:
       "Step 2 of 2 · Every charge next to its fair amount, with a reason and a calm way to ask about it.",
   },

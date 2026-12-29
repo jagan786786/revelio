@@ -38,10 +38,10 @@ export function WishlistPage() {
         <EmptyState
           icon={Heart}
           title="Nothing on it yet"
-          description="Press “Add to shortlist” under a fair price or on the Showrooms page."
+          description="Open a car you like and press “Add to shortlist”. We can tell you when it gets cheaper."
           action={
             <Button asChild>
-              <Link href={routes.calculator}>Work out a fair price</Link>
+              <Link href={routes.cars}>See all cars</Link>
             </Button>
           }
         />

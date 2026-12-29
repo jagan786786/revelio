@@ -13,8 +13,8 @@ export function SignHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="mb-6">
-      <div className="sign-band -mt-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-5 py-8 sm:-mt-10 sm:py-12">
+    <header className="group mb-6">
+      <div className="sign-band flex flex-wrap items-end justify-between gap-x-8 gap-y-5 py-8 group-first:-mt-6 sm:py-12 sm:group-first:-mt-10">
         <div className="min-w-0 flex-[1_1_20rem]">
           <h1 className="font-display text-balance text-[1.9rem] leading-[1.06] sm:text-[2.9rem]">
             {title}

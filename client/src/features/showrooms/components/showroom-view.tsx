@@ -71,7 +71,7 @@ export function ShowroomView({ state }: { state: ShowroomPageState }) {
 
   return (
     <>
-      <section className="sign-band -mt-6 pb-24 pt-4 sm:-mt-10 sm:pt-6">
+      <section className="sign-band pb-24 pt-4 first:-mt-6 sm:pt-6 sm:first:-mt-10">
         <Link
           href={state.link(routes.showrooms)}
           className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-white hover:underline focus-visible:outline-white"

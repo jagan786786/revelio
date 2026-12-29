@@ -106,7 +106,7 @@ export function SignUpForm() {
   return (
     <AuthCard
       title="Create your account"
-      description="Save your car, your price checks and your audited quotes."
+      description="Save your car, your price checks and the quotes you checked."
       footer={
         <>
           Already have an account?{" "}

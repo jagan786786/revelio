@@ -72,7 +72,7 @@ test("a buyer shares what they paid, staff check it, and the buyer takes it back
   openAs,
 }) => {
   await page.goto(`/quote-checker?${CAR}&pincode=500084`);
-  await page.getByRole("button", { name: "See the full audit" }).click();
+  await page.getByRole("button", { name: "See the result" }).click();
   await page.getByRole("button", { name: "Save quote" }).click();
   const save = page.getByRole("form", { name: "Save this quote" });
   await save.getByLabel("Name", { exact: true }).fill("The one I took");

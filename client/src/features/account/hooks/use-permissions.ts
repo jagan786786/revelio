@@ -5,20 +5,20 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 
 import { type Permission } from "@/lib/permissions";
-import { apiMeQuery, FairQuoteApiError } from "@/services/fairquote";
+import { apiMeQuery, isRefusal } from "@/services/fairquote";
 
 export type Permissions = {
   /** False until we know; render nothing permission-dependent until then. */
   isLoaded: boolean;
   permissions: readonly Permission[];
   can: (permission: Permission) => boolean;
+  /** We couldn't ask: an empty list then doesn't mean "no". */
+  failed: boolean;
+  retry: () => void;
 };
 
 const NONE: readonly Permission[] = [];
 const REFRESH_MS = 60_000;
-
-const isRefusal = (error: unknown) =>
-  error instanceof FairQuoteApiError && (error.status === 401 || error.status === 403);
 
 /**
  * What the signed-in person may do, for deciding what to SHOW. It never grants anything: the
@@ -45,7 +45,9 @@ export function usePermissions(): Permissions {
   );
   const isLoaded = authLoaded && (!sessionId || !me.isPending);
 
-  return { isLoaded, permissions, can };
+  const failed = Boolean(sessionId) && me.isError && !me.data && !isRefusal(me.error);
+
+  return { isLoaded, permissions, can, failed, retry: () => void me.refetch() };
 }
 
 /**

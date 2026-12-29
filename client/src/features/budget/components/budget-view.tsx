@@ -21,6 +21,10 @@ import { purchaseHref } from "@/lib/purchase-link";
 import type { BudgetMatch, Purchase } from "@/services/fairquote";
 import type { useBudgetPage } from "../hooks/use-budget-page";
 
+const LAKH = 100_000;
+/** Budgets to start from. */
+const USUAL = [8, 10, 15, 20, 30];
+
 export type BudgetViewProps = ReturnType<typeof useBudgetPage>;
 
 /** The budget screen, from plain props. */
@@ -45,7 +49,7 @@ export function BudgetView({
       <>
         <div className="mb-6 grid gap-4 rounded-xl border bg-card p-4">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-            <BudgetForm budget={budget} onBudget={onBudget} />
+            <BudgetForm key={budget} budget={budget} onBudget={onBudget} />
             <PincodeField
               key={pincode}
               pincode={pincode}
@@ -72,7 +76,21 @@ export function BudgetView({
           <EmptyState
             icon={Wallet}
             title="What can you spend?"
-            description="Enter the most you want to pay in total, up to ₹10 crore."
+            description="Enter the most you want to pay in total, up to ₹10 crore, or start with one of these."
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                {USUAL.map((lakh) => (
+                  <Button
+                    key={lakh}
+                    variant="outline"
+                    className="h-11 px-4 font-bold"
+                    onClick={() => onBudget(lakh * LAKH)}
+                  >
+                    ₹{lakh} lakh
+                  </Button>
+                ))}
+              </div>
+            }
           />
         )}
         {usable && !found && !error && <CardSkeleton label="Looking for cars…" rows={4} />}
@@ -107,7 +125,13 @@ function BudgetForm({
   return (
     <form onSubmit={submit} className="flex flex-1 items-end gap-2">
       <div className="flex-1">
-        <NumberField label="On-road budget" unit="₹" value={draft} onChange={setDraft} />
+        <NumberField
+          label="On-road budget"
+          unit="₹"
+          value={draft}
+          onChange={setDraft}
+          placeholder="1500000"
+        />
       </div>
       <Button type="submit" className="h-10">
         Show cars
