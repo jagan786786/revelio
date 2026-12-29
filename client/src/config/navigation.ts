@@ -10,7 +10,6 @@ import {
   Flag,
   FolderHeart,
   Gauge,
-  Globe,
   Handshake,
   Heart,
   History,
@@ -233,12 +232,8 @@ export const adminNav: NavItem[] = [
   },
 ];
 
-/** Under the staff's pages in the sidebar. */
-export const workNav: NavItem[] = [
-  forDealers,
-  item(routes.settings, "Settings", "Settings", Settings),
-  item(routes.home, "Back to the website", "Website", Globe),
-];
+/** Under the staff's pages in their list. */
+export const workNav: NavItem[] = [forDealers];
 
 const allNav = [...siteNav, ...myNav, ...toolNav, forDealers, ...adminNav];
 

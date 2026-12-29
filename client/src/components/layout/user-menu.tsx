@@ -1,19 +1,11 @@
 "use client";
 
-import {
-  Briefcase,
-  ArrowUpRight,
-  ChevronDown,
-  CircleUser,
-  Gauge,
-  LogOut,
-  Settings,
-} from "lucide-react";
+import { Briefcase, ArrowUpRight, ChevronDown, Gauge, LogOut, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { routes } from "@/config/navigation";
+import { isActiveRoute, myNav, routes } from "@/config/navigation";
 import { siteConfig } from "@/config/site";
 import { signInHref, useSignOut } from "@/features/auth";
 import { cn } from "@/lib/utils";
@@ -96,22 +88,34 @@ export function UserMenu() {
           id={menuId}
           role="menu"
           aria-label="Account"
-          className="absolute right-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] origin-top-right rounded-xl border bg-popover p-1.5 shadow-lg duration-150 animate-in fade-in zoom-in-95 motion-reduce:animate-none"
+          className="absolute right-0 top-full z-50 mt-2 max-h-[calc(100dvh-5.5rem)] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain origin-top-right rounded-xl border bg-popover p-1.5 shadow-lg duration-150 animate-in fade-in zoom-in-95 motion-reduce:animate-none"
         >
           <div className="px-3 pb-2.5 pt-2">
             <p className="truncate text-sm font-bold">{name}</p>
             <p className="truncate text-xs text-muted-foreground">{email}</p>
           </div>
           <div className="my-1 h-px bg-border" />
-          <Link
-            role="menuitem"
-            href={routes.myPurchase}
-            onClick={() => setOpen(false)}
-            className={itemClass}
-          >
-            <CircleUser className="size-4 text-muted-foreground" aria-hidden />
-            My purchase
-          </Link>
+          {/* Everything of the buyer's own. It is here only: no page puts a second menu under the header. */}
+          {myNav.map(
+            ({ href, label, icon: Icon }) =>
+              href !== routes.settings && (
+                <Link
+                  key={href}
+                  role="menuitem"
+                  href={href}
+                  aria-current={isActiveRoute(pathname, href) ? "page" : undefined}
+                  onClick={() => setOpen(false)}
+                  className={cn(
+                    itemClass,
+                    "aria-[current]:font-semibold aria-[current]:text-primary",
+                  )}
+                >
+                  <Icon className="size-4 text-muted-foreground" aria-hidden />
+                  {label}
+                </Link>
+              ),
+          )}
+          <div className="my-1 h-px bg-border" />
           {can("overview:read") && (
             <Link
               role="menuitem"
