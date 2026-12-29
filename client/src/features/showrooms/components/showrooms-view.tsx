@@ -8,7 +8,7 @@ import { useMemo } from "react";
 
 import { CardSkeleton } from "@/components/shared/card-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
-import { PageHeader } from "@/components/shared/page-header";
+import { SignHeader } from "@/components/shared/sign-header";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/navigation";
@@ -38,7 +38,7 @@ export function ShowroomsView({ state }: { state: ShowroomsPageState }) {
   const every = brands.length > 0;
   return (
     <>
-      <PageHeader
+      <SignHeader
         title={placeName ? `Showrooms near ${placeName}` : "Showrooms near you"}
         description={`Every brand within ${String(state.radiusKm)} km, nearest first, with when it is open and how to reach it. Open one to see its price for each car.`}
         actions={

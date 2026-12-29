@@ -89,7 +89,9 @@ export function useHomePage() {
     shown: shown.slice(0, SHOWN),
     more: shown.length - SHOWN,
     photos: anyPhoto(all),
-    hero: heroOf(models),
+    /** To see what is behind an advert's price; the one it starts with. */
+    models: models.slice(0, SHOWN),
+    hero: heroOf(models.slice(0, SHOWN)),
     beside: threeToCompare(models),
     nearBrand,
     brands: brandsOf(models),

@@ -18,7 +18,7 @@ export function NearShowrooms({ state: { showrooms, placeName } }: { state: Home
       <p className="mt-1.5 text-muted-foreground">
         Call, get directions, or see each showroom’s own prices.
       </p>
-      <ul className="mt-5 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+      <ul className="rail mt-5 gap-5 sm:grid md:grid-cols-2 xl:grid-cols-3">
         {showrooms.slice(0, SHOWN).map(({ nearby, cars }) => (
           <li key={nearby.showroom.id} className="grid min-w-0 md:max-xl:last:hidden">
             <ShowroomCard nearby={nearby} cars={cars} />

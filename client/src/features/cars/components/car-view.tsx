@@ -117,7 +117,12 @@ export function CarView({ state }: { state: CarPageState }) {
 function PriceHere({ state, car }: { state: CarPageState; car: CarOnSale }) {
   return (
     <div className="space-y-5">
-      <PricePlate price={formatCarPrice(priceOf(car))} />
+      <p aria-live="polite">
+        <PricePlate
+          price={formatCarPrice(priceOf(car))}
+          electric={car.variant.fuel === "electric"}
+        />
+      </p>
       <p className="max-w-prose">
         A fair on-road price in {state.placeName} is{" "}
         <strong className="font-semibold">

@@ -1,7 +1,7 @@
 import { CarFront, RefreshCw } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
-import { PageHeader } from "@/components/shared/page-header";
+import { SignHeader } from "@/components/shared/sign-header";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { sayShowrooms } from "../hooks/use-brand-showrooms";
@@ -16,7 +16,7 @@ export function CarsView({ state }: { state: CarsPageState }) {
   const { models, count, picked } = state;
   return (
     <div className={cn(picked.length > 0 && "pb-20")}>
-      <PageHeader
+      <SignHeader
         title={state.placeName ? `New cars in ${state.placeName}` : "New cars"}
         description="What each car really costs on the road: tax, registration and insurance are in the price. Lowest first."
       />

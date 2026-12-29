@@ -255,6 +255,26 @@
   clip-path: inset(0 -100vmax);
 }
 
+/* A list that is one row to swipe on a phone, the next card showing, and a grid from there up. */
+@utility rail {
+  @media (width < 40rem) {
+    /* Holds what is absolute in the cards (text for screen readers), which else widens the page. */
+    position: relative;
+    display: flex;
+    gap: 0.875rem;
+    margin-inline: -1rem;
+    padding: 0.25rem 1rem 0.75rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 1rem;
+    scrollbar-width: none;
+    & > li {
+      flex: 0 0 84%;
+      scroll-snap-align: start;
+    }
+  }
+}
+
 /* Wide, heavy Archivo for headlines — the road-sign voice. */
 @utility font-display {
   font-weight: 800;

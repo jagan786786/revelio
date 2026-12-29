@@ -110,7 +110,7 @@ function OnSale({ state }: { state: HomePageState }) {
             We have no car with a checked price in this budget yet.
           </p>
         )}
-        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="rail gap-5 sm:grid sm:grid-cols-2 lg:grid-cols-4">
           {shown.map((model) => (
             <li key={model.key} className="grid min-w-0">
               <CarCard
