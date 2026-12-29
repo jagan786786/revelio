@@ -3,6 +3,7 @@
 import {
   Bell,
   CarFront,
+  ChevronDown,
   Inbox,
   KeyRound,
   Loader2,
@@ -61,16 +62,35 @@ export function SettingsPage() {
       />
       <div className="space-y-6">
         <AccountCard account={account} />
-        <div className="grid items-start gap-6 lg:grid-cols-[14rem_1fr] [&>*]:min-w-0">
+        <div className="grid items-start gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8 [&>*]:min-w-0">
+          {/* Six names don't fit beside each other on a phone, so there they are a list to pick from. */}
+          <div className="relative lg:hidden">
+            <select
+              aria-label="Settings section"
+              value={tab}
+              onChange={(event) => void setTab(event.target.value as TabId)}
+              className="h-12 w-full cursor-pointer appearance-none rounded-xl border bg-card pl-4 pr-11 text-base font-semibold shadow-sm"
+            >
+              {tabs.map(({ id, label }) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2"
+              aria-hidden
+            />
+          </div>
           <nav
             aria-label="Settings sections"
-            className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] lg:sticky lg:top-24 lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden"
+            className="hidden rounded-xl border bg-card p-2 shadow-sm lg:sticky lg:top-24 lg:block"
           >
-            <ul role="tablist" aria-orientation="vertical" className="flex gap-1 lg:flex-col">
+            <ul role="tablist" aria-orientation="vertical" className="space-y-0.5">
               {tabs.map(({ id, label, icon: Icon }) => {
                 const selected = tab === id;
                 return (
-                  <li key={id} role="presentation" className="shrink-0">
+                  <li key={id} role="presentation">
                     <button
                       type="button"
                       role="tab"
@@ -79,13 +99,11 @@ export function SettingsPage() {
                       aria-controls={`panel-${id}`}
                       onClick={() => setTab(id)}
                       className={cn(
-                        "flex h-10 w-full items-center gap-2.5 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition-colors duration-200",
-                        selected
-                          ? "bg-card text-primary shadow-sm ring-1 ring-border"
-                          : "text-muted-foreground hover:bg-card/70 hover:text-foreground",
+                        "flex h-10 w-full items-center cursor-pointer gap-3 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-offset-[-2px]",
+                        selected ? "bg-accent font-semibold text-primary" : "hover:bg-muted",
                       )}
                     >
-                      <Icon className="size-4" aria-hidden />
+                      <Icon className="size-[18px] shrink-0 opacity-75" aria-hidden />
                       {label}
                     </button>
                   </li>
