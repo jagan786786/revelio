@@ -14,7 +14,11 @@ const BROWSE: readonly string[] = [routes.cars, routes.compareCars, routes.showr
 /** These run edge to edge, and set their own column. */
 const EDGE_TO_EDGE: readonly string[] = [routes.home, routes.about];
 
-/** The page itself: in the page's column, except for those that run edge to edge. */
+/**
+ * The page itself: in the page's column, except for those that run edge to edge. Keyed by the path,
+ * so each page fades in as it opens; the wrapper holds the page's own children as they were, so a
+ * page's first-child styles still see the same first child.
+ */
 export function SiteMain({ children }: { children: ReactNode }) {
   useKeepPermissionsFresh();
   useKeepGuestPlace();
@@ -22,14 +26,19 @@ export function SiteMain({ children }: { children: ReactNode }) {
   if (EDGE_TO_EDGE.includes(pathname)) {
     return (
       <main id="main" className="flex-1 bg-card">
-        {children}
+        <div key={pathname} className="motion-safe:animate-page-in">
+          {children}
+        </div>
       </main>
     );
   }
   const looking = BROWSE.some((page) => pathname === page || pathname.startsWith(`${page}/`));
   return (
     <main id="main" className={cn("flex-1", looking && "bg-card")}>
-      <div className="container-page pb-12 pt-6 sm:pt-10">
+      <div
+        key={pathname}
+        className="container-page pb-12 pt-6 motion-safe:animate-page-in sm:pt-10"
+      >
         <PlaceGate>{children}</PlaceGate>
       </div>
     </main>

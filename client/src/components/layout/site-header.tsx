@@ -27,7 +27,7 @@ export function SiteHeader() {
                     href={href}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "flex h-16 items-center border-b-[3px] border-transparent px-2 text-[15px] font-semibold transition-colors hover:text-primary focus-visible:outline-offset-[-4px]",
+                      "flex h-16 items-center border-b-[3px] border-transparent px-2 text-[15px] font-semibold transition-colors duration-200 hover:text-primary focus-visible:outline-offset-[-4px]",
                       active && "border-primary text-primary",
                     )}
                   >

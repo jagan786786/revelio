@@ -29,7 +29,7 @@ export function CarCard({
   const electric = cheapest.variant.fuel === "electric";
   const facts = factsOf(cars);
   return (
-    <article className="flex flex-col overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-[0_14px_30px_-16px_rgba(16,34,61,0.45)]">
+    <article className="flex flex-col overflow-hidden rounded-xl border bg-card transition-[box-shadow,transform] duration-200 ease-out hover:shadow-[0_14px_30px_-16px_rgba(16,34,61,0.45)] motion-safe:hover:-translate-y-0.5">
       <Link
         href={link(carHref(cheapest.variant.id))}
         className="group flex flex-1 flex-col focus-visible:outline-offset-[-3px]"
@@ -47,7 +47,7 @@ export function CarCard({
           {cheapest.photo && (
             <span>
               <span className="block text-sm text-muted-foreground">{brand}</span>
-              <span className="block text-lg font-bold leading-snug group-hover:text-primary">
+              <span className="block text-lg font-bold leading-snug transition-colors group-hover:text-primary">
                 {model}
               </span>
             </span>

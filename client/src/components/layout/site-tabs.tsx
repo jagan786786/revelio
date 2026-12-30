@@ -22,7 +22,7 @@ export function SiteTabs() {
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-md text-[11px] font-semibold",
+              "flex h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-md text-[11px] font-semibold transition-colors duration-150 active:bg-accent",
               active ? "text-primary" : "text-muted-foreground",
             )}
           >
