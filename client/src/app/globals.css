@@ -149,6 +149,16 @@
     scroll-padding-top: 5rem;
   }
 
+  /*
+   * In-page jumps glide rather than snap. Next turns it off while it moves between pages (the
+   * data-scroll-behavior on <html>), so a new page still opens at its top at once.
+   */
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
   /* Taps feel instant: no grey flash on mobile, no double-tap-to-zoom wait on controls. */
   a,
   button,
