@@ -61,6 +61,31 @@ test.describe("without an account", () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 
+  test("cars can be put in another order, and each filter taken off", async ({ page }) => {
+    await page.goto("/cars?pincode=500084&brand=Tata&from=1000000");
+    const cards = page.getByRole("main").getByRole("article");
+    await expect(cards).toHaveText([/Petrol/, /Electric/]);
+    await page.getByRole("combobox", { name: "Sort by" }).click();
+    await page.getByRole("option", { name: "Highest price" }).click();
+    await expect(page).toHaveURL(/sort=highest/);
+    await expect(cards).toHaveText([/Electric/, /Petrol/]);
+    await page.getByRole("button", { name: "Take off Tata" }).click();
+    await expect(cards).toHaveCount(4);
+    await expect(page.getByRole("status").filter({ hasText: "4 cars" })).toBeFocused();
+  });
+
+  test("on a phone the first car is on the screen, with the filters folded above it", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/cars?pincode=500084");
+    const brand = page.getByRole("combobox", { name: "Brand" });
+    await expect(page.getByRole("main").getByRole("article").first()).toBeInViewport();
+    await expect(brand).toBeHidden();
+    await page.getByRole("button", { name: "Brand, fuel and price" }).click();
+    await expect(brand).toBeVisible();
+  });
+
   test("up to three cars are ticked and compared from the list", async ({ page }) => {
     await page.goto("/cars?pincode=500084");
     const ticks = page.getByRole("checkbox");

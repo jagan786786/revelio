@@ -1,13 +1,29 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { parseAsArrayOf, parseAsInteger, parseAsString, useQueryStates } from "nuqs";
+import {
+  parseAsArrayOf,
+  parseAsInteger,
+  parseAsString,
+  parseAsStringLiteral,
+  useQueryStates,
+} from "nuqs";
 import { startTransition } from "react";
 
 import { usePlace } from "@/features/place";
 import { useKeepPurchase, useLinkedPurchase } from "@/features/purchase";
 import { carsOnSaleQuery } from "@/services/fairquote";
-import { anyPhoto, byModel, distinct, filterCars, type CarFilters } from "../lib/cars";
+import {
+  anyPhoto,
+  byModel,
+  distinct,
+  filterCars,
+  SORTS,
+  sortModels,
+  usedFilters,
+  type CarFilters,
+  type Sort,
+} from "../lib/cars";
 import { MOST_CARS } from "../lib/compare";
 import { useBrandShowrooms } from "./use-brand-showrooms";
 
@@ -25,11 +41,12 @@ export function useCarsPage() {
       fuel: parseAsString,
       from: parseAsInteger,
       to: parseAsInteger,
+      sort: parseAsStringLiteral(SORTS).withDefault("lowest"),
       compare: parseAsArrayOf(parseAsString).withDefault([]),
     },
     { history: "replace", scroll: false, startTransition },
   );
-  const { compare, ...filters } = params;
+  const { compare, sort, ...filters } = params;
   const all = data?.cars ?? [];
   const shown = filterCars(all, filters);
   const picked = all.filter(({ variant }) => compare.includes(variant.id)).slice(0, MOST_CARS);
@@ -43,10 +60,12 @@ export function useCarsPage() {
     filters: filters satisfies CarFilters,
     setFilters: (change: Partial<CarFilters>) => void setParams(change),
     clearFilters: () => void setParams({ q: null, brand: null, fuel: null, from: null, to: null }),
-    filtered: Object.values(filters).some((value) => value !== null && value !== ""),
+    used: usedFilters(filters),
+    sort,
+    setSort: (next: Sort) => void setParams({ sort: next }),
     brands: distinct(all.map(({ variant }) => variant.brand)),
     fuels: distinct(all.map(({ variant }) => variant.fuel)),
-    models: byModel(shown),
+    models: sortModels(byModel(shown), sort, (brand) => nearBrand(brand)?.nearestKm ?? null),
     count: shown.length,
     photos: anyPhoto(all),
     nearBrand,

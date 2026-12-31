@@ -1,5 +1,6 @@
 import { routes } from "@/config/navigation";
 import { bodyLabel, fuelLabel, gearboxLabel } from "@/lib/car-labels";
+import { formatCarPrice } from "@/lib/format";
 import type { CarOnSale } from "@/services/fairquote";
 
 /** One figure for a car: the middle of its fair range. The page about the car shows the range. */
@@ -27,6 +28,22 @@ export function byModel(cars: readonly CarOnSale[]): CarModel[] {
     else models.set(key, { key, brand, model, cars: [car] });
   }
   return [...models.values()];
+}
+
+export const SORTS = ["lowest", "highest", "nearest"] as const;
+export type Sort = (typeof SORTS)[number];
+
+/** Models in another order, given the lowest price first. Brands with no showroom near come last. */
+export function sortModels(
+  models: readonly CarModel[],
+  sort: Sort,
+  nearestKm: (brand: string) => number | null,
+): CarModel[] {
+  if (sort === "highest") return [...models].reverse();
+  if (sort === "lowest") return [...models];
+  const far = ({ brand }: CarModel) => nearestKm(brand) ?? Number.POSITIVE_INFINITY;
+  // Not a subtraction: two brands with none near would give NaN. Equal ones stay by price.
+  return [...models].sort((a, b) => (far(a) === far(b) ? 0 : far(a) < far(b) ? -1 : 1));
 }
 
 /** What kind of car it is, in a few words: "SUV, diesel, automatic", or "petrol or CNG". */
@@ -66,6 +83,28 @@ export function filterCars(cars: readonly CarOnSale[], filters: CarFilters): Car
     );
   });
 }
+
+/** A filter in use, as it is shown, and the change that takes it away. */
+export type UsedFilter = { label: string; without: Partial<CarFilters> };
+
+export function usedFilters({ q, brand, fuel, from, to }: CarFilters): UsedFilter[] {
+  const used: UsedFilter[] = [];
+  if (q.trim() !== "") used.push({ label: `“${q.trim()}”`, without: { q: "" } });
+  if (brand !== null) used.push({ label: brand, without: { brand: null } });
+  if (fuel !== null) used.push({ label: fuelLabel[fuel as Fuel] ?? fuel, without: { fuel: null } });
+  if (from !== null || to !== null)
+    used.push({ label: sayPrices(from, to), without: { from: null, to: null } });
+  return used;
+}
+type Fuel = keyof typeof fuelLabel;
+/** "₹15 lakh": a filter is a round figure, so without the ".00". */
+const sayRound = (price: number) => formatCarPrice(price).replace(".00 ", " ");
+const sayPrices = (from: number | null, to: number | null) =>
+  from === null
+    ? `Up to ${sayRound(to!)}`
+    : to === null
+      ? `From ${sayRound(from)}`
+      : `${sayRound(from)} to ${sayRound(to)}`;
 
 /** Every value there is, once, in the order of the alphabet. */
 export const distinct = <T extends string>(values: readonly (T | undefined)[]): T[] =>

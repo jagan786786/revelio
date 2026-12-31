@@ -9,16 +9,17 @@ import type { CarsPageState } from "../hooks/use-cars-page";
 import { MOST_CARS } from "../lib/compare";
 import { CarCard, CarCardsSkeleton } from "./car-card";
 import { CarFilters } from "./car-filters";
+import { CarListBar } from "./car-list-bar";
 import { CompareTray } from "./compare-tray";
 
 /** Every car, cheapest first, with what narrows them and the ones picked to compare. */
 export function CarsView({ state }: { state: CarsPageState }) {
-  const { models, count, picked } = state;
+  const { models, picked } = state;
   return (
     <div className={cn(picked.length > 0 && "pb-20")}>
       <SignHeader
         title={state.placeName ? `New cars in ${state.placeName}` : "New cars"}
-        description="What each car really costs on the road: tax, registration and insurance are in the price. Lowest first."
+        description="What each car really costs on the road: tax, registration and insurance are in the price."
       />
       <div className="grid items-start gap-6 lg:grid-cols-[17rem_1fr] lg:gap-8 [&>*]:min-w-0">
         <div className="lg:sticky lg:top-24">
@@ -38,10 +39,7 @@ export function CarsView({ state }: { state: CarsPageState }) {
           )}
           {!state.loading && !state.error && (
             <>
-              <p role="status" className="mb-4 text-sm font-semibold text-muted-foreground">
-                {count === 1 ? "1 car" : `${String(count)} cars`}
-                {models.length !== count && ` in ${String(models.length)} models`}
-              </p>
+              <CarListBar state={state} />
               {models.length === 0 && (
                 <EmptyState
                   icon={CarFront}
