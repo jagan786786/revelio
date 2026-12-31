@@ -1,4 +1,5 @@
 import { routes } from "@/config/navigation";
+import { purchaseFormHref } from "@/features/purchase-reports";
 import { formatDay, formatMoment } from "@/lib/dates";
 import { formatLakhRange, formatRupees } from "@/lib/format";
 import { purchaseHref } from "@/lib/purchase-link";
@@ -113,7 +114,11 @@ export function buildRoad(facts: PurchaseFacts): Road {
       detail: bought
         ? `${formatDay(bought.boughtOn)}, ${formatRupees(bought.paid)}`
         : "You pay at the showroom. Then tell us what you paid.",
-      href: routes.purchases,
+      // With the offer they chose, so that the form opens with its amounts filled in.
+      href:
+        chosen && !bought
+          ? purchaseFormHref({ type: "private_offer", requestId: chosen.id })
+          : routes.purchases,
       action: bought ? "See what you paid" : "I bought this car",
     },
   ];

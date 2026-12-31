@@ -331,7 +331,7 @@ client/src/
 │   └── testing/                  made-up data, for tests only
 ├── providers/                    stores and context (workspace, quote check, price history)
 ├── components/                   ui/  shared/  layout/
-├── hooks/                        generic hooks (useCountUp, useCopyToClipboard)
+├── hooks/                        generic hooks (useNow, useCountUp, useCopyToClipboard)
 ├── config/                       site, navigation, clerk
 └── lib/                          format, motion, price-split, cn()
 

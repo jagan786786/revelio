@@ -1,13 +1,12 @@
 "use client";
 
-import { useState } from "react";
-
+import { useNow } from "@/hooks/use-now";
 import { openState } from "@/lib/opening-hours";
 import { cn } from "@/lib/utils";
 
 /** Open or closed at this moment by the showroom's usual hours, with the hours themselves. */
 export function OpenNow({ hours, className }: { hours: string | null; className?: string }) {
-  const [now] = useState(() => new Date());
+  const now = useNow();
   if (hours === null) return null;
   const state = openState(hours, now);
   return (

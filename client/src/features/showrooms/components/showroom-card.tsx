@@ -25,7 +25,7 @@ export function ShowroomCard({
   const href = link(showroomHref(showroom.id));
   const of = <span className="sr-only"> {name}</span>;
   return (
-    <article className="flex flex-col overflow-hidden rounded-xl border bg-card">
+    <article className="flex flex-col overflow-hidden rounded-xl border bg-card lift">
       <div className="flex flex-1 gap-4 p-5">
         <KmStone km={distanceKm} className="self-start" />
         <div className="flex min-w-0 flex-1 flex-col gap-3">

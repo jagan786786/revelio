@@ -22,7 +22,7 @@ export const pageGuides: Readonly<Record<string, PageGuide>> = {
   [routes.cars]: {
     about: "Every car with a checked price near you, the lowest price first.",
     steps: [
-      "Narrow the list by brand, fuel or price.",
+      "Narrow the list by brand, fuel or price, and choose the order under “Sort by”.",
       "Tick “Compare” under up to three cars, then press “Compare these cars”.",
       "Open a car to see who sells it.",
     ],
@@ -48,7 +48,7 @@ export const pageGuides: Readonly<Record<string, PageGuide>> = {
   [routes.showrooms]: {
     about: "Showrooms of every brand near you, nearest first.",
     steps: [
-      "Choose a brand, or look at all of them.",
+      "Choose a brand, or press “Open now” for those you can visit at once.",
       "Press “Map” to see where they are.",
       "Press “Call” or “Directions”, or “See prices” for its price for each car.",
     ],

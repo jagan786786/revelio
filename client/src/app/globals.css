@@ -286,6 +286,23 @@
 }
 
 /* Wide, heavy Archivo for headlines — the road-sign voice. */
+/* A card you can open: it rises a little under the pointer, and stays where it is for reduced motion. */
+@utility lift {
+  transition:
+    box-shadow 200ms ease-out,
+    transform 200ms ease-out;
+  @media (hover: hover) {
+    &:hover {
+      box-shadow: 0 14px 30px -16px rgb(16 34 61 / 0.45);
+    }
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    &:hover {
+      transform: translateY(-2px);
+    }
+  }
+}
+
 @utility font-display {
   font-weight: 800;
   font-stretch: 118%;

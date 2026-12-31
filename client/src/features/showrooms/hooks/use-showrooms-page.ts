@@ -1,13 +1,14 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
+import { parseAsBoolean, parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
 import { startTransition } from "react";
 
 import { usePlace } from "@/features/place";
 import { useKeepPurchase, useLinkedPurchase } from "@/features/purchase";
+import { useNow } from "@/hooks/use-now";
 import { carsOnSaleQuery, NEARBY_KM, nearbyShowroomsQuery } from "@/services/fairquote";
-import { modelsAt } from "../lib/showroom";
+import { modelsAt, openAt } from "../lib/showroom";
 
 /** Showrooms near the buyer, of every brand or of one. */
 export function useShowroomsPage() {
@@ -17,14 +18,18 @@ export function useShowroomsPage() {
   const { data, error, refetch } = useQuery(nearbyShowroomsQuery(purchase.pincode));
   // Only for the names of the cars: without them the list says how many there are.
   const cars = useQuery(carsOnSaleQuery(purchase));
-  const [{ brand, view }, setParams] = useQueryStates(
+  const [{ brand, open, view }, setParams] = useQueryStates(
     {
       brand: parseAsString,
+      open: parseAsBoolean.withDefault(false),
       view: parseAsStringLiteral(["list", "map"] as const).withDefault("list"),
     },
     { history: "replace", scroll: false, startTransition },
   );
+  const now = useNow();
   const all = data ?? [];
+  const ofBrand = all.filter(({ showroom }) => brand === null || showroom.brand === brand);
+  const openOnes = ofBrand.filter(({ showroom }) => openAt(showroom, now) === true);
   return {
     link,
     loading: !data && !error,
@@ -40,11 +45,17 @@ export function useShowroomsPage() {
     count: all.length,
     brand,
     setBrand: (next: string | null) => void setParams({ brand: next }),
+    /** Only those that are open at this moment. */
+    openOnly: open,
+    setOpenOnly: (next: boolean) => void setParams({ open: next }),
+    openCount: openOnes.length,
+    /** Left out by "Open now" because their hours don't say it for sure. */
+    unsure: ofBrand.filter(({ showroom }) => openAt(showroom, now) === null).length,
     view,
     setView: (next: "list" | "map") => void setParams({ view: next }),
-    showrooms: all
-      .filter(({ showroom }) => brand === null || showroom.brand === brand)
-      .map((nearby) => ({ nearby, cars: modelsAt(nearby, cars.data?.cars ?? []) })),
+    showrooms: (open ? openOnes : ofBrand).map((nearby) => ({
+      ...{ nearby, cars: modelsAt(nearby, cars.data?.cars ?? []) },
+    })),
   };
 }
 export type ShowroomsPageState = ReturnType<typeof useShowroomsPage>;

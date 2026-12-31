@@ -61,6 +61,31 @@ test.describe("without an account", () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 
+  test("cars can be put in another order, and each filter taken off", async ({ page }) => {
+    await page.goto("/cars?pincode=500084&brand=Tata&from=1000000");
+    const cards = page.getByRole("main").getByRole("article");
+    await expect(cards).toHaveText([/Petrol/, /Electric/]);
+    await page.getByRole("combobox", { name: "Sort by" }).click();
+    await page.getByRole("option", { name: "Highest price" }).click();
+    await expect(page).toHaveURL(/sort=highest/);
+    await expect(cards).toHaveText([/Electric/, /Petrol/]);
+    await page.getByRole("button", { name: "Take off Tata" }).click();
+    await expect(cards).toHaveCount(4);
+    await expect(page.getByRole("status").filter({ hasText: "4 cars" })).toBeFocused();
+  });
+
+  test("on a phone the first car is on the screen, with the filters folded above it", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/cars?pincode=500084");
+    const brand = page.getByRole("combobox", { name: "Brand" });
+    await expect(page.getByRole("main").getByRole("article").first()).toBeInViewport();
+    await expect(brand).toBeHidden();
+    await page.getByRole("button", { name: "Brand, fuel and price" }).click();
+    await expect(brand).toBeVisible();
+  });
+
   test("up to three cars are ticked and compared from the list", async ({ page }) => {
     await page.goto("/cars?pincode=500084");
     const ticks = page.getByRole("checkbox");
@@ -73,6 +98,33 @@ test.describe("without an account", () => {
       .first()
       .click();
     await expect(page.getByRole("columnheader")).toHaveCount(2);
+  });
+
+  test("“Open now” leaves the showrooms you can visit at once", async ({ page }) => {
+    // Thursday, a quarter to ten: some have opened, one opens at ten.
+    await page.clock.setFixedTime(new Date("2026-12-31T09:45:00+05:30"));
+    await page.goto("/showrooms?pincode=500084");
+    const cards = page.getByRole("main").getByRole("article");
+    await expect(cards).toHaveCount(6);
+    await page.getByRole("button", { name: /^Open now/ }).click();
+    await expect(page).toHaveURL(/open=true/);
+    await expect(cards).toHaveCount(5);
+    await expect(cards.filter({ hasText: "Metro Motors" })).toHaveCount(0);
+
+    await page.clock.setFixedTime(new Date("2026-12-31T23:00:00+05:30"));
+    await page.reload();
+    await expect(page.getByText("No showroom is open right now")).toBeVisible();
+    await page.getByRole("button", { name: "Show closed ones too" }).click();
+    await expect(cards).toHaveCount(6);
+  });
+
+  test("“Open now” follows the clock on a page left open", async ({ page }) => {
+    await page.clock.install({ time: new Date("2026-12-31T18:59:00+05:30") });
+    await page.goto("/showrooms?pincode=500084&open=true");
+    const metro = page.getByRole("article").filter({ hasText: "Metro Motors" });
+    await expect(metro).toContainText("Open now, until 7 pm");
+    await page.clock.runFor("01:30");
+    await expect(metro).toHaveCount(0);
   });
 
   test("a showroom shows its own prices, and asking it something needs an account", async ({
@@ -112,6 +164,15 @@ test.describe("without an account", () => {
     await expect(page).toHaveURL(same);
     await page.getByRole("link", { name: "Compare brands" }).click();
     await expect(page).toHaveURL(/cars=thar-lx-4wd-at&pincode=500084&buyer=company&payment=loan/);
+  });
+
+  test("a car's page shows every showroom's price on one line", async ({ page }) => {
+    await page.goto("/cars/thar-lx-4wd-at?pincode=500084");
+    const sellers = page.getByRole("region", { name: /^Showrooms selling/ });
+    await expect(sellers.getByRole("figure")).toContainText(
+      /For the same car, Kukatpally Auto Hub asks ₹[\d,]+ less than/,
+    );
+    await expect(sellers.getByRole("listitem").first()).toContainText("Kukatpally Auto Hub");
   });
 
   test("“Buy this car” leads to showrooms, offers and test drives, and stays in reach on a phone", async ({
