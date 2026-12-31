@@ -39,10 +39,13 @@ function daysOf(text: string): number[] | null {
 /** The week in "Mon–Sat 9:30–19:30, Sun 10:00–14:00". Null as soon as one part isn't clear. */
 function weekOf(text: string): (Hours | undefined)[] | null {
   const week: (Hours | undefined)[] = Array.from({ length: 7 });
+  const closed: number[] = [];
   for (const part of text.split(/[,;]/).map((one) => one.trim())) {
     const shut = /^(.+?)\s*:?\s*closed$/i.exec(part);
     if (shut) {
-      if (!daysOf(shut[1]!)) return null;
+      const days = daysOf(shut[1]!);
+      if (!days) return null;
+      closed.push(...days);
       continue;
     }
     const [, said = "", start = "", end = ""] = PART.exec(part) ?? [];
@@ -50,6 +53,8 @@ function weekOf(text: string): (Hours | undefined)[] | null {
     if (!days || from === null || to === null || to <= from) return null;
     for (const day of days) week[day] = { from, to };
   }
+  // Last, whichever was written first: "Daily 9:00–19:00, Sun closed" is closed on Sunday.
+  for (const day of closed) week[day] = undefined;
   return week;
 }
 

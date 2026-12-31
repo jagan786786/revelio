@@ -10,7 +10,7 @@ const latest = {
   ...{ fairLow: 1_850_000, fairHigh: 1_870_000 },
 } as Of<"latest"> as PurchaseFacts["latest"];
 const chosen = {
-  ...{ ...car, state: "chosen" },
+  ...{ ...car, id: "r1", state: "chosen" },
   chosen: { responseId: "b2", version: 1, consentedAt: "", enquiryId: "e" },
   branches: [
     { id: "b1", showroomId: "metro", showroomName: "Metro Motors", versions: [] },
@@ -62,6 +62,13 @@ describe("buildRoad", () => {
     expect(statuses({ latest, reports: [{ ...report, withdrawnAt: "2027-01-01" }] })).toBe(
       "done next todo todo",
     );
+  });
+
+  it("tells us about the purchase from the offer they chose, until they have told us", () => {
+    const boughtAt = (more: Record<string, unknown>) => road(more).stops.at(-1)?.href;
+    expect(boughtAt({ latest, chosen })).toBe("/purchases?request=r1");
+    expect(boughtAt({ latest })).toBe("/purchases");
+    expect(boughtAt({ latest, chosen, reports: [report] })).toBe("/purchases");
   });
 
   it("names the showroom they chose, with the price they chose", () => {

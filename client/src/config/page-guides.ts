@@ -48,7 +48,7 @@ export const pageGuides: Readonly<Record<string, PageGuide>> = {
   [routes.showrooms]: {
     about: "Showrooms of every brand near you, nearest first.",
     steps: [
-      "Choose a brand, or look at all of them.",
+      "Choose a brand, or press “Open now” for those you can visit at once.",
       "Press “Map” to see where they are.",
       "Press “Call” or “Directions”, or “See prices” for its price for each car.",
     ],

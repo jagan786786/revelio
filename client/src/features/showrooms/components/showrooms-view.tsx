@@ -1,10 +1,10 @@
 "use client";
 
-import { List, Map as MapIcon, RefreshCw, Store } from "lucide-react";
+import { Clock, List, Map as MapIcon, RefreshCw, Store } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 
 import { CardSkeleton } from "@/components/shared/card-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -80,35 +80,34 @@ export function ShowroomsView({ state }: { state: ShowroomsPageState }) {
         />
       )}
       {every && (
-        <div role="group" aria-label="Brand" className="mb-6 flex flex-wrap gap-2">
-          {[{ name: null, count: state.count }, ...brands].map(({ name, count }) => (
-            <button
-              key={name ?? "every"}
-              type="button"
-              aria-pressed={brand === name}
-              onClick={() => state.setBrand(name)}
-              className={cn(
-                "h-11 cursor-pointer rounded-full border bg-card px-4 text-sm font-semibold hover:border-ink",
-                brand === name && "border-ink bg-ink text-white",
-              )}
-            >
-              {name ?? "Every brand"} <span className="font-normal opacity-75">{count}</span>
-            </button>
-          ))}
+        <div className="mb-6 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Chip pressed={state.openOnly} onClick={() => state.setOpenOnly(!state.openOnly)}>
+              <span aria-hidden className="size-2.5 rounded-full bg-success ring-2 ring-white" />
+              Open now <Count>{state.openCount}</Count>
+            </Chip>
+            <span aria-hidden className="mx-1 h-6 border-l" />
+            <div role="group" aria-label="Brand" className="contents">
+              {[{ name: null, count: state.count }, ...brands].map(({ name, count }) => (
+                <Chip
+                  key={name ?? "every"}
+                  pressed={brand === name}
+                  onClick={() => state.setBrand(name)}
+                >
+                  {name ?? "Every brand"} <Count>{count}</Count>
+                </Chip>
+              ))}
+            </div>
+          </div>
+          {state.openOnly && state.unsure > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {state.unsure === 1 ? "1 showroom is" : `${String(state.unsure)} showrooms are`} left
+              out: we don’t know the hours for sure. Call before you go.
+            </p>
+          )}
         </div>
       )}
-      {every && showrooms.length === 0 && (
-        <EmptyState
-          icon={Store}
-          title={`No ${brand ?? ""} showroom near you yet`}
-          description="Look at the other brands, or come back later: we keep adding showrooms."
-          action={
-            <Button variant="outline" onClick={() => state.setBrand(null)}>
-              Show every brand
-            </Button>
-          }
-        />
-      )}
+      {every && showrooms.length === 0 && <NoneLeft state={state} />}
       {showrooms.length > 0 && state.view === "map" && (
         <PinsMap
           title="Map of the showrooms"
@@ -129,3 +128,58 @@ export function ShowroomsView({ state }: { state: ShowroomsPageState }) {
     </>
   );
 }
+
+/** Nothing is left of the list: why, and the way back to it. */
+function NoneLeft({ state }: { state: ShowroomsPageState }) {
+  const closed = state.openOnly;
+  return (
+    <EmptyState
+      icon={closed ? Clock : Store}
+      title={
+        closed
+          ? `No ${state.brand ? `${state.brand} ` : ""}showroom is open right now`
+          : `No ${state.brand ?? ""} showroom near you yet`
+      }
+      description={
+        closed
+          ? "Look at the closed ones: each card says when it opens next."
+          : "Look at the other brands, or come back later: we keep adding showrooms."
+      }
+      action={
+        <Button
+          variant="outline"
+          onClick={() => (closed ? state.setOpenOnly(false) : state.setBrand(null))}
+        >
+          {closed ? "Show closed ones too" : "Show every brand"}
+        </Button>
+      }
+    />
+  );
+}
+
+function Chip({
+  pressed,
+  onClick,
+  children,
+}: {
+  pressed: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={cn(
+        "flex h-11 cursor-pointer items-center gap-2 rounded-full border bg-card px-4 text-sm font-semibold transition-colors hover:border-ink",
+        pressed && "border-ink bg-ink text-white",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+const Count = ({ children }: { children: ReactNode }) => (
+  <span className="font-normal opacity-75">{children}</span>
+);

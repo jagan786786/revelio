@@ -24,6 +24,15 @@ describe("openState", () => {
     });
   });
 
+  it("keeps a day closed that is written so, whatever the rest says", () => {
+    for (const hours of ["Daily 9:00–19:00, Sun closed", "Sunday: closed; Daily 9:00–19:00"]) {
+      expect(openState(hours, at(27, "12:00"))).toEqual({
+        ...{ open: false, opens: "tomorrow at 9 am" },
+      });
+      expect(openState(hours, at(28, "12:00"))).toEqual({ open: true, until: "7 pm" });
+    }
+  });
+
   it("doesn't guess when the text leaves a doubt", () => {
     for (const hours of [
       null,

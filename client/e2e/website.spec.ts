@@ -75,6 +75,24 @@ test.describe("without an account", () => {
     await expect(page.getByRole("columnheader")).toHaveCount(2);
   });
 
+  test("“Open now” leaves the showrooms you can visit at once", async ({ page }) => {
+    // Thursday, a quarter to ten: some have opened, one opens at ten.
+    await page.clock.setFixedTime(new Date("2026-12-31T09:45:00+05:30"));
+    await page.goto("/showrooms?pincode=500084");
+    const cards = page.getByRole("main").getByRole("article");
+    await expect(cards).toHaveCount(6);
+    await page.getByRole("button", { name: /^Open now/ }).click();
+    await expect(page).toHaveURL(/open=true/);
+    await expect(cards).toHaveCount(5);
+    await expect(cards.filter({ hasText: "Metro Motors" })).toHaveCount(0);
+
+    await page.clock.setFixedTime(new Date("2026-12-31T23:00:00+05:30"));
+    await page.reload();
+    await expect(page.getByText("No showroom is open right now")).toBeVisible();
+    await page.getByRole("button", { name: "Show closed ones too" }).click();
+    await expect(cards).toHaveCount(6);
+  });
+
   test("a showroom shows its own prices, and asking it something needs an account", async ({
     page,
   }) => {
