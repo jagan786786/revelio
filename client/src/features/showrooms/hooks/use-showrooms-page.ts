@@ -2,10 +2,11 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { parseAsBoolean, parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
-import { startTransition, useState } from "react";
+import { startTransition } from "react";
 
 import { usePlace } from "@/features/place";
 import { useKeepPurchase, useLinkedPurchase } from "@/features/purchase";
+import { useNow } from "@/hooks/use-now";
 import { carsOnSaleQuery, NEARBY_KM, nearbyShowroomsQuery } from "@/services/fairquote";
 import { modelsAt, openAt } from "../lib/showroom";
 
@@ -25,7 +26,7 @@ export function useShowroomsPage() {
     },
     { history: "replace", scroll: false, startTransition },
   );
-  const [now] = useState(() => new Date());
+  const now = useNow();
   const all = data ?? [];
   const ofBrand = all.filter(({ showroom }) => brand === null || showroom.brand === brand);
   const openOnes = ofBrand.filter(({ showroom }) => openAt(showroom, now) === true);

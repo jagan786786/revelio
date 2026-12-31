@@ -118,6 +118,15 @@ test.describe("without an account", () => {
     await expect(cards).toHaveCount(6);
   });
 
+  test("“Open now” follows the clock on a page left open", async ({ page }) => {
+    await page.clock.install({ time: new Date("2026-12-31T18:59:00+05:30") });
+    await page.goto("/showrooms?pincode=500084&open=true");
+    const metro = page.getByRole("article").filter({ hasText: "Metro Motors" });
+    await expect(metro).toContainText("Open now, until 7 pm");
+    await page.clock.runFor("01:30");
+    await expect(metro).toHaveCount(0);
+  });
+
   test("a showroom shows its own prices, and asking it something needs an account", async ({
     page,
   }) => {
