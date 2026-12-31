@@ -160,6 +160,10 @@ you add a page, or rename a button, look there too. The privacy policy and the t
 - **What we say about ourselves** is in `features/about` and must be true today: no ratings, customers or numbers we
   can't count. Its four promises (free for buyers, no paid places, no selling of numbers, no payments) are the
   owner's word. Change them there when they change.
+- **A card that opens something** uses `lift` (`globals.css`): one shadow and rise for all, still for reduced motion.
+- **Prices of several showrooms** go on one line with the fair stretch (`PriceRoad`), complete quotes only.
+- **"Open now"** comes from `openState`. Hours it can't read are "not sure", never open or closed.
+- **Filters are seen where they work**: each one in use is a chip that takes it off (`CarListBar`), whoever set it.
 - **A dead end** says what to do instead: an `action` in `EmptyState`, or `NoneHere` inside a form.
 - **"Couldn't ask" is not "no".** `usePermissions().failed` tells a lost request from a refusal; admin pages offer
   "Try again" (`RequirePermission failed`).

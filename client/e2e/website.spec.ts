@@ -157,6 +157,15 @@ test.describe("without an account", () => {
     await expect(page).toHaveURL(/cars=thar-lx-4wd-at&pincode=500084&buyer=company&payment=loan/);
   });
 
+  test("a car's page shows every showroom's price on one line", async ({ page }) => {
+    await page.goto("/cars/thar-lx-4wd-at?pincode=500084");
+    const sellers = page.getByRole("region", { name: /^Showrooms selling/ });
+    await expect(sellers.getByRole("figure")).toContainText(
+      /For the same car, Kukatpally Auto Hub asks ₹[\d,]+ less than/,
+    );
+    await expect(sellers.getByRole("listitem").first()).toContainText("Kukatpally Auto Hub");
+  });
+
   test("“Buy this car” leads to showrooms, offers and test drives, and stays in reach on a phone", async ({
     page,
   }) => {

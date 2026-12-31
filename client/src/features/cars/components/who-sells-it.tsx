@@ -12,6 +12,7 @@ import { purchaseHref } from "@/lib/purchase-link";
 import { cn } from "@/lib/utils";
 import type { CarOnSale, Showroom } from "@/services/fairquote";
 import type { CarPageState } from "../hooks/use-car-page";
+import { PriceRoad } from "./price-road";
 
 /** Showrooms with a quote for this car, the lowest price first, each next to the fair price. */
 export function WhoSellsIt({ state }: { state: CarPageState }) {
@@ -65,6 +66,7 @@ export function WhoSellsIt({ state }: { state: CarPageState }) {
           <p className="mt-1.5 text-muted-foreground">
             The same car on the road. Lowest price first.
           </p>
+          <PriceRoad showrooms={showrooms} car={car} />
           <ol className="mt-5 space-y-3">
             {showrooms.map((showroom) => (
               <Seller key={showroom.id} showroom={showroom} car={car} link={state.link} />
@@ -102,7 +104,7 @@ function Seller({
   return (
     <li
       className={cn(
-        "flex flex-wrap items-center gap-x-6 gap-y-4 rounded-xl border bg-card p-5 sm:px-6",
+        "flex flex-wrap items-center gap-x-6 gap-y-4 rounded-xl border bg-card p-5 transition-colors duration-200 hover:border-ink/40 sm:px-6",
         lowest && "border-success bg-success-soft/50",
       )}
     >
